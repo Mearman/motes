@@ -2,6 +2,11 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
 import { storeLayout } from "./support/dock.ts";
+import {
+  experimentLink,
+  finishExperiment,
+  finishShortSearch,
+} from "./support/experiment-search.ts";
 import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
 import { settleColours } from "./support/settle.ts";
 
@@ -109,4 +114,40 @@ for (const scheme of SCHEMES) {
     await settleColours(page);
     expect(await page.evaluate<readonly string[]>(pageText())).toEqual([]);
   });
+}
+
+/** The experiment pages in the states a search leaves them in: the views of a finished search and analysis (the table of runs, the Pareto front of two objectives and the analysis's charts), and the best candidate of one objective. */
+const FINISHED_EXPERIMENTS = [
+  {
+    finish: finishExperiment,
+    heading: "Experiment: Predator and prey",
+    link: await experimentLink("predator-prey-coexistence"),
+    name: "an experiment link with its search and sensitivity analysis finished",
+  },
+  {
+    finish: finishShortSearch,
+    heading: "Experiment: Game of Life",
+    link: "#/experiments/model/life",
+    name: "a new experiment with a short search finished",
+  },
+] as const;
+
+for (const scheme of SCHEMES) {
+  for (const { finish, heading, link, name } of FINISHED_EXPERIMENTS) {
+    test(`every run of text and every icon on the page of ${name} contrasts with its background in the ${scheme} scheme`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize(WINDOW);
+      await page.goto(`/${link}`);
+      await expect(page.getByRole("heading", { exact: true, level: 1, name: heading })).toBeVisible(
+        {
+          timeout: OPEN_MS,
+        },
+      );
+      await finish(page);
+      await settleColours(page);
+      expect(await page.evaluate<readonly string[]>(pageText())).toEqual([]);
+    });
+  }
 }
