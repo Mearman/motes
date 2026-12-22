@@ -64,14 +64,22 @@ test("a worker that throws as it starts ends the wait for it at once with its ow
   ).rejects.toThrow(/^the worker blob:.* failed: .*the worker's own error/u);
 });
 
-test("a module worker whose import cannot load ends the wait for it at once with its error event", async ({
+test("a module worker whose import is not found ends the wait for it at once", async ({ page }) => {
+  const wire = await watchedPage(page);
+  // The page's origin answers every path but its own with 404. Which the engine reports first, the failed load on the page's console or the worker's error event, differs by engine, and either names the failure.
+  await expect(
+    waitOnWorker(page, wire, `import "${ORIGIN}/missing.js";`, "module"),
+  ).rejects.toThrow(/^the (?:page logged an error: .*404|worker blob:)/u);
+});
+
+test("a module worker whose import the engine refuses to fetch ends the wait for it at once", async ({
   page,
 }) => {
   const wire = await watchedPage(page);
-  // The page's origin answers every path but its own with 404, so the import is refused at once.
+  // Port 9 is on every engine's list of refused ports. WebKit reports the refusal only as an error on the page's console, with no error event at the worker, which is the silent shape of #373; the other engines fire the event.
   await expect(
-    waitOnWorker(page, wire, `import "${ORIGIN}/missing.js";`, "module"),
-  ).rejects.toThrow(/^the worker blob:/u);
+    waitOnWorker(page, wire, 'import "http://127.0.0.1:9/missing.js";', "module"),
+  ).rejects.toThrow(/^the (?:page logged an error|worker blob:)/u);
 });
 
 test("an uncaught error in the page ends a wait at once, quoting the page's last console lines", async ({
