@@ -42,6 +42,8 @@ function ready(
     globe: undefined,
     layers: [],
     modes,
+    // The fit of a view reads the axis sizes and the modes, never the kind itself.
+    space: { axes: axisSizes.map((size) => ({ size, wrap: true })), kind: "cubic" },
     ...(topopolis === undefined ? {} : { topopolis }),
     type: "ready",
   };

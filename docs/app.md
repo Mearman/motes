@@ -37,7 +37,7 @@ An open model has six panels: `parameters`, `layers`, `inspector`, `plots`, `tab
 
 - **`parameters`:** a filter and collapsible groups appear when there are many parameters. A parameter changed from its default is marked, and can be reset on its own or with "Reset defaults".
 - **`layers`:** each layer is a card with its swatch, its count and its switch, and a colour bar with the range of its palette. A lattice of more than two dimensions gets its slice here, and topopolis models display **Segment navigator** for jumping segments (`0..1,799,999`), strands, cutaway modes, docks, and promoting a viewed segment to simulation focus.
-- **`inspector`:** the cell under the pointer with every layer's value there, the world's tick, seed, lattice or segment count and digest (which can be copied), the metrics and the agents drawn. A selection can be dismissed, and a 3D view adds how it was rendered.
+- **`inspector`:** the cell under the pointer with every layer's value there, the world's tick, seed, kind of space with its sizes, segment count (for a topopolis) and digest (which can be copied), the metrics and the agents drawn. A selection can be dismissed, and a 3D view adds how it was rendered.
 
 The gallery at `#/` filters its models by name or topic and by category. The `plots` tab draws a crosshair that reads out every series at the pointer, and its legend switches series on and off. The `table` tab exports its runs as CSV.
 

@@ -696,6 +696,7 @@ export function createRunner(
       globe: modes.includes("globe") ? globeMesh(space) : undefined,
       layers: world.layers.map(({ label, palette, range }) => ({ label, palette, range })),
       modes,
+      space: space.spaceKind,
       ...(topopolis === undefined ? {} : { topopolis }),
       type: "ready",
     });

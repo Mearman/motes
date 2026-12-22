@@ -5,6 +5,7 @@ import type {
   PaletteName,
   ParameterValue,
   SegmentFrame,
+  SpaceKind,
 } from "@mearman/motes-wasm";
 import type { AgentMarks } from "./agents.ts";
 import type { StrokeMarks } from "./strokes.ts";
@@ -123,6 +124,8 @@ export interface ReadyResponse {
   readonly layers: readonly LayerInfo[];
   /** The number of cells along each lattice axis, or an empty list for a space that is not a lattice. */
   readonly axisSizes: readonly number[];
+  /** What the world's space is, with its sizes. */
+  readonly space: SpaceKind;
   /** The layers of free motes drawn over the cells, in drawing order. */
   readonly agentLayers: readonly AgentLayerSpec[];
   /** The modes the space can be drawn in, the preferred first. */
@@ -510,6 +513,73 @@ function isTopopolisInfo(value: unknown): value is TopopolisInfo {
   );
 }
 
+function isNumber(value: unknown): value is number {
+  return typeof value === "number";
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isFlag(value: unknown): value is boolean {
+  return typeof value === "boolean";
+}
+
+/** The check of each field of each kind of space. Keyed by the union's own kinds and fields, so a kind or a field added to it fails to compile until it is checked here. */
+const SPACE_FIELDS: {
+  readonly [Kind in SpaceKind["kind"]]: Readonly<
+    Record<
+      Exclude<keyof Extract<SpaceKind, { readonly kind: Kind }>, "kind">,
+      (value: unknown) => boolean
+    >
+  >;
+} = {
+  continuous: {
+    axes: (value) =>
+      Array.isArray(value) &&
+      value.every((axis) => isRecord(axis) && isNumber(axis.extent) && isFlag(axis.wrap)),
+    bin: isNumber,
+  },
+  cubic: {
+    axes: (value) =>
+      Array.isArray(value) &&
+      value.every((axis) => isRecord(axis) && isNumber(axis.size) && isFlag(axis.wrap)),
+  },
+  geodesic: { frequency: isNumber },
+  hex: { columns: isNumber, rows: isNumber, wrap_q: isFlag, wrap_r: isFlag },
+  network: { node_count: isNumber },
+  orbitalSystem: {
+    bodyCount: isNumber,
+    dockCount: isNumber,
+    starName: isText,
+    topopolisSectors: isNumber,
+  },
+  topopolis: {
+    axialCells: isNumber,
+    braidRadiusAu: isNumber,
+    circumferentialCells: isNumber,
+    orbitRadiusAu: isNumber,
+    radialShells: isNumber,
+    segmentLengthMiles: isNumber,
+    segments: isNumber,
+    strands: isNumber,
+    tubeRadiusMiles: isNumber,
+    twists: isNumber,
+  },
+};
+
+function isSpaceKindName(value: unknown): value is SpaceKind["kind"] {
+  return typeof value === "string" && Object.hasOwn(SPACE_FIELDS, value);
+}
+
+function isSpaceKind(value: unknown): value is SpaceKind {
+  return (
+    isRecord(value) &&
+    isSpaceKindName(value.kind) &&
+    Object.entries(SPACE_FIELDS[value.kind]).every(([field, holds]) => holds(value[field]))
+  );
+}
+
 function isOrbitalFrame(value: unknown): value is OrbitalFrame {
   return (
     isRecord(value) &&
@@ -559,6 +629,7 @@ export function parseResponse(data: unknown): WorkerResponse {
           Array.isArray(data.layers) &&
           data.layers.every(isLayerInfo) &&
           isNumberList(data.axisSizes) &&
+          isSpaceKind(data.space) &&
           Array.isArray(data.agentLayers) &&
           data.agentLayers.every(isAgentLayer) &&
           Array.isArray(data.modes) &&
@@ -572,6 +643,7 @@ export function parseResponse(data: unknown): WorkerResponse {
             globe: data.globe,
             layers: data.layers,
             modes: data.modes,
+            space: data.space,
             ...(data.topopolis === undefined ? {} : { topopolis: data.topopolis }),
             type: "ready",
           };
