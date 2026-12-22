@@ -532,6 +532,56 @@
     }
   },
   {
+    "digest": "d08eb5b7fa064b36",
+    "model": "hex-trails",
+    "seed": 1,
+    "ticks": 0,
+    "values": {}
+  },
+  {
+    "digest": "568c64f1152c1a1a",
+    "model": "hex-trails",
+    "seed": 1,
+    "ticks": 2,
+    "values": {}
+  },
+  {
+    "digest": "519285ecba325a2b",
+    "model": "hex-trails",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 4
+    }
+  },
+  {
+    "digest": "418664687a354e1a",
+    "model": "hex-trails",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 4
+    }
+  },
+  {
+    "digest": "7041024a64200c4a",
+    "model": "hex-trails",
+    "seed": 1,
+    "ticks": 0,
+    "values": {
+      "size": 96
+    }
+  },
+  {
+    "digest": "566c4201f2d6c96c",
+    "model": "hex-trails",
+    "seed": 1,
+    "ticks": 2,
+    "values": {
+      "size": 96
+    }
+  },
+  {
     "digest": "7a611abe108ae153",
     "model": "life",
     "seed": 1,

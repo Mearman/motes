@@ -300,6 +300,29 @@
     }
   },
   {
+    "fragment": "3.eyJtIjoiaGV4LXRyYWlscyIsInAiOnsic2l6ZSI6MjQsInRyYWlsIjo0MCwidHVybiI6MC4yNSwid2Fsa2VycyI6MTIsIndpZHRoIjowLjV9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDBdLCJmIjpbXSwibCI6MH19",
+    "fromModel": true,
+    "model": "hex-trails",
+    "name": "hex-trails defaults",
+    "seed": 1,
+    "tick": 0,
+    "values": {
+      "size": 24,
+      "trail": 40,
+      "turn": 0.25,
+      "walkers": 12,
+      "width": 0.5
+    },
+    "view": {
+      "axes": [
+        0,
+        0
+      ],
+      "fixed": [],
+      "layer": 0
+    }
+  },
+  {
     "fragment": "3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXplIjo0OH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsyNCwyNF0sImwiOjB9fQ",
     "fromModel": true,
     "model": "life",
@@ -1090,6 +1113,29 @@
         4,
         4
       ],
+      "layer": 0
+    }
+  },
+  {
+    "fragment": "3.eyJtIjoiaGV4LXRyYWlscyIsInAiOnsic2l6ZSI6NiwidHJhaWwiOjQwLCJ0dXJuIjowLjI1LCJ3YWxrZXJzIjoyLCJ3aWR0aCI6MC41fSwicyI6NywidCI6MywidiI6eyJhIjpbMCwwXSwiZiI6W10sImwiOjB9fQ",
+    "fromModel": true,
+    "model": "hex-trails",
+    "name": "hex trails drawing",
+    "seed": 7,
+    "tick": 3,
+    "values": {
+      "size": 6,
+      "trail": 40,
+      "turn": 0.25,
+      "walkers": 2,
+      "width": 0.5
+    },
+    "view": {
+      "axes": [
+        0,
+        0
+      ],
+      "fixed": [],
       "layer": 0
     }
   },
