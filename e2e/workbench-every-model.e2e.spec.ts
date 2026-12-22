@@ -6,7 +6,7 @@ import { createModelWorld, listModels } from "@mearman/motes-wasm";
 import { decodeState, deflateCodec, encodeState, fnv1a64 } from "../src/web/index.ts";
 import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState } from "../src/web/index.ts";
-import { bitsOf, readBaselines } from "../test/support/baselines.ts";
+import { baselineOf, bitsOf, readBaselines } from "../test/support/baselines.ts";
 import type { Baseline } from "../test/support/baselines.ts";
 import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
 import type { View } from "./support/views.ts";
@@ -143,10 +143,7 @@ for (const { id, title } of REGISTERED) {
     `opens the ${id} model with its source in the blocks, TypeScript and Python, and its stage and its Python run in Pyodide reach the Rust model's digest`,
     { tag: EVERY_MODEL },
     async ({ shared: { page } }) => {
-      const baseline = BASELINES[id];
-      if (baseline === undefined) {
-        throw new Error(`models.json has no baseline of ${id}`);
-      }
+      const baseline = baselineOf(BASELINES, id);
       // The whole check is bounded by the Python run's budget, which follows the model's work, and the address's wait.
       const pythonMs = pythonBudgetMs(pythonWork(id, baseline));
       test.setTimeout(pythonMs + ADDRESS_MS);
