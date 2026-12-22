@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
-import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
+import { ROUTE_PAGES } from "./support/route-pages.ts";
 import { settleColours } from "./support/settle.ts";
 
 /** The window widths the interface is held to, from a phone to a wide desktop; the height is a typical one for each. */
@@ -14,19 +14,8 @@ const WINDOWS = [
   { height: 1080, width: 1920 },
 ] as const;
 const SCHEMES = ["light", "dark"] as const;
-/** The pages a visitor moves between, each with the heading that shows it has drawn. */
-const PAGES = [
-  { hash: "#/", heading: "Models", name: "gallery" },
-  { hash: "#/model/life", heading: "Game of Life", name: "model" },
-  { hash: "#/experiments", heading: "Experiments", name: "experiments" },
-  { hash: "#/experiments/model/life", heading: "Experiment: Game of Life", name: "new experiment" },
-  {
-    hash: await codeLink("typescript"),
-    heading: CODE_HEADINGS.typescript,
-    name: "TypeScript code-only model",
-  },
-  { hash: await codeLink("python"), heading: CODE_HEADINGS.python, name: "Python code-only model" },
-] as const;
+/** The pages a visitor moves between, one or more of every kind of route the router reads, each with the heading that shows it has drawn. */
+const PAGES = Object.values(ROUTE_PAGES).flat();
 /** The WCAG levels every page is held to. */
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** How much of an offending element's markup a violation shows. */
