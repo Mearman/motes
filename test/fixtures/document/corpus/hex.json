@@ -1,0 +1,394 @@
+{
+  "agentLayers": [
+    {
+      "colour": {
+        "by": "class",
+        "class": 1
+      },
+      "kind": "walker",
+      "label": "Walkers"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "visits",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "steps",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "walker",
+      "patch": false
+    }
+  ],
+  "layers": [
+    {
+      "field": "visits",
+      "kind": "cell",
+      "label": "Visits",
+      "palette": "sequential",
+      "range": "auto"
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "cell"
+      },
+      "id": "cells"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "walker"
+      },
+      "id": "walkers"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "steps",
+        "k": "total",
+        "kind": "walker"
+      },
+      "id": "steps"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "visits",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "visits"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "length",
+        "list": {
+          "cell": 0,
+          "k": "neighboursOf"
+        }
+      },
+      "id": "firstNeighbours"
+    },
+    {
+      "body": [],
+      "e": {
+        "at": {
+          "cell": 7,
+          "k": "centreOf"
+        },
+        "axis": 0,
+        "k": "coordinate"
+      },
+      "id": "centreX"
+    },
+    {
+      "body": [],
+      "e": {
+        "at": {
+          "cell": 7,
+          "k": "centreOf"
+        },
+        "axis": 1,
+        "k": "coordinate"
+      },
+      "id": "centreY"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "cellOf",
+        "point": {
+          "cell": 7,
+          "k": "centreOf"
+        }
+      },
+      "id": "roundTrip"
+    },
+    {
+      "body": [],
+      "e": {
+        "at": {
+          "k": "at",
+          "mote": {
+            "index": 0,
+            "k": "item",
+            "list": {
+              "k": "all",
+              "kind": "walker"
+            }
+          }
+        },
+        "axis": 0,
+        "k": "coordinate"
+      },
+      "id": "positionX"
+    }
+  ],
+  "name": "honeycomb",
+  "params": [
+    {
+      "def": 6,
+      "id": "columns",
+      "max": 12,
+      "min": 2,
+      "t": "int"
+    },
+    {
+      "def": 5,
+      "id": "rows",
+      "max": 12,
+      "min": 2,
+      "t": "int"
+    },
+    {
+      "choices": [
+        "wrapped",
+        "open"
+      ],
+      "def": "wrapped",
+      "id": "edges",
+      "t": "choice"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "penUp",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "k": "chance",
+                "p": 0.25
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "k": "penDown",
+              "mote": {
+                "k": "me"
+              }
+            }
+          ]
+        },
+        {
+          "colour": {
+            "a": {
+              "k": "slot",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 4,
+            "k": "rem"
+          },
+          "k": "penColour",
+          "mote": {
+            "k": "me"
+          }
+        },
+        {
+          "k": "let",
+          "name": "target",
+          "value": {
+            "k": "pick",
+            "list": {
+              "k": "neighbours",
+              "of": {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              }
+            }
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "target"
+          }
+        },
+        {
+          "field": "visits",
+          "k": "change",
+          "mote": {
+            "k": "local",
+            "name": "target"
+          },
+          "value": 1
+        },
+        {
+          "field": "steps",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": 1
+        }
+      ],
+      "mode": "seq",
+      "name": "wander",
+      "on": "walker"
+    },
+    {
+      "body": [
+        {
+          "k": "move",
+          "to": {
+            "coords": [
+              {
+                "a": {
+                  "at": {
+                    "k": "at",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "axis": 0,
+                  "k": "coordinate"
+                },
+                "b": 1.5,
+                "k": "arith",
+                "op": "+"
+              },
+              {
+                "at": {
+                  "k": "at",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "axis": 1,
+                "k": "coordinate"
+              }
+            ],
+            "k": "pos"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "drift",
+      "on": "walker"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "at": {
+                      "k": "local",
+                      "name": "c"
+                    },
+                    "fields": [],
+                    "k": "spawn",
+                    "kind": "walker"
+                  }
+                ],
+                "when": {
+                  "k": "chance",
+                  "p": 0.2
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "c"
+      },
+      {
+        "at": {
+          "cell": {
+            "a": {
+              "k": "param",
+              "name": "columns"
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "-"
+          },
+          "k": "centreOf"
+        },
+        "fields": [],
+        "k": "spawn",
+        "kind": "walker"
+      },
+      {
+        "k": "penDown",
+        "mote": {
+          "k": "moteAt",
+          "kind": "walker",
+          "slot": 0
+        }
+      },
+      {
+        "colour": 2,
+        "k": "penColour",
+        "mote": {
+          "k": "moteAt",
+          "kind": "walker",
+          "slot": 0
+        }
+      }
+    ],
+    "salt": 43
+  },
+  "space": {
+    "columns": {
+      "k": "param",
+      "name": "columns"
+    },
+    "edge": {
+      "is": "wrapped",
+      "k": "choice",
+      "param": "edges"
+    },
+    "rows": {
+      "k": "param",
+      "name": "rows"
+    },
+    "shape": "hex"
+  },
+  "v": 2
+}

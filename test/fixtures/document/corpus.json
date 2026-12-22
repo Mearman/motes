@@ -845,6 +845,18 @@
       "ticks": 3
     },
     {
+      "document": "corpus/hex.json",
+      "expect": {
+        "cells": 30,
+        "centreY": 1.5,
+        "firstNeighbours": 6,
+        "roundTrip": 7
+      },
+      "id": "hex",
+      "seed": 7,
+      "ticks": 30
+    },
+    {
       "document": "corpus/pens.json",
       "id": "pens",
       "seed": 11,

@@ -296,6 +296,18 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
         "Motes move freely through axes of real coordinates, which are cut into cubic bins that are the cells.",
       type: "motes_space_continuous",
     },
+    {
+      members: {
+        columns: NUMBER,
+        edge: { m: "setting", shadow: "edge" },
+        rows: NUMBER,
+        shape: { m: "const", value: "hex" },
+      },
+      message: "a hexagonal lattice of %columns columns and %rows rows with %edge edges",
+      shape: { as: "declaration", check: "Space", last: true },
+      tooltip: "Hexagons in axial columns and rows, each touching the six around it.",
+      type: "motes_space_hex",
+    },
 
     {
       members: {

@@ -90,7 +90,8 @@ export interface TierModel {
   /** Whether the tier can have more cells than an engine system visits at once, so its patches are visited only through a halo. */
   readonly dense: boolean;
   readonly patch: Kind | undefined;
-  readonly shape: "continuous" | "lattice" | "ringSystem" | "smallWorld" | "sphere" | "topopolis";
+  readonly shape:
+    "continuous" | "hex" | "lattice" | "ringSystem" | "smallWorld" | "sphere" | "topopolis";
 }
 
 /** The document's own names, read once so every block checks against the same tables. */

@@ -1,5 +1,6 @@
 import { metric, rule, setup } from "./parse-callbacks.ts";
-import { agentLayer, kind, layer, parameter, space } from "./parse-declarations.ts";
+import { agentLayer, kind, layer, parameter } from "./parse-declarations.ts";
+import { space } from "./parse-spaces.ts";
 import { routine } from "./parse-routines.ts";
 import { coupling, ringSystem, tierDeclaration, topopolis } from "./parse-tiers.ts";
 import { unspell } from "./print-api.ts";
@@ -49,6 +50,7 @@ export const DECLARATION_RECOGNISERS: Readonly<
     methods: [
       "bounded",
       "continuous",
+      "hex",
       "ringSystem",
       "smallWorld",
       "space",

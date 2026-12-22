@@ -1,4 +1,11 @@
-import { isContinuous, isRingSystem, isSmallWorld, isSphere, isTopopolis } from "./schema.ts";
+import {
+  isContinuous,
+  isHex,
+  isRingSystem,
+  isSmallWorld,
+  isSphere,
+  isTopopolis,
+} from "./schema.ts";
 import { asNumber, expression } from "./validate-expressions.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { SmallWorldSpace, Space } from "./schema.ts";
@@ -7,6 +14,8 @@ import type { Expression, ExpressionKind } from "./schema-nodes.ts";
 
 /** The coordinates of a point of the unit sphere, a topopolis or a star system. */
 const SPHERE_AXES = 3;
+/** The coordinates of a point of the plane a hexagonal lattice tiles. */
+const PLANE_AXES = 2;
 /** A geodesic sphere of frequency f has ten f squared faces' worth of vertices plus the two poles. */
 const SPHERE_FACES = 10;
 const SPHERE_POLES = 2;
@@ -224,7 +233,7 @@ function checkNetwork(space: SmallWorldSpace, path: DocumentPath, c: Context): v
 }
 
 /**
- * The coordinates of a position in a space: one for each axis of a lattice, one for a network's node, three for the point of a sphere, a topopolis or a star system, and the dimensions of a continuous space, which a parameter may choose from its range.
+ * The coordinates of a position in a space: one for each axis of a lattice, one for a network's node, two for the point of the plane a hexagonal lattice tiles, three for the point of a sphere, a topopolis or a star system, and the dimensions of a continuous space, which a parameter may choose from its range.
  * @param space - The space.
  * @param c - The context.
  * @returns The least and the most.
@@ -233,6 +242,9 @@ export function spaceAxes(space: Space, c: Context): AxisCount {
   const exactly = (count: number): AxisCount => ({ least: count, most: count });
   if (isSmallWorld(space)) {
     return exactly(1);
+  }
+  if (isHex(space)) {
+    return exactly(PLANE_AXES);
   }
   if (isContinuous(space)) {
     // A computed number of dimensions is known only when a world is built, so it holds any number of axes from 1.
@@ -253,6 +265,9 @@ export function spaceShape(space: Space): TierModel["shape"] {
   }
   if (isSphere(space)) {
     return "sphere";
+  }
+  if (isHex(space)) {
+    return "hex";
   }
   if (isContinuous(space)) {
     return "continuous";
@@ -286,6 +301,9 @@ export function mostCells(space: Space, c: Context): number {
   if (isRingSystem(space)) {
     return space.bodies.length + space.sectors + RING_DOCKS;
   }
+  if (isHex(space)) {
+    return most(space.columns) * most(space.rows);
+  }
   if (isContinuous(space)) {
     // The bins along an axis are the extent over the bin, rounded up; a computed bin counts as one bin along the axis.
     const least = (size: Expression): number | undefined => boundsOf(size, c)?.[0];
@@ -307,6 +325,15 @@ export function checkSpace(space: Space, path: DocumentPath, c: Context): void {
   }
   if (isSphere(space)) {
     checkSize(space.frequency, [...path, "frequency"], c);
+
+    return;
+  }
+  if (isHex(space)) {
+    checkSize(space.columns, [...path, "columns"], c);
+    checkSize(space.rows, [...path, "rows"], c);
+    if (typeof space.edge !== "string") {
+      expression(space.edge, [...path, "edge"], c);
+    }
 
     return;
   }

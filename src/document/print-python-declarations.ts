@@ -7,12 +7,20 @@ import {
   renderValue,
   writeContinuous,
   writeEdge,
+  writeHex,
   writeNetwork,
   writeSphere,
   writeSize,
   writeTopopolis,
 } from "./print-declarations.ts";
-import { isContinuous, isRingSystem, isSmallWorld, isSphere, isTopopolis } from "./schema.ts";
+import {
+  isContinuous,
+  isHex,
+  isRingSystem,
+  isSmallWorld,
+  isSphere,
+  isTopopolis,
+} from "./schema.ts";
 import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import { suite } from "./print-python-suite.ts";
@@ -250,6 +258,12 @@ export const pythonDeclarations: DeclarationTable = {
     }
     if (isSphere(node)) {
       writeSphere(p, node, path);
+      w.write(")");
+
+      return;
+    }
+    if (isHex(node)) {
+      writeHex(p, node, path);
       w.write(")");
 
       return;

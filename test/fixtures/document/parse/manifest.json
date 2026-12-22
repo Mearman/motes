@@ -4787,6 +4787,86 @@
       "reason": "radius.value is not a declared kind; name the variable a kind was declared into"
     },
     {
+      "base": "corpus/hex",
+      "column": 1,
+      "construct": "a hexagonal lattice of this form",
+      "edits": [
+        [
+          "honeycomb.hex(columns, rows, () => edges.value === \"wrapped\");",
+          "honeycomb.hex(columns);"
+        ]
+      ],
+      "id": "hex-one-argument (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a hexagonal lattice takes its columns and rows, then false for open axes or a function that tests a choice parameter"
+    },
+    {
+      "base": "corpus/hex",
+      "column": 1,
+      "construct": "a hexagonal lattice of this form",
+      "edits": [
+        [
+          "honeycomb.hex(columns, rows, wrapped=lambda: edges.value == \"wrapped\")",
+          "honeycomb.hex(columns)"
+        ]
+      ],
+      "id": "hex-one-argument (python)",
+      "language": "python",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a hexagonal lattice takes its columns and rows, then wrapped=False for open axes or wrapped= a function that tests a choice parameter"
+    },
+    {
+      "base": "corpus/hex",
+      "column": 1,
+      "construct": "a hexagonal lattice of this form",
+      "edits": [
+        [
+          "honeycomb.hex(columns, rows, () => edges.value === \"wrapped\");",
+          "honeycomb.hex(columns, rows, () => edges.value === \"wrapped\", 1);"
+        ]
+      ],
+      "id": "hex-four-arguments (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a hexagonal lattice takes its columns and rows, then false for open axes or a function that tests a choice parameter"
+    },
+    {
+      "base": "corpus/hex",
+      "column": 1,
+      "construct": "a hexagonal lattice of this form",
+      "edits": [
+        [
+          "honeycomb.hex(columns, rows, wrapped=lambda: edges.value == \"wrapped\")",
+          "honeycomb.hex(columns, rows, False)"
+        ]
+      ],
+      "id": "hex-positional-wrapped (python)",
+      "language": "python",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a hexagonal lattice takes its columns and rows, then wrapped=False for open axes or wrapped= a function that tests a choice parameter"
+    },
+    {
+      "base": "corpus/hex",
+      "column": 1,
+      "construct": "a hexagonal lattice of this form",
+      "edits": [
+        [
+          "honeycomb.hex(columns, rows, wrapped=lambda: edges.value == \"wrapped\")",
+          "honeycomb.hex(columns, rows, wrap=False)"
+        ]
+      ],
+      "id": "hex-other-keyword (python)",
+      "language": "python",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a hexagonal lattice takes its columns and rows, then wrapped=False for open axes or wrapped= a function that tests a choice parameter"
+    },
+    {
       "base": "corpus/pens",
       "column": 5,
       "construct": "the call clearDrawing(...)",
