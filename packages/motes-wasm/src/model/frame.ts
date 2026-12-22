@@ -66,6 +66,15 @@ export interface SphereDeclaration {
   readonly frequency: SpaceSize;
 }
 
+/** A hexagonal lattice as declared: its columns and rows may be parameters or functions of the parameters, and whether it wraps a function of them, resolved when a world is built. */
+export interface HexDeclaration {
+  readonly shape: "hex";
+  readonly columns: SpaceSize;
+  readonly rows: SpaceSize;
+  /** Whether both axes wrap, or a function of the parameters that says so, called when a world is built. */
+  readonly wrap: boolean | (() => boolean);
+}
+
 /** A torus-knot topopolis as declared, in the engine's canonical geometry: each count may be a parameter or a function of the parameters, resolved when a world is built. */
 export interface TopopolisDeclaration {
   readonly shape: "topopolis";
@@ -107,6 +116,7 @@ export interface ContinuousDeclaration {
 /** The space as declared. */
 export type SpaceDeclaration =
   | ContinuousDeclaration
+  | HexDeclaration
   | LatticeDeclaration
   | SmallWorldDeclaration
   | SphereDeclaration

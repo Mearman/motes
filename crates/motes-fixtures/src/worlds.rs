@@ -663,3 +663,121 @@ pub mod drawing {
         Ok(values)
     }
 }
+
+/// The hexagonal drawing world: walkers on a hexagonal lattice that wraps on both axes, that lower and raise their pens, change their colour, step to an adjacent hexagon in a sequential pass and drift a synchronous one along a row across the seam, so the engine splits their strokes where they cross it. It shares the drawing world's kind and walker count, so the drawing world's probe reads it.
+pub mod hex_drawing {
+    use super::drawing::{KIND, TAG, WALKERS};
+    use motes::hex::{HexLattice, HexLatticeOptions};
+    use motes::topology::coordinates;
+    use motes::{
+        FieldSpec, KindSpec, Pass, Result, Space, SpawnInit, SystemSpec, World, WorldSpec,
+    };
+    use std::sync::Arc;
+
+    const COLUMNS: u64 = 5;
+    const ROWS: u64 = 4;
+    const SEED: u32 = 17;
+    const HALF: f64 = 0.5;
+    const ROW_SPACING: f64 = 1.5;
+    /// The six steps to the centres of the adjacent hexagons, in the order a draw picks them.
+    const STEP_CHOICES: u32 = 6;
+    /// How many columns the synchronous pass carries each walker along its row, so it crosses the seam of q often.
+    const DRIFT_COLUMNS: f64 = 2.0;
+    /// The pen of a walker is turned over every this many ticks, offset by its slot.
+    const TOGGLE_PERIOD: u64 = 3;
+    const COLOUR_PERIOD: u64 = 4;
+    const COLOURS: u64 = 5;
+    /// The walker whose pen is lowered before the run, outside any pass.
+    const LOWERED: u64 = 1;
+
+    /// The space: five columns and four rows, both wrapped.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice: the shape is valid.
+    pub fn space() -> Result<Arc<HexLattice>> {
+        Ok(Arc::new(HexLattice::new(HexLatticeOptions {
+            columns: COLUMNS,
+            rows: ROWS,
+            wrap_q: true,
+            wrap_r: true,
+        })?))
+    }
+
+    /// The step in the plane to the centre of the adjacent hexagon a draw picks: along the row either way, or to a row above or below.
+    fn step(choice: u32) -> [f64; 2] {
+        let across = 3.0_f64.sqrt();
+        let half_across = across * HALF;
+        match choice {
+            0 => [across, 0.0],
+            1 => [-across, 0.0],
+            2 => [half_across, ROW_SPACING],
+            3 => [-half_across, -ROW_SPACING],
+            4 => [half_across, -ROW_SPACING],
+            _ => [-half_across, ROW_SPACING],
+        }
+    }
+
+    /// A whole number as a palette class.
+    fn class(value: u64) -> Result<u32> {
+        u32::try_from(value)
+            .map_err(|_| motes::Error::InvalidArgument(format!("{value} is not a colour")))
+    }
+
+    fn wander(mote: &mut Pass<'_>) -> Result<()> {
+        let (tick, slot) = (mote.tick(), mote.slot());
+        if (tick + slot) % TOGGLE_PERIOD == 0 {
+            if mote.pen()?.down {
+                mote.pen_up()?;
+            } else {
+                mote.pen_down()?;
+            }
+        }
+        if tick % COLOUR_PERIOD == 0 {
+            mote.set_pen_colour(class((slot + tick) % COLOURS)?)?;
+        }
+        let [x, y] = coordinates::<2>(&mote.position()?)?;
+        let [step_x, step_y] = step(mote.rng().next_int(STEP_CHOICES)?);
+        mote.move_to(&[x + step_x, y + step_y])
+    }
+
+    fn drift(mote: &mut Pass<'_>) -> Result<()> {
+        let [x, y] = coordinates::<2>(&mote.position()?)?;
+        // Multiplied and added in two roundings, never fused, as TypeScript and Python compute it.
+        let drift = DRIFT_COLUMNS * 3.0_f64.sqrt();
+        mote.move_to(&[x + drift, y])
+    }
+
+    /// The specification with the wandering and drifting systems.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for these models.
+    pub fn spec() -> Result<WorldSpec> {
+        Ok(WorldSpec {
+            space: space()?,
+            seed: SEED,
+            kinds: vec![KindSpec::free(KIND).field(TAG, FieldSpec::f64(0.0))],
+            systems: vec![
+                SystemSpec::sequential("wander", KIND, wander),
+                SystemSpec::synchronous("drift", KIND, drift),
+            ],
+        })
+    }
+
+    /// The world at tick 0 with a walker at the centre of each of the first cells along the diagonal and one pen lowered.
+    ///
+    /// # Errors
+    ///
+    /// Whatever building the space or the world returns; none for these models.
+    pub fn populated() -> Result<World> {
+        let space = space()?;
+        let mut world = World::new(spec()?)?;
+        for index in 0..WALKERS {
+            let cell = (index * (COLUMNS + 1)) % (COLUMNS * ROWS);
+            world.spawn(KIND, &SpawnInit::at(space.centre_of(cell)?))?;
+        }
+        world.pen_down(KIND, LOWERED)?;
+        Ok(world)
+    }
+}

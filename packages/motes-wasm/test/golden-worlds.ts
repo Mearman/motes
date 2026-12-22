@@ -728,6 +728,101 @@ function drawingProbe(world: Motes.World): number[] {
   return values;
 }
 
+const HALF = 0.5;
+const HEX_COLUMNS = 5;
+const HEX_ROWS = 4;
+const HEX_SEED = 17;
+const HEX_ROW_SPACING = 1.5;
+const HEX_STEP_CHOICES = 6;
+/** How many columns the synchronous pass carries each walker along its row, so it crosses the seam of q often. */
+const HEX_DRIFT_COLUMNS = 2;
+const HEX_TOGGLE_PERIOD = 3;
+const HEX_COLOUR_PERIOD = 4;
+const HEX_COLOURS = 5;
+/** The walker whose pen is lowered before the run, outside any pass. */
+const HEX_LOWERED = 1;
+/** The square of the distance between the centres of two hexagons of circumradius 1 side by side. */
+const SIDE_BY_SIDE_SQUARED = 3;
+const SQRT_THREE = Math.sqrt(SIDE_BY_SIDE_SQUARED);
+const HALF_ACROSS = SQRT_THREE * HALF;
+/** The six steps in the plane to the centres of the adjacent hexagons, in the order a draw picks them. */
+const HEX_STEPS: readonly (readonly [number, number])[] = [
+  [SQRT_THREE, 0],
+  [-SQRT_THREE, 0],
+  [HALF_ACROSS, HEX_ROW_SPACING],
+  [-HALF_ACROSS, -HEX_ROW_SPACING],
+  [HALF_ACROSS, -HEX_ROW_SPACING],
+  [-HALF_ACROSS, HEX_ROW_SPACING],
+];
+
+/**
+ * Walkers on a hexagonal lattice wrapped on both axes that lower and raise their pens, change colour, step to an adjacent hexagon in a sequential pass and drift a synchronous one along a row across the seam, so the engine splits their strokes where they cross it.
+ * @param motes - The package.
+ * @returns The world at tick 0 with a walker at the centre of each of the first cells along the diagonal and one pen lowered.
+ */
+function hexDrawing(motes: typeof Motes): Motes.World {
+  const space = motes.createHexLattice({
+    columns: HEX_COLUMNS,
+    rows: HEX_ROWS,
+    wrapQ: true,
+    wrapR: true,
+  });
+  const world = motes.createWorld({
+    kinds: [
+      {
+        anchored: false,
+        fields: { [DRAWING_TAG]: { initial: 0, type: "f64" } },
+        name: DRAWING_KIND,
+      },
+    ],
+    seed: HEX_SEED,
+    space,
+    systems: [
+      {
+        kind: DRAWING_KIND,
+        mode: "sequential",
+        name: "wander",
+        run: (mote, context): void => {
+          const { slot } = mote;
+          const { tick } = context;
+          if ((tick + slot) % HEX_TOGGLE_PERIOD === 0) {
+            if (mote.pen.down) {
+              mote.penUp();
+            } else {
+              mote.penDown();
+            }
+          }
+          if (tick % HEX_COLOUR_PERIOD === 0) {
+            mote.setPenColour((slot + tick) % HEX_COLOURS);
+          }
+          const [x = 0, y = 0] = mote.position;
+          const step = HEX_STEPS[context.rng.nextInt(HEX_STEP_CHOICES)];
+          if (step === undefined) {
+            throw new RangeError("a draw picked no step to an adjacent hexagon");
+          }
+          mote.moveTo([x + step[0], y + step[1]]);
+        },
+      },
+      {
+        kind: DRAWING_KIND,
+        mode: "synchronous",
+        name: "drift",
+        run: (mote): void => {
+          const [x = 0, y = 0] = mote.position;
+          mote.moveTo([x + HEX_DRIFT_COLUMNS * SQRT_THREE, y]);
+        },
+      },
+    ],
+  });
+  for (let index = 0; index < DRAWING_WALKERS; index++) {
+    const cell = (index * (HEX_COLUMNS + 1)) % (HEX_COLUMNS * HEX_ROWS);
+    world.spawn(DRAWING_KIND, { position: Array.from(space.centreOf(cell)) });
+  }
+  world.penDown(DRAWING_KIND, HEX_LOWERED);
+
+  return world;
+}
+
 /**
  * Every golden world entry, computed with the given package.
  * @param motes - The package, from the Node or the browser build.
@@ -781,6 +876,7 @@ export function goldenWorlds(motes: typeof Motes): Record<string, GoldenEntry> {
       ]),
     ),
     drawing: entry(() => drawing(motes), drawingProbe),
+    "hex drawing": entry(() => hexDrawing(motes), drawingProbe),
     radius: entry(() => radius(motes), radiusProbe),
     "sparse signals": entry(() => sparseSignals(motes), sparseProbe),
   };

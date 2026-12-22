@@ -359,6 +359,14 @@ export interface TierMembers {
    */
   sphere: (frequency: SpaceSize) => void;
   /**
+   * Declares the space: a lattice of pointy-top hexagons of circumradius 1 in axial coordinates, `columns` along q and `rows` along r, cell `q + r * columns` centred at x = sqrt(3) (q + r / 2), y = 1.5 r. A position is a point of that plane with two coordinates, a cell holds the points nearer its centre than any other's, and the neighbours of a cell are the six hexagons around it. When the axes wrap the lattice is a periodic parallelogram, and a cell on one edge is a neighbour of the cells across the other.
+   * @param columns - The cells along q: a number, a parameter or a function of the parameters, a whole number of at least 1.
+   * @param rows - The cells along r, likewise.
+   * @param wrapped - Whether both axes wrap, or a function of the parameters that says so, called once for each world; true when absent.
+   * @throws Error when the tier already has a space.
+   */
+  hex: (columns: SpaceSize, rows: SpaceSize, wrapped?: boolean | (() => boolean)) => void;
+  /**
    * Declares the space: a continuous space of `dimensions` axes, each `extent` long, cut into cubic bins of side `bin` that are its cells. A position is any point with a coordinate per axis in [0, extent), held exactly; along a wrapped axis a position past one end is folded back in, and along an open one it is refused. `near` finds the free motes within a radius by visiting only the bins a ball can reach.
    * @param dimensions - The number of axes: a number, a parameter or a function of the parameters, a whole number of at least 1.
    * @param extent - The length of every axis: a number, a parameter or a function of the parameters, finite and positive.

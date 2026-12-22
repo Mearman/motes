@@ -348,6 +348,13 @@ class _Sphere:
 
 
 @dataclass
+class _Hex:
+    columns: SpaceSize
+    rows: SpaceSize
+    wrap: bool | Callable[[], bool]
+
+
+@dataclass
 class _Continuous:
     dimensions: SpaceSize
     extent: SpaceSize
@@ -399,13 +406,17 @@ class _RingSystem:
     spin: float
 
 
+# A tier's space as declared, its sizes not yet resolved.
+_DeclaredSpace = Union[_Space, _SmallWorld, _Sphere, _Hex, _Continuous, _Topopolis, _RingSystem]
+
+
 @dataclass
 class _Tier:
     """A tier as declared: a world of its own; one unnamed tier is a model of one world."""
 
     name: str | None
     rules: list[_Rule] = field(default_factory=list)
-    space: _Space | _SmallWorld | _Sphere | _Continuous | _Topopolis | _RingSystem | None = None
+    space: _DeclaredSpace | None = None
     setup: tuple[int, Callable[[], object]] | None = None
 
 
@@ -2127,6 +2138,14 @@ def _tier_spaces(
     return [built[index] for index in range(len(declaration.tiers))]
 
 
+def _wrap_for(values: Values, *, wrap: bool | Callable[[], bool]) -> bool:
+    """Return whether a declared space wraps, calling a function of the parameters for it."""
+    if callable(wrap):
+        with _with_values(values):
+            return wrap()
+    return wrap
+
+
 def _continuous_of(given: _Continuous, values: Values) -> _motes.ContinuousSpace:
     """Return the continuous space a declaration gives for some values."""
     dimensions = _whole_size(
@@ -2134,89 +2153,100 @@ def _continuous_of(given: _Continuous, values: Values) -> _motes.ContinuousSpace
     )
     extent = _number_for("the extent of the continuous space", given.extent, values)
     bin_size = _number_for("the bin of the continuous space", given.bin_size, values)
-    if callable(given.wrap):
-        with _with_values(values):
-            wrapped = given.wrap()
-    else:
-        wrapped = given.wrap
+    wrapped = _wrap_for(values, wrap=given.wrap)
     axes = [_motes.ContinuousAxis(extent, wrap=wrapped)] * dimensions
     return _motes.ContinuousSpace(axes, bin_size)
 
 
-def _lattice_of(
-    declaration: _Declaration,
-    given: _Space | _SmallWorld | _Sphere | _Continuous | _Topopolis | _RingSystem | None,
-    values: Values,
-    seed: int,
+def _hex_of(given: _Hex, values: Values) -> _motes.HexLattice:
+    """Return the hexagonal lattice a declaration gives for some values."""
+    columns = _whole_size(
+        _number_for("the columns of the hexagonal lattice", given.columns, values),
+    )
+    rows = _whole_size(_number_for("the rows of the hexagonal lattice", given.rows, values))
+    wrapped = _wrap_for(values, wrap=given.wrap)
+    return _motes.HexLattice(columns, rows, wrap_q=wrapped, wrap_r=wrapped)
+
+
+def _topopolis_of(given: _Topopolis, values: Values) -> _motes.TopopolisSpace:
+    """Return the topopolis a declaration gives for some values."""
+    counts = {
+        what: _whole_size(_number_for(f"the {what} of the topopolis", size, values))
+        for what, size in (
+            ("segments", given.segments),
+            ("axial cells", given.axial),
+            ("circumferential cells", given.circumferential),
+            ("shells", given.shells),
+        )
+    }
+    # The spec's other members default to the engine's canonical geometry.
+    spec = _motes.TopopolisSpec(
+        segments=counts["segments"],
+        axial_cells=counts["axial cells"],
+        circumferential_cells=counts["circumferential cells"],
+        radial_shells=counts["shells"],
+    )
+    return _motes.TopopolisSpace(spec)
+
+
+def _ring_system_of(
+    given: _RingSystem,
     built: Mapping[int, _Lattice],
-) -> tuple[_Lattice, list[int]]:
-    if given is None:
-        message = f"{declaration.id} has no space: declare one with torus, bounded or space"
-        raise RuntimeError(message)
-    if isinstance(given, _Topopolis):
-        counts = {
-            what: _whole_size(_number_for(f"the {what} of the topopolis", size, values))
-            for what, size in (
-                ("segments", given.segments),
-                ("axial cells", given.axial),
-                ("circumferential cells", given.circumferential),
-                ("shells", given.shells),
-            )
-        }
-        # The spec's other members default to the engine's canonical geometry.
-        spec = _motes.TopopolisSpec(
-            segments=counts["segments"],
-            axial_cells=counts["axial cells"],
-            circumferential_cells=counts["circumferential cells"],
-            radial_shells=counts["shells"],
+) -> _motes.OrbitalSystemSpace:
+    """Return the star system around the ring another tier built.
+
+    Raises:
+        TypeError: When the ring's tier is not a topopolis.
+
+    """
+    ring = built.get(given.ring)
+    if not isinstance(ring, _motes.TopopolisSpace):
+        message = f"the ring of {given.star} is not a topopolis"
+        raise TypeError(message)
+    planets = [
+        _motes.OrbitalBodySpec(
+            body["name"],
+            _BODY_KINDS[body["kind"]],
+            body["au"],
+            body["angle"],
+            body["speed"],
         )
-        return _motes.TopopolisSpace(spec), []
-    if isinstance(given, _RingSystem):
-        ring = built.get(given.ring)
-        if not isinstance(ring, _motes.TopopolisSpace):
-            message = f"the ring of {given.star} is not a topopolis"
-            raise TypeError(message)
-        planets = [
-            _motes.OrbitalBodySpec(
-                body["name"],
-                _BODY_KINDS[body["kind"]],
-                body["au"],
-                body["angle"],
-                body["speed"],
-            )
-            for body in given.bodies
-        ]
-        return (
-            _motes.OrbitalSystemSpace.around_ring(
-                given.star,
-                planets,
-                ring,
-                given.sectors,
-                given.spin,
-            ),
-            [],
+        for body in given.bodies
+    ]
+    return _motes.OrbitalSystemSpace.around_ring(
+        given.star,
+        planets,
+        ring,
+        given.sectors,
+        given.spin,
+    )
+
+
+def _small_world_of(given: _SmallWorld, values: Values, seed: int) -> _motes.SmallWorld:
+    """Return the small-world network a declaration gives for some values and a world's seed."""
+    count = {
+        what: _number_for(f"the {what} of the network", size, values)
+        for what, size in (
+            ("nodes", given.nodes),
+            ("reach", given.reach),
+            ("rewiring", given.rewiring),
         )
-    if isinstance(given, _Continuous):
-        return _continuous_of(given, values), []
-    if isinstance(given, _Sphere):
-        frequency = _whole_size(_number_for("the frequency of the sphere", given.frequency, values))
-        return _motes.GeodesicSphere(frequency), []
-    if isinstance(given, _SmallWorld):
-        count = {
-            what: _number_for(f"the {what} of the network", size, values)
-            for what, size in (
-                ("nodes", given.nodes),
-                ("reach", given.reach),
-                ("rewiring", given.rewiring),
-            )
-        }
-        network = _motes.SmallWorld(
-            _whole_count(count["nodes"], "the nodes of the network"),
-            _whole_count(count["reach"], "the reach of the network"),
-            count["rewiring"],
-            (seed ^ given.salt) & _UINT32_MASK,
-        )
-        return network, []
+    }
+    return _motes.SmallWorld(
+        _whole_count(count["nodes"], "the nodes of the network"),
+        _whole_count(count["reach"], "the reach of the network"),
+        count["rewiring"],
+        (seed ^ given.salt) & _UINT32_MASK,
+    )
+
+
+def _cubic_of(given: _Space, values: Values) -> tuple[_Lattice, list[int]]:
+    """Return the cubic lattice a declaration gives for some values, and its axis sizes.
+
+    Raises:
+        ValueError: When the neighbourhood is neither moore nor von-neumann.
+
+    """
     sizes = [_whole_size(_number_for("a size of the space", size, values)) for size in given.sizes]
     neighbourhood = (
         values.get(given.neighbourhood.name)
@@ -2226,13 +2256,38 @@ def _lattice_of(
     if neighbourhood not in {"moore", "von-neumann"}:
         message = "the neighbourhood is neither moore nor von-neumann"
         raise ValueError(message)
-    if callable(given.wrap):
-        with _with_values(values):
-            wrap = given.wrap()
-    else:
-        wrap = given.wrap
+    wrap = _wrap_for(values, wrap=given.wrap)
     axes = [_motes.Axis(size, wrap=wrap) for size in sizes]
     return _motes.CubicLattice(axes, str(neighbourhood)), sizes
+
+
+def _lattice_of(
+    declaration: _Declaration,
+    given: _DeclaredSpace | None,
+    values: Values,
+    seed: int,
+    built: Mapping[int, _Lattice],
+) -> tuple[_Lattice, list[int]]:
+    if given is None:
+        message = f"{declaration.id} has no space: declare one with torus, bounded or space"
+        raise RuntimeError(message)
+    if isinstance(given, _Space):
+        return _cubic_of(given, values)
+    space: _Lattice
+    if isinstance(given, _Topopolis):
+        space = _topopolis_of(given, values)
+    elif isinstance(given, _RingSystem):
+        space = _ring_system_of(given, built)
+    elif isinstance(given, _Continuous):
+        space = _continuous_of(given, values)
+    elif isinstance(given, _Hex):
+        space = _hex_of(given, values)
+    elif isinstance(given, _Sphere):
+        frequency = _whole_size(_number_for("the frequency of the sphere", given.frequency, values))
+        space = _motes.GeodesicSphere(frequency)
+    else:
+        space = _small_world_of(given, values, seed)
+    return space, []
 
 
 def _generated_fields(kind: _Kind, frame: _Frame, seed: int) -> dict[str, _motes.Field]:
@@ -2647,7 +2702,7 @@ class _TierMembers:
 
     def _declare_space(
         self,
-        space: _Space | _SmallWorld | _Sphere | _Continuous | _Topopolis | _RingSystem,
+        space: _DeclaredSpace,
     ) -> None:
         tier = self._own()
         if tier.space is not None:
@@ -2694,6 +2749,32 @@ class _TierMembers:
 
         """
         self._declare_space(_Sphere(frequency))
+
+    def hex(
+        self,
+        columns: SpaceSize,
+        rows: SpaceSize,
+        *,
+        wrapped: bool | Callable[[], bool] = True,
+    ) -> None:
+        """Declare the space: a lattice of pointy-top hexagons in axial coordinates.
+
+        It has `columns` cells along q and `rows` along r, each a hexagon of circumradius 1, and
+        cell `q + r * columns` is centred at x = sqrt(3) (q + r / 2), y = 1.5 r. A position is a
+        point of that plane with two coordinates, a cell holds the points nearer its centre than
+        any other's, and the neighbours of a cell are the six hexagons around it. When the axes
+        wrap the lattice is a periodic parallelogram, and a cell on one edge is a neighbour of the
+        cells across the other.
+
+        `columns` and `rows` are numbers, parameters or functions of no arguments, each a whole
+        number of at least 1. `wrapped` says whether both axes wrap, or is a function of no
+        arguments called once for each world.
+
+        Raises:
+            RuntimeError: When the tier already has a space.
+
+        """
+        self._declare_space(_Hex(columns, rows, wrapped))
 
     def continuous(
         self,

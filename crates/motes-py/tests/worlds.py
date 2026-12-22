@@ -415,6 +415,70 @@ def drawing() -> motes.World:
     return world
 
 
+HEX_COLUMNS = 5
+HEX_ROWS = 4
+HEX_SEED = 17
+HEX_ROW_SPACING = 1.5
+HEX_STEP_CHOICES = 6
+# How many columns the synchronous pass carries each walker along its row, so it crosses the seam.
+HEX_DRIFT_COLUMNS = 2.0
+HEX_TOGGLE_PERIOD = 3
+HEX_COLOUR_PERIOD = 4
+HEX_COLOURS = 5
+HEX_LOWERED = 1
+SQRT_THREE = math.sqrt(3.0)
+HALF_ACROSS = SQRT_THREE * 0.5
+# The steps to the centres of the six adjacent hexagons, in the order a draw picks them.
+HEX_STEPS = (
+    (SQRT_THREE, 0.0),
+    (-SQRT_THREE, 0.0),
+    (HALF_ACROSS, HEX_ROW_SPACING),
+    (-HALF_ACROSS, -HEX_ROW_SPACING),
+    (HALF_ACROSS, -HEX_ROW_SPACING),
+    (-HALF_ACROSS, HEX_ROW_SPACING),
+)
+
+
+def hex_drawing() -> motes.World:
+    """Return walkers that draw as they step between hexagons and drift across both seams."""
+
+    def wander(mote: motes.Mote, context: motes.Context) -> None:
+        slot = mote.slot
+        tick = context.tick
+        if (tick + slot) % HEX_TOGGLE_PERIOD == 0:
+            if mote.pen.down:
+                mote.pen_up()
+            else:
+                mote.pen_down()
+        if tick % HEX_COLOUR_PERIOD == 0:
+            mote.set_pen_colour((slot + tick) % HEX_COLOURS)
+        x, y = mote.position
+        step_x, step_y = HEX_STEPS[context.rng.next_int(HEX_STEP_CHOICES)]
+        mote.move_to([x + step_x, y + step_y])
+
+    def drift(mote: motes.Mote, _context: motes.Context) -> None:
+        x, y = mote.position
+        mote.move_to([x + HEX_DRIFT_COLUMNS * SQRT_THREE, y])
+
+    space = motes.HexLattice(HEX_COLUMNS, HEX_ROWS, wrap_q=True, wrap_r=True)
+    world = motes.World(
+        motes.WorldSpec(
+            space,
+            HEX_SEED,
+            [motes.Kind(DRAWING_KIND, fields={DRAWING_TAG: motes.Field("f64")})],
+            [
+                motes.System("wander", DRAWING_KIND, "sequential", wander),
+                motes.System("drift", DRAWING_KIND, "synchronous", drift),
+            ],
+        ),
+    )
+    for index in range(DRAWING_WALKERS):
+        cell = (index * (HEX_COLUMNS + 1)) % (HEX_COLUMNS * HEX_ROWS)
+        world.spawn(DRAWING_KIND, space.centre_of(cell))
+    world.pen_down(DRAWING_KIND, HEX_LOWERED)
+    return world
+
+
 def drawing_probe(world: motes.World) -> list[float]:
     """Return every pen, the stroke count and each stroke drawn in the last tick computed."""
     values: list[float] = []
@@ -567,6 +631,7 @@ def golden_worlds() -> dict[str, dict[str, object]]:
         "drawing": entry(drawing, drawing_probe),
         "generated": entry(generated, generated_probe),
         "occupants": entry(occupants, occupants_probe),
+        "hex drawing": entry(hex_drawing, drawing_probe),
         "radius": entry(radius, radius_probe),
         "rich seed 1": entry(lambda: rich(1), rich_probe),
         "rich seed 7": entry(lambda: rich(SECOND_RICH_SEED), rich_probe),

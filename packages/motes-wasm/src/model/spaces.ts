@@ -3,6 +3,7 @@ import {
   createContinuousSpace,
   createCubicLattice,
   createGeodesicSphere,
+  createHexLattice,
   createRingSystemSpace,
   createSmallWorld,
   createTopopolisSpace,
@@ -109,6 +110,19 @@ function spaceOf(
       space: createContinuousSpace({
         axes: Array.from({ length: dimensions }, () => ({ extent, wrap })),
         bin: length("bin", given.bin),
+      }),
+    };
+  }
+  if (given.shape === "hex") {
+    const wrap = typeof given.wrap === "function" ? withValues(values, given.wrap) : given.wrap;
+
+    return {
+      sizes: [],
+      space: createHexLattice({
+        columns: wholeCount("columns of the hexagonal lattice", given.columns, values),
+        rows: wholeCount("rows of the hexagonal lattice", given.rows, values),
+        wrapQ: wrap,
+        wrapR: wrap,
       }),
     };
   }

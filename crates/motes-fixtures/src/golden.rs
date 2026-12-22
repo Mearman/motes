@@ -649,6 +649,7 @@ pub fn worlds() -> Result<Value> {
         "sparse signals": world_entry(&sparse_signals_world, &sparse_probe)?,
         "radius": world_entry(&worlds::radius::populated, &worlds::radius::probe)?,
         "drawing": world_entry(&worlds::drawing::populated, &worlds::drawing::probe)?,
+        "hex drawing": world_entry(&worlds::hex_drawing::populated, &worlds::drawing::probe)?,
     }))
 }
 

@@ -1,7 +1,12 @@
 import { expect } from "vitest";
-import { createContinuousSpace, createGeodesicSphere, createSmallWorld } from "@mearman/motes-wasm";
+import {
+  createContinuousSpace,
+  createGeodesicSphere,
+  createHexLattice,
+  createSmallWorld,
+} from "@mearman/motes-wasm";
 import * as api from "@mearman/motes-wasm/model";
-import { declare, FIVE, FOUR, SEED, SIDE, SIX, THREE, withWalkers } from "./model-probe.ts";
+import { declare, FIVE, FOUR, HALF, SEED, SIDE, SIX, THREE, withWalkers } from "./model-probe.ts";
 
 const TWELVE = 12;
 const MOST = 40;
@@ -15,6 +20,8 @@ const NEIGHBOURS_OF_ORIGIN: readonly number[] = STEPS.flatMap((down) =>
   .toSorted((a, b) => a - b);
 const AROUND_ORIGIN: readonly number[] = [0, ...NEIGHBOURS_OF_ORIGIN];
 const FRACTION = 1.5;
+/** The distance between the centres of two rows of a hexagonal lattice. */
+const ROW_SPACING = 1.5;
 
 /** The length of every axis of the continuous probes, and their bin. */
 const EXTENT = 10;
@@ -152,6 +159,53 @@ export const SPACE_CASES: Readonly<Record<string, () => void>> = {
     );
     expect(() => {
       m.sphere(THREE);
+    }).toThrow(Error);
+  },
+  "model.hex": () => {
+    const m = api.model("honeycomb");
+    const columns = m.integer("columns", { initial: FIVE, max: MOST, min: 1 });
+    const wrapped = m.choice("edges", { choices: ["wrapped", "open"], initial: "wrapped" });
+    m.hex(
+      columns,
+      () => FOUR,
+      () => wrapped.value === "wrapped",
+    );
+    const cell = m.patches("cell", { mark: api.u8() });
+    const links: number[] = [];
+    const centre: number[] = [];
+    m.metric("links", () => {
+      links.push(...Array.from(api.itemAt(cell.all(), SIX).neighbours(), api.cellIndex));
+      centre.push(...api.itemAt(cell.all(), SIX).position);
+
+      return links.length;
+    });
+    const expected = createHexLattice({ columns: FIVE, rows: FOUR, wrapQ: true, wrapR: true });
+    const world = m.build(SEED);
+    world.metrics();
+    expect(links).toStrictEqual(Array.from(expected.neighbours(SIX)));
+    expect(links).toHaveLength(SIX);
+    expect(centre).toStrictEqual(Array.from(expected.centreOf(SIX)));
+    expect(world.space().spaceKind).toStrictEqual(expected.kind());
+    expect(world.space().dimensions).toBe(2);
+    expect(world.space().axisSizes).toStrictEqual([]);
+    // The centre of axial (0, -1), a row before the first: the wrapped lattice folds it onto the last row, and the open one has no cell there.
+    const beyond = [-Math.sqrt(THREE) * HALF, -ROW_SPACING];
+    expect(world.cellContaining(beyond)).toBe(expected.cellAt(0, -1));
+    expect(expected.cellAt(0, -1)).toBe(THREE * FIVE);
+    expect(m.build(SEED, { edges: "open" }).cellContaining(beyond)).toBeUndefined();
+    expect(m.build(SEED, { columns: SIX }).space().cellCount).toBe(SIX * FOUR);
+    for (const [across, down] of [
+      [0, FOUR],
+      [FRACTION, FOUR],
+      [FIVE, 0],
+    ] as const) {
+      const bad = api.model("bad");
+      bad.hex(across, down);
+      bad.patches("cell", { mark: api.u8() });
+      expect(() => bad.build(SEED)).toThrow(RangeError);
+    }
+    expect(() => {
+      m.hex(FIVE, FOUR);
     }).toThrow(Error);
   },
   "model.smallWorld": () => {
