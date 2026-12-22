@@ -255,12 +255,11 @@ jobs:
           - { engine: firefox, shard: 3, shards: 5 }
           - { engine: firefox, shard: 4, shards: 5 }
           - { engine: firefox, shard: 5, shards: 5 }
-          - { engine: webkit, shard: 1, shards: 6 }
-          - { engine: webkit, shard: 2, shards: 6 }
-          - { engine: webkit, shard: 3, shards: 6 }
-          - { engine: webkit, shard: 4, shards: 6 }
-          - { engine: webkit, shard: 5, shards: 6 }
-          - { engine: webkit, shard: 6, shards: 6 }
+          - { engine: webkit, shard: 1, shards: 5 }
+          - { engine: webkit, shard: 2, shards: 5 }
+          - { engine: webkit, shard: 3, shards: 5 }
+          - { engine: webkit, shard: 4, shards: 5 }
+          - { engine: webkit, shard: 5, shards: 5 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
