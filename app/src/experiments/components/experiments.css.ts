@@ -275,9 +275,9 @@ globalStyle(`${numericTable} :is(th, td)`, { whiteSpace: "nowrap" });
 /** Right-aligned numeric table cell. */
 export const numericCell = style({ textAlign: "right" });
 
-/** Pareto front diamond indicator inside the run table. */
+/** Pareto front diamond indicator inside the run table, in the primary colour Mantine gives text on its light tint, which reads against a front row's tint in both schemes where the filled shade does not in the dark one. */
 export const frontDiamond = style({
-  color: vars.colors.primaryColors.filled,
+  color: vars.colors.primaryColors.lightColor,
 });
 
 /** A row of the run table on the Pareto front. */
