@@ -4,30 +4,91 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
+import type { Route } from "../app/src/route.ts";
 import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
+import {
+  experimentLink,
+  finishExperiment,
+  finishShortSearch,
+} from "./support/experiment-search.ts";
 import { settleColours } from "./support/settle.ts";
 import { showOnly, showView, VIEWS } from "./support/views.ts";
 import type { View } from "./support/views.ts";
 
-/** Every kind of page the address can name, by a route that opens it. */
-const ROUTES = [
-  { hash: "#/", heading: "Models", name: "gallery" },
-  { hash: "#/model/life", heading: "Game of Life", name: "model" },
-  { hash: "#/experiments", heading: "Experiments", name: "experiments" },
-  {
-    hash: "#/experiments/example/predator-prey-coexistence",
-    heading: "Experiment: Predator and prey",
-    name: "worked example",
-  },
-  { hash: "#/experiments/model/life", heading: "Experiment: Game of Life", name: "new experiment" },
-  { hash: "#/nowhere", heading: "Page not found", name: "unknown page" },
-  {
-    hash: await codeLink("typescript"),
-    heading: CODE_HEADINGS.typescript,
-    name: "TypeScript code-only model",
-  },
-  { hash: await codeLink("python"), heading: CODE_HEADINGS.python, name: "Python code-only model" },
-] as const;
+/** A page the checks open: what they call it, the fragment that opens it and the heading that shows it has drawn. */
+interface RouteCase {
+  readonly name: string;
+  readonly hash: string;
+  readonly heading: string;
+  /** What is done on the page once it shows its heading and before the checks of that page alone read it, for a state the page reaches only by use: an experiment's search run to its end. The checks that open every page in turn read each page as it opens. */
+  readonly finish?: (page: Page) => Promise<void>;
+}
+
+/** The worked example an experiment link holds here: two objectives, so its finished search draws a Pareto front. */
+const LINKED_EXAMPLE = "predator-prey-coexistence";
+const LINKED_HEADING = "Experiment: Predator and prey";
+
+/** Every kind of route the router reads (`parseRoute` in `app/src/route.ts`), each with the pages of it the checks open. The type requires at least one page of every kind, so a kind the router gains fails the type check until a page of it is checked here. */
+const ROUTE_CASES = {
+  gallery: [{ hash: "#/", heading: "Models", name: "gallery" }],
+  model: [{ hash: "#/model/life", heading: "Game of Life", name: "model" }],
+  run: [
+    {
+      hash: await codeLink("typescript"),
+      heading: CODE_HEADINGS.typescript,
+      name: "TypeScript code-only model",
+    },
+    {
+      hash: await codeLink("python"),
+      heading: CODE_HEADINGS.python,
+      name: "Python code-only model",
+    },
+  ],
+  experiments: [{ hash: "#/experiments", heading: "Experiments", name: "experiments" }],
+  experiment: [
+    {
+      hash: await experimentLink(LINKED_EXAMPLE),
+      heading: LINKED_HEADING,
+      name: "experiment link",
+    },
+    {
+      finish: finishExperiment,
+      hash: await experimentLink(LINKED_EXAMPLE),
+      heading: LINKED_HEADING,
+      name: "experiment link with its search and sensitivity analysis finished",
+    },
+  ],
+  "new-experiment": [
+    {
+      hash: "#/experiments/model/life",
+      heading: "Experiment: Game of Life",
+      name: "new experiment",
+    },
+    {
+      // One objective, so the finished search shows its best candidate where two show a front.
+      finish: finishShortSearch,
+      hash: "#/experiments/model/life",
+      heading: "Experiment: Game of Life",
+      name: "new experiment with a short search finished",
+    },
+  ],
+  preset: [
+    {
+      hash: `#/experiments/example/${LINKED_EXAMPLE}`,
+      heading: LINKED_HEADING,
+      name: "worked example",
+    },
+  ],
+  unknown: [{ hash: "#/nowhere", heading: "Page not found", name: "unknown page" }],
+} as const satisfies Record<Route["kind"], readonly [RouteCase, ...RouteCase[]]>;
+/** Every page the checks open, in the order of their kinds. */
+const ROUTES: readonly RouteCase[] = Object.values(ROUTE_CASES).flat();
+/** Every address of those pages once, for the checks that open each in turn and read it as it opens: a page reached by use opens as the page of its address does. */
+const ADDRESSES: readonly RouteCase[] = ROUTES.filter(
+  (route, index) => ROUTES.findIndex((other) => other.hash === route.hash) === index,
+);
+const [GALLERY] = ROUTE_CASES.gallery;
+const [MODEL] = ROUTE_CASES.model;
 
 const SCHEMES = ["light", "dark"] as const;
 /** Where the Source panel's views are photographed for review. */
@@ -87,11 +148,11 @@ async function sidewaysOverflow(page: Page): Promise<number> {
 }
 
 /**
- * Runs a check on each route in turn, each after the one before it.
+ * Runs a check on each address in turn, each after the one before it.
  * @param check - The check of one route.
  */
-async function eachRoute(check: (route: (typeof ROUTES)[number]) => Promise<void>): Promise<void> {
-  await ROUTES.reduce<Promise<void>>(async (previous, route) => {
+async function eachRoute(check: (route: RouteCase) => Promise<void>): Promise<void> {
+  await ADDRESSES.reduce<Promise<void>>(async (previous, route) => {
     await previous;
     await check(route);
   }, Promise.resolve());
@@ -102,11 +163,21 @@ async function eachRoute(check: (route: (typeof ROUTES)[number]) => Promise<void
  * @param page - The page.
  * @param route - The route.
  */
-async function open(page: Page, route: (typeof ROUTES)[number]): Promise<void> {
+async function open(page: Page, route: RouteCase): Promise<void> {
   await page.goto(`/${route.hash}`);
   await expect(
     page.getByRole("heading", { exact: true, level: 1, name: route.heading }),
   ).toBeVisible({ timeout: PAGE_OPEN_MS });
+}
+
+/**
+ * Opens a route, waits for its heading and brings it to the state it is checked in.
+ * @param page - The page.
+ * @param route - The route.
+ */
+async function openFinished(page: Page, route: RouteCase): Promise<void> {
+  await open(page, route);
+  await route.finish?.(page);
 }
 
 /**
@@ -139,14 +210,14 @@ for (const scheme of SCHEMES) {
     }) => {
       const errors = errorsOf(page);
       await page.emulateMedia({ colorScheme: scheme });
-      await open(page, route);
+      await openFinished(page, route);
       expect(await drawnScheme(page)).toBe(scheme);
       expect(errors).toEqual([]);
     });
 
     test(`the ${route.name} page passes axe in the ${scheme} scheme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
-      await open(page, route);
+      await openFinished(page, route);
       expect(await violations(page)).toEqual([]);
     });
   }
@@ -206,7 +277,7 @@ test("the colour scheme toggle switches every page, keeps the choice and passes 
 }) => {
   const errors = errorsOf(page);
   await page.emulateMedia({ colorScheme: "light" });
-  await open(page, ROUTES[0]);
+  await open(page, GALLERY);
   await page.getByRole("button", { name: "Use the dark colour scheme" }).click();
   expect(await drawnScheme(page)).toBe("dark");
   await eachRoute(async (route) => {
@@ -221,7 +292,7 @@ test("the colour scheme toggle switches every page, keeps the choice and passes 
 
 test("the command palette opens with Ctrl+K and runs a command", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await open(page, ROUTES[0]);
+  await open(page, GALLERY);
   await page.keyboard.press("Control+K");
   const search = page.getByRole("textbox", { name: "Search commands and models" });
   await expect(search).toBeFocused();
@@ -240,7 +311,7 @@ test("the command palette opened again while it is still closing starts with an 
   page,
 }) => {
   await page.clock.install();
-  await open(page, ROUTES[0]);
+  await open(page, GALLERY);
   await page.keyboard.press("Control+K");
   const search = page.getByRole("textbox", { name: "Search commands and models" });
   await expect(search).toBeFocused();
@@ -271,7 +342,7 @@ for (const mark of QUESTION_MARKS) {
   test(`the keyboard shortcuts dialog opens with ? ${mark.name} and lists the palette`, async ({
     page,
   }) => {
-    await open(page, ROUTES[0]);
+    await open(page, GALLERY);
     await mark.press(page);
     const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(dialog).toBeVisible();
@@ -283,12 +354,12 @@ for (const mark of QUESTION_MARKS) {
 
 test("a ? typed into a field or the code is text, and opens no dialog", async ({ page }) => {
   await page.setViewportSize(WIDE);
-  await open(page, ROUTES[0]);
+  await open(page, GALLERY);
   const filter = page.getByRole("textbox", { name: "Filter the models" });
   await filter.pressSequentially("life?");
   await expect(filter).toHaveValue("life?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toHaveCount(0);
-  await open(page, ROUTES[1]);
+  await open(page, MODEL);
   await showOnly(page, "TypeScript");
   const code = page.getByRole("region", { name: "Model editor" }).getByRole("textbox", {
     name: "TypeScript",
@@ -304,7 +375,7 @@ test("the source pane's separator resizes by keyboard without stepping the model
   page,
 }) => {
   await page.setViewportSize(WIDE);
-  await open(page, ROUTES[1]);
+  await open(page, MODEL);
   const separator = page.getByRole("separator", { name: "Resize the right panel" });
   const before = Number(await separator.getAttribute("aria-valuenow"));
   await separator.focus();
@@ -328,7 +399,7 @@ test("the side panel's and the bottom panel's separators resize by keyboard, and
   page,
 }) => {
   await page.setViewportSize(WIDE);
-  await open(page, ROUTES[0]);
+  await open(page, GALLERY);
   const side = page.getByRole("separator", { name: "Resize the side panel" });
   const before = Number(await side.getAttribute("aria-valuenow"));
   await side.focus();
@@ -362,7 +433,7 @@ test("a narrow screen shows the world with the model's panels under it, or the s
   page,
 }) => {
   await page.setViewportSize(NARROW);
-  await open(page, ROUTES[1]);
+  await open(page, MODEL);
   const show = page.getByRole("radiogroup", { name: "Show" });
   await expect(show.getByRole("radio", { name: "World" })).toBeChecked();
   await expect(page.getByTestId("metrics")).toBeVisible();
@@ -376,7 +447,7 @@ test("a narrow screen shows the world with the model's panels under it, or the s
 
 test("a parameter slider takes the arrow keys without stepping the model", async ({ page }) => {
   await page.setViewportSize(WIDE);
-  await open(page, ROUTES[1]);
+  await open(page, MODEL);
   const slider = page.getByRole("slider", { name: "density" });
   const before = Number(await slider.getAttribute("aria-valuenow"));
   await slider.focus();
