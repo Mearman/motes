@@ -2,7 +2,7 @@
 //!
 //! The manifest holds each model's baselines keyed by seed, one entry for every seed of [`BASELINE_SEEDS`]; that constant is the one definition of the set, and the bindings' tests read the seeds they check from the manifest, which the structural test here keeps equal to it.
 //!
-//! Each baseline also holds the readout of each agent layer then, in layer order: the kind, the number of motes and an FNV-1a digest of the little-endian bytes of each array, the slots taken as doubles.
+//! Each baseline also holds the readout of each agent layer then, in layer order: the kind, the number of motes and an FNV-1a digest of the little-endian bytes of each array, the slots taken as doubles; and the FNV-1a digest of the world's snapshot, taken after the metrics are read, since reading a generated field realises its chunks, which the snapshot records.
 //!
 //! The file is canonical JSON with sorted keys, like the golden files. Each metric holds its double twice: `bits`, the 16 hex digits of its bit pattern, which the test compares, and `value`, the same number as JSON for a reader, written in its RFC 8785 form (the shortest decimal that parses back to those bits) and left out in the rare case `serde_json` cannot write that form. Regenerate the file with `cargo run -p motes --example baselines` after a deliberate change to a model, and review the diff: a baseline moving is a behaviour change.
 
@@ -11,7 +11,7 @@ use motes::search::parameter::Values;
 use motes::{Result, js};
 use serde_json::{Map, Value, json};
 
-use crate::digest::digest_doubles;
+use crate::digest::{digest_doubles, fnv1a64};
 use crate::golden::bits;
 
 /// The seeds every model's baseline is stored for, distinct and in ascending order: the one definition of the set, shared through the manifest by the Rust, WebAssembly and Python tests.
@@ -86,7 +86,9 @@ fn agents_entry(kind: &str, data: &AgentData) -> Value {
     })
 }
 
-/// The baseline of one model at one seed: its metrics and the readout of each of its agent layers after `baseline_ticks` ticks from its defaults and `seed`.
+/// The baseline of one model at one seed, after `baseline_ticks` ticks from its defaults and `seed`.
+///
+/// It holds the metrics, the readout of each agent layer and the digest of the snapshot, taken once the metrics and agents are read.
 ///
 /// # Errors
 ///
@@ -111,6 +113,7 @@ pub fn baseline_for(model: &ModelDefinition, seed: u32) -> Result<Value> {
     }
     Ok(json!({
         "agents": agents,
+        "digest": fnv1a64(&instance.serialise()?),
         "metrics": entries,
         "seed": seed,
         "ticks": model.baseline_ticks,
