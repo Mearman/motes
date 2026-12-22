@@ -220,7 +220,7 @@ describe("the printed TypeScript on the engine", () => {
     for (const { baseline, entry, seed } of documentComparisons()) {
       const id = entry.registered ?? "";
       it(
-        `${id}: the stored baseline at seed ${String(seed)}, the bits of every metric and each agent layer's readout`,
+        `${id}: the stored baseline at seed ${String(seed)}, the snapshot digest, the bits of every metric and each agent layer's readout`,
         { timeout: budgetOf(entry) },
         async () => {
           expect(baseline.seed).toBe(seed);
@@ -232,6 +232,7 @@ describe("the printed TypeScript on the engine", () => {
             ),
           ).toEqual(baseline.metrics);
           expect(outcome.agents).toEqual(baseline.agents);
+          expect(outcome.digest).toBe(baseline.digest);
         },
       );
     }

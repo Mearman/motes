@@ -125,7 +125,7 @@ def test_the_printed_python_reproduces_the_stored_baseline(
     case: dict[str, object],
     seed: int,
 ) -> None:
-    """A gallery form's metric bits and agent readouts equal the baseline at every seed."""
+    """A gallery form's metric bits, agent readouts and snapshot equal the baseline at each seed."""
     baseline = load_baselines()[str(case["registered"])][seed]
     expect.equal(case["ticks"], baseline["ticks"])
     world = build_of(corpus_directory() / f"{case['id']}.py")(seed, None)
@@ -135,6 +135,9 @@ def test_the_printed_python_reproduces_the_stored_baseline(
         {name: metric["bits"] for name, metric in baseline["metrics"].items()},
     )
     expect.equal(readouts(world), baseline["agents"])
+    # The snapshot comes after the metrics, as the baseline takes it.
+    # A metric that reads a generated field realises its chunks, which the snapshot records.
+    expect.equal(fnv1a64(world.serialise()), baseline["digest"])
 
 
 def test_every_registered_model_is_compared_at_every_baseline_seed() -> None:

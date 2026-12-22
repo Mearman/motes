@@ -147,14 +147,15 @@ export function storedManifest(): V3Manifest {
   return raw;
 }
 
-/** The stored baselines of one model at one seed: the bits of each metric and the readout of each agent layer. */
+/** The stored baselines of one model at one seed: the bits of each metric, the readout of each agent layer and the digest of the snapshot. */
 interface StoredBaseline {
   metrics: Record<string, unknown>;
   agents: unknown;
+  digest: unknown;
 }
 
 /**
- * The stored baselines by model id and then by the decimal text of each seed: the bits of each metric and the readout of each agent layer.
+ * The stored baselines by model id and then by the decimal text of each seed: the bits of each metric, the readout of each agent layer and the digest of the snapshot.
  * @returns The baselines.
  * @throws TypeError when a model's entry is keyed by a seed it was not run at.
  */
@@ -185,6 +186,7 @@ export function storedBaselines(): Record<string, Record<string, StoredBaseline>
               seed,
               {
                 agents: member(entry, "agents"),
+                digest: member(entry, "digest"),
                 metrics: Object.fromEntries(
                   Object.keys(metrics).map((name) => [name, member(member(metrics, name), "bits")]),
                 ),
