@@ -8,6 +8,7 @@ import type {
 } from "../../src/document/index.ts";
 import {
   isContinuous,
+  isHex,
   isRingSystem,
   isSmallWorld,
   isSphere,
@@ -207,7 +208,7 @@ function listed(key: string | DocumentPath, values: readonly Triviate[]): Docume
 }
 
 /**
- * The paths of the expressions of a space: the edge a parameter chooses, the sizes of a lattice, the nodes, reach and rewiring of a network, or the dimensions, extent and bin of a continuous space.
+ * The paths of the expressions of a space: the edge a parameter chooses, the sizes of a lattice, the nodes, reach and rewiring of a network, the frequency of a sphere, the columns and rows of a hexagonal lattice, or the dimensions, extent and bin of a continuous space.
  * @param space - The space declaration.
  * @returns The paths.
  */
@@ -220,6 +221,14 @@ function spaceExpressions(space: MotesDocument["space"], path: DocumentPath): Do
 
   if (isSphere(space)) {
     return expressionPaths(space.frequency, [...path, "frequency"]);
+  }
+  if (isHex(space)) {
+    return [
+      ...(["columns", "rows"] as const).flatMap((key) =>
+        expressionPaths(space[key], [...path, key]),
+      ),
+      ...(typeof space.edge === "string" ? [] : expressionPaths(space.edge, [...path, "edge"])),
+    ];
   }
   if (isContinuous(space)) {
     return [

@@ -6,6 +6,7 @@ import type {
   AgentLayer,
   ContinuousSpace,
   Field,
+  HexSpace,
   Lattice,
   Parameter,
   RingSystemSpace,
@@ -218,7 +219,17 @@ export function writeContinuous(p: Printer, space: ContinuousSpace, path: Docume
     }
     writeSize(p, space[member], [...path, member], head);
   });
-  const { edge } = space;
+  writeWrapped(p, space.edge, [...path, "edge"]);
+}
+
+/**
+ * Writes the edge of a space whose axes all wrap or none does, after its sizes: nothing for wrapped axes, false (`wrapped=False` in Python) for open ones, or the test of the choice parameter that chooses, as a function of no arguments.
+ * @param p - The printer.
+ * @param edge - The edge.
+ * @param path - Its path.
+ */
+function writeWrapped(p: Printer, edge: ContinuousSpace["edge"], path: DocumentPath): void {
+  const python = p.language === "python";
   if (edge === "torus") {
     return;
   }
@@ -228,8 +239,23 @@ export function writeContinuous(p: Printer, space: ContinuousSpace, path: Docume
 
     return;
   }
-  p.writer.write(head);
-  p.expression(edge, [...path, "edge"], ANYWHERE);
+  p.writer.write(python ? "lambda: " : "() => ");
+  p.expression(edge, path, ANYWHERE);
+}
+
+/**
+ * Writes a hexagonal lattice space: the columns and rows as sizes are, then its edge as a continuous space's is.
+ * @param p - The printer.
+ * @param space - The space.
+ * @param path - Its path.
+ */
+export function writeHex(p: Printer, space: HexSpace, path: DocumentPath): void {
+  const head = p.language === "python" ? "lambda: " : "() => ";
+  p.writer.write(`${p.receiver}.hex(`);
+  writeSize(p, space.columns, [...path, "columns"], head);
+  p.writer.write(", ");
+  writeSize(p, space.rows, [...path, "rows"], head);
+  writeWrapped(p, space.edge, [...path, "edge"]);
 }
 
 /**
