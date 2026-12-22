@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { budgetFor } from "../../test/support/test-budget.ts";
 import { registration } from "./support/pwa-register.ts";
 import { stubMatchMedia, themed } from "./themed.ts";
 
@@ -11,6 +12,8 @@ import { stubMatchMedia, themed } from "./themed.ts";
 const ACTIVE = { state: "activated" };
 /** A worker installed and waiting to activate. */
 const WAITING = { state: "installed" };
+/** What drawing the notice once costs on an idle host in milliseconds, the slowest of repeated runs: the first draw of the file, which imports the notice's module (170 ms). */
+const MS_PER_DRAW = 170;
 
 let container: HTMLDivElement;
 let root: Root;
@@ -63,7 +66,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the notice of a new version", () => {
+// Each check draws the notice once.
+describe("the notice of a new version", { timeout: budgetFor(1, MS_PER_DRAW) }, () => {
   it("offers none for a worker waiting beside an active one to a page that no worker controls, which runs nothing old", async () => {
     control(null);
     await drawNotice();
