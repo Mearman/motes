@@ -8,6 +8,7 @@ import { paletteColour } from "../src/web/palettes.ts";
 import { sliceLayout } from "../src/web/slice.ts";
 import { projectStrokes } from "../src/web/strokes.ts";
 import { volumeLayout } from "../src/web/volume.ts";
+import { budgetFor } from "./support/test-budget.ts";
 
 const SIDE = 4;
 const DEPTH = 3;
@@ -253,6 +254,8 @@ const BINS_TO = [
 ];
 /** Where the continuous walker lies along every other axis, in bins. */
 const BINS_ACROSS = CONTINUOUS_ACROSS / BIN;
+/** What one tick of a one-walker world costs on an idle host, in milliseconds: the slowest of the runs measured stepped its ticks in under one each. */
+const MS_PER_WALKER_TICK = 1;
 
 /**
  * A move one step on along an axis.
@@ -309,6 +312,7 @@ describe("projecting a drawing onto the slices of a strip, the bins of a continu
     { dimensions: 2, name: "two dimensions" },
   ])(
     "draws the strokes of a continuous space in $name in units of a bin, as its motes are placed",
+    { timeout: budgetFor(CONTINUOUS_TICKS, MS_PER_WALKER_TICK) },
     ({ dimensions }) => {
       using world = walked(
         continuous(dimensions),
@@ -329,24 +333,28 @@ describe("projecting a drawing onto the slices of a strip, the bins of a continu
     },
   );
 
-  it("draws the strokes of a continuous space in three dimensions in its box in units of a bin", () => {
-    const dimensions = 3;
-    using world = walked(
-      continuous(dimensions),
-      continuousStart(dimensions),
-      stepping(CONTINUOUS_STEP),
-      CONTINUOUS_TICKS,
-    );
-    const axes = [0, 1, 2] as const;
-    const frame = agentVolumeProjection(world, volumeLayout(world, axes, [0, 0, 0]), axes);
-    expect(frame.plane).toMatchObject({ bin: BIN, kind: "volume" });
-    const marks = projectStrokes(world.strokes(), frame);
-    expect(Array.from(marks.x0)).toEqual(BINS_FROM);
-    expect(Array.from(marks.x1)).toEqual(BINS_TO);
-    expect(Array.from(marks.y0)).toEqual(BINS_FROM.map(() => BINS_ACROSS));
-    expect(Array.from(marks.z1)).toEqual(BINS_FROM.map(() => BINS_ACROSS));
-    expect(Array.from(marks.width)).toEqual(BINS_FROM.map(() => 1 / BIN));
-  });
+  it(
+    "draws the strokes of a continuous space in three dimensions in its box in units of a bin",
+    { timeout: budgetFor(CONTINUOUS_TICKS, MS_PER_WALKER_TICK) },
+    () => {
+      const dimensions = 3;
+      using world = walked(
+        continuous(dimensions),
+        continuousStart(dimensions),
+        stepping(CONTINUOUS_STEP),
+        CONTINUOUS_TICKS,
+      );
+      const axes = [0, 1, 2] as const;
+      const frame = agentVolumeProjection(world, volumeLayout(world, axes, [0, 0, 0]), axes);
+      expect(frame.plane).toMatchObject({ bin: BIN, kind: "volume" });
+      const marks = projectStrokes(world.strokes(), frame);
+      expect(Array.from(marks.x0)).toEqual(BINS_FROM);
+      expect(Array.from(marks.x1)).toEqual(BINS_TO);
+      expect(Array.from(marks.y0)).toEqual(BINS_FROM.map(() => BINS_ACROSS));
+      expect(Array.from(marks.z1)).toEqual(BINS_FROM.map(() => BINS_ACROSS));
+      expect(Array.from(marks.width)).toEqual(BINS_FROM.map(() => 1 / BIN));
+    },
+  );
 
   it("draws a network's strokes between the cells of its strip, a link across the strip as one line", () => {
     using world = walked(
