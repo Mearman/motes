@@ -35,6 +35,7 @@ import {
   sensitivityBars,
 } from "../chart-data.ts";
 import type { BarGroup, Point } from "../chart-data.ts";
+import { scrollRegion } from "../../components/scroll-region.ts";
 
 /** The drawing box every chart shares, in SVG units; the SVG scales to its container. */
 const WIDTH = 640;
@@ -73,12 +74,14 @@ const LEGEND_SWATCH_W = 20;
 function Figure(props: {
   readonly title: string;
   readonly description: string;
+  /** What the drawing's marks are: a picture, read as one image, or marks that link to runs, which an image cannot hold, so the drawing is a group whose links are reached in turn. */
+  readonly marks: "picture" | "links";
   readonly controls?: ReactNode;
   readonly legend?: ReactNode;
   readonly table: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
-  const { children, controls, description, legend, table, title } = props;
+  const { children, controls, description, legend, marks, table, title } = props;
   const titleId = useId();
   const descriptionId = useId();
 
@@ -98,7 +101,7 @@ function Figure(props: {
           aria-describedby={descriptionId}
           aria-labelledby={titleId}
           className={chartSvg}
-          role="img"
+          role={marks === "links" ? "group" : "img"}
           viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
         >
           <rect
@@ -115,7 +118,12 @@ function Figure(props: {
           <Accordion.Item value="table">
             <Accordion.Control>The numbers as a table</Accordion.Control>
             <Accordion.Panel>
-              <Table.ScrollContainer minWidth={0}>{table}</Table.ScrollContainer>
+              <Table.ScrollContainer
+                minWidth={0}
+                scrollAreaProps={{ viewportProps: scrollRegion(`${title} as a table`) }}
+              >
+                {table}
+              </Table.ScrollContainer>
             </Accordion.Panel>
           </Accordion.Item>
         </Accordion>
@@ -260,6 +268,7 @@ export function ConvergenceChart(
 
   return (
     <Figure
+      marks="picture"
       description={`The best ${objective.name} found so far (${objective.direction === "minimise" ? "lower" : "higher"} is better) against the model runs spent: a step down or up marks each improvement.`}
       table={
         <Table highlightOnHover striped>
@@ -323,6 +332,7 @@ export function ParallelChart(
 
   return (
     <Figure
+      marks="picture"
       description="Each candidate is a line through its value on every axis: the varied parameters over their declared ranges, then the objectives over the values found. Pareto-front candidates are thick solid lines, others thin, and candidates that break a bound are dashed and stop at the parameters."
       legend={
         <div className={chartLegend}>
@@ -527,6 +537,7 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
 
   return (
     <Figure
+      marks="links"
       controls={picker}
       description={`Feasible candidates by ${across.name} (${across.direction}) across and ${up.name} (${up.direction}) up. Pareto-front candidates, which no other candidate beats on every objective, are filled diamonds joined by a line and link to their run; the others are hollow circles.`}
       legend={
@@ -638,6 +649,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
 
   return (
     <Figure
+      marks="picture"
       description={`${group.title} of each varied parameter${group.bars.some((bar) => bar.interval !== undefined) ? ", with a whisker for its bootstrap interval" : ""}; the value is also written at the end of each bar.`}
       table={
         <Table highlightOnHover striped>

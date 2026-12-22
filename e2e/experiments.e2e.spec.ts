@@ -307,7 +307,7 @@ test("a predator-prey example draws its Pareto front with links to each member",
   await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible({
     timeout: SEARCH_MS,
   });
-  await expect(page.getByRole("img", { name: "Pareto front" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Pareto front" })).toBeVisible();
   // The example's question has an answer: some candidates keep both populations alive and form a front, each with a link to its run.
   await expect(page.getByRole("heading", { name: /Pareto front \([1-9]\d*\)/u })).toBeVisible();
   await expect(

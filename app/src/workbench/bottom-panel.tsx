@@ -6,6 +6,7 @@ import type { ReactElement } from "react";
 import { DockTabs } from "./dock-tabs.tsx";
 import { EVENTS_TAB } from "./dock-layout.ts";
 import { useLayout } from "./layout.tsx";
+import { scrollRegion } from "../components/scroll-region.ts";
 import { announce, clearLog, useOutputLog } from "./output-log.ts";
 import type { OutputLevel } from "./output-log.ts";
 import { outputDot, outputEntry, outputList, outputProblem } from "./workbench.css.ts";
@@ -128,11 +129,7 @@ export function BottomPanel(props: BottomPanelProps): ReactElement {
       }
       dock="bottom"
       events={
-        <ScrollArea
-          h="100%"
-          type="auto"
-          viewportProps={{ "aria-label": "Event log", role: "region", tabIndex: 0 }}
-        >
+        <ScrollArea h="100%" type="auto" viewportProps={scrollRegion("Event log")}>
           <Events />
         </ScrollArea>
       }

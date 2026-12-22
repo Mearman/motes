@@ -18,6 +18,7 @@ import type { CandidateSummary, EvaluationRecord, LogSummary } from "@mearman/mo
 import { bestCandidate, formatNumber, metricValue } from "../chart-data.ts";
 import type { Experiment } from "../experiment.ts";
 import { csvText, jsonlText, logRows, runLinker } from "../log-files.ts";
+import { scrollRegion } from "../../components/scroll-region.ts";
 import {
   frontDiamond,
   frontRow,
@@ -322,7 +323,10 @@ export function ReplicateTable(props: ReplicateTableProps): ReactElement {
           Mean over {experiment.replicates} replicates, SD, and 95% confidence interval
         </Text>
       </div>
-      <Table.ScrollContainer aria-label="Replicate summaries" minWidth={0} role="region">
+      <Table.ScrollContainer
+        minWidth={0}
+        scrollAreaProps={{ viewportProps: scrollRegion("Replicate summaries") }}
+      >
         <Table className={numericTable} highlightOnHover striped>
           <VisuallyHidden component="caption">
             Replicate summaries: the mean over {experiment.replicates} replicates, its standard
@@ -406,7 +410,10 @@ export function RunTable(props: RunTableProps): ReactElement {
           * objective metric · ◆ Pareto front
         </Text>
       </div>
-      <Table.ScrollContainer aria-label="Every run" minWidth={0} role="region">
+      <Table.ScrollContainer
+        minWidth={0}
+        scrollAreaProps={{ viewportProps: scrollRegion("Every run") }}
+      >
         <Table className={numericTable} highlightOnHover stickyHeader striped>
           <VisuallyHidden component="caption">
             Every run ({records.length}); objective metrics are marked with a star, Pareto-front

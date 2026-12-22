@@ -50,6 +50,7 @@ import type { RenderWork } from "./world-view/renderer.ts";
 import { SegmentNavigator } from "./world-view/segment-navigator.tsx";
 import { absentValueText } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
+import { scrollRegion } from "./scroll-region.ts";
 import { WorldControls } from "./world-view/world-controls.tsx";
 
 const ICON = 16;
@@ -484,12 +485,7 @@ export function RunTable(props: RunTableProps): ReactElement {
         </Tooltip>
       </div>
       {/* The table scrolls inside its own region, in both directions, so a panel narrower than its columns reaches every one by the keyboard and keeps the header row in view. */}
-      <ScrollArea
-        flex={1}
-        mih={0}
-        type="auto"
-        viewportProps={{ "aria-label": "Run table values", role: "region", tabIndex: 0 }}
-      >
+      <ScrollArea flex={1} mih={0} type="auto" viewportProps={scrollRegion("Run table values")}>
         <Table fz="xs" highlightOnHover stickyHeader striped>
           <Table.Thead className={stickyTableHead}>
             <Table.Tr>
