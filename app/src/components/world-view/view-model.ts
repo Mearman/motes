@@ -5,7 +5,7 @@ import {
   project,
   ZOOM_STEP,
 } from "@mearman/motes/web";
-import type { AgentLayerSpec } from "@mearman/motes-wasm";
+import type { AgentLayerSpec, SpaceKind } from "@mearman/motes-wasm";
 import type {
   AgentMarks,
   InspectedValue,
@@ -50,6 +50,33 @@ const MODE_LABELS: Readonly<Record<ViewMode, string>> = {
  */
 export function modeLabel(mode: ViewMode, sphere: boolean): string {
   return mode === "slice" && sphere ? "Map" : MODE_LABELS[mode];
+}
+
+/**
+ * What the inspector calls a space: its kind, with the sizes that tell two of the kind apart. The segments of a topopolis, and of an orbital system that holds one, have a row of their own. A kind added to the engine's union fails to compile until it has a name.
+ * @param space - The space.
+ * @returns The name.
+ * @throws Error for a kind outside the union, which the type check rules out.
+ */
+export function spaceName(space: SpaceKind): string {
+  switch (space.kind) {
+    case "continuous":
+      return `Continuous space, ${space.axes.map((axis) => axis.extent).join(" × ")}`;
+    case "cubic":
+      return `Lattice, ${space.axes.map((axis) => axis.size).join(" × ")}`;
+    case "geodesic":
+      return `Geodesic sphere, frequency ${String(space.frequency)}`;
+    case "hex":
+      return `Hexagonal lattice, ${String(space.columns)} × ${String(space.rows)}`;
+    case "network":
+      return `Network, ${space.node_count.toLocaleString("en-GB")} nodes`;
+    case "orbitalSystem":
+      return "Orbital system";
+    case "topopolis":
+      return "Topopolis";
+    default:
+      throw new Error(`Unnamed space ${JSON.stringify(space satisfies never)}`);
+  }
 }
 
 const SPHERE_DIMENSIONS = 3;

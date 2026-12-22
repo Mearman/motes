@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseRequest, parseResponse, transferablesOf } from "../src/web/protocol.ts";
 import { sampleHistory } from "../src/web/series.ts";
-import type { WorkerRequest, WorkerResponse } from "../src/web/protocol.ts";
+import type { SpaceKind } from "@mearman/motes-wasm";
+import type { ReadyResponse, WorkerRequest, WorkerResponse } from "../src/web/protocol.ts";
 import { budgetFor } from "./support/test-budget.ts";
 
 const SIZE = 3;
@@ -126,6 +127,7 @@ function responses(): readonly WorkerResponse[] {
         { label: "Auto", palette: "water", range: "auto" },
       ],
       modes: ["globe", "slice"],
+      space: { frequency: SIZE, kind: "geodesic" },
       type: "ready",
     },
     frame(),
@@ -140,7 +142,65 @@ function responses(): readonly WorkerResponse[] {
   ];
 }
 
+/** A space of every kind. Keyed by the `kind` of `SpaceKind`, so a kind added to the engine's union fails to compile until the protocol is checked with it. */
+const SPACES: { readonly [Kind in SpaceKind["kind"]]: Extract<SpaceKind, { kind: Kind }> } = {
+  continuous: { axes: [{ extent: SIZE + HALF, wrap: false }], bin: HALF, kind: "continuous" },
+  cubic: { axes: [{ size: SIZE, wrap: true }], kind: "cubic" },
+  geodesic: { frequency: SIZE, kind: "geodesic" },
+  hex: { columns: SIZE, kind: "hex", rows: 2, wrap_q: true, wrap_r: false },
+  network: { kind: "network", node_count: SIZE },
+  orbitalSystem: {
+    bodyCount: SIZE,
+    dockCount: 1,
+    kind: "orbitalSystem",
+    starName: "Sun",
+    topopolisSectors: 2,
+  },
+  topopolis: {
+    axialCells: 1,
+    braidRadiusAu: HALF,
+    circumferentialCells: 2,
+    kind: "topopolis",
+    orbitRadiusAu: 1,
+    radialShells: 1,
+    segmentLengthMiles: 1,
+    segments: SIZE,
+    strands: 1,
+    tubeRadiusMiles: 1,
+    twists: 1,
+  },
+};
+
+/** A world built on a space, as the worker says it. */
+function readyOn(space: SpaceKind): ReadyResponse {
+  return {
+    agentLayers: [],
+    axisSizes: [],
+    globe: undefined,
+    layers: [],
+    modes: ["slice"],
+    space,
+    type: "ready",
+  };
+}
+
 describe("worker protocol", () => {
+  for (const [kind, space] of Object.entries(SPACES)) {
+    it(`carries a ${kind} space whole, and refuses one with a field missing or an unknown kind`, () => {
+      const response = readyOn(space);
+      expect(parseResponse(structuredClone(response))).toEqual(response);
+      for (const field of Object.keys(space)) {
+        const partial = Object.fromEntries(
+          Object.entries(space).filter(([name]) => name !== field),
+        );
+        expect(() => parseResponse({ ...response, space: partial })).toThrow(TypeError);
+      }
+      expect(() => parseResponse({ ...response, space: { ...space, kind: "torus" } })).toThrow(
+        TypeError,
+      );
+    });
+  }
+
   it("round trips every request through structured clone", () => {
     for (const request of REQUESTS) {
       expect(parseRequest(structuredClone(request))).toEqual(request);

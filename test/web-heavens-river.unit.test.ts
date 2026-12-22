@@ -118,6 +118,7 @@ describe("Heaven's River deterministic web projection", () => {
         globe: undefined,
         layers: [],
         modes: ["orbital", "topopolis", "slice"],
+        space: world.space().spaceKind,
         topopolis: { dockSegments: [0], focusSegment: FOCUS_SEGMENT, segments: SEGMENTS },
         type: "ready",
       });

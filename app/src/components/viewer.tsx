@@ -454,7 +454,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           readout={readout}
           renderWork={world === undefined ? undefined : renderWork}
           seed={seed}
-          sizes={sizes}
+          space={ready?.space}
           topopolis={ready?.topopolis}
         />
       </InSlot>

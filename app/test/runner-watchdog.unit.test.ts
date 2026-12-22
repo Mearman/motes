@@ -150,6 +150,7 @@ describe("the runner's watchdog", () => {
       globe: undefined,
       layers: [],
       modes: [],
+      space: { axes: [], kind: "cubic" },
       type: "ready",
     });
     vi.advanceTimersByTime(TICK_WATCHDOG_MS);

@@ -19,7 +19,12 @@ import IconDownload from "@tabler/icons-react/icons/IconDownload";
 import IconFlask from "@tabler/icons-react/icons/IconFlask";
 import type { ReactElement, ReactNode } from "react";
 import { extent } from "@mearman/motes/web";
-import type { AgentLayerSpec, ModelDefinition, ParameterValue } from "@mearman/motes-wasm";
+import type {
+  AgentLayerSpec,
+  ModelDefinition,
+  ParameterValue,
+  SpaceKind,
+} from "@mearman/motes-wasm";
 import type {
   FrameResponse,
   LayerInfo,
@@ -48,7 +53,7 @@ import {
 } from "./stage.css.ts";
 import type { RenderWork } from "./world-view/renderer.ts";
 import { SegmentNavigator } from "./world-view/segment-navigator.tsx";
-import { absentValueText } from "./world-view/view-model.ts";
+import { absentValueText, spaceName } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
 import { scrollRegion } from "./scroll-region.ts";
 import { WorldControls } from "./world-view/world-controls.tsx";
@@ -219,7 +224,8 @@ export function LayersPanel(props: LayersPanelProps): ReactElement {
 interface InspectorPanelProps {
   readonly model: ModelDefinition;
   readonly frame: FrameResponse | undefined;
-  readonly sizes: readonly number[] | undefined;
+  /** What the world's space is, once the system is built. */
+  readonly space: SpaceKind | undefined;
   readonly seed: number;
   readonly agentLayers: readonly AgentLayerSpec[];
   /** What the last pick on the world found: a cell and every layer's value there, an orbital body, or an agent. */
@@ -275,27 +281,24 @@ function Facts(props: FactsProps): ReactElement {
 }
 
 /**
- * The inspector, as NetLogo's is: the cell or agent last clicked on the world, with every layer's value at a cell, the world's tick, seed, lattice and digest, the metrics, and how many of each kind of agent are drawn.
- * @param props - The model, the frame, the axis sizes, the seed, the agent layers and the readout.
+ * The inspector, as NetLogo's is: the cell or agent last clicked on the world, with every layer's value at a cell, the world's tick, seed, space and digest, the metrics, and how many of each kind of agent are drawn.
+ * @param props - The model, the frame, the space, the seed, the agent layers and the readout.
  * @returns The panel.
  */
 export function InspectorPanel(props: InspectorPanelProps): ReactElement {
-  const { agentLayers, frame, model, onClearReadout, readout, renderWork, seed, sizes, topopolis } =
+  const { agentLayers, frame, model, onClearReadout, readout, renderWork, seed, space, topopolis } =
     props;
-  let spaceRow: readonly [string, string] = ["Lattice", "Building"];
-  if (topopolis !== undefined) {
-    spaceRow = ["Space", `${topopolis.segments.toLocaleString("en-GB")} segments`];
-  } else if (sizes !== undefined) {
-    spaceRow = sizes.length === 0 ? ["Space", "Geodesic sphere"] : ["Lattice", sizes.join(" × ")];
-  }
   const worldRows: (readonly [string, ReactNode])[] = [
     ["Model", model.title],
     ["Tick", frame === undefined ? "Building" : String(frame.tick)],
     ["Seed", String(seed)],
-    spaceRow,
+    ["Space", space === undefined ? "Building" : spaceName(space)],
     ...(topopolis === undefined
       ? []
-      : ([["Focus", `Segment ${topopolis.focusSegment.toLocaleString("en-GB")}`]] as const)),
+      : ([
+          ["Segments", topopolis.segments.toLocaleString("en-GB")],
+          ["Focus", `Segment ${topopolis.focusSegment.toLocaleString("en-GB")}`],
+        ] as const)),
     [
       "Digest",
       frame === undefined ? (
