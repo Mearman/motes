@@ -1,14 +1,16 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import type { ModelWorld } from "@mearman/motes-wasm";
-import { printTypeScript } from "../src/document/index.ts";
 import type { MotesDocument } from "../src/document/index.ts";
 import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION, fnv1a64 } from "../src/web/index.ts";
 import type { ModelReference, ViewOptions } from "../src/web/index.ts";
 import { diskTemplates } from "../test/support/documents.ts";
-import { loadPrintedModel } from "../app/src/runtime/printed-model.ts";
+import { isModelWorld, loadPrinted } from "../test/support/printed-corpus.ts";
 
 /** Opening a link builds heavens-river and runs it to the link's tick, on a loaded machine and in the slowest engine; this only guards against a hang. */
 const OPEN_MS = 90_000;
@@ -121,10 +123,17 @@ test("an edited heavens-river document linked with a plane view opens at its tic
   page,
 }) => {
   const document = await editedTemplate();
-  const build = await loadPrintedModel(printTypeScript(document).text);
-  await opensAt(
-    page,
-    await linkTo({ document, id: MODEL, kind: "document" }),
-    digestAt(build(SEED)),
-  );
+  // The edited document's printed TypeScript, loaded in Node as the library's checks of printed programs load it.
+  const directory = mkdtempSync(join(tmpdir(), "motes-mismatched-link-"));
+  let reference: string;
+  try {
+    const world = (await loadPrinted(document, MODEL, directory)).build(SEED);
+    if (!isModelWorld(world)) {
+      throw new TypeError("the edited document's program built no world");
+    }
+    reference = digestAt(world);
+  } finally {
+    rmSync(directory, { force: true, recursive: true });
+  }
+  await opensAt(page, await linkTo({ document, id: MODEL, kind: "document" }), reference);
 });
