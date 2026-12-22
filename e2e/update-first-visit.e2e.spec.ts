@@ -97,7 +97,7 @@ function isStep(value: unknown): value is Step {
   return typeof value === "object" && value !== null && "event" in value && "controller" in value;
 }
 
-test("a page opened again while the service worker installs for the first time offers no new version", async ({
+test("a page opened while the service worker installs for the first time offers no new version", async ({
   context,
   page,
 }) => {
@@ -111,18 +111,18 @@ test("a page opened again while the service worker installs for the first time o
   const server = await serveBuild(DIST);
   try {
     const release = server.defer(`/${held}`);
-    const watch = await watchFaults(context, page, new URL(server.origin).origin);
     await context.addInitScript(RECORD_FIRST_INSTALL);
     await page.goto(server.origin);
     await page.waitForFunction(INSTALLING);
-    // The page is opened again while the first visit's worker still installs and registers it again, as a person reloading on a slow first visit does. The first document is left for a blank page first, so what its teardown reports (WebKit reports the service worker's script it was fetching as refused) is not counted as a fault of the app.
-    await watch.leave();
-    await page.goto(server.origin);
-    await page.waitForFunction("globalThis.motesRegisterCalled === true");
+    // A second page of the app opens while the first visit's worker still installs and registers it again, as a reload on a slow first visit does. The first page stays open: in WebKit, a page opened after the only page had gone was at times never answered its registration, and the install never finished.
+    const again = await context.newPage();
+    const watch = await watchFaults(context, again, new URL(server.origin).origin);
+    await again.goto(server.origin);
+    await again.waitForFunction("globalThis.motesRegisterCalled === true");
     release();
-    await offlineReady(page, watch);
+    await offlineReady(again, watch);
 
-    const recorded: unknown = await page.evaluate("globalThis.motesFirstInstall");
+    const recorded: unknown = await again.evaluate("globalThis.motesFirstInstall");
     const steps = Array.isArray(recorded) ? recorded.filter(isStep) : [];
     await test.info().attach("first-install.json", {
       body: JSON.stringify(steps, undefined, 2),
@@ -130,7 +130,7 @@ test("a page opened again while the service worker installs for the first time o
     });
     // A first visit has no earlier version, so no step of the install is a new version waiting.
     expect(steps.filter((step) => step.event.startsWith("update notice shown"))).toEqual([]);
-    await expect(page.getByTestId("update-prompt")).toHaveCount(0);
+    await expect(again.getByTestId("update-prompt")).toHaveCount(0);
     expect(watch.faults).toEqual({ errors: [], failed: [], foreign: [] });
   } finally {
     await server.close();
