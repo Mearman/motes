@@ -1,7 +1,7 @@
 import type * as Motes from "../src/index.ts";
 
 /**
- * The shared worlds of `crates/motes-fixtures/src/worlds.rs`, written as TypeScript behaviours, and the entries of `crates/motes/tests/golden/worlds.json` they must reproduce. The module only takes the package as an argument, so the same code runs against the Node build in vitest and the browser build in each engine.
+ * The shared worlds of `crates/motes-fixtures/src/worlds.rs`, written as TypeScript behaviours, and the `worlds` entries of `crates/motes/tests/golden/v3_manifest.json` they must reproduce. The module only takes the package as an argument, so the same code runs against the Node build in vitest and the browser build in each engine.
  */
 
 /** One world's golden entry: snapshots after several tick counts and reads after every tick of a run. */
