@@ -201,6 +201,25 @@ export function baselineOf(baselines: Readonly<Record<string, Baseline>>, id: st
 }
 
 /**
+ * One model's baselines at every seed from the baselines read by `readSeededBaselines`, so a model the manifest does not hold fails with a message naming the manifest.
+ * @param seeded - The baselines, by model id and then by seed.
+ * @param id - The model.
+ * @returns Its baselines, by ascending seed.
+ * @throws RangeError when the manifest holds no baseline of the model.
+ */
+export function seededBaselinesOf(
+  seeded: Readonly<Record<string, Readonly<Record<number, Baseline>>>>,
+  id: string,
+): readonly Baseline[] {
+  const bySeed = seeded[id];
+  if (bySeed === undefined) {
+    throw new RangeError(`${MANIFEST_NAME} has no baseline of ${id}`);
+  }
+
+  return Object.values(bySeed).toSorted((a, b) => a.seed - b.seed);
+}
+
+/**
  * The 16 hex digits of a double's bit pattern, as the baselines write metrics.
  * @param value - The number.
  * @returns Its bits.
