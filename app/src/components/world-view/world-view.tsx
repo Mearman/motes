@@ -73,7 +73,7 @@ export interface WorldViewProps {
   readonly globe: GlobeMesh | undefined;
   /** Multi-scale topopolis metadata when the model is hierarchical. */
   readonly topopolis?: TopopolisInfo | undefined;
-  /** The readout to show, the last inspection's or a picked agent/body's. */
+  /** The readout to show over the drawing, the last inspection's or a picked agent/body's; undefined where the stage shows it under the world. */
   readonly readout: Readout | undefined;
   /**
    * Called with the camera once an interaction ends, so the link keeps it.

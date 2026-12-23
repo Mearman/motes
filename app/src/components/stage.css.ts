@@ -360,7 +360,7 @@ export const worldFrame = style({
 
 globalStyle(`${worldFrame} > *`, { maxHeight: "100%" });
 
-/** Framed inline bar displaying the cell or agent picked on the 2D slice. */
+/** Framed inline bar under the world displaying the cell or agent picked. */
 export const readoutBar = style({
   alignItems: "center",
   backgroundColor: workbench.surfaceSubtle,
@@ -372,7 +372,7 @@ export const readoutBar = style({
   padding: `${rem(2)} ${vars.spacing.xs}`,
 });
 
-/** The readout of the cell last picked on the slice. */
+/** The readout of the cell last picked, in the bar under the world. */
 export const readoutLine = style({
   alignItems: "center",
   display: "flex",
