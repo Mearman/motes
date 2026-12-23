@@ -19,7 +19,7 @@ const MODEL = "heavens-river";
 const SEED = 7;
 const TICK = 3;
 const DIGEST = /^[0-9a-f]{16}$/u;
-/** A plane slice of the first two axes held at the origin, with no three-dimensional view: a view for a lattice, which heavens-river's orbital space does not have. */
+/** A plane slice of the first two axes held at the origin, with no three-dimensional view: a view for a lattice, which heavens-river's space is not. */
 const PLANE: ViewOptions = { axes: [0, 1], cells: true, fixed: [0, 0], hiddenAgents: [], layer: 0 };
 
 /**

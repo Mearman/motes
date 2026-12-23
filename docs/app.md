@@ -76,7 +76,7 @@ Every route keeps its address format, so links made before the workbench still o
 
 ## Editing a model as blocks or code
 
-The Source panel shows a model's program and lets you edit it. Open it with the "Source" button in the activity bar or with Ctrl+Shift+E. Every model opens its template document in [`src/models/documents`](../src/models/documents) as blocks, TypeScript and Python, a multi-tier atlas such as `heavens-river` as well: its tiers, couplings and signals are blocks of the dialect.
+The Source panel shows a model's program and lets you edit it. Open it with the "Source" button in the activity bar or with Ctrl+Shift+E. Every model opens its template document in [`src/models/documents`](../src/models/documents) as blocks, TypeScript and Python, a multi-tier atlas such as `heavens-river` as well: its tiers, couplings, signals and how its ring is drawn are blocks of the dialect.
 
 The panel has these controls:
 
@@ -136,7 +136,7 @@ A test, [`app/test/styling-guard.unit.test.ts`](../app/test/styling-guard.unit.t
 
 Its allowlist, [`app/test/legacy-styles.txt`](../app/test/legacy-styles.txt), is empty.
 
-The end-to-end checks in [`e2e`](../e2e) render every page and the Source panel's views in both schemes with no console error. They run axe on each. A page of every kind of space the engine defines is opened in every view it offers and with its inspector shown, and held to axe and to the contrast of its text and icons. They also check three things at window sizes from a phone to a wide desktop, in both schemes and with the source in each dock, and with a panel in every dock:
+The end-to-end checks in [`e2e`](../e2e) render every page and the Source panel's views in both schemes with no console error. They run axe on each. A page of every kind of space a world can show is opened in every view it offers and with its inspector shown, and held to axe and to the contrast of its text and icons. They also check three things at window sizes from a phone to a wide desktop, in both schemes and with the source in each dock, and with a panel in every dock:
 
 - The document does not scroll.
 - Every control the model needs is in view.

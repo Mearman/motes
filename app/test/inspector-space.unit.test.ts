@@ -14,10 +14,13 @@ const SEED = 1;
 /** The registered model whose page the panel is drawn for; the panel takes only its title and summary. */
 const SHOWN = "life";
 
-/** A world whose space is of a kind, and the rows about its space the inspector shows. */
+/** The registered model with the parameter that sets its space's size, or a program written with the model API. */
+type ExampleWorld =
+  { readonly model: string; readonly values: Values } | { readonly source: string };
+
+/** A world whose space is of a kind, or the space itself for a kind no world says it is, and the rows about its space the inspector shows. */
 interface Example {
-  /** The registered model with the parameter that sets its space's size, or the program written with the model API for a kind no registered model's world has. */
-  readonly world: { readonly model: string; readonly values: Values } | { readonly source: string };
+  readonly world: ExampleWorld | { readonly space: SpaceKind };
   readonly rows: Readonly<Record<string, string>>;
 }
 
@@ -40,7 +43,7 @@ m.layer(body.mark, "Mark", "sequential", [0, 1]);
 export const build = m.build;
 `;
 
-/** For every kind of space the engine defines, a world on it and what the inspector says of it. Keyed by the `kind` of `SpaceKind`, so a kind added to the engine's union fails to compile here until it has a name. */
+/** For every kind of space the engine defines, a world on it, or the space itself where no world says it is on one, and what the inspector says of it. Keyed by the `kind` of `SpaceKind`, so a kind added to the engine's union fails to compile here until it has a name. */
 const EXAMPLES: Readonly<Record<SpaceKind["kind"], Example>> = {
   continuous: {
     // Its bins are 1.5 a side, so eight of them span an axis: the row gives the space's own extent.
@@ -64,8 +67,17 @@ const EXAMPLES: Readonly<Record<SpaceKind["kind"], Example>> = {
     world: { model: "virus", values: { nodes: 1500 } },
   },
   orbitalSystem: {
-    rows: { Segments: "3", Space: "Orbital system" },
-    world: { source: ORBITAL_SYSTEM_SOURCE },
+    // A star system holds a ring, and a world says its space is the ring it draws.
+    rows: { Space: "Orbital system" },
+    world: {
+      space: {
+        bodyCount: 1,
+        dockCount: 0,
+        kind: "orbitalSystem",
+        starName: "Sun",
+        topopolisSectors: 2,
+      },
+    },
   },
   topopolis: {
     rows: { Segments: "1,800,000", Space: "Topopolis" },
@@ -94,7 +106,7 @@ function textOf(markup: string): string {
  * @returns The response.
  * @throws Error when the worker built nothing.
  */
-async function readyOf(world: Example["world"]): Promise<ReadyResponse> {
+async function readyOf(world: ExampleWorld): Promise<ReadyResponse> {
   const received: WorkerResponse[] = [];
   const handle = createRunner((response) => {
     received.push(response);
@@ -129,11 +141,13 @@ async function readyOf(world: Example["world"]): Promise<ReadyResponse> {
 
 /**
  * The rows about the space in the inspector's World table.
- * @param ready - What the worker said of the world, or `undefined` before it has answered.
+ * @param ready - What the worker said of the world, or as much of it as the panel reads of its space, or `undefined` before it has answered.
  * @returns Each row's value by its name.
  * @throws Error when the page has no such model.
  */
-function spaceRows(ready: ReadyResponse | undefined): Readonly<Record<string, string>> {
+function spaceRows(
+  ready: Pick<ReadyResponse, "space" | "topopolis"> | undefined,
+): Readonly<Record<string, string>> {
   const model = findModel(SHOWN);
   if (model === undefined) {
     throw new Error(`no model ${SHOWN}`);
@@ -162,10 +176,14 @@ function spaceRows(ready: ReadyResponse | undefined): Readonly<Record<string, st
 describe("what the inspector says of a world's space", () => {
   for (const [kind, { rows, world }] of Object.entries(EXAMPLES)) {
     it(`names a ${kind} space`, async () => {
-      const ready = await readyOf(world);
-      expect(spaceRows(ready)).toEqual(rows);
+      expect(spaceRows("space" in world ? world : await readyOf(world))).toEqual(rows);
     });
   }
+
+  it("names the ring of a star system written with the model API", async () => {
+    const ready = await readyOf({ source: ORBITAL_SYSTEM_SOURCE });
+    expect(spaceRows(ready)).toEqual({ Segments: "3", Space: "Topopolis" });
+  });
 
   it("claims no kind of space before the world is built", () => {
     expect(spaceRows(undefined)).toEqual({ Space: "Building" });

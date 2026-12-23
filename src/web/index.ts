@@ -138,6 +138,7 @@ export type { SceneScheme } from "./scene-scheme.ts";
 export type { OrbitalPickHit, OrbitalScene } from "./orbital.ts";
 export {
   buildTopopolisMesh,
+  cellPlace,
   pickTopopolisCell,
   projectTopopolisAgents,
   TOPOPOLIS_CLIMATE_NAMES,

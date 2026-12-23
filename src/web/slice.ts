@@ -195,11 +195,8 @@ function modelShape(world: ModelWorld): Shape {
 
     return { cellAt: grid.cellAt, kind: "lattice", sizes: grid.sizes };
   }
-  if (spaceKind.kind === "topopolis" || spaceKind.kind === "orbitalSystem") {
-    const segments =
-      spaceKind.kind === "topopolis" ? spaceKind.segments : Math.max(1, sizes[0] ?? 1);
-
-    return { kind: "topopolis", segments, world };
+  if (spaceKind.kind === "topopolis") {
+    return { kind: "topopolis", segments: spaceKind.segments, world };
   }
   if (sizes.length > 0) {
     // A lattice cell's centre is its integer coordinates, so the cell containing the coordinates is the cell at them.
@@ -437,8 +434,9 @@ function fitSegment(segment: number, segments: number | undefined): number {
 function topopolisLayout(world: ModelWorld, segments: number, choice: SliceChoice): SliceLayout {
   const requested = choice.segment ?? choice.fixed[0] ?? 0;
   const segment = Math.min(Math.max(0, Math.trunc(requested)), Math.max(0, segments - 1));
-  const field = world.layers[0]?.field ?? "water";
-  const frame = world.segmentFrame(segment, field);
+  const [layer] = world.layers;
+  const frame =
+    layer === undefined ? undefined : world.segmentFrame(segment, layer.field, layer.kind);
   if (frame === undefined) {
     throw noSlice();
   }
@@ -537,9 +535,9 @@ export function readSlice(
   const values = new Float64Array(layout.cells.length);
   if ("layerData" in world) {
     const desc = world.space();
-    if (desc.spaceKind.kind === "topopolis" || desc.spaceKind.kind === "orbitalSystem") {
+    if (desc.spaceKind.kind === "topopolis") {
       const seg = layout.segment ?? Math.floor(desc.cellCount / 2);
-      const frame = world.segmentFrame(seg, layer.field);
+      const frame = world.segmentFrame(seg, layer.field, layer.kind);
       if (frame !== undefined) {
         for (const [pixel, cell] of layout.cells.entries()) {
           values[pixel] = frame.values[cell] ?? Number.NaN;

@@ -31,10 +31,10 @@ interface SpacePage {
 }
 
 /**
- * The link to heavens-river's document with one edit, whose world is the orbital system the document declares, where the registered model's is its topopolis.
+ * The link to heavens-river's document with one edit, whose page builds its world from the document and shows it as the registered model's is shown.
  * @returns The fragment, starting with `#`.
  */
-async function orbitalSystemLink(): Promise<string> {
+async function editedHeavensRiverLink(): Promise<string> {
   const text = await encodeState(
     {
       engine: ENGINE_MAJOR_VERSION,
@@ -51,7 +51,7 @@ async function orbitalSystemLink(): Promise<string> {
   return `${RUN_PREFIX}${text}`;
 }
 
-/** A page of every kind of space the engine defines, more than one where the kind's pages offer different views. The type requires a page of every kind, so a kind added to the engine's union fails the type check until a page of it is given here. */
+/** A page of every kind of space a world says it is on, more than one where the kind's pages offer different views. The type requires a page of every kind, so a kind added to the engine's union fails the type check until a page of it is given here. An orbital system is left out because it always holds a topopolis, which is the space its world gives. */
 const SPACE_PAGES = {
   continuous: [
     {
@@ -77,14 +77,6 @@ const SPACE_PAGES = {
     { hash: "#/model/hex-trails", name: "hex-trails", space: "Hexagonal lattice, ", views: [] },
   ],
   network: [{ hash: "#/model/virus", name: "virus", space: "Network, ", views: [] }],
-  orbitalSystem: [
-    {
-      hash: await orbitalSystemLink(),
-      name: "edited heavens-river",
-      space: "Orbital system",
-      views: ["Orbital"],
-    },
-  ],
   topopolis: [
     {
       hash: "#/model/heavens-river",
@@ -92,8 +84,17 @@ const SPACE_PAGES = {
       space: "Topopolis",
       views: ["Orbital", "Topopolis", "Slice"],
     },
+    {
+      hash: await editedHeavensRiverLink(),
+      name: "edited heavens-river",
+      space: "Topopolis",
+      views: ["Orbital", "Topopolis", "Slice"],
+    },
   ],
-} as const satisfies Record<SpaceKind["kind"], readonly [SpacePage, ...SpacePage[]]>;
+} as const satisfies Record<
+  Exclude<SpaceKind["kind"], "orbitalSystem">,
+  readonly [SpacePage, ...SpacePage[]]
+>;
 
 /**
  * Waits for the view shown to draw its world: a three-dimensional view counts its frames, and a slice has its picture's text alternative.
