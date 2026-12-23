@@ -114,12 +114,16 @@ describe("Heaven's River deterministic web projection", () => {
 
       const parsedReady = parseResponse({
         agentLayers: [],
-        axisSizes: [SEGMENTS, 1, 1],
-        globe: undefined,
         layers: [],
-        modes: ["orbital", "topopolis", "slice"],
-        space: world.space().spaceKind,
-        topopolis: { dockSegments: [0], focusSegment: FOCUS_SEGMENT, segments: SEGMENTS },
+        spaces: [
+          {
+            axisSizes: [SEGMENTS, 1, 1],
+            globe: undefined,
+            modes: ["orbital", "topopolis", "slice"],
+            space: world.space().spaceKind,
+            topopolis: { dockSegments: [0], focusSegment: FOCUS_SEGMENT, segments: SEGMENTS },
+          },
+        ],
         type: "ready",
       });
       expect(parsedReady.type).toBe("ready");

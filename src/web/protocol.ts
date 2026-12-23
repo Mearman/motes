@@ -108,6 +108,8 @@ export interface LayerInfo {
   readonly label: string;
   readonly palette: PaletteName;
   readonly range: LayerSpec["range"];
+  /** The index, in the system's spaces, of the space the layer is drawn on. */
+  readonly space: number;
 }
 
 /** What a page knows of the topopolis ring a model is drawn as. */
@@ -120,23 +122,31 @@ export interface TopopolisInfo {
   readonly focusParameter?: string;
 }
 
+/** A space layers are drawn on: what a page needs to fit a view to it and draw it. */
+export interface DrawnSpace {
+  /** The number of cells along each lattice axis, or an empty list for a space that is not a lattice. */
+  readonly axisSizes: readonly number[];
+  /** What the space is, with its sizes. */
+  readonly space: SpaceKind;
+  /** The modes the space can be drawn in, the preferred first. */
+  readonly modes: readonly ViewMode[];
+  /** The triangles of a geodesic sphere's cells for the globe, or `undefined` for any other space. Its typed arrays are transferred. */
+  readonly globe: GlobeMesh | undefined;
+  /** What a page knows of the ring, for a topopolis, or `undefined` for any other space. */
+  readonly topopolis?: TopopolisInfo | undefined;
+  /** For a star system, the first layer drawn on the ring it lies around, whose segments its orbital view opens; `undefined` where no layer is, and for any other space. */
+  readonly ringLayer?: number | undefined;
+}
+
 /** The system is built: what can be shown of it. */
 export interface ReadyResponse {
   readonly type: "ready";
   /** The layers on offer, first the default. */
   readonly layers: readonly LayerInfo[];
-  /** The number of cells along each lattice axis, or an empty list for a space that is not a lattice. */
-  readonly axisSizes: readonly number[];
-  /** What the world's space is, with its sizes. */
-  readonly space: SpaceKind;
+  /** The spaces the layers are drawn on, one for each tier that holds a layer; of a system without layers, the space of its primary tier alone. */
+  readonly spaces: readonly DrawnSpace[];
   /** The layers of free motes drawn over the cells, in drawing order. */
   readonly agentLayers: readonly AgentLayerSpec[];
-  /** The modes the space can be drawn in, the preferred first. */
-  readonly modes: readonly ViewMode[];
-  /** The triangles of a geodesic sphere's cells for the globe, or `undefined` for any other space. Its typed arrays are transferred. */
-  readonly globe: GlobeMesh | undefined;
-  /** Metadata for multi-scale topopolis models, or `undefined` for single-tier spaces. */
-  readonly topopolis?: TopopolisInfo | undefined;
 }
 
 /** A geodesic sphere as the globe draws it. */
@@ -213,7 +223,9 @@ export interface InspectionResponse {
   readonly cell: number;
   /** The cell's centre in the space's embedding: its lattice coordinates, or its point of the unit sphere. */
   readonly centre: readonly number[];
-  /** Every cell layer's value at the cell, in the model's layer order. */
+  /** The index, in the system's spaces, of the space the cell is of. */
+  readonly space: number;
+  /** The value at the cell of every cell layer drawn on its space, in the model's layer order. */
   readonly values: readonly InspectedValue[];
 }
 
@@ -246,11 +258,13 @@ function uniqueArrayBuffers(candidates: readonly ArrayBufferLike[]): ArrayBuffer
  */
 export function transferablesOf(response: WorkerResponse): ArrayBuffer[] {
   if (response.type === "ready") {
-    const { globe } = response;
-
-    return globe === undefined
-      ? []
-      : uniqueArrayBuffers([globe.positions.buffer, globe.cells.buffer, globe.centres.buffer]);
+    return uniqueArrayBuffers(
+      response.spaces.flatMap(({ globe }) =>
+        globe === undefined
+          ? []
+          : [globe.positions.buffer, globe.cells.buffer, globe.centres.buffer],
+      ),
+    );
   }
   if (response.type !== "frame") {
     return [];
@@ -615,7 +629,21 @@ function isLayerInfo(value: unknown): value is LayerInfo {
     isRecord(value) &&
     typeof value.label === "string" &&
     PALETTE_NAMES.includes(value.palette) &&
-    (value.range === "auto" || isRange(value.range))
+    (value.range === "auto" || isRange(value.range)) &&
+    typeof value.space === "number"
+  );
+}
+
+function isDrawnSpace(value: unknown): value is DrawnSpace {
+  return (
+    isRecord(value) &&
+    isNumberList(value.axisSizes) &&
+    isSpaceKind(value.space) &&
+    Array.isArray(value.modes) &&
+    value.modes.every(isViewMode) &&
+    (value.globe === undefined || isGlobeMesh(value.globe)) &&
+    (value.topopolis === undefined || isTopopolisInfo(value.topopolis)) &&
+    (value.ringLayer === undefined || typeof value.ringLayer === "number")
   );
 }
 
@@ -632,23 +660,15 @@ export function parseResponse(data: unknown): WorkerResponse {
         if (
           Array.isArray(data.layers) &&
           data.layers.every(isLayerInfo) &&
-          isNumberList(data.axisSizes) &&
-          isSpaceKind(data.space) &&
           Array.isArray(data.agentLayers) &&
           data.agentLayers.every(isAgentLayer) &&
-          Array.isArray(data.modes) &&
-          data.modes.every(isViewMode) &&
-          (data.globe === undefined || isGlobeMesh(data.globe)) &&
-          (data.topopolis === undefined || isTopopolisInfo(data.topopolis))
+          Array.isArray(data.spaces) &&
+          data.spaces.every(isDrawnSpace)
         ) {
           return {
             agentLayers: data.agentLayers,
-            axisSizes: data.axisSizes,
-            globe: data.globe,
             layers: data.layers,
-            modes: data.modes,
-            space: data.space,
-            ...(data.topopolis === undefined ? {} : { topopolis: data.topopolis }),
+            spaces: data.spaces,
             type: "ready",
           };
         }
@@ -699,6 +719,7 @@ export function parseResponse(data: unknown): WorkerResponse {
           typeof data.entry === "number" &&
           typeof data.cell === "number" &&
           isNumberList(data.centre) &&
+          typeof data.space === "number" &&
           Array.isArray(data.values) &&
           data.values.every(
             (item) =>
@@ -712,6 +733,7 @@ export function parseResponse(data: unknown): WorkerResponse {
             cell: data.cell,
             centre: data.centre,
             entry: data.entry,
+            space: data.space,
             type: "inspection",
             values: data.values,
           };

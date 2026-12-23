@@ -1,8 +1,8 @@
-import type { LayerSpec, ModelWorld, PaletteName, SpaceKind } from "@mearman/motes-wasm";
+import type { LayerSpec, PaletteName, SpaceKind, SpaceView } from "@mearman/motes-wasm";
 import { clampCamera } from "./camera.ts";
 import type { OrbitCamera, Ray, Vector3 } from "./camera.ts";
 import { colourise, extent } from "./palettes.ts";
-import { axisSizes, continuousGrid } from "./slice.ts";
+import { axisSizes, continuousGrid, isSpaceView } from "./slice.ts";
 import type { SliceLayout, Sliceable } from "./slice.ts";
 
 /**
@@ -94,12 +94,15 @@ const DEFAULT_PITCH = 0.45;
 const ORIGIN: Vector3 = [0, 0, 0];
 
 /**
- * The modes a space can be drawn in, the preferred first: hierarchical orbital/topopolis spaces offer `orbital`, then `topopolis` and `slice` where the world draws their segments; a lattice of four or more axes `volume4d` then `volume3d`, of three `volume3d`, a geodesic sphere `globe`; every other space also has its `slice`.
+ * The modes a space can be drawn in, the preferred first: a topopolis offers `orbital`, then `topopolis` and `slice` where the world draws its segments; a star system `orbital`, and its bodies in a row as its `slice`; a lattice of four or more axes `volume4d` then `volume3d`, of three `volume3d`, a geodesic sphere `globe`; every other space also has its `slice`.
  * @param shape - The space's axis sizes, coordinates per point, optional space kind, and whether the world draws segments.
  * @returns The modes, the default first.
  */
 export function viewModes(shape: SpaceShape): readonly ViewMode[] {
-  if (shape.spaceKind === "topopolis" || shape.spaceKind === "orbitalSystem") {
+  if (shape.spaceKind === "orbitalSystem") {
+    return ["orbital", "slice"];
+  }
+  if (shape.spaceKind === "topopolis") {
     return shape.drawsSegments ? ["orbital", "topopolis", "slice"] : ["orbital"];
   }
   const axes = shape.axisSizes.length;
@@ -117,12 +120,12 @@ export function viewModes(shape: SpaceShape): readonly ViewMode[] {
 }
 
 /**
- * The shape of a space or a model's world.
- * @param source - The space, or a registered model's world.
+ * The shape of a space or of a tier of a model's world.
+ * @param source - The space, or a tier of a model's world.
  * @returns Its axis sizes, coordinates per point, space kind, and whether it draws the segments of a topopolis.
  */
 export function spaceShape(source: Sliceable): SpaceShape {
-  if (!("layerData" in source)) {
+  if (!isSpaceView(source)) {
     return {
       axisSizes: axisSizes(source),
       dimensions: source.dimensions,
@@ -131,12 +134,11 @@ export function spaceShape(source: Sliceable): SpaceShape {
     };
   }
   const { dimensions, spaceKind } = source.space();
-  const hierarchical = spaceKind.kind === "topopolis" || spaceKind.kind === "orbitalSystem";
 
   return {
     axisSizes: axisSizes(source),
     dimensions,
-    drawsSegments: hierarchical && source.layers.length > 0,
+    drawsSegments: spaceKind.kind === "topopolis" && source.layers.length > 0,
     spaceKind: spaceKind.kind,
   };
 }
@@ -231,22 +233,22 @@ export interface VolumeLayout extends SliceLayout {
 
 /**
  * Chooses which cell each position of a box shows: position (x, y, z) is entry `x + nx * (y + ny * z)`, at coordinate x along the first drawn axis, y along the second and z along the third, and the view's `fixed` coordinate along every other axis.
- * @param world - The model's world, whose space is a lattice of three or more axes or a continuous space of three or more dimensions, whose bins are laid out as a lattice's cells.
+ * @param view - The tier of a model's world, whose space is a lattice of three or more axes or a continuous space of three or more dimensions, whose bins are laid out as a lattice's cells.
  * @param axes - The three drawn axes.
  * @param fixed - One coordinate per lattice axis, or bin coordinate per continuous axis; the entries at the drawn axes are ignored.
  * @returns The layout.
  * @throws RangeError when the space has fewer than three axes, the axes are not three different axes of the lattice, or a fixed coordinate is outside its axis.
  */
 export function volumeLayout(
-  world: ModelWorld,
+  view: SpaceView,
   axes: readonly [number, number, number],
   fixed: readonly number[],
 ): VolumeLayout {
-  const sizes = axisSizes(world);
+  const sizes = axisSizes(view);
   // A continuous space's cells are its bins, found by their bin coordinates; a lattice cell is at its own coordinates.
-  const grid = continuousGrid(world);
+  const grid = continuousGrid(view);
   const cellAt = (coordinates: readonly number[]): number | undefined =>
-    grid === undefined ? world.cellContaining(coordinates) : grid.cellAt(coordinates);
+    grid === undefined ? view.cellContaining(coordinates) : grid.cellAt(coordinates);
   if (sizes.length < VOLUME_AXES) {
     throw new RangeError("a volume needs a lattice of three or more axes");
   }

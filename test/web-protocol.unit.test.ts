@@ -104,44 +104,6 @@ function frame(): WorkerResponse {
   };
 }
 
-function responses(): readonly WorkerResponse[] {
-  return [
-    {
-      agentLayers: [
-        { colour: { by: "class", class: 1 }, heading: ["vx", "vy"], kind: "boid", label: "Boids" },
-        {
-          colour: { by: "field", field: "energy", palette: "sequential", range: "auto" },
-          kind: "sheep",
-          label: "Sheep",
-          size: { field: "energy", range: [0, 1] },
-        },
-      ],
-      axisSizes: [SIZE, SIZE],
-      globe: {
-        cells: Uint32Array.of(0, 0, 0),
-        centres: Float64Array.of(0, 0, 1),
-        positions: Float32Array.of(0, 0, 1, 1, 0, 0, 0, 1, 0),
-      },
-      layers: [
-        { label: "Alive", palette: "binary", range: [0, 1] },
-        { label: "Auto", palette: "water", range: "auto" },
-      ],
-      modes: ["globe", "slice"],
-      space: { frequency: SIZE, kind: "geodesic" },
-      type: "ready",
-    },
-    frame(),
-    {
-      cell: SIZE,
-      centre: [HALF, 1, 2],
-      entry: INSPECTED,
-      type: "inspection",
-      values: [{ kind: "cell", label: "Alive", value: 1 }],
-    },
-    { message: "boom", type: "error" },
-  ];
-}
-
 /** A space of every kind. Keyed by the `kind` of `SpaceKind`, so a kind added to the engine's union fails to compile until the protocol is checked with it. */
 const SPACES: { readonly [Kind in SpaceKind["kind"]]: Extract<SpaceKind, { kind: Kind }> } = {
   continuous: { axes: [{ extent: SIZE + HALF, wrap: false }], bin: HALF, kind: "continuous" },
@@ -171,15 +133,74 @@ const SPACES: { readonly [Kind in SpaceKind["kind"]]: Extract<SpaceKind, { kind:
   },
 };
 
+function responses(): readonly WorkerResponse[] {
+  return [
+    {
+      agentLayers: [
+        { colour: { by: "class", class: 1 }, heading: ["vx", "vy"], kind: "boid", label: "Boids" },
+        {
+          colour: { by: "field", field: "energy", palette: "sequential", range: "auto" },
+          kind: "sheep",
+          label: "Sheep",
+          size: { field: "energy", range: [0, 1] },
+        },
+      ],
+      layers: [
+        { label: "Alive", palette: "binary", range: [0, 1], space: 1 },
+        { label: "Auto", palette: "water", range: "auto", space: 0 },
+      ],
+      spaces: [
+        {
+          axisSizes: [],
+          globe: undefined,
+          modes: ["orbital", "slice"],
+          ringLayer: 0,
+          space: SPACES.orbitalSystem,
+        },
+        {
+          axisSizes: [SIZE, 1, 1],
+          globe: undefined,
+          modes: ["orbital", "topopolis", "slice"],
+          space: SPACES.topopolis,
+          topopolis: {
+            dockSegments: [0],
+            focusParameter: "focus",
+            focusSegment: 1,
+            segments: SIZE,
+          },
+        },
+        ...[0, 1].map(() => ({
+          axisSizes: [],
+          globe: {
+            cells: Uint32Array.of(0, 0, 0),
+            centres: Float64Array.of(0, 0, 1),
+            positions: Float32Array.of(0, 0, 1, 1, 0, 0, 0, 1, 0),
+          },
+          modes: ["globe", "slice"] as const,
+          space: SPACES.geodesic,
+        })),
+      ],
+      type: "ready",
+    },
+    frame(),
+    {
+      cell: SIZE,
+      centre: [HALF, 1, 2],
+      entry: INSPECTED,
+      space: 1,
+      type: "inspection",
+      values: [{ kind: "cell", label: "Alive", value: 1 }],
+    },
+    { message: "boom", type: "error" },
+  ];
+}
+
 /** A world built on a space, as the worker says it. */
 function readyOn(space: SpaceKind): ReadyResponse {
   return {
     agentLayers: [],
-    axisSizes: [],
-    globe: undefined,
     layers: [],
-    modes: ["slice"],
-    space,
+    spaces: [{ axisSizes: [], globe: undefined, modes: ["slice"], space }],
     type: "ready",
   };
 }
@@ -188,16 +209,18 @@ describe("worker protocol", () => {
   for (const [kind, space] of Object.entries(SPACES)) {
     it(`carries a ${kind} space whole, and refuses one with a field missing or an unknown kind`, () => {
       const response = readyOn(space);
+      const other = (changed: unknown): unknown => ({
+        ...response,
+        spaces: response.spaces.map((drawn) => ({ ...drawn, space: changed })),
+      });
       expect(parseResponse(structuredClone(response))).toEqual(response);
       for (const field of Object.keys(space)) {
         const partial = Object.fromEntries(
           Object.entries(space).filter(([name]) => name !== field),
         );
-        expect(() => parseResponse({ ...response, space: partial })).toThrow(TypeError);
+        expect(() => parseResponse(other(partial))).toThrow(TypeError);
       }
-      expect(() => parseResponse({ ...response, space: { ...space, kind: "torus" } })).toThrow(
-        TypeError,
-      );
+      expect(() => parseResponse(other({ ...space, kind: "torus" }))).toThrow(TypeError);
     });
   }
 
@@ -262,13 +285,13 @@ describe("worker protocol", () => {
     for (const data of [
       null,
       { type: "frame" },
-      { type: "ready", layers: [{ label: "x", palette: "mauve", range: "auto" }], axisSizes: [] },
-      {
-        agentLayers: [{ colour: { by: "class" }, kind: "boid", label: "Boids" }],
-        axisSizes: [],
-        layers: [],
-        type: "ready",
-      },
+      ...[
+        { layers: [{ label: "x", palette: "mauve", range: "auto", space: 0 }] },
+        { layers: [{ label: "x", palette: "binary", range: "auto" }] },
+        { agentLayers: [{ colour: { by: "class" }, kind: "boid", label: "Boids" }] },
+        { spaces: undefined },
+        { spaces: [{}] },
+      ].map((part) => ({ ...readyOn(SPACES.cubic), ...part })),
       { ...frame(), agents: [{ index: 0, marks: { x: [1] } }] },
       { ...frame(), strokes: { x0: [1] } },
       { ...frame(), strokes: undefined },
