@@ -575,6 +575,11 @@
       "typescript": "tierSpace"
     },
     {
+      "python": "tier_view",
+      "scope": "world",
+      "typescript": "tierView"
+    },
+    {
       "python": "orbital_frame",
       "scope": "world",
       "typescript": "orbitalFrame"

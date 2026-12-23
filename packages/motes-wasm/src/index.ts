@@ -150,6 +150,8 @@ export type {
   SegmentFrame,
   SpaceDescription,
   SpaceKind,
+  SpaceView,
+  TierView,
   Values,
 } from "./models.ts";
 export {

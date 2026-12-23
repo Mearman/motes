@@ -129,7 +129,7 @@ m.projection({
 });
 ```
 
-Its functions may read the world as a metric does, change nothing, and run only when a frame or an inspected cell is asked for. A model that declares none is drawn with the ring of its first layer's kind, every segment from the ring's own cells.
+Its functions may read the world as a metric does, change nothing, and run only when a frame or an inspected cell is asked for. A ring no `projection` names, in a model that declares none or beside the one it does, is drawn from its own cells in every segment. The star system drawn around a ring is the one whose `ring` it is.
 
 ## Generated fields
 
@@ -139,11 +139,11 @@ A rule or the setup may still write a generated field. A write is kept as an edi
 
 ## The world a build returns
 
-A built world has the surface of a registered model's world, so a renderer treats them alike: `values`, `layers`, `agentLayers`, `tick`, `step`, `run`, `metrics`, `serialise`, `restore`, `space`, `cellContaining`, `centreOf`, the layer readout, the agent readout and, for a model with a topopolis, `orbitalFrame`, `segmentFrame` and `inspectSegmentCell`. `space` describes the ring its `projection` declares, or else the tier of its first layer, and leaves out the centres of a space of more than 65,536 cells, whose cells `centreOf` places one at a time. A world holds no engine memory beyond what the garbage collector frees, and it refuses further use once disposed.
+A built world has the surface of a registered model's world, so a renderer treats them alike: `values`, `layers`, `agentLayers`, `tick`, `step`, `run`, `metrics`, `serialise`, `restore`, `space`, `cellContaining`, `centreOf`, `tierView`, the layer readout, the agent readout and, for a model with a topopolis, `orbitalFrame`, `segmentFrame` and `inspectSegmentCell`. `space` describes the ring its `projection` declares, or else the tier of its first layer, and leaves out the centres of a space of more than 65,536 cells, whose cells `centreOf` places one at a time. `tierView(kind)` gives the same `space`, `cellContaining`, `centreOf`, `strokes` and `layers`, and the ring's members, for the tier that kind is drawn on, which is how a renderer draws a layer on its own space; the members of the world itself are those of its primary tier, the one `space` describes. A world holds no engine memory beyond what the garbage collector frees, and it refuses further use once disposed.
 
 ## Differences between the languages
 
-The members are the same; only spelling differs, by one closed table that the tests check in both languages. Names that would shadow a Python builtin differ: `abs`, `min`, `max`, `pow` and `range` are `absolute`, `minimum`, `maximum`, `power` and `upto`. Python's snake case replaces camel case: `agentLayer`, `moveTo`, `countWhere`, `cellContaining`, `centreOf`, `layerData`, `layerBytes`, `agentData` and the world's `dispose` are `agent_layer`, `move_to`, `count_where`, `by_cell`, `length_of`, `item_at`, `with_appended`, `with_item_at`, `take_first`, `includes_value`, `cell_containing`, `centre_of`, `layer`, `layer_bytes`, `agents` and `close`.
+The members are the same; only spelling differs, by one closed table that the tests check in both languages. Names that would shadow a Python builtin differ: `abs`, `min`, `max`, `pow` and `range` are `absolute`, `minimum`, `maximum`, `power` and `upto`. Python's snake case replaces camel case: `agentLayer`, `moveTo`, `countWhere`, `cellContaining`, `centreOf`, `layerData`, `layerBytes`, `agentData`, `tierView` and the world's `dispose` are `agent_layer`, `move_to`, `count_where`, `by_cell`, `length_of`, `item_at`, `with_appended`, `with_item_at`, `take_first`, `includes_value`, `cell_containing`, `centre_of`, `layer`, `layer_bytes`, `agents`, `tier_view` and `close`.
 
 Declarations take an options object in TypeScript and keywords in Python, with `min` and `max` spelt `minimum` and `maximum`. A rule is a call in TypeScript and a decorator in Python, and Python also lets you assign a field (`me.alive = 1`) as well as call `set`.
 

@@ -248,47 +248,13 @@ export interface LayerData {
   readonly positions: Float64Array;
 }
 
-/** A registered model's world. It holds memory in the engine until disposed (or garbage-collected). */
-export interface ModelWorld extends Disposable {
-  readonly id: string;
-  readonly seed: number;
-  /** The value of every parameter, the defaults included. */
-  readonly values: Values;
-  /** The layers a renderer offers. */
+/** A tier of a world as a renderer draws it: its space, where points lie in it, and the views of it as a ring. */
+export interface SpaceView {
+  /** The layers drawn on it. */
   readonly layers: readonly LayerSpec[];
-  /** The layers of free motes a renderer draws over the cell layer. */
-  readonly agentLayers: readonly AgentLayerSpec[];
-  /** The ticks computed so far. */
-  readonly tick: number;
-  /** Number of simulation tiers in this model (`1` for single-tier, `> 1` for hierarchical atlases). */
-  tierCount: () => number;
-  /**
-   * Computes ticks.
-   * @param ticks - How many; one when absent.
-   */
-  step: (ticks?: number) => void;
-  /**
-   * Computes ticks.
-   * @param ticks - How many.
-   */
-  run: (ticks: number) => void;
-  /** The model's metrics now. */
-  metrics: () => Metrics;
-  /** The state as bytes. */
-  serialise: () => Uint8Array;
-  /**
-   * Replaces the state with bytes `serialise` gave for a world of the same model, values and seed.
-   * @param bytes - The snapshot.
-   */
-  restore: (bytes: Uint8Array) => void;
-  /** The primary tier space, for a renderer. */
+  /** The space, for a renderer. */
   space: () => SpaceDescription;
-  /**
-   * Snapshot description of tier `tier`'s space.
-   * @param tier - The tier index.
-   */
-  tierSpace: (tier: number) => SpaceDescription;
-  /** Current orbital frame projection, or `undefined` when not hierarchical. */
+  /** Current orbital frame projection of the ring and the star system around it, or `undefined` for a space that is neither. */
   orbitalFrame: () => OrbitalFrame | undefined;
   /**
    * Pure windowed projection of one topopolis segment and layer, or `undefined` when unavailable.
@@ -320,6 +286,62 @@ export interface ModelWorld extends Disposable {
    */
   centreOf: (cell: number) => readonly number[];
   /**
+   * The drawing of the tier: every stroke drawn and not cleared, in the order drawn.
+   * @returns The strokes.
+   */
+  strokes: () => readonly Stroke[];
+}
+
+/** The tier the layers of a kind are drawn on. Layers drawn on one tier share one object, so two are drawn on the same space exactly when their views are the same object. */
+export interface TierView extends SpaceView {
+  /** The tier of the topopolis ring the orbital frame is about: the view itself for a ring, the ring it lies around for a star system, and `undefined` for any other space. */
+  readonly ring: TierView | undefined;
+}
+
+/** A registered model's world, which as a {@link SpaceView} is its primary tier with every layer of the world. It holds memory in the engine until disposed (or garbage-collected). */
+export interface ModelWorld extends Disposable, SpaceView {
+  readonly id: string;
+  readonly seed: number;
+  /** The value of every parameter, the defaults included. */
+  readonly values: Values;
+  /** The layers of free motes a renderer draws over the cell layer. */
+  readonly agentLayers: readonly AgentLayerSpec[];
+  /** The ticks computed so far. */
+  readonly tick: number;
+  /** Number of simulation tiers in this model (`1` for single-tier, `> 1` for hierarchical atlases). */
+  tierCount: () => number;
+  /**
+   * Computes ticks.
+   * @param ticks - How many; one when absent.
+   */
+  step: (ticks?: number) => void;
+  /**
+   * Computes ticks.
+   * @param ticks - How many.
+   */
+  run: (ticks: number) => void;
+  /** The model's metrics now. */
+  metrics: () => Metrics;
+  /** The state as bytes. */
+  serialise: () => Uint8Array;
+  /**
+   * Replaces the state with bytes `serialise` gave for a world of the same model, values and seed.
+   * @param bytes - The snapshot.
+   */
+  restore: (bytes: Uint8Array) => void;
+  /**
+   * Snapshot description of tier `tier`'s space.
+   * @param tier - The tier index.
+   */
+  tierSpace: (tier: number) => SpaceDescription;
+  /**
+   * The tier a layer or agent layer of a kind is drawn on, which is not always the primary one: the tier the kind lives on, or the ring for a kind on the window that simulates some of the ring's segments in detail.
+   * @param kind - The kind of one of the world's layers or agent layers.
+   * @returns The tier's view, the same object for every kind drawn on it.
+   * @throws RangeError for a kind the world does not have.
+   */
+  tierView: (kind: string) => TierView;
+  /**
    * One field of the living motes of a kind.
    * @param kind - The kind.
    * @param field - The field.
@@ -337,11 +359,6 @@ export interface ModelWorld extends Disposable {
    * @throws RangeError for an index past the last agent layer.
    */
   agentData: (index: number) => AgentData;
-  /**
-   * The drawing of the primary tier: every stroke drawn and not cleared, in the order drawn.
-   * @returns The strokes.
-   */
-  strokes: () => readonly Stroke[];
 }
 
 /** The default number of ticks of `step`. */
@@ -414,14 +431,9 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     }
   };
 
-  return {
-    agentData,
-    agentLayers,
+  const primary: SpaceView = {
     cellContaining: (point) => handle.cellContaining(Float64Array.from(point)),
     centreOf: (cell) => [...handle.centreOf(assertCellId(cell, "cell"))],
-    get id() {
-      return handle.id;
-    },
     inspectSegmentCell: (segment, layer, cell, kind) =>
       handle.inspectSegmentCell(
         assertCellId(segment, "segment"),
@@ -429,11 +441,31 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
         assertCellId(cell, "cell"),
         kind,
       ),
+    layers,
+    orbitalFrame: () => handle.orbitalFrame() ?? undefined,
+    segmentFrame: (segment, layer, kind) =>
+      handle.segmentFrame(assertCellId(segment, "segment"), layer, kind) ?? undefined,
+    space,
+    strokes: () => unpackStrokes(handle.strokes(), handle.dimensions()),
+  };
+  const view: TierView = {
+    ...primary,
+    get ring() {
+      return handle.spaceKind().kind === "topopolis" ? view : undefined;
+    },
+  };
+  const drawnKinds = new Set([...layers, ...agentLayers].map(({ kind }) => kind));
+
+  return {
+    ...primary,
+    agentData,
+    agentLayers,
+    get id() {
+      return handle.id;
+    },
     layerBytes: (kind, field) => Uint8Array.from(layerData(kind, field).values),
     layerData,
-    layers,
     metrics: () => handle.metrics(),
-    orbitalFrame: () => handle.orbitalFrame() ?? undefined,
     restore: (bytes) => {
       handle.restore(bytes);
     },
@@ -443,14 +475,10 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     get seed() {
       return handle.seed;
     },
-    segmentFrame: (segment, layer, kind) =>
-      handle.segmentFrame(assertCellId(segment, "segment"), layer, kind) ?? undefined,
     serialise: () => handle.serialise(),
-    space,
     step: (ticks = ONE_TICK) => {
       handle.run(ticks);
     },
-    strokes: () => unpackStrokes(handle.strokes(), handle.dimensions()),
     [Symbol.dispose]: () => {
       handle.free();
     },
@@ -459,6 +487,14 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     },
     tierCount: () => handle.tierCount,
     tierSpace: (tier) => readSpaceDescription(handle.tierSpace(tier)),
+    // Every layer the registry's models list is drawn on the primary tier.
+    tierView: (kind) => {
+      if (!drawnKinds.has(kind)) {
+        throw new RangeError(`no layer of ${handle.id} draws the kind ${kind}`);
+      }
+
+      return view;
+    },
     values,
   };
 }

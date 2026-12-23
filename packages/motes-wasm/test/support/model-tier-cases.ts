@@ -25,6 +25,10 @@ const FOCUS = { centre: 3, radius: 1 };
 /** The window of the projection's probe: its three segments of four cells, and the heat its patches start with. */
 const WINDOW = { axial: 4, circ: 1, heat: 8, segments: 3 };
 
+/** The lattice of the tier views' probe, across and down, and its last cell. */
+const FLAT = [THREE, 2] as const;
+const LAST_FLAT = 5;
+
 /**
  * The fields of the probe's patches: a conserved heat and a number seen.
  * @returns The fields.
@@ -394,5 +398,60 @@ export const TIER_CASES: Readonly<Record<string, () => void>> = {
     const probe = tiered();
     probe.m.metric("woken", () => api.woken(probe.segment).length);
     expect(probe.m.build(SEED).metrics().woken).toBe(0);
+  },
+  "world.tierView": () => {
+    const { body, m, ring, segment } = tiered();
+    const flat = m.tier("flat");
+    flat.torus([...FLAT]);
+    const cell = flat.patches("cell", { mark: api.f64(0) });
+    const walker = flat.agents("walker", {});
+    flat.setup(1, () => {
+      api.spawn(walker, {}, api.centreOf(0));
+    });
+    flat.rule("walk", walker, "sequential", (me) => {
+      me.penDown();
+      me.moveTo(api.centreOf(1));
+    });
+    const window = m.tier("window");
+    window.topopolis(WINDOW.segments, WINDOW.axial, WINDOW.circ, 1);
+    const patch = window.patches("patch", { heat: api.f64(WINDOW.heat) });
+    m.layer(cell.mark, "Mark", "sequential", [0, WINDOW.heat]);
+    m.layer(body.heat, "Body", "sequential", [0, WINDOW.heat]);
+    m.layer(segment.heat, "Segment", "sequential", [0, WINDOW.heat]);
+    m.layer(patch.heat, "Patch", "sequential", [0, WINDOW.heat]);
+    m.projection({ ring, segment: (local) => local, window });
+    const world = m.build(SEED);
+    world.step();
+    const labels = (kind: string): readonly string[] =>
+      world.tierView(kind).layers.map(({ label }) => label);
+
+    const lattice = world.tierView("cell");
+    expect(labels("cell")).toEqual(["Mark"]);
+    expect(lattice.space().axisSizes).toEqual([...FLAT]);
+    expect(lattice.cellContaining([2, 1])).toBe(LAST_FLAT);
+    expect(lattice.centreOf(LAST_FLAT)).toEqual([2, 1]);
+    expect(lattice.strokes()).toHaveLength(1);
+    expect(world.tierView("walker")).toBe(lattice);
+    expect(lattice.ring).toBeUndefined();
+    expect(lattice.orbitalFrame()).toBeUndefined();
+    expect(lattice.segmentFrame(0, "mark", "cell")).toBeUndefined();
+    expect(() => lattice.inspectSegmentCell(0, "mark", 0, "cell")).toThrow(RangeError);
+
+    // The window is drawn as the ring's segments, and the star system about its ring.
+    const strand = world.tierView("segment");
+    expect(world.tierView("patch")).toBe(strand);
+    expect(labels("segment")).toEqual(["Segment", "Patch"]);
+    expect(strand.space()).toEqual(world.space());
+    expect(strand.strokes()).toEqual([]);
+    expect(strand.ring).toBe(strand);
+    expect(strand.inspectSegmentCell(0, "heat", 0, "patch")).toBe(WINDOW.heat);
+    expect(strand.segmentFrame(0, "heat", "patch")).toEqual(world.segmentFrame(0, "heat", "patch"));
+    const system = world.tierView("body");
+    expect(labels("body")).toEqual(["Body"]);
+    expect(system.space().spaceKind.kind).toBe("orbitalSystem");
+    expect(system.ring).toBe(strand);
+    expect(system.orbitalFrame()).toEqual(world.orbitalFrame());
+    expect(system.segmentFrame(0, "heat", "body")).toBeUndefined();
+    expect(() => world.tierView("stranger")).toThrow(RangeError);
   },
 };
