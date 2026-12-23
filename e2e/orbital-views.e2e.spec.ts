@@ -17,6 +17,8 @@ const WINDOWS = [
 const NON_TEXT_MIN = 3;
 /** A frame of the 3D view on a loaded machine under a software renderer; this only guards against a hang. */
 const FRAME_MS = 60_000;
+/** A click on the page while it draws the 3D view, which it takes only between two frames: a software renderer holds the page for each, so the click may wait for the frame being drawn and the one after it. */
+const CLICK_MS = 2 * FRAME_MS;
 
 /**
  * Every colour the orbital and topopolis views draw with in a scheme, by name, as red, green, blue and alpha bytes.
@@ -66,7 +68,7 @@ async function open(
     await page
       .getByRole("radiogroup", { name: "View mode" })
       .getByText("Topopolis", { exact: true })
-      .click();
+      .click({ timeout: CLICK_MS });
     // On a phone the segment controls are in the Layers tab, which is not the one shown first.
     const layers = page.getByRole("tab", { exact: true, name: "Layers" });
     if ((await layers.getAttribute("aria-selected")) !== "true") {
