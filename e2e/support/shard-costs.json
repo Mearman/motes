@@ -1494,6 +1494,11 @@
     "firefox": 9.3,
     "webkit": 26.4
   },
+  "orbital-views.e2e.spec.ts › the orbital view of Heaven's River draws the patrols among the bodies, and their switch takes them away": {
+    "chromium": 8,
+    "firefox": 12,
+    "webkit": 27
+  },
   "orbital-views.e2e.spec.ts › the orbital view of Heaven's River passes axe, keeps its text whole and does not scroll at 1440 wide in the dark scheme": {
     "chromium": 71.4,
     "firefox": 97.8,

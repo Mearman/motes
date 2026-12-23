@@ -79,6 +79,16 @@ async function open(
   await settleColours(page);
 }
 
+test("the orbital view of Heaven's River draws the patrols among the bodies, and their switch takes them away", async ({
+  page,
+}) => {
+  await open(page, "light", WINDOWS[1], "Orbital");
+  const canvas = page.getByTestId("world-canvas");
+  await expect(canvas).toHaveAttribute("data-agents", /^[1-9]\d*$/u, { timeout: FRAME_MS });
+  await page.getByRole("checkbox", { name: /^Boojum Patrols/u }).uncheck({ timeout: CLICK_MS });
+  await expect(canvas).toHaveAttribute("data-agents", "0", { timeout: FRAME_MS });
+});
+
 for (const scheme of SCHEMES) {
   test(`every colour of the orbital and topopolis scenes stands out from the stage in the ${scheme} scheme`, async ({
     page,
