@@ -134,17 +134,18 @@ async function readyOf(world: ExampleWorld): Promise<ReadyResponse> {
 }
 
 /**
- * The rows about the space in the inspector's World table.
+ * The inspector drawn before its first frame, as markup.
  * @param drawn - What the worker said of the space of the layer shown, or `undefined` before it has answered.
- * @returns Each row's value by its name.
+ * @returns The markup.
  * @throws Error when the page has no such model.
  */
-function spaceRows(drawn: DrawnSpace | undefined): Readonly<Record<string, string>> {
+function inspectorMarkup(drawn: DrawnSpace | undefined): string {
   const model = findModel(SHOWN);
   if (model === undefined) {
     throw new Error(`no model ${SHOWN}`);
   }
-  const markup = renderToStaticMarkup(
+
+  return renderToStaticMarkup(
     themed(
       createElement(InspectorPanel, {
         agentLayers: [],
@@ -157,9 +158,16 @@ function spaceRows(drawn: DrawnSpace | undefined): Readonly<Record<string, strin
       }),
     ),
   );
+}
 
+/**
+ * The rows about the space in the inspector's World table.
+ * @param drawn - What the worker said of the space of the layer shown, or `undefined` before it has answered.
+ * @returns Each row's value by its name.
+ */
+function spaceRows(drawn: DrawnSpace | undefined): Readonly<Record<string, string>> {
   return Object.fromEntries(
-    [...markup.matchAll(ROW)]
+    [...inspectorMarkup(drawn).matchAll(ROW)]
       .map(([, name = "", value = ""]): [string, string] => [textOf(name), textOf(value)])
       .filter(([name]) => SPACE_ROWS.has(name)),
   );
@@ -179,5 +187,10 @@ describe("what the inspector says of a world's space", () => {
 
   it("claims no kind of space before the world is built", () => {
     expect(spaceRows(undefined)).toEqual({ Space: "Building" });
+  });
+
+  it("heads no list of metrics while there is none to list", () => {
+    expect(textOf(inspectorMarkup(undefined))).toContain("World");
+    expect(textOf(inspectorMarkup(undefined))).not.toContain("Metrics");
   });
 });

@@ -11,6 +11,19 @@ const MAX_ROWS = 2;
 const ROW_TOLERANCE_PX = 8;
 /** The least share of the tick scrubber's width the speed slider has on a phone, so the speed is not a stub beside it. */
 const SPEED_SHARE_MIN = 0.75;
+/** How far, in pixels, a fill may reach past its line for rounding. */
+const FILL_TOLERANCE_PX = 1;
+/** Run in the page: how far the fill of the button beside the model's name reaches above the header or below the top of the summary, whichever is more. The fill is the button's own background, or its `::after` where its own is clear, since the button may be pressed over more than it paints. */
+const HEADER_FILL_REACH = `(() => {
+  const header = document.querySelector("h1").closest("header");
+  const button = [...header.querySelectorAll("button")].find((found) => found.textContent.includes("Open as blocks"));
+  const box = button.getBoundingClientRect();
+  const clear = getComputedStyle(button).backgroundColor === "rgba(0, 0, 0, 0)";
+  const after = getComputedStyle(button, "::after");
+  const top = box.top + (clear ? parseFloat(after.top) : 0);
+  const bottom = box.bottom - (clear ? parseFloat(after.bottom) : 0);
+  return Math.max(header.getBoundingClientRect().top - top, bottom - header.querySelector("p").getBoundingClientRect().top);
+})()`;
 
 test("the run controls take two rows on a phone, show the tick they are at, and give the speed slider a share of the row", async ({
   page,
@@ -60,6 +73,11 @@ test("the model's summary, cut to a line on a phone, can be opened to read whole
   const cutShort = `(() => { const summary = document.querySelector("h1").closest("header").querySelector("p"); return summary.scrollHeight > summary.clientHeight; })()`;
   const clipped = await page.evaluate<boolean>(cutShort);
   expect(clipped, "the summary is cut to a line at first").toBe(true);
+  await expect(page.getByRole("button", { name: "Open as blocks" })).toBeVisible();
+  expect(
+    await page.evaluate<number>(HEADER_FILL_REACH),
+    "how far the button beside the name is painted past the header, or over the summary, in pixels",
+  ).toBeLessThanOrEqual(FILL_TOLERANCE_PX);
   await page.getByRole("button", { name: "Show more of the summary" }).click();
   await expect.poll(async () => page.evaluate<boolean>(cutShort)).toBe(false);
   await page.getByRole("button", { name: "Show less of the summary" }).click();

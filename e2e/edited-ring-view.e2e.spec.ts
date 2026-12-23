@@ -31,7 +31,7 @@ async function drawnCells(page: Page): Promise<number> {
  * @param page - The model's page.
  * @param mode - The mode's label.
  */
-async function pickMode(page: Page, mode: "Orbital" | "Topopolis"): Promise<void> {
+async function pickMode(page: Page, mode: "Orbital" | "Slice" | "Topopolis"): Promise<void> {
   await page
     .getByRole("radiogroup", { name: "View mode" })
     .getByText(mode, { exact: true })
@@ -77,4 +77,12 @@ test("Heaven's River keeps its bodies and its segments in view once its source i
   await simulate.click();
   await expect(navigator.getByText("Simulated", { exact: true })).toBeVisible({ timeout: OPEN_MS });
   await expect(simulate).toBeDisabled();
+
+  // A cell of the ring has more values than fit on a line, and the mark beside them keeps its shape.
+  await pickMode(page, "Slice");
+  await page.getByRole("img", { name: / at tick \d+$/u }).click();
+  const readout = page.getByTestId("inspector-readout");
+  await expect(readout).toContainText(/^Cell \d+ at \(/u);
+  const mark = await readout.locator("svg").boundingBox();
+  expect(mark?.width ?? 0).toBeCloseTo(mark?.height ?? Number.NaN, 0);
 });
