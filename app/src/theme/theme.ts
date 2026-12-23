@@ -2,10 +2,11 @@ import {
   ActionIcon,
   CloseButton,
   createTheme,
+  darken,
   localStorageColorSchemeManager,
   rem,
 } from "@mantine/core";
-import type { CSSVariablesResolver, MantineColorScheme } from "@mantine/core";
+import type { CSSVariablesResolver, MantineColorScheme, MantineTheme } from "@mantine/core";
 import { themeToVars } from "@mantine/vanilla-extract";
 import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
 import {
@@ -177,12 +178,32 @@ export const workbench = {
   switchTrack: `var(${WORKBENCH.switchTrack})`,
 } as const;
 
+/** Mantine's darkest red, the one white words and, in the light scheme, red text both meet AA contrast with. */
+const DARKEST_RED = 9;
+/** How much a filled red button darkens under the pointer, as a share of its colour. */
+const RED_HOVER_DARKEN = 0.1;
+
 /**
- * Sets the workbench's semantic colours for each scheme and darkens Mantine's light dimmed text, which is below AA contrast on white.
+ * The fills of a red button, which Mantine sets in each scheme's own variables.
+ * @param whole - The theme, whose red the hover's is darkened from.
+ * @returns The variables.
+ */
+function redFills(whole: MantineTheme): Readonly<Record<string, string>> {
+  return {
+    "--mantine-color-red-filled": `var(--mantine-color-red-${String(DARKEST_RED)})`,
+    "--mantine-color-red-filled-hover": darken(whole.colors.red[DARKEST_RED], RED_HOVER_DARKEN),
+  };
+}
+
+/**
+ * Sets the workbench's semantic colours for each scheme, darkens Mantine's light dimmed text, which is below AA contrast on white, and gives its error text the workbench's danger colour and its filled red buttons a red white words are read on, since both are below AA contrast as Mantine sets them.
+ * @param whole - The theme.
  * @returns The variables, shared and per scheme.
  */
-export const resolver: CSSVariablesResolver = () => ({
+export const resolver: CSSVariablesResolver = (whole) => ({
   dark: {
+    "--mantine-color-error": `var(${WORKBENCH.danger})`,
+    ...redFills(whole),
     [WORKBENCH.accentTint]: ACCENT_TINT.dark,
     [WORKBENCH.borderSubtle]: "var(--mantine-color-dark-6)",
     [WORKBENCH.chrome]: "var(--mantine-color-dark-9)",
@@ -204,6 +225,8 @@ export const resolver: CSSVariablesResolver = () => ({
   },
   light: {
     "--mantine-color-dimmed": "var(--mantine-color-gray-7)",
+    "--mantine-color-error": `var(${WORKBENCH.danger})`,
+    ...redFills(whole),
     [WORKBENCH.accentTint]: ACCENT_TINT.light,
     [WORKBENCH.borderSubtle]: "var(--mantine-color-gray-2)",
     [WORKBENCH.chrome]: "var(--mantine-color-gray-1)",
