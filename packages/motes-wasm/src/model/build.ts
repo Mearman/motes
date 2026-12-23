@@ -11,6 +11,7 @@ import type {
   SpaceDescription,
   Values,
 } from "../models.ts";
+import { spaceHandle } from "../space.ts";
 import { createWorld } from "../world.ts";
 import type { FieldSpec, SystemSpec, WorldSpec } from "../world.ts";
 import {
@@ -31,12 +32,15 @@ import type {
   TierDeclaration,
 } from "./frame.ts";
 import { handleOf } from "./motes.ts";
+import { primaryTier, projectionOf } from "./projection.ts";
 import { sizeOf, tierSpacesOf } from "./spaces.ts";
 import type { FieldRef, Fields } from "./types.ts";
 import { Work, indicesBelow } from "./work.ts";
 
 const ONE_TICK = 1;
 const NONE = 0;
+/** The most cells whose centres a description of a space holds, as the engine's description of a registered model's space. */
+const MAX_EAGER_CENTRES = 65_536;
 
 /**
  * Checks a value against a parameter's declaration.
@@ -259,8 +263,7 @@ export function buildWorld(
 ): ModelWorld {
   const values = resolveValues(declaration, chosen);
   const seed32 = seed >>> 0;
-  const described = tierSpacesOf(declaration, values, seed32);
-  const tierSpaces = described.map((tier) => tier.space);
+  const tierSpaces = tierSpacesOf(declaration, values, seed32);
   let visit: Visit | undefined;
   const work = new Work();
   const access = ruleAccess(() => {
@@ -373,52 +376,60 @@ export function buildWorld(
     };
   };
   const describeSpace = (tier: number): SpaceDescription => {
-    const found = described[tier];
-    if (found === undefined) {
+    const space = tierSpaces[tier];
+    if (space === undefined) {
       throw new RangeError(`tier ${String(tier)} is out of range`);
     }
-    const { sizes, space } = found;
 
     return {
-      axisSizes: [...sizes],
+      axisSizes: [...spaceHandle(space).axisSizes()],
       cellCount: space.cellCount,
       centres: Float64Array.from(
-        indicesBelow(space.cellCount).flatMap((cell) => space.centreOf(cell)),
+        indicesBelow(space.cellCount > MAX_EAGER_CENTRES ? NONE : space.cellCount).flatMap((cell) =>
+          space.centreOf(cell),
+        ),
       ),
       dimensions: space.dimensions,
       spaceKind: space.kind(),
     };
   };
-  const [shown] = tierSpaces;
+  const primary = primaryTier(declaration);
+  const shown = tierSpaces[primary];
   if (shown === undefined) {
     throw new Error(`${declaration.id} has no tiers`);
   }
 
+  const reading = <T>(read: () => T): T =>
+    inFrame(readFrame, () => {
+      live();
+      work.reset();
+
+      return read();
+    });
+
   return {
+    ...projectionOf({
+      agentLayers,
+      declaration,
+      reading,
+      spaces: tierSpaces,
+      tick: () => live().tick(),
+      tiers: () => live().tiers,
+    }),
     agentData,
     agentLayers,
     cellContaining: (point) => shown.cellContaining(point),
+    centreOf: (cell) => shown.centreOf(cell),
     get id() {
       return declaration.id;
-    },
-    inspectSegmentCell: () => {
-      throw new RangeError(
-        "segment cell inspection is only available for registered multi-tier models",
-      );
     },
     layerBytes: (kind, field) => Uint8Array.from(layerData(kind, field).values),
     layerData,
     layers,
     metrics: () =>
-      inFrame(readFrame, () => {
-        live();
-        work.reset();
-
-        return Object.fromEntries(
-          [...declaration.metrics].map(([name, report]) => [name, report()]),
-        );
-      }),
-    orbitalFrame: () => undefined,
+      reading(() =>
+        Object.fromEntries([...declaration.metrics].map(([name, report]) => [name, report()])),
+      ),
     restore: (bytes) => {
       live().load(bytes);
     },
@@ -426,19 +437,18 @@ export function buildWorld(
     get seed() {
       return seed32;
     },
-    segmentFrame: () => undefined,
     serialise: () => live().serialise(),
-    space: () => describeSpace(0),
+    space: () => describeSpace(primary),
     step: (ticks = ONE_TICK) => {
       advance(ticks);
     },
     strokes: () => {
-      const [primary] = live().tiers;
-      if (primary === undefined) {
+      const store = live().tiers[primary];
+      if (store === undefined) {
         throw new Error(`${declaration.id} has no tiers`);
       }
 
-      return primary.strokes();
+      return store.strokes();
     },
     [Symbol.dispose]: () => {
       disposed = true;

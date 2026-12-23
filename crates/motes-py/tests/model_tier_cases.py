@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Callable
 
 import motes
@@ -131,6 +132,94 @@ def case_model_ring_system() -> None:
         world.tier_space(0)["centres"],
         [value for cell in range(expected.cell_count) for value in expected.centre_of(cell)],
     )
+
+
+def case_model_projection() -> None:
+    """Check that a projection draws its ring's segments, its window's and the bodies' readings."""
+    probe = Tiered()
+    chosen = probe.m.integer("chosen", initial=5, minimum=0, maximum=SEGMENTS - 1)
+    window = probe.m.tier("window")
+    window.topopolis(3, 4, 1, 1)
+    patch = window.patches("patch", water=api.f64(7), heat=api.f64(8))
+    probe.m.layer(patch.water, "Water", "water")
+
+    def segment(local: float) -> float:
+        return api.fmod(chosen.value + local - 1 + SEGMENTS, SEGMENTS)
+
+    def water(ring: float, axial: float, circ: float, shell: float) -> float:
+        return 1000 * ring + 100 * axial + 10 * circ + shell
+
+    probe.m.projection(
+        ring=probe.ring,
+        window=window,
+        segment=segment,
+        focus=chosen,
+        temperature=probe.body.heat,
+        day=lambda ring: ring / 2,
+        elsewhere=[(patch.water, water)],
+    )
+    world = probe.m.build(SEED)
+    expect.equal(world.space(), world.tier_space(1))
+    orbital = world.orbital_frame()
+    if orbital is None:
+        pytest.fail("a projection draws an orbital frame")
+    expect.equal(orbital["focusSegment"], 5)
+    expect.equal(orbital["focusParameter"], "chosen")
+    expect.equal(orbital["bodies"][0]["tempK"], 1.0)
+    expect.true("alert" not in orbital["bodies"][0], "a reading not declared is absent")
+    near = world.segment_frame(6, "water")
+    far = world.segment_frame(9, "water")
+    if near is None or far is None:
+        pytest.fail("a projection draws every segment")
+    expect.equal((near["isFocused"], near["values"]), (True, [7.0] * 4))
+    expect.equal((far["isFocused"], far["values"]), (False, [9000.0, 9100.0, 9200.0, 9300.0]))
+    expect.equal((far["dayPhase"], "climateZone" in far), (4.5, False))
+    expect.equal(world.inspect_segment_cell(9, "water", 3), 9300.0)
+    # The window's own field of a name is drawn before the ring's, unless the ring's kind is named.
+    expect.equal(world.inspect_segment_cell(6, "heat", 0), 8.0)
+    expect.equal(world.inspect_segment_cell(6, "heat", 0, "segment"), 1.0)
+    expect.true(math.isnan(world.inspect_segment_cell(9, "heat", 0)), "nothing is known elsewhere")
+    with pytest.raises(ValueError, match="out of range"):
+        world.segment_frame(SEGMENTS, "water")
+    with pytest.raises(ValueError, match="has no field"):
+        world.segment_frame(0, "none")
+    with pytest.raises(RuntimeError, match="already has a projection"):
+        probe.m.projection(ring=probe.ring)
+
+
+def check_projection_refusals() -> None:
+    """Check that a projection refuses what is not of the tier it is read from."""
+    probe = Tiered()
+    rate = probe.m.real("rate", initial=1, minimum=0, maximum=2)
+    window = probe.m.tier("window")
+    window.topopolis(3, 4, 1, 1)
+    patch = window.patches("patch", water=api.f64(7))
+    water = patch.water
+
+    def same(segment: float) -> float:
+        return segment
+
+    def zero(_segment: float, _axial: float, _circ: float, _shell: float) -> float:
+        return 0.0
+
+    stranger = api.model("stranger").tier("stranger")
+    refused: list[tuple[api.Tier, api.ProjectionOptions]] = [
+        (stranger, {}),
+        (probe.sky, {}),
+        (probe.ring, {"window": window}),
+        (probe.ring, {"segment": same}),
+        (probe.ring, {"elsewhere": [(water, zero)]}),
+        (probe.ring, {"window": window, "segment": same, "focus": rate}),
+        (probe.ring, {"temperature": probe.segment.heat}),
+        (probe.ring, {"window": window, "segment": same, "elsewhere": [(water, zero)] * 2}),
+        (
+            probe.ring,
+            {"window": window, "segment": same, "elsewhere": [(probe.body.heat, zero)]},
+        ),
+    ]
+    for ring, options in refused:
+        with pytest.raises(ValueError, match=r"projection|has no|not a field|given twice"):
+            probe.m.projection(ring=ring, **options)
 
 
 def case_model_tier() -> None:
@@ -292,6 +381,7 @@ def case_module_woken() -> None:
 TIER_CASES: dict[str, Callable[[], None]] = {
     "model.coupling": case_model_coupling,
     "model.down": case_model_down,
+    "model.projection": case_model_projection,
     "model.ringSystem": case_model_ring_system,
     "model.tier": case_model_tier,
     "model.topopolis": case_model_topopolis,

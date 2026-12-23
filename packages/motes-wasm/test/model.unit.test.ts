@@ -6,7 +6,7 @@ import { LAYER_CASES } from "./support/model-layer-cases.ts";
 import { PEN_CASES } from "./support/model-pen-cases.ts";
 import { GENERATION_CASES } from "./support/model-generation-cases.ts";
 import { SPACE_CASES } from "./support/model-space-cases.ts";
-import { TIER_CASES } from "./support/model-tier-cases.ts";
+import { TIER_CASES, expectProjectionRefusals } from "./support/model-tier-cases.ts";
 import { decoded, readTable } from "./support/model-table.ts";
 import {
   CELLS,
@@ -615,6 +615,13 @@ const CASES: Readonly<Record<string, () => void>> = {
   "world.cellContaining": () => {
     expect(declare().m.build(SEED).cellContaining([1, 2])).toBe(1 + 2 * SIDE);
   },
+  "world.centreOf": () => {
+    expect(
+      declare()
+        .m.build(SEED)
+        .centreOf(1 + 2 * SIDE),
+    ).toStrictEqual([1, 2]);
+  },
   "world.dispose": () => {
     const world = declare().m.build(SEED);
     world[Symbol.dispose]();
@@ -792,6 +799,10 @@ describe("the model API's members", () => {
     }
     run();
   });
+});
+
+describe("a projection", () => {
+  test("refuses what is not of the tier it is read from", expectProjectionRefusals);
 });
 
 describe("the size of an axis", () => {

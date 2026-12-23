@@ -22,6 +22,8 @@ const CHANNEL = 5;
 const MONORAIL = 3;
 /** The focus region's centre segment and radius, which keep three segments woken. */
 const FOCUS = { centre: 3, radius: 1 };
+/** The window of the projection's probe: its three segments of four cells, and the heat its patches start with. */
+const WINDOW = { axial: 4, circ: 1, heat: 8, segments: 3 };
 
 /**
  * The fields of the probe's patches: a conserved heat and a number seen.
@@ -64,6 +66,47 @@ function engineRing(): ReturnType<typeof createTopopolisSpace> {
   });
 }
 
+/**
+ * Checks that a projection refuses what is not of the tier it is read from.
+ */
+export function expectProjectionRefusals(): void {
+  const { body, m, ring, segment, sky } = tiered();
+  const rate = m.real("rate", { initial: 1, max: 2, min: 0 });
+  const window = m.tier("window");
+  window.topopolis(WINDOW.segments, WINDOW.axial, WINDOW.circ, 1);
+  const patch = window.patches("patch", { water: api.f64(1) });
+  const same = (local: number): number => local;
+  const zero = (): number => 0;
+  const refused: readonly api.Projection[] = [
+    { ring: api.model("stranger").tier("stranger") },
+    { ring: sky },
+    { ring, window },
+    { ring, segment: same },
+    { elsewhere: [[patch.water, zero]], ring },
+    { focus: rate, ring, segment: same, window },
+    { ring, temperature: segment.heat },
+    { elsewhere: [[body.heat, zero]], ring, segment: same, window },
+    {
+      elsewhere: [
+        [patch.water, zero],
+        [patch.water, zero],
+      ],
+      ring,
+      segment: same,
+      window,
+    },
+  ];
+  for (const view of refused) {
+    expect(() => {
+      m.projection(view);
+    }).toThrow(RangeError);
+  }
+}
+
+/** A segment of the ring the window simulates and one it does not. */
+const NEAR = 6;
+const FAR = 9;
+
 /** The hand-written cases of the members that declare tiers, couplings and signals, keyed by `scope.typescript`. */
 export const TIER_CASES: Readonly<Record<string, () => void>> = {
   "model.coupling": () => {
@@ -99,6 +142,54 @@ export const TIER_CASES: Readonly<Record<string, () => void>> = {
     expect(() => {
       probe.m.down("none", () => undefined);
     }).toThrow(Error);
+  },
+  "model.projection": () => {
+    const probe = tiered();
+    const chosen = probe.m.integer("chosen", { initial: 5, max: SEGMENTS - 1, min: 0 });
+    const window = probe.m.tier("window");
+    window.topopolis(WINDOW.segments, WINDOW.axial, WINDOW.circ, 1);
+    const patch = window.patches("patch", { heat: api.f64(WINDOW.heat), water: api.f64(1) });
+    probe.m.layer(patch.water, "Water", "water");
+    probe.m.projection({
+      day: (segment) => segment / 2,
+      elsewhere: [
+        [patch.water, (segment, axial, circ, shell) => segment + axial / 2 + circ + shell],
+      ],
+      focus: chosen,
+      ring: probe.ring,
+      segment: (local) => (chosen.value + local - 1 + SEGMENTS) % SEGMENTS,
+      temperature: probe.body.heat,
+      window,
+    });
+    const world = probe.m.build(SEED);
+    expect(world.space()).toStrictEqual(world.tierSpace(1));
+    const orbital = world.orbitalFrame();
+    expect(orbital).toMatchObject({ focusParameter: "chosen", focusSegment: 5 });
+    expect(orbital?.bodies[0]).toMatchObject({ tempK: 1 });
+    expect(orbital?.bodies[0]).not.toHaveProperty("alert");
+    expect(world.segmentFrame(NEAR, "water")).toMatchObject({
+      isFocused: true,
+      values: [1, 1, 1, 1],
+    });
+    const far = world.segmentFrame(FAR, "water");
+    expect(far).toMatchObject({
+      dayPhase: FAR / 2,
+      isFocused: false,
+      max: FAR + THREE / 2,
+      min: FAR,
+      values: [FAR, FAR + 1 / 2, FAR + 1, FAR + THREE / 2],
+    });
+    expect(far).not.toHaveProperty("climateZone");
+    expect(world.inspectSegmentCell(FAR, "water", THREE)).toBe(FAR + THREE / 2);
+    // The window's own field of a name is drawn before the ring's, unless the ring's kind is named.
+    expect(world.inspectSegmentCell(NEAR, "heat", 0)).toBe(WINDOW.heat);
+    expect(world.inspectSegmentCell(NEAR, "heat", 0, "segment")).toBe(1);
+    expect(world.inspectSegmentCell(FAR, "heat", 0)).toBeNaN();
+    expect(() => world.segmentFrame(SEGMENTS, "water")).toThrow(RangeError);
+    expect(() => world.segmentFrame(0, "none")).toThrow(RangeError);
+    expect(() => {
+      probe.m.projection({ ring: probe.ring });
+    }).toThrow("already has a projection");
   },
   "model.ringSystem": () => {
     const probe = tiered();

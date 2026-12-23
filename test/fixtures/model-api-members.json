@@ -535,6 +535,11 @@
       "typescript": "cellContaining"
     },
     {
+      "python": "centre_of",
+      "scope": "world",
+      "typescript": "centreOf"
+    },
+    {
       "python": "layer",
       "scope": "world",
       "typescript": "layerData"
@@ -573,6 +578,11 @@
       "python": "orbital_frame",
       "scope": "world",
       "typescript": "orbitalFrame"
+    },
+    {
+      "python": "projection",
+      "scope": "model",
+      "typescript": "projection"
     },
     {
       "python": "segment_frame",

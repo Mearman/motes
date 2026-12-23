@@ -1,6 +1,6 @@
 import type { Atlas, AtlasAccess } from "../atlas.ts";
 import type { Rng } from "../functions.ts";
-import type { Context, Mote as EngineMote, SpawnInit, Stroke, World } from "../world.ts";
+import type { Context, Mote as EngineMote, Signal, SpawnInit, Stroke, World } from "../world.ts";
 import { kindOf, refuse } from "./frame.ts";
 import type { Access, Declaration, PenChange } from "./frame.ts";
 
@@ -142,6 +142,8 @@ export interface TierStore {
   ) => readonly number[];
   readonly spawn: (kind: string, init: SpawnInit) => void;
   readonly woken: () => readonly number[];
+  /** The signals pending in the tier, in delivery order. */
+  readonly signals: () => readonly Signal[];
   readonly addFocus: (id: number, centre: number, radius: number) => void;
   readonly pen: (kind: string, slot: number, change: PenChange) => void;
   readonly strokes: () => readonly Stroke[];
@@ -183,6 +185,7 @@ export function worldStore(world: Readonly<World>): TierStore {
     },
     positionOf: (kind, slot) => world.positionOf(kind, slot),
     read: (kind, slot, field) => world.read(kind, slot, field),
+    signals: () => world.pendingSignals(),
     slots: (kind) => world.slots(kind),
     spawn: (kind, init) => {
       world.spawn(kind, init);
@@ -234,6 +237,7 @@ export function atlasStore(atlas: Readonly<Atlas>, tier: number): TierStore {
     },
     positionOf: (kind, slot) => atlas.tierPositionOf(tier, kind, slot),
     read: (kind, slot, field) => atlas.tierRead(tier, kind, slot, field),
+    signals: () => atlas.tierPendingSignals(tier),
     slots: (kind) => atlas.tierSlots(tier, kind),
     spawn: (kind, init) => {
       atlas.tierSpawn(tier, kind, init);

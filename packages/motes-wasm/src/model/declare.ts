@@ -5,6 +5,7 @@ import type {
   CouplingDeclaration,
   Declaration,
   KindDeclaration,
+  ProjectionDeclaration,
   SpaceDeclaration,
   TierDeclaration,
 } from "./frame.ts";
@@ -20,6 +21,7 @@ import type {
   MoteList,
   Parameter,
   PatchKind,
+  Projection,
   Tier,
   TierMembers,
 } from "./types.ts";
@@ -451,6 +453,76 @@ function tierIndex(declaration: Readonly<Declaration>, tier: Readonly<Tier>): nu
 }
 
 /**
+ * Checks what a projection names and records it.
+ * @param declaration - The model's declaration.
+ * @param view - The projection.
+ * @returns It as declared.
+ * @throws RangeError for a tier, a kind or a parameter of another model, a tier that is not a topopolis, a window without `segment` or the other way round, or a field that is not of a patch kind of the tier it is read from.
+ */
+function projectionDeclared(
+  declaration: Readonly<Declaration>,
+  view: Readonly<Projection>,
+): ProjectionDeclaration {
+  const { alert, climate, day, elsewhere = [], focus, population, segment, temperature } = view;
+  const topopolis = (what: string, tier: Readonly<Tier>): number => {
+    const index = tierIndex(declaration, tier);
+    if (declaration.tiers[index]?.space?.shape !== "topopolis") {
+      throw new RangeError(`the ${what} of a projection is a topopolis, not ${tier.name}`);
+    }
+
+    return index;
+  };
+  const patchOf = (what: string, field: Readonly<FieldRef>, tier: number | undefined): void => {
+    const kind = kindOf(declaration, field.kind);
+    checkField(kind, field.field);
+    if (!kind.anchored || kind.tier !== tier) {
+      throw new RangeError(`${field.kind}.${field.field} is not a field of a patch of ${what}`);
+    }
+  };
+  const ring = topopolis("ring", view.ring);
+  if ((view.window === undefined) !== (segment === undefined)) {
+    throw new RangeError("a projection has a window and the segments it is of, or neither");
+  }
+  if (segment === undefined && (elsewhere.length > 0 || focus !== undefined)) {
+    throw new RangeError("a projection without a window has no focus and nothing elsewhere");
+  }
+  const window =
+    view.window === undefined || segment === undefined
+      ? undefined
+      : { elsewhere: [...elsewhere], segment, tier: topopolis("window", view.window) };
+  if (focus !== undefined && declaration.parameters.get(focus.name)?.kind !== "integer") {
+    throw new RangeError(`${declaration.id} has no whole-number parameter ${focus.name}`);
+  }
+  const system = declaration.tiers.findIndex(
+    ({ space }) => space?.shape === "ringSystem" && space.ring === ring,
+  );
+  for (const field of [temperature, alert, population]) {
+    if (field !== undefined) {
+      patchOf("the star system around the ring", field, system);
+    }
+  }
+  elsewhere.forEach(([field], index) => {
+    patchOf("the window", field, window?.tier);
+    if (
+      elsewhere.findIndex(([other]) => other.kind === field.kind && other.field === field.field) !==
+      index
+    ) {
+      throw new RangeError(`${field.kind}.${field.field} is given twice`);
+    }
+  });
+
+  return {
+    climate,
+    day,
+    focus: focus?.name,
+    readings: { alert, population, temperature },
+    ring,
+    template: view.template,
+    window,
+  };
+}
+
+/**
  * A coupling a hook is declared for.
  * @param declaration - The model's declaration.
  * @param name - The coupling's name.
@@ -486,6 +558,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
   const declaration: Declaration = {
     agentLayers: [],
     couplings: [],
+    projection: undefined,
     defaults: new Map(),
     handles: new Map(),
     id,
@@ -589,6 +662,12 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
         palette,
         range: bounds === undefined ? "auto" : [bounds[0], bounds[1]],
       });
+    },
+    projection: (view) => {
+      if (declaration.projection !== undefined) {
+        throw new Error(`${id} already has a projection`);
+      }
+      declaration.projection = projectionDeclared(declaration, view);
     },
     metric: (name, run) => {
       checkName("a metric", name, METRIC_NAME);

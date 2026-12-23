@@ -17,6 +17,7 @@ import type {
   SpaceSize,
   Parameter,
   RuleMode,
+  SegmentReporter,
 } from "./types.ts";
 import type { Neighbourhood } from "../space.ts";
 import type { Work } from "./work.ts";
@@ -145,6 +146,31 @@ export interface CouplingDeclaration {
   up: (() => void) | undefined;
 }
 
+/** The window of a projection as declared: the tier that simulates some of the ring's segments in detail, which of them each of its segments is, and what its fields are at a cell of any other segment. */
+export interface WindowDeclaration {
+  readonly tier: number;
+  readonly segment: (local: number) => number;
+  readonly elsewhere: readonly (readonly [FieldRef, SegmentReporter])[];
+}
+
+/** How a topopolis ring and its star system are drawn, as declared. */
+export interface ProjectionDeclaration {
+  /** The index of the tier whose space is the ring. */
+  readonly ring: number;
+  readonly window: WindowDeclaration | undefined;
+  /** The name of the parameter that chooses the segment the window is about. */
+  readonly focus: string | undefined;
+  /** The fields read of each body of the star system around the ring. */
+  readonly readings: {
+    readonly temperature?: FieldRef | undefined;
+    readonly alert?: FieldRef | undefined;
+    readonly population?: FieldRef | undefined;
+  };
+  readonly day: ((segment: number) => number) | undefined;
+  readonly climate: ((segment: number) => number) | undefined;
+  readonly template: ((segment: number) => number) | undefined;
+}
+
 /** Everything `build` needs, collected by the declaring members. */
 export interface Declaration {
   readonly id: string;
@@ -156,6 +182,8 @@ export interface Declaration {
   /** The tiers, in order: one unnamed tier for a model of one world. */
   readonly tiers: TierDeclaration[];
   readonly couplings: CouplingDeclaration[];
+  /** How the model's ring is drawn, once declared. */
+  projection: ProjectionDeclaration | undefined;
   readonly metrics: Map<string, () => number>;
   readonly layers: DeclaredLayer[];
   readonly agentLayers: AgentLayerSpec[];
