@@ -1,12 +1,15 @@
 import { canonicalJson } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
-import type { ModelReference, ViewerState } from "@mearman/motes/web";
+import type { ModelReference } from "@mearman/motes/web";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { LazyExoticComponent, ReactElement } from "react";
-import type { TypedCode } from "../document-editor/controller.ts";
+import { myModels } from "../my-models/my-models.ts";
+import type { Opened } from "../open.ts";
+import { announce } from "../workbench/output-log.ts";
 import { documentModel, printedModel } from "../runtime/printed.ts";
 import { setOpenModel } from "../workbench/status-store.ts";
 import { Contained } from "./error-boundary.tsx";
+import { FirstModelHint } from "./first-model-hint.tsx";
 import { ModelLayout } from "./model-layout.tsx";
 import type { DocumentSource as DocumentSourceComponent } from "./model-source.tsx";
 import { EditorSkeleton } from "./states.tsx";
@@ -32,20 +35,17 @@ interface Shown {
 
 /** The properties of {@link DocumentModel}. */
 interface DocumentModelProps {
-  readonly document: MotesDocument;
-  /** The link's state: the seed, the tick, the values and the view. */
-  readonly state: ViewerState;
-  /** The code the document was read from, or undefined for a document the link carries itself. */
-  readonly typed: TypedCode | undefined;
+  readonly opened: Extract<Opened, { kind: "document" }>;
 }
 
 /**
- * A model of the user's own as its three views: a document a link carries, or one read from code of the block dialect. The stage runs the program printed from the document, never the link's own text, so it runs as the page opens, as an edited library model does. The address carries the code as it was written until an edit changes the document, and the document from then on.
- * @param props - The document, the link's state and the code it was read from.
+ * A model of the user's own as its three views: a document a link carries, one read from code of the block dialect, one kept in My models or the blank one. The stage runs the program printed from the document, never the link's own text, so it runs as the page opens, as an edited library model does. The address carries the code as it was written until an edit changes the document, and the document from then on. A model in My models is saved there with each edit, and one that is not offers to be; saving it changes the address and nothing else on the page, so the editor keeps its undo history.
+ * @param props - The opened document.
  * @returns The page.
  */
 export function DocumentModel(props: DocumentModelProps): ReactElement {
-  const { document: opened, state, typed } = props;
+  const { blank, document: opened, saved: openedSaved, state, typed, unviewed } = props.opened;
+  const [saved, setSaved] = useState(openedSaved);
   const [DocumentSource, setDocumentSource] = useState(lazyDocumentSource);
   const [opening] = useState((): Shown => ({
     document: opened,
@@ -76,10 +76,20 @@ export function DocumentModel(props: DocumentModelProps): ReactElement {
             setDocumentSource(lazyDocumentSource);
           }}
         >
+          {blank ? <FirstModelHint /> : undefined}
           <Suspense fallback={<EditorSkeleton />}>
             <DocumentSource
               document={opened}
               onDocument={(next) => {
+                if (saved !== undefined) {
+                  const result = myModels.replace(saved, next);
+                  if (!result.ok) {
+                    announce(
+                      "problem",
+                      `The edit is not in My models: ${result.reason} Copy a link to keep it.`,
+                    );
+                  }
+                }
                 setShown(
                   canonicalJson(next) === canonicalJson(opened)
                     ? opening
@@ -91,7 +101,35 @@ export function DocumentModel(props: DocumentModelProps): ReactElement {
           </Suspense>
         </Contained>
       }
-      stage={<Viewer initial={state} link={link} model={model} printed={printed} />}
+      stage={
+        <Viewer
+          initial={state}
+          keep={
+            saved === undefined
+              ? {
+                  label: "Save to My models",
+                  onKeep: () => {
+                    const result = myModels.add(document);
+                    if (result.ok) {
+                      setSaved(result.id);
+                      announce(
+                        "success",
+                        "Saved to My models, which keeps every edit from here on.",
+                      );
+                    } else {
+                      announce("problem", `The model was not saved: ${result.reason}`);
+                    }
+                  },
+                }
+              : undefined
+          }
+          link={link}
+          model={model}
+          printed={printed}
+          saved={saved}
+          unviewed={unviewed}
+        />
+      }
     />
   );
 }

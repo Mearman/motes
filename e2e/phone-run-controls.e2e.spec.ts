@@ -56,8 +56,8 @@ test("the model's summary, cut to a line on a phone, can be opened to read whole
   await page.goto("/#/model/life");
   const heading = page.getByRole("heading", { level: 1, name: "Game of Life" });
   await expect(heading).toBeVisible({ timeout: OPEN_MS });
-  // Page script, as text: the summary is the paragraph after the page's heading, or in the line after it beside its button.
-  const cutShort = `(() => { const next = document.querySelector("h1").nextElementSibling; const summary = next.matches("p") ? next : next.querySelector("p"); return summary.scrollHeight > summary.clientHeight; })()`;
+  // Page script, as text: the summary is the only paragraph of the header that holds the page's heading.
+  const cutShort = `(() => { const summary = document.querySelector("h1").closest("header").querySelector("p"); return summary.scrollHeight > summary.clientHeight; })()`;
   const clipped = await page.evaluate<boolean>(cutShort);
   expect(clipped, "the summary is cut to a line at first").toBe(true);
   await page.getByRole("button", { name: "Show more of the summary" }).click();

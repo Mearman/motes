@@ -246,3 +246,6 @@ export const narrowTab = style({
   // The doubled class outranks the padding Mantine gives a tab.
   selectors: { "&&": { flex: "1 1 auto", paddingInline: 0 } },
 });
+
+/** A field that holds code, in the code views' face. */
+export const codeField = style({ fontFamily: vars.fontFamilyMonospace });

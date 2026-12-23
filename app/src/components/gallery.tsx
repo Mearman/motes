@@ -14,14 +14,15 @@ import {
   Title,
 } from "@mantine/core";
 import IconArrowRight from "@tabler/icons-react/icons/IconArrowRight";
+import IconDeviceFloppy from "@tabler/icons-react/icons/IconDeviceFloppy";
 import IconFlask from "@tabler/icons-react/icons/IconFlask";
 import IconSearch from "@tabler/icons-react/icons/IconSearch";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactElement } from "react";
-import type { ModelCategory, ModelDefinition } from "@mearman/motes-wasm";
+import type { ModelCategory } from "@mearman/motes-wasm";
 import { models } from "../catalogue.ts";
-import { experimentsHash, modelHash } from "../route.ts";
-import { renderThumbnail } from "../thumbnail.ts";
+import { experimentsHash, modelHash, myModelsHash } from "../route.ts";
+import { templateLoader } from "../templates.ts";
 import { CATEGORY_COLOURS, CATEGORY_TITLES } from "./categories.ts";
 import {
   card,
@@ -31,56 +32,11 @@ import {
   categoryDot,
   documentPage,
   gallerySearch,
-  thumbnail,
   thumbnailFrame,
 } from "./pages.css.ts";
+import { Thumbnail } from "./thumbnail.tsx";
 
 const ICON = 15;
-
-/** The picture of a model, or why it could not be made. */
-function attempt(model: ModelDefinition): ReturnType<typeof renderThumbnail> | string {
-  try {
-    return renderThumbnail(model);
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-}
-
-function Thumbnail(props: { readonly model: ModelDefinition }): ReactElement {
-  const { model } = props;
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const picture = useMemo(() => attempt(model), [model]);
-
-  useEffect(() => {
-    const element = canvas.current;
-    if (element === null || typeof picture === "string") {
-      return;
-    }
-    const context = element.getContext("2d");
-    if (context === null) {
-      return;
-    }
-    element.width = picture.width;
-    element.height = picture.height;
-    const image = new ImageData(picture.width, picture.height);
-    image.data.set(picture.pixels);
-    context.putImageData(image, 0, 0);
-  }, [picture]);
-
-  return typeof picture === "string" ? (
-    <Text c="red" p="sm" size="xs">
-      {picture}
-    </Text>
-  ) : (
-    <canvas
-      aria-hidden="true"
-      className={thumbnail}
-      height={picture.height}
-      ref={canvas}
-      width={picture.width}
-    />
-  );
-}
 
 /**
  * Every model of the library, grouped by category, with on-page filtering, category chips, and a thumbnail of each model's initial state.
@@ -119,19 +75,32 @@ export function Gallery(): ReactElement {
             <Text c="dimmed">
               Open a model to watch it run, change its parameters and edit its source as blocks or
               as code, or <Anchor href={experimentsHash()}>run an experiment</Anchor> that searches
-              a model&apos;s parameters for the values that best meet an objective.
+              a model&apos;s parameters for the values that best meet an objective.{" "}
+              <Anchor href={myModelsHash()}>My models</Anchor> holds the ones you make.
             </Text>
           </Stack>
-          <Button
-            component="a"
-            href={experimentsHash()}
-            leftSection={<IconFlask aria-hidden size={ICON} />}
-            rightSection={<IconArrowRight aria-hidden size={ICON} />}
-            size="xs"
-            variant="light"
-          >
-            Experiments
-          </Button>
+          <Group gap="xs">
+            <Button
+              component="a"
+              href={myModelsHash()}
+              leftSection={<IconDeviceFloppy aria-hidden size={ICON} />}
+              rightSection={<IconArrowRight aria-hidden size={ICON} />}
+              size="xs"
+              variant="light"
+            >
+              My models
+            </Button>
+            <Button
+              component="a"
+              href={experimentsHash()}
+              leftSection={<IconFlask aria-hidden size={ICON} />}
+              rightSection={<IconArrowRight aria-hidden size={ICON} />}
+              size="xs"
+              variant="light"
+            >
+              Experiments
+            </Button>
+          </Group>
         </Group>
         {models.length > 0 ? (
           <Group align="center" gap="xs" wrap="wrap">
@@ -262,6 +231,11 @@ export function Gallery(): ReactElement {
                             <span>
                               {paramCount} {paramCount === 1 ? "parameter" : "parameters"}
                             </span>
+                            {templateLoader(model.id) === undefined ? undefined : (
+                              <Badge color="violet" size="xs" variant="light">
+                                Blocks
+                              </Badge>
+                            )}
                             {model.agentLayers.length > 0 ? (
                               <Badge color="moss" size="xs" variant="light">
                                 Agents

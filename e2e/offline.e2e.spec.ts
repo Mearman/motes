@@ -640,6 +640,23 @@ function offlineRoutes(links: StateLinks): Readonly<Record<Route["kind"], readon
       }),
     ],
     run: [...runs.id, ...runs.document, ...runs.source],
+    "my-models": [
+      link("my models", "#/mine", async (page) => {
+        await headed(page, "My models");
+      }),
+    ],
+    "new-model": [
+      link("a blank block model", "#/new", async (page) => {
+        await headed(page, "My model");
+        await shownDigest(page);
+        await showView(page, "Blocks");
+      }),
+    ],
+    "my-model": [
+      link("a model this browser does not keep", "#/mine/none", async (page) => {
+        await headed(page, "No such model in this browser");
+      }),
+    ],
     experiments: [
       link("the experiments", "#/experiments", async (page) => {
         await headed(page, "Experiments");

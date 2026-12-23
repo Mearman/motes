@@ -30,6 +30,12 @@ export const ROUTE_PAGES = {
       name: "Python code-only model",
     },
   ],
+  "my-models": [{ hash: "#/mine", heading: "My models", name: "my models" }],
+  // A saved model is kept in the browser that saved it, so a fresh one shows what the page says of an address it keeps nothing at; `e2e/my-models.e2e.spec.ts` opens saved ones.
+  "my-model": [
+    { hash: "#/mine/none", heading: "No such model in this browser", name: "missing saved model" },
+  ],
+  "new-model": [{ hash: "#/new", heading: "My model", name: "new block model" }],
   experiments: [{ hash: "#/experiments", heading: "Experiments", name: "experiments" }],
   experiment: [
     {

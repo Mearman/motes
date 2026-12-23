@@ -140,6 +140,8 @@ export interface StageState {
   readonly readout: Readout | undefined;
   /** The world drawn in three dimensions (a box or a globe), drawn in place of the slice when the view asks for one. */
   readonly worldView: ReactNode;
+  /** What stands beside the model's name: the button that keeps it in My models, or that it is kept there. */
+  readonly beside: ReactNode;
   /** The strip that chooses the world's view, drawn under it where the panel for it is out of reach (a phone), or nothing. */
   readonly worldControls: ReactNode;
 }
@@ -470,6 +472,7 @@ export function Stage(props: StageProps): ReactElement {
           <Title order={1} size="h4">
             {model.title}
           </Title>
+          {state.beside}
           {/* Keyed by the model, so another model's summary is measured and cut afresh. */}
           <ModelSummary key={model.id} text={model.summary} />
         </header>

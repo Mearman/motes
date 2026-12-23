@@ -14,7 +14,9 @@ import {
 import type { ViewerState } from "@mearman/motes/web";
 import { findModel } from "../src/catalogue.ts";
 import { editorState } from "../src/document-editor/controller.ts";
-import { openRoute } from "../src/open.ts";
+import { openRoute as openRouteWith } from "../src/open.ts";
+import type { Opened } from "../src/open.ts";
+import { BLANK_DOCUMENT } from "../src/my-models/blank.ts";
 import { templates } from "../src/templates.ts";
 import { defaultState } from "../src/viewer-state.ts";
 
@@ -37,6 +39,11 @@ const OTHER_TEMPLATE_VERSION = "0000000000000000";
  */
 function example(...path: readonly string[]): string {
   return readFileSync(join(import.meta.dirname, "..", "..", "examples", ...path), "utf8");
+}
+
+/** Opens a route in a browser that keeps no model. */
+async function openRoute(route: Parameters<typeof openRouteWith>[0]): Promise<Opened> {
+  return openRouteWith(route, () => undefined);
 }
 
 async function run(
@@ -272,5 +279,57 @@ describe("opening a link to a model of the user's own", () => {
       state,
       typed: undefined,
     });
+  });
+});
+
+describe("opening a model of the user's own", () => {
+  const SAVED = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+  const saved = { document: BLANK_DOCUMENT, id: SAVED, kind: "model", saved: 1 } as const;
+
+  it("opens the blank model at a view the page has yet to choose", async () => {
+    expect(await openRoute({ kind: "new-model" })).toMatchObject({
+      blank: true,
+      document: BLANK_DOCUMENT,
+      kind: "document",
+      saved: undefined,
+      unviewed: true,
+    });
+  });
+
+  it("opens a saved model as last saved, at its defaults or at the address's state", async () => {
+    const find = (id: string): typeof saved | undefined => (id === SAVED ? saved : undefined);
+    const opened = await openRouteWith({ id: SAVED, kind: "my-model", state: undefined }, find);
+    expect(opened).toMatchObject({
+      blank: false,
+      document: BLANK_DOCUMENT,
+      saved: SAVED,
+      state: { tick: 0, values: { size: BLANK_DOCUMENT.params[0]?.def } },
+      unviewed: true,
+    });
+    const state = await encodeState(
+      { ...defaultState(life), model: { id: SAVED, kind: "id" }, tick: LATER_TICK },
+      deflateCodec,
+      templates,
+    );
+    expect(await openRouteWith({ id: SAVED, kind: "my-model", state }, find)).toMatchObject({
+      document: BLANK_DOCUMENT,
+      saved: SAVED,
+      state: { tick: LATER_TICK },
+      unviewed: false,
+    });
+  });
+
+  it("says when this browser keeps no such model, or one it cannot read", async () => {
+    expect(await openRoute({ id: SAVED, kind: "my-model", state: undefined })).toMatchObject({
+      kind: "problem",
+      title: "No such model in this browser",
+    });
+    expect(
+      await openRouteWith({ id: SAVED, kind: "my-model", state: undefined }, (id) => ({
+        id,
+        kind: "unreadable",
+        reason: "It is not JSON.",
+      })),
+    ).toMatchObject({ kind: "problem", message: "It is not JSON." });
   });
 });

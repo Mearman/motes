@@ -69,17 +69,41 @@ export function printedModel(document: MotesDocument): PrintedModel {
   return { ...declaredBy(document), source: printTypeScript(document).text };
 }
 
+/** A document's title as a page shows it. */
+interface Headline {
+  readonly title: string;
+  readonly summary: string;
+}
+
+/** The first sentence of a text and the rest of it: a full stop, question or exclamation mark ends a sentence where a space and more text follow it. */
+const FIRST_SENTENCE = /^(?<first>.+?[.!?])\s+(?<rest>\S.*)$/u;
+
+/**
+ * Splits a document's title, the one comment above the model, into the heading of its page and the summary under it: its first sentence and the rest.
+ * @param document - The document.
+ * @returns The heading, which is the model's name when the document has no title, and the summary, empty when the title is one sentence.
+ */
+export function headlineOf(document: Readonly<Pick<MotesDocument, "name" | "title">>): Headline {
+  const { name, title } = document;
+  if (title === undefined) {
+    return { summary: "", title: name };
+  }
+  const parts = FIRST_SENTENCE.exec(title)?.groups;
+  const heading = parts?.first ?? title;
+
+  return { summary: parts?.rest ?? "", title: heading.replace(/\.$/u, "") };
+}
+
 /**
  * The model a document of the user's own is, whether or not the library has one of its name.
  * @param document - The document.
- * @returns The model, titled by the document's title, or by its name when it has none.
+ * @returns The model, titled by the first sentence of the document's title and summarised by the rest of it, or titled by its name when it has none.
  */
 export function documentModel(document: MotesDocument): ViewedModel {
   return {
     ...declaredBy(document),
+    ...headlineOf(document),
     id: document.name,
-    summary: "",
-    title: document.title ?? document.name,
   };
 }
 

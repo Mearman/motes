@@ -289,8 +289,15 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   };
   const sourceShown = layout.shown.has("source");
   let crumb: string | undefined;
-  if (route.kind === "model" || route.kind === "run") {
+  if (
+    route.kind === "model" ||
+    route.kind === "my-model" ||
+    route.kind === "new-model" ||
+    route.kind === "run"
+  ) {
     crumb = status.model?.title;
+  } else if (route.kind === "my-models") {
+    crumb = "My models";
   } else if (
     route.kind === "experiments" ||
     route.kind === "experiment" ||
