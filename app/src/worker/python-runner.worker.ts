@@ -3,6 +3,7 @@ import type { WorkerResponse } from "@mearman/motes/web";
 import { contain } from "../runtime/contain.ts";
 import { createPythonPrograms } from "../runtime/python-program.ts";
 import { pythonIndexUrl, pythonWheelUrl } from "../runtime/python-files.ts";
+import { requestIdOf } from "../runtime/request-id.ts";
 import { RUNNER_STARTED } from "../runtime/runner-started.ts";
 
 function post(response: WorkerResponse, transfer: readonly Transferable[]): void {
@@ -53,6 +54,7 @@ self.addEventListener("message", (event: MessageEvent<unknown>) => {
         },
         [],
       );
+      post({ id: requestIdOf(event.data), type: "answered" }, []);
     },
   );
 });

@@ -444,12 +444,12 @@ function fittedTo(state: Running, view: ViewSelection): ViewSelection {
  * The part of the worker that does not depend on the worker: it takes requests, owns the system (a registered model's world in the WebAssembly engine) and says what to draw. The module worker wires it to `postMessage`, and the tests drive it directly.
  * @param emit - Receives each response.
  * @param load - Loads the program a build names, in the language of its worker; TypeScript unless given.
- * @returns A function that takes one request.
+ * @returns A function that takes one request, and calls `answered` once the runner has finished with it: after everything the request emits, and after its program has loaded when it is a build. It is called exactly once for every request, one that emits nothing included; a caller that does not wait for the runner leaves it out.
  */
 export function createRunner(
   emit: (response: WorkerResponse) => void,
   load: LoadBuild = loadPrintedModel,
-): (request: WorkerRequest) => void {
+): (request: WorkerRequest, answered?: () => void) => void {
   let current: Running | undefined;
   let view: ViewSelection = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 };
   let sliced: Drawing | undefined;
@@ -754,7 +754,12 @@ export function createRunner(
     timer = setTimeout(tickLoop, 0);
   }
 
-  function init(request: Extract<WorkerRequest, { type: "init" }>): void {
+  /**
+   * Builds the system a request asks for, at once for a registered model and once its program has loaded for any other.
+   * @param request - The build.
+   * @returns Settles once the program has loaded and its system is built, has failed or was replaced by a later build; `undefined` for a build already done.
+   */
+  function init(request: Extract<WorkerRequest, { type: "init" }>): Promise<void> | undefined {
     stop();
     // A later request supersedes this one while a program loads.
     initialised += 1;
@@ -763,9 +768,10 @@ export function createRunner(
     if (source === undefined) {
       start(request, createModelWorld(request.model, request.values, request.seed));
 
-      return;
+      return undefined;
     }
-    void Promise.resolve(source)
+
+    return Promise.resolve(source)
       .then(load)
       .then(
         (build) => {
@@ -832,11 +838,12 @@ export function createRunner(
     frame();
   }
 
-  return (request) => {
+  return (request, answered) => {
+    let loading: Promise<void> | undefined;
     try {
       switch (request.type) {
         case "init":
-          init(request);
+          loading = init(request);
           break;
         case "play":
           play(request.ticksPerSecond);
@@ -873,6 +880,11 @@ export function createRunner(
       }
     } catch (error) {
       fail(error);
+    }
+    if (loading === undefined) {
+      answered?.();
+    } else {
+      void loading.then(answered);
     }
   };
 }

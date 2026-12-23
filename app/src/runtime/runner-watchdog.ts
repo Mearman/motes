@@ -66,22 +66,29 @@ export interface RunnerWatchdog {
   readonly accepts: (request: WorkerRequest) => boolean;
   /**
    * Notes a request the page sent, which the runner is now expected to answer.
+   * @param id - The request's number, which its answer carries.
    * @param request - The request.
    */
-  readonly sent: (request: WorkerRequest) => void;
+  readonly sent: (id: number, request: WorkerRequest) => void;
   /**
-   * Notes an answer. While the system plays, the next frame is expected; otherwise nothing is.
+   * Notes a response. Only a request's own `answered` ends the wait for it: any other response, whichever request it belongs to, only shows that the runner is alive.
    * @param response - The response.
    */
   readonly received: (response: WorkerResponse) => void;
-  /** Stops watching, for a page that is going away. */
+  /** Waits for nothing until `release`, for a runner whose start may take longer than a tick; the requests sent meanwhile are still noted. */
+  readonly hold: () => void;
+  /** Starts the wait for the requests noted since `hold`. */
+  readonly release: () => void;
+  /** Stops watching and forgets every request, for a runner that is gone. */
   readonly dispose: () => void;
 }
 
 /**
- * Watches a runner: every request sent must be answered, and while playing frames must keep coming, within `TICK_WATCHDOG_MS` of the last answer.
+ * Watches a runner: every request sent must be answered, and while playing frames must keep coming.
+ *
+ * The page cannot tell which unanswered request the runner is computing: it takes them in order, but a build's program loads outside its queue, so later requests can overtake the build. The wait is therefore as long as the longest of them may take, and starts again with each response. A build is no longer waited for once a later one is answered, since the runner then never starts it, even if its program never loads.
  * @param onStall - Called once when the runner has gone quiet for too long; the page ends the runner there and starts another.
- * @param delay - How long the runner may be quiet, in milliseconds.
+ * @param delay - How long the runner may be quiet for each tick it is asked to compute, in milliseconds.
  * @returns The watchdog.
  */
 export function createRunnerWatchdog(
@@ -91,6 +98,9 @@ export function createRunnerWatchdog(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let playing = false;
   let stalled = false;
+  let held = false;
+  /** The requests not answered yet, by their numbers. */
+  const unanswered = new Map<number, WorkerRequest>();
   /** The wait of each frame while playing: the ticks of a frame, set by the play request. */
   let frameTicks = 1;
   const disarm = (): void => {
@@ -99,47 +109,73 @@ export function createRunnerWatchdog(
       timer = undefined;
     }
   };
-  const arm = (ticks: number): void => {
+  /**
+   * The ticks of the longest request unanswered.
+   * @returns 0 when every request is answered.
+   */
+  const longest = (): number => Math.max(0, ...Array.from(unanswered.values(), ticksOf));
+  /** Starts the wait again: for the longest request unanswered, or else for the next frame of a playing run. */
+  const wait = (): void => {
     disarm();
+    const ticks = unanswered.size === 0 && playing ? frameTicks : longest();
+    if (held || ticks === 0) {
+      return;
+    }
     timer = setTimeout(() => {
       timer = undefined;
       stalled = true;
       playing = false;
+      unanswered.clear();
       onStall();
     }, delay * ticks);
   };
 
   return {
     accepts: (request) => !stalled || request.type === "init",
-    dispose: disarm,
+    dispose: () => {
+      disarm();
+      playing = false;
+      unanswered.clear();
+    },
+    hold: () => {
+      held = true;
+      disarm();
+    },
     received: (response) => {
-      // The answer to a build comes in two parts, `ready` and then a frame at the starting tick, and the ticks to that tick are computed between them.
-      if (response.type === "ready") {
-        return;
-      }
-      if (response.type === "frame") {
+      if (response.type === "answered") {
+        const request = unanswered.get(response.id);
+        unanswered.delete(response.id);
+        if (request?.type === "init") {
+          for (const [id, { type }] of unanswered) {
+            if (type === "init" && id < response.id) {
+              unanswered.delete(id);
+            }
+          }
+        }
+      } else if (response.type === "frame") {
         playing = response.playing;
       } else if (response.type === "error") {
         playing = false;
       }
-      if (playing) {
-        arm(frameTicks);
-      } else {
-        disarm();
-      }
+      wait();
     },
-    sent: (request) => {
+    release: () => {
+      held = false;
+      wait();
+    },
+    sent: (id, request) => {
+      const awaited = longest();
       if (request.type === "init") {
         stalled = false;
       }
       if (request.type === "play") {
-        playing = true;
         frameTicks = ticksOf(request);
       }
-      if (request.type === "pause") {
-        playing = false;
+      unanswered.set(id, request);
+      // A request that takes no longer than those waited for leaves the wait as it is, so asking a hung runner for the same again and again never puts the end of the wait off.
+      if (longest() > awaited) {
+        wait();
       }
-      arm(ticksOf(request));
     },
   };
 }

@@ -103,6 +103,12 @@ export type WorkerRequest =
   | StepRequest
   | ViewRequest;
 
+/** A request as the page posts it: numbered, so the worker's `AnsweredResponse` says which request it has finished with. */
+export type SentRequest = WorkerRequest & {
+  /** The request's number, which no other request of the page has, whichever worker it goes to. */
+  readonly id: number;
+};
+
 /** What a renderer needs to know about a layer, as plain data. */
 export interface LayerInfo {
   readonly label: string;
@@ -235,10 +241,18 @@ export interface ErrorResponse {
   readonly message: string;
 }
 
+/** The worker has finished with a request: everything it says to that request came before, except the later frames of a run the request set playing. Every request is answered with exactly one, a request that draws nothing and a build a later one replaced included, so a page knows which of its requests the worker still holds; no other response says which request it belongs to. */
+export interface AnsweredResponse {
+  readonly type: "answered";
+  /** The number of the request (`SentRequest`). */
+  readonly id: number;
+}
+
 /**
  * What the worker tells the page.
  */
-export type WorkerResponse = ErrorResponse | FrameResponse | InspectionResponse | ReadyResponse;
+export type WorkerResponse =
+  AnsweredResponse | ErrorResponse | FrameResponse | InspectionResponse | ReadyResponse;
 
 function uniqueArrayBuffers(candidates: readonly ArrayBufferLike[]): ArrayBuffer[] {
   const seen = new Set<ArrayBuffer>();
@@ -737,6 +751,11 @@ export function parseResponse(data: unknown): WorkerResponse {
             type: "inspection",
             values: data.values,
           };
+        }
+        break;
+      case "answered":
+        if (typeof data.id === "number") {
+          return { id: data.id, type: "answered" };
         }
         break;
       case "error":
