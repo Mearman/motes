@@ -6,6 +6,8 @@ import { z } from "zod";
 export const KEY_PREFIX = "motes-my-model:";
 /** The version of a saved entry's form, apart from the document's own, which the document carries and migrates by itself. */
 const ENTRY_VERSION = 1;
+/** Why an entry whose text reads but holds no model in the form of {@link entrySchema} and the document's own schema cannot be opened. */
+const UNKNOWN_FORM = "What was saved is not in the form this app keeps a model in.";
 
 /** A saved entry: the document as saved and when. The document is checked by its own validator, which migrates an older one. */
 const entrySchema = z.strictObject({
@@ -67,16 +69,12 @@ function readEntry(id: string, text: string): MyModel {
   let json: unknown;
   try {
     json = JSON.parse(text);
-  } catch (error) {
-    return {
-      id,
-      kind: "unreadable",
-      reason: `It is not JSON (${error instanceof Error ? error.message : String(error)}).`,
-    };
+  } catch {
+    return { id, kind: "unreadable", reason: "What was saved is cut short or damaged." };
   }
   const entry = entrySchema.safeParse(json);
   if (!entry.success) {
-    return { id, kind: "unreadable", reason: z.prettifyError(entry.error) };
+    return { id, kind: "unreadable", reason: UNKNOWN_FORM };
   }
   let checked;
   try {
@@ -95,7 +93,10 @@ function readEntry(id: string, text: string): MyModel {
     : {
         id,
         kind: "unreadable",
-        reason: checked.diagnostics.map((diagnostic) => diagnostic.message).join(" "),
+        // What the schema says of a shape names its types, which mean nothing to the model's author.
+        reason: checked.diagnostics.some((diagnostic) => diagnostic.rule === "schema")
+          ? UNKNOWN_FORM
+          : checked.diagnostics.map((diagnostic) => diagnostic.message).join(" "),
       };
 }
 

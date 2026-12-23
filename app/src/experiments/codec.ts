@@ -30,8 +30,8 @@ const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
 
-function fail(reason: string): never {
-  throw new ExperimentLinkError(`The experiment link is not valid: ${reason}.`);
+function fail(reason: string, cause?: unknown): never {
+  throw new ExperimentLinkError(`The experiment link is not valid: ${reason}.`, { cause });
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -440,7 +440,8 @@ export async function decodeExperiment(
   try {
     json = JSON.parse(utf8Decode(await codec.decompress(base64urlDecode(payload))));
   } catch (error) {
-    return fail(error instanceof Error ? error.message : String(error));
+    // The decoder's own words name its parts, which mean nothing to whoever follows the link.
+    return fail("it is cut short or damaged", error);
   }
 
   return parseExperiment(json);
