@@ -340,6 +340,27 @@ async function expectReadableCharts(page: Page): Promise<void> {
   }, Promise.resolve());
 }
 
+/** The most significant digits a table shows of a number that is not whole. */
+const SIGNIFICANT = 4;
+
+/**
+ * Expects the table of the parallel coordinates to round the parameters a searcher drew, whose full digits push the other columns out of a phone's view.
+ * @param page - The page of a finished experiment that varies a real parameter.
+ */
+async function expectShortNumbers(page: Page): Promise<void> {
+  const card = page.getByRole("figure").filter({
+    has: page.getByRole("heading", { name: "Parallel coordinates" }),
+  });
+  await card.getByRole("button", { name: "The numbers as a table" }).click();
+  const cells = card.getByRole("cell");
+  await expect(cells.first()).toBeVisible();
+  const fractions = (await cells.allTextContents()).filter((text) => /^-?\d*\.\d+$/u.test(text));
+  expect(fractions.length).toBeGreaterThan(0);
+  expect(
+    fractions.filter((text) => Number(text) !== Number(Number(text).toPrecision(SIGNIFICANT))),
+  ).toEqual([]);
+}
+
 test("a predator-prey example draws its Pareto front with links to each member", async ({
   page,
 }) => {
@@ -356,6 +377,7 @@ test("a predator-prey example draws its Pareto front with links to each member",
     page.getByRole("link", { name: /^Open candidate \d+ in the viewer$/u }).first(),
   ).toBeVisible();
   await expectReadableCharts(page);
+  await expectShortNumbers(page);
 });
 
 test("shard logs that leave a run out are refused with a plain reason", async ({ page }) => {
