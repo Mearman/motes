@@ -24,6 +24,11 @@ function example(...path: readonly string[]): string {
 
 const TYPESCRIPT = example("typescript", "model", "life.ts");
 const PYTHON = example("python", "model", "life.py");
+/** TypeScript that builds a `World` with the engine alone, not the model API. */
+const ENGINE_ONLY = readFileSync(
+  join(import.meta.dirname, "..", "..", "test", "fixtures", "code", "engine-only.ts"),
+  "utf8",
+);
 const LIFE = findModel("life");
 if (LIFE === undefined) {
   throw new Error("the engine registers no life model");
@@ -44,16 +49,16 @@ describe("a model written as code", () => {
   it("is read as TypeScript or Python by the engine it imports, and as neither otherwise", () => {
     expect(codeLanguageOf(TYPESCRIPT)).toBe("typescript");
     expect(codeLanguageOf(PYTHON)).toBe("python");
-    expect(codeLanguageOf(example("python", "life.py"))).toBe("python");
+    expect(codeLanguageOf("import motes\n")).toBe("python");
     expect(codeLanguageOf(printTypeScript(lifeDocument.document).text)).toBe("typescript");
     expect(codeLanguageOf(printPython(lifeDocument.document).text)).toBe("python");
-    expect(codeLanguageOf(example("typescript", "life.ts"))).toBe("typescript");
+    expect(codeLanguageOf(ENGINE_ONLY)).toBe("typescript");
     expect(codeLanguageOf('import { readFileSync } from "node:fs";\n')).toBeUndefined();
   });
 
   it("runs on the stage when written with the model API, and not when it builds a World with the engine alone", () => {
     expect(runsOnStage(TYPESCRIPT)).toBe(true);
-    expect(runsOnStage(example("typescript", "life.ts"))).toBe(false);
+    expect(runsOnStage(ENGINE_ONLY)).toBe(false);
   });
 
   it("is run where every outward capability is gone from the realm, its prototypes and its navigator", () => {

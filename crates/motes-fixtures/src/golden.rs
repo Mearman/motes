@@ -890,33 +890,21 @@ pub fn search_numeric() -> Result<Value> {
     }))
 }
 
-/// Cross-language model snapshot digests matching the Python and TypeScript examples.
+/// Snapshot digests of registered models, which the programs printed from their templates in Python and TypeScript must reproduce.
 ///
 /// # Errors
 ///
-/// Whatever instantiating or running the 4 reference models returns.
+/// Whatever instantiating or running a model returns.
 pub fn cross_language_models() -> Result<Value> {
     const SEED: u32 = 7;
     const TICKS: u64 = 25;
-    let specs = [
-        ("flocking", "flocking"),
-        ("forest-fire", "forest_fire"),
-        ("heat-diffusion", "heat_diffusion"),
-        ("life", "life"),
-    ];
     let mut entries = Map::new();
-    for (id, module) in specs {
+    for id in ["flocking", "forest-fire", "heat-diffusion", "life"] {
         let model = model_by_id(id)?;
         let mut instance = instantiate(&model, &Values::new(), SEED)?;
         instance.run(TICKS)?;
         let digest_hex = digest::fnv1a64(&instance.serialise()?);
-        entries.insert(
-            id.to_owned(),
-            json!({
-                "digest": digest_hex,
-                "module": module,
-            }),
-        );
+        entries.insert(id.to_owned(), json!({ "digest": digest_hex }));
     }
     Ok(json!({
         "models": entries,

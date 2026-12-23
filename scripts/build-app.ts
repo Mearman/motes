@@ -87,8 +87,6 @@ function computeAppKey(outDir: string, viteArgs: readonly string[]): string {
     { kind: "dir", path: "app/public" },
     { kind: "dir", path: "app/src" },
     { kind: "dir", path: "src" },
-    { kind: "dir", path: "examples/typescript" },
-    { kind: "dir", path: "examples/python" },
     { kind: "dir", path: "packages/motes-wasm/src" },
     { kind: "dir", path: "packages/motes-wasm/pkg" },
     { include: /\.pyi$/u, kind: "dir", path: "crates/motes-py/python/motes" },

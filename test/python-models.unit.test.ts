@@ -1,12 +1,10 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { createModelWorld } from "@mearman/motes-wasm";
-import type { World } from "@mearman/motes-wasm";
-import { build as buildFlocking } from "../examples/typescript/flocking.ts";
-import { build as buildForestFire } from "../examples/typescript/forest-fire.ts";
-import { build as buildHeatDiffusion } from "../examples/typescript/heat-diffusion.ts";
-import { build as buildLife } from "../examples/typescript/life.ts";
+import { diskTemplates } from "./support/documents.ts";
+import { runPrinted } from "./support/printed-corpus.ts";
 import { isRecord } from "./support/records.ts";
 import { fnv1a64 } from "../src/web/index.ts";
 import { budgetFor } from "./support/test-budget.ts";
@@ -14,16 +12,16 @@ import { msPerTick } from "./support/model-costs.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const EXPECTED_FORMAT_VERSION = 3;
-/** How many worlds a model's test runs for the baseline's ticks: the registered model and the TypeScript source. */
+/** How many worlds a model's test runs for the baseline's ticks: the registered model and the TypeScript its template prints. */
 const WORLDS_RUN = 2;
 const MANIFEST_SCHEMA_DESCRIPTOR =
   "motes-v3-manifest|top:baselines,crossLanguageModels,formatVersion,maths,noise,rng,schemaHash,search,searchNumeric,spaces,transfers,worlds|space:axisSizes,cellContaining,cellCount,cellsWithin(0, 2),centres,kind,reverseEdge,rowStart,sources,targets|world:probesAfterEachTick,snapshots";
 
-/** The snapshot digests the Python and TypeScript sources of the models must reproduce, read from `v3_manifest.json`. */
+/** The snapshot digests the programs printed from the models' templates must reproduce, read from `v3_manifest.json`. */
 interface ModelDigests {
   readonly seed: number;
   readonly ticks: number;
-  readonly models: Readonly<Record<string, { readonly digest: string; readonly module: string }>>;
+  readonly models: Readonly<Record<string, { readonly digest: string }>>;
 }
 
 function isModelDigests(value: unknown): value is ModelDigests {
@@ -57,39 +55,36 @@ function readDigests(): ModelDigests {
   return crossLanguage;
 }
 
-/** The TypeScript sources of the models, each building a world on the WebAssembly engine as its Python source does on the Python package. */
-const TYPESCRIPT_MODELS: Readonly<Record<string, (seed: number) => World>> = {
-  flocking: buildFlocking,
-  "forest-fire": (seed) => buildForestFire(seed),
-  "heat-diffusion": (seed) => buildHeatDiffusion(seed),
-  life: buildLife,
-};
+const directory = mkdtempSync(join(tmpdir(), "motes-printed-models-"));
+afterAll(() => {
+  rmSync(directory, { force: true, recursive: true });
+});
 
-describe("the models written in Python and TypeScript", () => {
+describe("the models printed from their templates", () => {
   const digests = readDigests();
 
+  // The Python the same templates print runs on the wheel (`crates/motes-py/tests/test_models.py`) and in Pyodide (`app/test/python-runtime.unit.test.ts`) against the same digests.
   it.each(Object.entries(digests.models))(
-    "%s has a Python source, and the registered model and the TypeScript source reach its world",
+    "%s printed as TypeScript reaches the world of the registered model",
     {
       timeout: budgetFor(
         digests.ticks * WORLDS_RUN,
         Math.max(...Object.keys(digests.models).map(msPerTick)),
       ),
     },
-    (id, { digest, module }) => {
-      expect(readFileSync(join(ROOT, "examples", "python", `${module}.py`), "utf8")).toMatch(
-        /^def build\(\s*seed: int/mu,
-      );
+    async (id, { digest }) => {
       using registered = createModelWorld(id, {}, digests.seed);
       registered.run(digests.ticks);
       expect(fnv1a64(registered.serialise())).toBe(digest);
-      const build = TYPESCRIPT_MODELS[id];
-      if (build === undefined) {
-        throw new Error(`${id} has no TypeScript source`);
+      const template = await diskTemplates(id);
+      if (template === undefined) {
+        throw new Error(`${id} has no template`);
       }
-      const world = build(digests.seed);
-      world.run(digests.ticks);
-      expect(fnv1a64(world.serialise())).toBe(digest);
+      const printed = await runPrinted(template, id, directory, {
+        seed: digests.seed,
+        ticks: digests.ticks,
+      });
+      expect(printed.digest).toBe(digest);
     },
   );
 });

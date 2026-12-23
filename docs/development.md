@@ -24,7 +24,9 @@ The library, the renderers and the app run on the engine's WebAssembly package. 
 
 Model code is deterministic by construction. The engine never touches the clock or an unseeded random source.
 
-Lint keeps three things out of the TypeScript models in [`examples/typescript`](../examples/typescript): the clock, `Math.random` and the `Math` functions an engine may approximate.
+Lint keeps three things out of the TypeScript models in [`examples/typescript`](../examples/typescript), and a test out of the programs the document printers write: the clock, `Math.random` and the `Math` functions an engine may approximate.
+
+A registered model with a template under [`src/models/documents`](../src/models/documents) has no program written by hand: its TypeScript and Python are the ones the template prints, and the tests hold them to the registered model's world. The programs in `examples` are written with the model API outside the block dialect, which no template prints.
 
 ## Commits and releases
 

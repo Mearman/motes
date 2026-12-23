@@ -170,7 +170,7 @@ test("TypeScript that builds a World with the engine alone opens as code, saying
 }) => {
   await page.setViewportSize(WIDE);
   const engineOnly = readFileSync(
-    join(import.meta.dirname, "..", "examples", "typescript", "life.ts"),
+    join(import.meta.dirname, "..", "test", "fixtures", "code", "engine-only.ts"),
     "utf8",
   );
   await page.goto(`/${await codeLink("typescript", { source: engineOnly })}`);
