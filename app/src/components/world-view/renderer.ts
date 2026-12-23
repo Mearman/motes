@@ -877,6 +877,10 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
       );
       linesKey = key;
     }
+    if (cells?.kind === "orbital") {
+      // A body is a point with no solid surface to hide a mark, and a mote may stand on one, so the agents and their headings are drawn over the bodies. The next draw enables the test again.
+      gl.disable(gl.DEPTH_TEST);
+    }
     drawCalls += drawLines(
       matrix,
       { colours: lineColours, positions: linePositions },
