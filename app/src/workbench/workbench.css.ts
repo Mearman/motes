@@ -441,13 +441,14 @@ export const notifications = style({
   },
 });
 
-/** A place a page draws into from its own tree: fills the pane it sits in and lays its content out as a column. */
+/** A place a page draws into from its own tree: fills the pane it sits in and lays its content out as a column. What the page floats over it is placed against it. */
 export const slot = style({
   display: "flex",
   flex: 1,
   flexDirection: "column",
   minHeight: 0,
   minWidth: 0,
+  position: "relative",
 });
 
 /** Tabs that fill their panel: the tab list above the shown panel, which takes the rest. */
