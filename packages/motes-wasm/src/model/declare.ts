@@ -1,6 +1,6 @@
 import type { AgentLayerSpec, LayerSpec, ParameterSpec, ParameterValue } from "../models.ts";
 import { checkValue, buildWorld, layersOf } from "./build.ts";
-import { current, currentValues, kindOf, spendWork } from "./frame.ts";
+import { checkedCell, current, currentValues, kindOf, spaceOf, spendWork } from "./frame.ts";
 import type {
   CouplingDeclaration,
   Declaration,
@@ -9,7 +9,7 @@ import type {
   SpaceDeclaration,
   TierDeclaration,
 } from "./frame.ts";
-import { DEFAULT_BASELINE_TICKS, checkedCell } from "./functions.ts";
+import { DEFAULT_BASELINE_TICKS } from "./functions.ts";
 import { handleOf, listOf, moteOf } from "./motes.ts";
 import { indicesBelow } from "./work.ts";
 import type {
@@ -157,11 +157,9 @@ function declareKind<F extends Fields>(
   declaration.kinds.set(name, kind);
   const allPatches = anchored ? new WeakMap<object, MoteList<F>>() : undefined;
   const anchoredAll = (): MoteList<F> => {
-    const { declaration: own, tierSpaces } = current();
-    const space = tierSpaces[kind.tier];
-    if (space === undefined) {
-      throw new RangeError(`the world has no tier ${String(kind.tier)}`);
-    }
+    const frame = current();
+    const { declaration: own } = frame;
+    const space = spaceOf(frame, kind);
     spendWork(space.cellCount);
     let cached = allPatches?.get(space);
     if (cached === undefined) {
@@ -189,11 +187,9 @@ function declareKind<F extends Fields>(
       if (anchored) {
         return anchoredAll();
       }
-      const { access, declaration: own, tierSpaces } = current();
-      const space = tierSpaces[kind.tier];
-      if (space === undefined) {
-        throw new RangeError(`the world has no tier ${String(kind.tier)}`);
-      }
+      const frame = current();
+      const { access, declaration: own } = frame;
+      const space = spaceOf(frame, kind);
       spendWork(space.cellCount);
       const slots = indicesBelow(space.cellCount).flatMap((cell) => access.occupants(name, cell));
 
@@ -202,8 +198,9 @@ function declareKind<F extends Fields>(
     at: (slot) => moteOf<F>(handleOf(declaration, name, slot), fields),
     name,
     occupantsAt: (cell) => {
-      const { access, declaration: own } = current();
-      const here = checkedCell(cell);
+      const frame = current();
+      const { access, declaration: own } = frame;
+      const here = checkedCell(cell, spaceOf(frame, kind));
       const slots = anchored ? [here] : access.occupants(name, here);
       spendWork(slots.length);
 

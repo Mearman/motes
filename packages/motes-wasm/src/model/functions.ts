@@ -14,8 +14,8 @@ import {
 import { cellsWithin as engineCellsWithin } from "../space.ts";
 import type { OrbitalSystemSpace, Space, TopopolisSpace } from "../space.ts";
 import type { FieldSpec } from "../world.ts";
-import { current, kindOf, spendWork } from "./frame.ts";
-import { handleOf, isPoint, listOf, moteOf } from "./motes.ts";
+import { checkedCell, current, kindOf, spendWork } from "./frame.ts";
+import { MoteHandle, cellOfHandle, handleOf, isPoint, listOf, moteOf } from "./motes.ts";
 import { indicesBelow } from "./work.ts";
 import type {
   AgentKind,
@@ -674,18 +674,14 @@ export function coordinate(point: readonly number[], axis: number): number {
 }
 
 /**
- * The index of the cell a mote is in: the cell containing its position, which for a patch is its own cell.
+ * The index of the cell a mote is in, in the space of its own tier: a patch's is its slot, and a free mote's the cell containing its position. Where several bodies of a star system share a place, each body has its own index and a free mote there is in the first of them.
  * @param mote - A mote whose position the running callback may read.
  * @returns The cell's index, which is the slot of the patch there.
- * @throws RangeError for a mote outside the space.
+ * @throws RangeError for a free mote outside the space, or a patch in a slot the space has no cell for.
  */
 export function cellIndex(mote: MoteReference): number {
-  const cell = current().space.cellContaining(mote.position);
-  if (cell === undefined) {
-    throw new RangeError(`the mote in slot ${String(mote.slot)} is outside the space`);
-  }
-
-  return cell;
+  // A reference that is not a mote of the world names a place and no kind.
+  return mote instanceof MoteHandle ? cellOfHandle(mote) : cellOf(mote.position);
 }
 
 /**
@@ -720,23 +716,6 @@ export function generated(
     initial: FIRST,
     type: "f64",
   };
-}
-
-/**
- * Checks a cell index against the running world's space.
- * @param cell - A cell index.
- * @returns The same index.
- * @throws RangeError unless it is a whole number from 0 below the number of cells.
- */
-export function checkedCell(cell: number): number {
-  const { cellCount } = current().space;
-  if (!Number.isInteger(cell) || cell < NONE || cell >= cellCount) {
-    throw new RangeError(
-      `a cell is a whole number from 0 below ${String(cellCount)}, not ${String(cell)}`,
-    );
-  }
-
-  return cell;
 }
 
 /**

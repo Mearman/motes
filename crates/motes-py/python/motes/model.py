@@ -1054,9 +1054,28 @@ class ModelMote:
         In a synchronous rule, another free mote's position is where it was when the pass began.
         """
         frame = _current()
-        if _kind_of(frame.declaration, self._kind).anchored:
-            return frame.space.centre_of(self._slot)
+        kind = _kind_of(frame.declaration, self._kind)
+        if kind.anchored:
+            return _space_of(frame, kind).centre_of(self._slot)
         return frame.access.position(self._kind, self._slot)
+
+    def __cell_index__(self) -> int:
+        """Return what `cell_index` gives of the mote: the cell it is in, in its own tier's space.
+
+        Raises:
+            ValueError: For a free mote outside the space, or a patch in a slot with no cell.
+
+        """
+        frame = _current()
+        kind = _kind_of(frame.declaration, self._kind)
+        space = _space_of(frame, kind)
+        if kind.anchored:
+            return _checked_cell(self._slot, space)
+        cell = space.cell_containing(frame.access.position(kind.name, self._slot))
+        if cell is None:
+            message = f"the {kind.name} in slot {self._slot} is outside the space"
+            raise ValueError(message)
+        return cell
 
     @property
     def cell(self) -> ModelMote:
@@ -1068,10 +1087,7 @@ class ModelMote:
         own = _kind_of(frame.declaration, self._kind)
         if own.anchored:
             return self
-        cell = frame.space.cell_containing(frame.access.position(self._kind, self._slot))
-        if cell is None:
-            message = f"the {self._kind} in slot {self._slot} is outside the space"
-            raise ValueError(message)
+        cell = self.__cell_index__()
         patches = [
             kind
             for kind in frame.declaration.kinds.values()
@@ -1082,25 +1098,27 @@ class ModelMote:
             raise RuntimeError(message)
         return ModelMote(patches[0].name, cell)
 
-    def _patch(self) -> _Frame:
+    def _patch(self) -> tuple[_Frame, _Lattice]:
+        """Return the running frame and the space of the patch's tier, refusing a free mote."""
         frame = _current()
-        if not _kind_of(frame.declaration, self._kind).anchored:
+        kind = _kind_of(frame.declaration, self._kind)
+        if not kind.anchored:
             message = f"{self._kind} is a free kind: use its cell for the members of a patch"
             raise RuntimeError(message)
-        return frame
+        return frame, _space_of(frame, kind)
 
     def neighbours(self) -> MoteList:
         """Return the patches next to a patch, in the engine's order."""
-        frame = self._patch()
-        cells = list(frame.space.neighbours(self._slot))
+        _, space = self._patch()
+        cells = list(space.neighbours(self._slot))
         _spend_work(len(cells))
         return MoteList(ModelMote(self._kind, cell) for cell in cells)
 
     def within(self, radius: float) -> MoteList:
         """Return the patches within some whole number of steps of a patch, itself first."""
-        frame = self._patch()
+        _, space = self._patch()
         rings = _whole("within", radius)
-        cells = list(frame.space.cells_within(self._slot, rings))
+        cells = list(space.cells_within(self._slot, rings))
         _spend_work(len(cells))
         return MoteList(ModelMote(self._kind, cell) for cell in cells)
 
@@ -1119,14 +1137,14 @@ class ModelMote:
 
     def occupants(self, kind: AgentKind) -> MoteList:
         """Return the living free motes of a kind on a patch, in slot order."""
-        frame = self._patch()
+        frame, _ = self._patch()
         slots = frame.access.occupants(kind.name, self._slot)
         _spend_work(len(slots))
         return MoteList(ModelMote(kind.name, slot) for slot in slots)
 
     def count(self, kind: AgentKind) -> float:
         """Return the number of living free motes of a kind on a patch, as a float."""
-        frame = self._patch()
+        frame, _ = self._patch()
         return float(len(frame.access.occupants(kind.name, self._slot)))
 
     def first(self, kind: AgentKind) -> ModelMote | None:
@@ -1305,7 +1323,7 @@ class _KindMembers:
 
         """
         frame = _current()
-        here = _checked_cell(cell)
+        here = _checked_cell(cell, _space_of(frame, self._kind))
         slots = [here] if self._kind.anchored else frame.access.occupants(self._kind.name, here)
         _spend_work(len(slots))
         return MoteList(ModelMote(self._kind.name, slot) for slot in slots)
@@ -1812,14 +1830,16 @@ def coordinate(point: Sequence[float], axis: float) -> float:
     return point[_index("coordinate", axis, len(point))]
 
 
-def _checked_cell(cell: float) -> int:
+def _checked_cell(cell: float, space: _Lattice | None = None) -> int:
     """Return a cell index as an int.
+
+    The space is that of the tier the running callback acts in unless given.
 
     Raises:
         ValueError: Unless it is a whole number from 0 below the number of cells.
 
     """
-    count = _current().space.cell_count
+    count = (_current().space if space is None else space).cell_count
     if not math.isfinite(cell) or cell != int(cell) or not 0 <= cell < count:
         message = f"a cell is a whole number from 0 below {count}, not {cell}"
         raise ValueError(message)
@@ -1890,19 +1910,17 @@ def group_sizes(motes: Iterable[ModelMote], size: float, link: float) -> list[fl
 
 
 def cell_index(mote: ModelMote) -> float:
-    """Return the index of the cell a mote is in: the cell containing its position.
+    """Return the index of the cell a mote is in, in the space of its own tier.
 
-    For a patch that is its own cell.
+    A patch's is its slot, and a free mote's the cell containing its position. Where several bodies
+    of a star system share a place, each body has its own index and a free mote there is in the
+    first of them.
 
     Raises:
-        ValueError: For a mote outside the space.
+        ValueError: For a free mote outside the space, or a patch in a slot with no cell.
 
     """
-    cell = _current().space.cell_containing(mote.position)
-    if cell is None:
-        message = f"the mote in slot {mote.slot} is outside the space"
-        raise ValueError(message)
-    return float(cell)
+    return float(mote.__cell_index__())
 
 
 def generated(
