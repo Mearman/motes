@@ -109,7 +109,7 @@ test("a template starts a model of the user's own that keeps its edits, is copie
  * Checks that a blank model's hint is shown whole with the blocks on a phone, which shows the world or the source and not both, and that it can be closed there.
  * @param browser - The browser to open the phone's page in, with a storage of its own, so the hint was never closed in it.
  */
-async function expectHintOnPhone(browser: Browser): Promise<void> {
+async function expectHintOnPhone(browser: Readonly<Browser>): Promise<void> {
   const context = await browser.newContext({ viewport: PHONE });
   const page = await context.newPage();
   await page.goto("/#/new");
