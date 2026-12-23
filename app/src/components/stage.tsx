@@ -56,6 +56,7 @@ import {
   playWord,
   readoutBar,
   readoutLine,
+  readoutMark,
   seedField,
   speedGroup,
   speedSlider,
@@ -558,7 +559,7 @@ export function Stage(props: StageProps): ReactElement {
                   ff="monospace"
                   size="xs"
                 >
-                  <IconCrosshair aria-hidden size={SMALL_ICON} />
+                  <IconCrosshair aria-hidden className={readoutMark} size={SMALL_ICON} />
                   <span>{readoutText(state.readout)}</span>
                 </Text>
                 <CloseButton
