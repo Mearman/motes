@@ -2439,6 +2439,26 @@
     "firefox": 3.9,
     "webkit": 4.6
   },
+  "settle.e2e.spec.ts › the box guard gives up on a page that never holds still once it has seen its limit of frames": {
+    "chromium": 0.2,
+    "firefox": 0.6,
+    "webkit": 0.7
+  },
+  "settle.e2e.spec.ts › the box guard waits out a page that settles however long its frames take": {
+    "chromium": 0.1,
+    "firefox": 0.7,
+    "webkit": 0.5
+  },
+  "settle.e2e.spec.ts › the colours guard gives up on a page that never holds still once it has seen its limit of frames": {
+    "chromium": 0.1,
+    "firefox": 0.7,
+    "webkit": 0.6
+  },
+  "settle.e2e.spec.ts › the colours guard waits out a page that settles however long its frames take": {
+    "chromium": 0.2,
+    "firefox": 1.4,
+    "webkit": 0.5
+  },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 1": {
     "chromium": 2.9,
     "firefox": 5,
