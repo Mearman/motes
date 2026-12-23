@@ -1,7 +1,7 @@
 import { Button, Group, Popover, SegmentedControl, Stack, Text } from "@mantine/core";
 import IconArrowsVertical from "@tabler/icons-react/icons/IconArrowsVertical";
 import { useElementSize, useLocalStorage } from "@mantine/hooks";
-import { Fragment, useContext, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { BLOCKS_PANE_MIN_PX } from "../workbench/sizes.ts";
 import { Splitter } from "../workbench/splitter.tsx";
@@ -90,6 +90,8 @@ export interface PaneEditorProps {
    * @param lacking - How many pixels the views' area must grow by.
    */
   readonly onEnlarge?: (lacking: number) => void;
+  /** Whether an editor that opens too short for the blocks is enlarged for them at once, as one opened to be built in blocks is, instead of offering it. */
+  readonly opensForBlocks?: boolean;
 }
 
 /**
@@ -98,7 +100,13 @@ export interface PaneEditorProps {
  * @returns The editor.
  */
 export function PaneEditor(props: PaneEditorProps): ReactElement {
-  const { blocksNeedHeight = false, onEnlarge, renderBar, renderPane } = props;
+  const {
+    blocksNeedHeight = false,
+    onEnlarge,
+    opensForBlocks = false,
+    renderBar,
+    renderPane,
+  } = props;
   const { height, ref, width } = useElementSize();
   const ids = useId();
   const [chosen, choose] = usePaneChoice();
@@ -119,6 +127,19 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
   const short = blocksNeedHeight && width > 0 && height < BLOCKS_PANE_MIN_PX;
   const blocksHeld = short && fitted.includes("blocks");
   const shown = blocksHeld ? withoutBlocks(fitted, chosen) : fitted;
+  // Only as the editor opens: a panel the user makes short later offers the button.
+  const opened = useRef(false);
+  const enlargeForBlocks = useEffectEvent(() => {
+    if (opensForBlocks && !opened.current && blocksHeld) {
+      onEnlarge?.(BLOCKS_PANE_MIN_PX - height);
+    }
+    opened.current = true;
+  });
+  useEffect(() => {
+    if (width > 0) {
+      enlargeForBlocks();
+    }
+  }, [width]);
   // An editor whose blocks need height draws no view until it has been measured: the blocks drawn first would be taken down again at once where the height is short, and Blockly would have been started for nothing.
   const drawn = blocksNeedHeight && width === 0 ? [] : shown;
   const byDefault = shownPanes(DEFAULT_CHOSEN, fitWidth);
@@ -273,8 +294,8 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
       {PANES.map((pane) => (
         <Popover
           key={pane}
-          onChange={(opened) => {
-            if (!opened) {
+          onChange={(open) => {
+            if (!open) {
               setAsking(undefined);
             }
           }}

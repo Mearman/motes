@@ -240,6 +240,8 @@ interface DocumentSourceProps {
   readonly typed?: TypedCode | undefined;
   /** Called with each new document an edit makes, which the stage runs. */
   readonly onDocument?: ((document: MotesDocument) => void) | undefined;
+  /** Whether a source panel that opens too short for the blocks is enlarged for them at once, as for a blank model. */
+  readonly opensForBlocks?: boolean;
 }
 
 /**
@@ -272,6 +274,7 @@ export function DocumentSource(props: DocumentSourceProps): ReactElement {
       <DocumentEditor
         document={props.document}
         typed={props.typed}
+        opensForBlocks={props.opensForBlocks === true}
         {...(props.onDocument === undefined ? {} : { onDocument: props.onDocument })}
         {...(enlarge === undefined ? {} : { onEnlarge: enlarge })}
         pythonTools={(text) => <PythonRunForm source={text} />}
