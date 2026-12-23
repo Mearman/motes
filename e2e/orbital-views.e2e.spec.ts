@@ -1,8 +1,8 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { sceneStyleOf } from "../src/web/index.ts";
+import { violations } from "./support/axe.ts";
 import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
 import { storeLayout } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";
@@ -15,10 +15,6 @@ const WINDOWS = [
 ] as const;
 /** The least contrast of a graphical object against what it is drawn on: WCAG 2.2 SC 1.4.11 Non-text Contrast. */
 const NON_TEXT_MIN = 3;
-/** The WCAG levels every view is held to. */
-const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-/** How much of an offending element's markup a violation shows. */
-const HTML_SHOWN = 160;
 /** A frame of the 3D view on a loaded machine under a software renderer; this only guards against a hang. */
 const FRAME_MS = 60_000;
 
@@ -107,12 +103,7 @@ for (const scheme of SCHEMES) {
         page,
       }) => {
         await open(page, scheme, window, mode);
-        const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-        expect(
-          results.violations.flatMap((violation) =>
-            violation.nodes.map((node) => `${violation.id}: ${node.html.slice(0, HTML_SHOWN)}`),
-          ),
-        ).toEqual([]);
+        expect(await violations(page)).toEqual([]);
         expect(
           Number(
             await page.evaluate(

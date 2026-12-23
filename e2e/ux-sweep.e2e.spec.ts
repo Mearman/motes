@@ -1,7 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
-import type { Page } from "@playwright/test";
+import { violations } from "./support/axe.ts";
 import { ROUTE_PAGES } from "./support/route-pages.ts";
 import { settleColours } from "./support/settle.ts";
 
@@ -16,25 +15,8 @@ const WINDOWS = [
 const SCHEMES = ["light", "dark"] as const;
 /** The pages a visitor moves between, one or more of every kind of route the router reads, each with the heading that shows it has drawn. */
 const PAGES = Object.values(ROUTE_PAGES).flat();
-/** The WCAG levels every page is held to. */
-const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-/** How much of an offending element's markup a violation shows. */
-const HTML_SHOWN = 160;
 /** A lazily loaded page on a loaded machine is slow to show its heading; this only guards against a hang. */
 const PAGE_OPEN_MS = 60_000;
-
-/**
- * The accessibility violations axe finds on the page.
- * @param page - The page.
- * @returns One line for each violating element: the rule and the start of its markup.
- */
-async function violations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-
-  return results.violations.flatMap((violation) =>
-    violation.nodes.map((node) => `${violation.id}: ${node.html.slice(0, HTML_SHOWN)}`),
-  );
-}
 
 for (const window of WINDOWS) {
   for (const scheme of SCHEMES) {

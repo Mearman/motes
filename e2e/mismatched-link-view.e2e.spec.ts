@@ -6,10 +6,10 @@ import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import type { ModelWorld } from "@mearman/motes-wasm";
-import type { MotesDocument } from "../src/document/index.ts";
 import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION, fnv1a64 } from "../src/web/index.ts";
 import type { ModelReference, ViewOptions } from "../src/web/index.ts";
 import { diskTemplates } from "../test/support/documents.ts";
+import { editedHeavensRiver } from "./support/edited-heavens-river.ts";
 import { isModelWorld, loadPrinted } from "../test/support/printed-corpus.ts";
 
 /** Opening a link builds heavens-river and runs it to the link's tick, on a loaded machine and in the slowest engine; this only guards against a hang. */
@@ -18,27 +18,9 @@ const MODEL = "heavens-river";
 /** The seed and tick of the link the defect was seen with. */
 const SEED = 7;
 const TICK = 3;
-/** The salt of heavens-river's setup in its template, and the one the edit gives it, which seeds the world differently. */
-const SALT = { from: 0x48_52_00_01, to: 0x48_52_00_02 };
 const DIGEST = /^[0-9a-f]{16}$/u;
 /** A plane slice of the first two axes held at the origin, with no three-dimensional view: a view for a lattice, which heavens-river's orbital space does not have. */
 const PLANE: ViewOptions = { axes: [0, 1], cells: true, fixed: [0, 0], hiddenAgents: [], layer: 0 };
-
-/**
- * The template document of heavens-river with its setup's salt changed, as an edit in the editor makes it.
- * @returns The edited document.
- */
-async function editedTemplate(): Promise<MotesDocument> {
-  const template = await diskTemplates(MODEL);
-  if (template === undefined) {
-    throw new Error(`${MODEL} has no template document`);
-  }
-  if (template.setup.salt !== SALT.from) {
-    throw new Error(`the template's salt is ${String(template.setup.salt)}, not the one edited`);
-  }
-
-  return { ...template, setup: { ...template.setup, salt: SALT.to } };
-}
 
 /**
  * The address of a run of heavens-river at the link's seed and tick, with the plane view.
@@ -122,7 +104,7 @@ test("a heavens-river link with a plane view, which its orbital space lacks, ope
 test("an edited heavens-river document linked with a plane view opens at its tick with the digest of its program in Node", async ({
   page,
 }) => {
-  const document = await editedTemplate();
+  const document = await editedHeavensRiver();
   // The edited document's printed TypeScript, loaded in Node as the library's checks of printed programs load it.
   const directory = mkdtempSync(join(tmpdir(), "motes-mismatched-link-"));
   let reference: string;
