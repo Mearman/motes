@@ -1,4 +1,5 @@
 import { Accordion, Group, NativeSelect, Paper, Table, Text, Title } from "@mantine/core";
+import { useElementSize } from "@mantine/hooks";
 import { useId, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import {
@@ -32,22 +33,30 @@ import {
   linearScale,
   parallelView,
   paretoPlane,
+  placeLabels,
   sensitivityBars,
 } from "../chart-data.ts";
-import type { BarGroup, Point } from "../chart-data.ts";
+import type { BarGroup, ParallelAxis, PlacedLabel, Point } from "../chart-data.ts";
 import { scrollRegion } from "../../components/scroll-region.ts";
 
-/** The drawing box every chart shares, in SVG units; the SVG scales to its container. */
-const WIDTH = 640;
-const HEIGHT = 300;
+/** The width a chart is drawn at until its card is measured. */
+const UNMEASURED_WIDTH = 640;
+/** The height of a plot, in pixels, unless its rows need more. */
+const PLOT_HEIGHT = 240;
 /** Room for the axis labels left, right, above and below the plot. */
 const LEFT = 64;
 const RIGHT = 16;
 const TOP = 16;
 const BOTTOM = 44;
-/** Room a bar chart keeps left for parameter names and right for the value written after a bar. */
-const BAR_LEFT = 160;
+/** Room a chart of parallel axes keeps left of the first axis and right of the last for their labels. */
+const PARALLEL_INSET = 40;
+/** The width to allow for a character of a label and the height for a line of them, in pixels: wider and taller than the label's type draws in any engine's font. */
+const CHARACTER_WIDTH = 8;
+const LINE_HEIGHT = 18;
+/** Room a bar chart keeps right for the value written after a bar. */
 const VALUE_ROOM = 56;
+/** The least height of a bar's own part of its row. */
+const MIN_BAR_ROW = 20;
 /** Cap bar thickness so a 1-parameter sensitivity chart never draws an oversized block. */
 const MAX_BAR_HEIGHT = 36;
 const BAR_FILL_RATIO = 0.52;
@@ -70,6 +79,27 @@ const LEGEND_SVG = 14;
 const LEGEND_HALF = LEGEND_SVG / 2;
 const LEGEND_SWATCH_W = 20;
 
+/** Where a chart's plot lies in its drawing, in pixels. */
+interface Plot {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** The plot of a chart whose vertical axis is labelled on its left, in a drawing of a width. */
+function standardPlot(width: number): Plot {
+  return { bottom: TOP + PLOT_HEIGHT, left: LEFT, right: width - RIGHT, top: TOP };
+}
+
+/** What a chart draws in its card: its plot, the drawing's height, and the marks over the plot. */
+interface Drawing {
+  readonly plot: Plot;
+  /** The height of the whole drawing; the plot and the labels of one row under it when absent. */
+  readonly height?: number;
+  readonly drawn: ReactNode;
+}
+
 /** A chart wrapped in a crisp bordered card, with optional controls/legend and an accessible data table behind a disclosure. */
 function Figure(props: {
   readonly title: string;
@@ -79,11 +109,15 @@ function Figure(props: {
   readonly controls?: ReactNode;
   readonly legend?: ReactNode;
   readonly table: ReactNode;
-  readonly children: ReactNode;
+  /** Draws the chart at a width in pixels, that of its card, so its text is the same size on every page. */
+  readonly children: (width: number) => Drawing;
 }): ReactElement {
   const { children, controls, description, legend, marks, table, title } = props;
   const titleId = useId();
   const descriptionId = useId();
+  const { ref, width: measured } = useElementSize<HTMLDivElement>();
+  const width = measured === 0 ? UNMEASURED_WIDTH : measured;
+  const { drawn, plot, height = plot.bottom + BOTTOM } = children(width);
 
   return (
     <Paper className={chartCard} radius="md" withBorder>
@@ -97,22 +131,25 @@ function Figure(props: {
           </Text>
         </figcaption>
         {controls}
-        <svg
-          aria-describedby={descriptionId}
-          aria-labelledby={titleId}
-          className={chartSvg}
-          role={marks === "links" ? "group" : "img"}
-          viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
-        >
-          <rect
-            className={plotFrame}
-            height={HEIGHT - TOP - BOTTOM}
-            width={WIDTH - LEFT - RIGHT}
-            x={LEFT}
-            y={TOP}
-          />
-          {children}
-        </svg>
+        <div ref={ref}>
+          <svg
+            aria-describedby={descriptionId}
+            aria-labelledby={titleId}
+            className={chartSvg}
+            height={height}
+            role={marks === "links" ? "group" : "img"}
+            viewBox={`0 0 ${String(width)} ${String(height)}`}
+          >
+            <rect
+              className={plotFrame}
+              height={plot.bottom - plot.top}
+              width={plot.right - plot.left}
+              x={plot.left}
+              y={plot.top}
+            />
+            {drawn}
+          </svg>
+        </div>
         {legend}
         <Accordion chevronPosition="left" variant="default">
           <Accordion.Item value="table">
@@ -146,15 +183,15 @@ export function metricText(candidate: CandidateSummary, name: string): string {
 
 /** The labels of a chart's axes: the two ends of each and the titles. */
 function Axes(props: {
+  readonly plot: Plot;
   readonly x: { readonly low: number; readonly high: number; readonly title: string };
   /** Absent for a chart whose rows are labelled instead, such as a bar chart. */
   readonly y?: { readonly low: number; readonly high: number; readonly title: string };
-  /** Where the horizontal axis starts and ends, when not the plot's edges. */
-  readonly left?: number;
+  /** Where the horizontal axis ends, when not the plot's right edge. */
   readonly right?: number;
 }): ReactElement {
-  const { left = LEFT, right = WIDTH - RIGHT, x, y } = props;
-  const bottom = HEIGHT - BOTTOM;
+  const { plot, right = plot.right, x, y } = props;
+  const { bottom, left, top } = plot;
 
   return (
     <g className={chartText}>
@@ -169,17 +206,17 @@ function Axes(props: {
       </text>
       {y === undefined ? undefined : (
         <>
-          <text textAnchor="end" x={LEFT - LABEL_GAP} y={bottom}>
+          <text textAnchor="end" x={left - LABEL_GAP} y={bottom}>
             {formatNumber(y.low)}
           </text>
-          <text dominantBaseline="hanging" textAnchor="end" x={LEFT - LABEL_GAP} y={TOP}>
+          <text dominantBaseline="hanging" textAnchor="end" x={left - LABEL_GAP} y={top}>
             {formatNumber(y.high)}
           </text>
           <text
             textAnchor="middle"
-            transform={`rotate(-90 ${String(LABEL_GAP * 2)} ${String((TOP + bottom) / 2)})`}
+            transform={`rotate(-90 ${String(LABEL_GAP * 2)} ${String((top + bottom) / 2)})`}
             x={LABEL_GAP * 2}
-            y={(TOP + bottom) / 2}
+            y={(top + bottom) / 2}
           >
             {y.title}
           </text>
@@ -190,25 +227,46 @@ function Axes(props: {
 }
 
 /** Subtle dashed horizontal gridlines inside an x/y plot area. */
-function HorizontalGrid(): ReactElement {
-  const span = HEIGHT - TOP - BOTTOM;
+function HorizontalGrid(props: { readonly plot: Plot }): ReactElement {
+  const { bottom, left, right, top } = props.plot;
 
   return (
     <g aria-hidden>
       {GRID_FRACTIONS.map((fraction) => {
-        const y = TOP + span * fraction;
+        const y = top + (bottom - top) * fraction;
 
-        return (
-          <line
-            className={chartGridLine}
-            key={fraction}
-            x1={LEFT}
-            x2={WIDTH - RIGHT}
-            y1={y}
-            y2={y}
-          />
-        );
+        return <line className={chartGridLine} key={fraction} x1={left} x2={right} y1={y} y2={y} />;
       })}
+    </g>
+  );
+}
+
+/** The height the rows of labels after the first take. */
+function extraHeight(places: readonly PlacedLabel[]): number {
+  return Math.max(0, ...places.map((place) => place.row)) * LINE_HEIGHT;
+}
+
+/** The labels of a line of axes at the places found for them, the first row at `y` and the others below it, or above it when they rise. */
+function LabelRows(props: {
+  readonly labels: readonly string[];
+  readonly places: readonly PlacedLabel[];
+  readonly y: number;
+  readonly rise?: boolean;
+}): ReactElement {
+  const { labels, places, rise = false, y } = props;
+
+  return (
+    <g className={chartText}>
+      {places.map(({ centre, row }, index) => (
+        <text
+          key={`${String(row)}/${String(centre)}`}
+          textAnchor="middle"
+          x={centre}
+          y={y + (rise ? -row : row) * LINE_HEIGHT}
+        >
+          {labels[index]}
+        </text>
+      ))}
     </g>
   );
 }
@@ -249,22 +307,51 @@ export function ConvergenceChart(
     );
   }
   const spent = candidates.length * replicates;
-  const x = linearScale([0, spent], [LEFT, WIDTH - RIGHT]);
-  const y = linearScale(
-    points.map((point) => point.y),
-    [HEIGHT - BOTTOM, TOP],
-  );
-  const path = points
-    .map((point, index): string => {
-      const previous: Point | undefined = points[index - 1];
-      const step =
-        previous === undefined ? "" : `L${String(x.at(point.x))},${String(y.at(previous.y))} `;
+  const draw = (width: number): Drawing => {
+    const plot = standardPlot(width);
+    const x = linearScale([0, spent], [plot.left, plot.right]);
+    const y = linearScale(
+      points.map((point) => point.y),
+      [plot.bottom, plot.top],
+    );
+    const path = points
+      .map((point, index): string => {
+        const previous: Point | undefined = points[index - 1];
+        const step =
+          previous === undefined ? "" : `L${String(x.at(point.x))},${String(y.at(previous.y))} `;
 
-      return `${index === 0 ? "M" : step + "L"}${String(x.at(point.x))},${String(y.at(point.y))}`;
-    })
-    .join(" ");
-  const baselineY = HEIGHT - BOTTOM;
-  const areaPath = `${path} L${String(x.at(lastPoint.x))},${String(baselineY)} L${String(x.at(firstPoint.x))},${String(baselineY)} Z`;
+        return `${index === 0 ? "M" : step + "L"}${String(x.at(point.x))},${String(y.at(point.y))}`;
+      })
+      .join(" ");
+    const areaPath = `${path} L${String(x.at(lastPoint.x))},${String(plot.bottom)} L${String(x.at(firstPoint.x))},${String(plot.bottom)} Z`;
+
+    return {
+      drawn: (
+        <>
+          <HorizontalGrid plot={plot} />
+          <Axes
+            plot={plot}
+            x={{ high: x.high, low: x.low, title: "model runs" }}
+            y={{ high: y.high, low: y.low, title: `best ${objective.name}` }}
+          />
+          <path className={convergenceArea} d={areaPath} />
+          <path className={seriesLine} d={path} />
+          {points.map((point) => (
+            <circle
+              className={markStyle}
+              cx={x.at(point.x)}
+              cy={y.at(point.y)}
+              key={point.x}
+              r={MARK / 2}
+            >
+              <title>{`after ${String(point.x)} runs: ${formatNumber(point.y)}`}</title>
+            </circle>
+          ))}
+        </>
+      ),
+      plot,
+    };
+  };
 
   return (
     <Figure
@@ -290,24 +377,7 @@ export function ConvergenceChart(
       }
       title="Convergence"
     >
-      <HorizontalGrid />
-      <Axes
-        x={{ high: x.high, low: x.low, title: "model runs" }}
-        y={{ high: y.high, low: y.low, title: `best ${objective.name}` }}
-      />
-      <path className={convergenceArea} d={areaPath} />
-      <path className={seriesLine} d={path} />
-      {points.map((point) => (
-        <circle
-          className={markStyle}
-          cx={x.at(point.x)}
-          cy={y.at(point.y)}
-          key={point.x}
-          r={MARK / 2}
-        >
-          <title>{`after ${String(point.x)} runs: ${formatNumber(point.y)}`}</title>
-        </circle>
-      ))}
+      {draw}
     </Figure>
   );
 }
@@ -322,13 +392,81 @@ export function ParallelChart(
 ): ReactElement {
   const { candidates, objectives, space } = props;
   const chart = parallelView(candidates, space, objectives);
-  const gap = (WIDTH - LEFT - RIGHT) / Math.max(1, chart.axes.length - 1);
-  const xOf = (index: number): number => LEFT + index * gap;
-  const yOf = (position: number): number => HEIGHT - BOTTOM - position * (HEIGHT - TOP - BOTTOM);
   const ordered = [
     ...chart.lines.filter((line) => !line.front),
     ...chart.lines.filter((line) => line.front),
   ];
+
+  const draw = (width: number): Drawing => {
+    const left = PARALLEL_INSET;
+    const right = width - PARALLEL_INSET;
+    const gap = (right - left) / Math.max(1, chart.axes.length - 1);
+    const xOf = (index: number): number => left + index * gap;
+    const place = (textOf: (axis: ParallelAxis) => string): PlacedLabel[] =>
+      placeLabels(
+        chart.axes.map((axis, index) => ({ at: xOf(index), text: textOf(axis) })),
+        width,
+        CHARACTER_WIDTH,
+      );
+    const highs = place((axis) => axis.high);
+    const lows = place((axis) => axis.low);
+    const names = place((axis) => axis.label);
+    const top = TOP + extraHeight(highs);
+    const bottom = top + PLOT_HEIGHT;
+    const nameTop = bottom + AXIS_TITLE_GAP + LABEL_GAP + extraHeight(lows);
+    const yOf = (position: number): number => bottom - position * (bottom - top);
+
+    return {
+      drawn: (
+        <>
+          {chart.axes.map((axis, index) => (
+            <line
+              className={axisLine}
+              key={axis.label}
+              x1={xOf(index)}
+              x2={xOf(index)}
+              y1={top}
+              y2={bottom}
+            />
+          ))}
+          <LabelRows
+            labels={chart.axes.map((axis) => axis.high)}
+            places={highs}
+            rise
+            y={top - AXIS_LABEL_RISE}
+          />
+          <LabelRows
+            labels={chart.axes.map((axis) => axis.low)}
+            places={lows}
+            y={bottom + TICK_LABEL_DROP}
+          />
+          <LabelRows labels={chart.axes.map((axis) => axis.label)} places={names} y={nameTop} />
+          {ordered.map((line) => {
+            const points = line.positions
+              .map((position, index) =>
+                Number.isFinite(position) ? `${String(xOf(index))},${String(yOf(position))}` : "",
+              )
+              .filter((point) => point !== "")
+              .join(" ");
+
+            return (
+              <polyline
+                className={parallelLine}
+                data-front={line.front ? "" : undefined}
+                data-infeasible={line.feasible ? undefined : ""}
+                key={line.id}
+                points={points}
+              >
+                <title>{`candidate ${String(line.id)}${line.front ? ", on the Pareto front" : ""}${line.feasible ? "" : ", breaks a bound"}`}</title>
+              </polyline>
+            );
+          })}
+        </>
+      ),
+      height: bottom + BOTTOM + extraHeight(lows) + extraHeight(names),
+      plot: { bottom, left, right, top },
+    };
+  };
 
   return (
     <Figure
@@ -397,7 +535,7 @@ export function ParallelChart(
             <Table.Tr>
               <Table.Th scope="col">Candidate</Table.Th>
               {chart.axes.map((axis) => (
-                <Table.Th key={axis.name} scope="col">
+                <Table.Th key={axis.label} scope="col">
                   {axis.label}
                 </Table.Th>
               ))}
@@ -424,46 +562,7 @@ export function ParallelChart(
       }
       title="Parallel coordinates"
     >
-      {chart.axes.map((axis, index) => (
-        <g className={chartText} key={axis.name}>
-          <line
-            className={axisLine}
-            x1={xOf(index)}
-            x2={xOf(index)}
-            y1={TOP}
-            y2={HEIGHT - BOTTOM}
-          />
-          <text textAnchor="middle" x={xOf(index)} y={HEIGHT - BOTTOM + TICK_LABEL_DROP}>
-            {axis.low}
-          </text>
-          <text textAnchor="middle" x={xOf(index)} y={TOP - AXIS_LABEL_RISE}>
-            {axis.high}
-          </text>
-          <text textAnchor="middle" x={xOf(index)} y={HEIGHT - BOTTOM + AXIS_TITLE_GAP + LABEL_GAP}>
-            {axis.label}
-          </text>
-        </g>
-      ))}
-      {ordered.map((line) => {
-        const points = line.positions
-          .map((position, index) =>
-            Number.isFinite(position) ? `${String(xOf(index))},${String(yOf(position))}` : "",
-          )
-          .filter((point) => point !== "")
-          .join(" ");
-
-        return (
-          <polyline
-            className={parallelLine}
-            data-front={line.front ? "" : undefined}
-            data-infeasible={line.feasible ? undefined : ""}
-            key={line.id}
-            points={points}
-          >
-            <title>{`candidate ${String(line.id)}${line.front ? ", on the Pareto front" : ""}${line.feasible ? "" : ", breaks a bound"}`}</title>
-          </polyline>
-        );
-      })}
+      {draw}
     </Figure>
   );
 }
@@ -486,14 +585,6 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
     );
   }
   const plane = paretoPlane(candidates, objectives, pair);
-  const x = linearScale(
-    plane.points.map((point) => point.x),
-    [LEFT, WIDTH - RIGHT],
-  );
-  const y = linearScale(
-    plane.points.map((point) => point.y),
-    [HEIGHT - BOTTOM, TOP],
-  );
   const choose = (axis: 0 | 1, value: string): void => {
     const next: [number, number] = [pair[0], pair[1]];
     next[axis] = Number(value);
@@ -534,6 +625,69 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
     ) : undefined;
   const diamond = (cx: number, cy: number): string =>
     `${String(cx)},${String(cy - MARK)} ${String(cx + MARK)},${String(cy)} ${String(cx)},${String(cy + MARK)} ${String(cx - MARK)},${String(cy)}`;
+
+  const draw = (width: number): Drawing => {
+    const plot = standardPlot(width);
+    const x = linearScale(
+      plane.points.map((point) => point.x),
+      [plot.left, plot.right],
+    );
+    const y = linearScale(
+      plane.points.map((point) => point.y),
+      [plot.bottom, plot.top],
+    );
+
+    return {
+      drawn: (
+        <>
+          <HorizontalGrid plot={plot} />
+          <Axes
+            plot={plot}
+            x={{ high: x.high, low: x.low, title: across.name }}
+            y={{ high: y.high, low: y.low, title: up.name }}
+          />
+          <polyline
+            className={seriesLine}
+            points={plane.front
+              .map((point) => `${String(x.at(point.x))},${String(y.at(point.y))}`)
+              .join(" ")}
+          />
+          {plane.points
+            .filter((point) => point.rank !== 0)
+            .map((point) => (
+              <circle
+                className={dominatedMark}
+                cx={x.at(point.x)}
+                cy={y.at(point.y)}
+                key={point.id}
+                r={MARK}
+              >
+                <title>{`candidate ${String(point.id)}: ${formatNumber(point.x)}, ${formatNumber(point.y)}`}</title>
+              </circle>
+            ))}
+          {plane.front.map((point) => {
+            const label = `candidate ${String(point.id)} on the front: ${across.name} ${formatNumber(point.x)}, ${up.name} ${formatNumber(point.y)}`;
+            const mark = (
+              <polygon className={markStyle} points={diamond(x.at(point.x), y.at(point.y))} />
+            );
+            const link = linkOf(point.id);
+
+            return link === undefined ? (
+              <g key={point.id}>
+                <title>{label}</title>
+                {mark}
+              </g>
+            ) : (
+              <a aria-label={`Open ${label}`} href={link} key={point.id}>
+                {mark}
+              </a>
+            );
+          })}
+        </>
+      ),
+      plot,
+    };
+  };
 
   return (
     <Figure
@@ -590,62 +744,102 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
       }
       title="Pareto front"
     >
-      <HorizontalGrid />
-      <Axes
-        x={{ high: x.high, low: x.low, title: across.name }}
-        y={{ high: y.high, low: y.low, title: up.name }}
-      />
-      <polyline
-        className={seriesLine}
-        points={plane.front
-          .map((point) => `${String(x.at(point.x))},${String(y.at(point.y))}`)
-          .join(" ")}
-      />
-      {plane.points
-        .filter((point) => point.rank !== 0)
-        .map((point) => (
-          <circle
-            className={dominatedMark}
-            cx={x.at(point.x)}
-            cy={y.at(point.y)}
-            key={point.id}
-            r={MARK}
-          >
-            <title>{`candidate ${String(point.id)}: ${formatNumber(point.x)}, ${formatNumber(point.y)}`}</title>
-          </circle>
-        ))}
-      {plane.front.map((point) => {
-        const label = `candidate ${String(point.id)} on the front: ${across.name} ${formatNumber(point.x)}, ${up.name} ${formatNumber(point.y)}`;
-        const mark = (
-          <polygon className={markStyle} points={diamond(x.at(point.x), y.at(point.y))} />
-        );
-        const link = linkOf(point.id);
-
-        return link === undefined ? (
-          <g key={point.id}>
-            <title>{label}</title>
-            {mark}
-          </g>
-        ) : (
-          <a aria-label={`Open ${label}`} href={link} key={point.id}>
-            {mark}
-          </a>
-        );
-      })}
+      {draw}
     </Figure>
   );
 }
 
 function BarChart(props: { readonly group: BarGroup }): ReactElement {
   const { group } = props;
-  const rowHeight = (HEIGHT - TOP - BOTTOM) / Math.max(1, group.bars.length);
-  const barHeight = Math.min(MAX_BAR_HEIGHT, rowHeight * BAR_FILL_RATIO);
   const values = group.bars.flatMap((bar) =>
     bar.interval === undefined ? [0, bar.value] : [0, bar.value, ...bar.interval],
   );
-  const barRight = WIDTH - RIGHT - VALUE_ROOM;
-  const x = linearScale(values, [BAR_LEFT, barRight]);
-  const mid = rowHeight / 2;
+  const nameRoom =
+    Math.max(...group.bars.map((bar) => bar.label.length)) * CHARACTER_WIDTH + LABEL_GAP * 2;
+  const draw = (width: number): Drawing => {
+    // Names beside the bars would leave them too short to compare in a narrow card, so there each name goes above its bar.
+    const above = nameRoom > width / 2;
+    const left = above ? RIGHT : nameRoom;
+    const nameHeight = above ? LINE_HEIGHT : 0;
+    const rowHeight = Math.max(PLOT_HEIGHT / group.bars.length, nameHeight + MIN_BAR_ROW);
+    const plot: Plot = {
+      bottom: TOP + rowHeight * group.bars.length,
+      left,
+      right: width - RIGHT,
+      top: TOP,
+    };
+    const barRight = plot.right - VALUE_ROOM;
+    const barHeight = Math.min(MAX_BAR_HEIGHT, (rowHeight - nameHeight) * BAR_FILL_RATIO);
+    const x = linearScale(values, [left, barRight]);
+
+    return {
+      drawn: (
+        <>
+          <g aria-hidden>
+            {GRID_FRACTIONS.map((fraction) => {
+              const lineX = left + (barRight - left) * fraction;
+
+              return (
+                <line
+                  className={chartGridLine}
+                  key={fraction}
+                  x1={lineX}
+                  x2={lineX}
+                  y1={plot.top}
+                  y2={plot.bottom}
+                />
+              );
+            })}
+          </g>
+          <Axes plot={plot} right={barRight} x={{ high: x.high, low: x.low, title: group.title }} />
+          {group.bars.map((bar, index) => {
+            const top = plot.top + index * rowHeight;
+            const middle = top + (nameHeight + rowHeight) / 2;
+
+            return (
+              <g key={bar.label}>
+                <rect
+                  className={barStyle}
+                  height={barHeight}
+                  rx={BAR_RADIUS}
+                  width={Math.abs(x.at(bar.value) - x.at(0))}
+                  x={Math.min(x.at(0), x.at(bar.value))}
+                  y={middle - barHeight / 2}
+                />
+                {bar.interval === undefined ? undefined : (
+                  <line
+                    className={whisker}
+                    x1={x.at(bar.interval[0])}
+                    x2={x.at(bar.interval[1])}
+                    y1={middle}
+                    y2={middle}
+                  />
+                )}
+                <text
+                  className={chartText}
+                  dominantBaseline="middle"
+                  textAnchor={above ? "start" : "end"}
+                  x={above ? left + LABEL_GAP : left - LABEL_GAP}
+                  y={above ? top + nameHeight / 2 + BAR_RADIUS : middle}
+                >
+                  {bar.label}
+                </text>
+                <text
+                  className={chartText}
+                  dominantBaseline="middle"
+                  x={Math.max(x.at(0), x.at(bar.value)) + LABEL_GAP}
+                  y={middle}
+                >
+                  {formatNumber(bar.value)}
+                </text>
+              </g>
+            );
+          })}
+        </>
+      ),
+      plot,
+    };
+  };
 
   return (
     <Figure
@@ -677,66 +871,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
       }
       title={group.title}
     >
-      <g aria-hidden>
-        {GRID_FRACTIONS.map((fraction) => {
-          const lineX = BAR_LEFT + (barRight - BAR_LEFT) * fraction;
-
-          return (
-            <line
-              className={chartGridLine}
-              key={fraction}
-              x1={lineX}
-              x2={lineX}
-              y1={TOP}
-              y2={HEIGHT - BOTTOM}
-            />
-          );
-        })}
-      </g>
-      <Axes left={BAR_LEFT} right={barRight} x={{ high: x.high, low: x.low, title: group.title }} />
-      {group.bars.map((bar, index) => {
-        const top = TOP + index * rowHeight;
-        const start = Math.min(x.at(0), x.at(bar.value));
-
-        return (
-          <g key={bar.label}>
-            <rect
-              className={barStyle}
-              height={barHeight}
-              rx={BAR_RADIUS}
-              width={Math.abs(x.at(bar.value) - x.at(0))}
-              x={start}
-              y={top + (rowHeight - barHeight) / 2}
-            />
-            {bar.interval === undefined ? undefined : (
-              <line
-                className={whisker}
-                x1={x.at(bar.interval[0])}
-                x2={x.at(bar.interval[1])}
-                y1={top + mid}
-                y2={top + mid}
-              />
-            )}
-            <text
-              className={chartText}
-              dominantBaseline="middle"
-              textAnchor="end"
-              x={BAR_LEFT - LABEL_GAP}
-              y={top + mid}
-            >
-              {bar.label}
-            </text>
-            <text
-              className={chartText}
-              dominantBaseline="middle"
-              x={Math.max(x.at(0), x.at(bar.value)) + LABEL_GAP}
-              y={top + mid}
-            >
-              {formatNumber(bar.value)}
-            </text>
-          </g>
-        );
-      })}
+      {draw}
     </Figure>
   );
 }

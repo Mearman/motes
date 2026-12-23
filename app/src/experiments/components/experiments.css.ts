@@ -159,10 +159,9 @@ export const chart = style({
   minWidth: 0,
 });
 
-/** A chart's drawing, scaling with its column. */
+/** A chart's drawing, as wide as its card; it is drawn at that width, so its height is its own. */
 export const chartSvg = style({
   display: "block",
-  height: "auto",
   overflow: "visible",
   width: "100%",
 });

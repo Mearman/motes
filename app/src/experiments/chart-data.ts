@@ -360,3 +360,62 @@ export function formatNumber(value: number): string {
 
   return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(SIGNIFICANT)));
 }
+
+/** A label to place along an axis: its text and the pixel its centre belongs at. */
+export interface AxisLabel {
+  readonly at: number;
+  readonly text: string;
+}
+
+/** Where a label is drawn: the pixel of its centre and the row it takes, 0 nearest the axis. */
+export interface PlacedLabel {
+  readonly centre: number;
+  readonly row: number;
+}
+
+/** The least gap in pixels between two labels of a row. */
+const LABEL_SPACING = 8;
+
+/**
+ * Places labels along an axis so that none crosses the drawing's edges or runs into another: a label near an edge is moved in from it, and one that would touch a label already placed takes the next row.
+ * @param labels - The labels, in the order of their pixels.
+ * @param width - The width of the drawing in pixels.
+ * @param characterWidth - The width in pixels to allow for each character.
+ * @returns A place for each label, in the labels' order.
+ */
+export function placeLabels(
+  labels: readonly AxisLabel[],
+  width: number,
+  characterWidth: number,
+): PlacedLabel[] {
+  /** The right end of the last label of each row. */
+  const ends: number[] = [];
+
+  return labels.map(({ at, text }) => {
+    const half = (text.length * characterWidth) / 2;
+    const centre = Math.max(half, Math.min(at, width - half));
+    const free = ends.findIndex((end) => end + LABEL_SPACING <= centre - half);
+    const row = free === -1 ? ends.length : free;
+    ends[row] = centre + half;
+
+    return { centre, row };
+  });
+}
+
+/** The two things a name in an experiment's results may be: a parameter the search chose, or a metric the run measured. */
+export type ResultMeaning = "chosen" | "measured";
+
+/**
+ * What to call a parameter or a metric among an experiment's results: its name, with what it is when a model gives a parameter and a metric the same name.
+ * @param name - The name of the parameter or metric.
+ * @param meaning - Which of the two it is.
+ * @param others - The names of the other kind.
+ * @returns The text to show.
+ */
+export function resultName(
+  name: string,
+  meaning: ResultMeaning,
+  others: readonly string[],
+): string {
+  return others.includes(name) ? `${name} (${meaning})` : name;
+}

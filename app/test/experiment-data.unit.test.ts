@@ -6,6 +6,7 @@ import {
   convergence,
   formatNumber,
   paretoPlane,
+  placeLabels,
   positionOnAxis,
   sensitivityBars,
 } from "../src/experiments/chart-data.ts";
@@ -274,6 +275,25 @@ describe("chart data", () => {
       variance: 1,
     });
     expect(sobol[0]?.bars[0]?.interval).toEqual([0, 1]);
+  });
+
+  it("moves labels in from the edges and gives one that would touch another the next row", () => {
+    const text = "abcd";
+    const places = placeLabels(
+      [
+        { at: 0, text },
+        { at: TEN, text },
+        { at: HUNDRED, text },
+      ],
+      HUNDRED,
+      TEN,
+    );
+    // Each label is 40 wide: the first and last are held inside the drawing, and the second would lie over the first.
+    expect(places).toEqual([
+      { centre: 20, row: 0 },
+      { centre: 20, row: 1 },
+      { centre: 80, row: 0 },
+    ]);
   });
 
   it("labels numbers briefly", () => {
