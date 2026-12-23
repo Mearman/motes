@@ -15,6 +15,8 @@ import { showOnly, showView, viewFrame } from "./support/views.ts";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** Opening a page and building its world on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
+/** A phone. */
+const PHONE = { height: 812, width: 375 } as const;
 /** The address of a model kept in the browser, at a state. */
 const SAVED_ADDRESS = /#\/mine\/[\da-f-]+\/\d+\.[\w.-]+$/u;
 /** The heading of a copy of the Game of Life. */
@@ -115,8 +117,25 @@ test("a new block model opens blank with a hint until it is closed, and saving i
   await expect(viewFrame(page, "Blocks").locator(".blocklyToolbox")).toBeVisible({
     timeout: OPEN_MS,
   });
-  await page.getByRole("button", { name: "Close the hint" }).click();
+  // A phone shows the world or the source, and the hint is over the source.
+  const desktop = page.viewportSize();
+  if (desktop === null) {
+    throw new Error("the page has no size of its own");
+  }
+  const close = page.getByRole("button", { name: "Close the hint" });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize(PHONE);
+  await page
+    .getByRole("radiogroup", { exact: true, name: "Show" })
+    .getByText("Source", { exact: true })
+    .click();
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  await expect(viewFrame(page, "Blocks").locator(".blocklyDraggable").first()).toBeVisible({
+    timeout: OPEN_MS,
+  });
+  await close.click();
   await expect(hint).toBeHidden();
+  await page.setViewportSize(desktop);
 
   await page.getByRole("button", { name: "Save to My models" }).click();
   await expect(page.getByText("In My models", { exact: true })).toBeVisible();
