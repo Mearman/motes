@@ -2,7 +2,7 @@ import { Table } from "@mantine/core";
 import type { ReactElement } from "react";
 import type { AnalysisOutcome } from "@mearman/motes-wasm";
 import { formatNumber, linearScale, sensitivityBars } from "../chart-data.ts";
-import type { BarGroup } from "../chart-data.ts";
+import type { Bar, BarGroup } from "../chart-data.ts";
 import { Axes, Figure } from "./chart-frame.tsx";
 import type { Drawing } from "./chart-frame.tsx";
 import {
@@ -23,7 +23,7 @@ import {
   whisker,
 } from "./experiments.css.ts";
 
-/** Room a bar chart keeps right for the value written after a bar. */
+/** Room a bar chart keeps right for the value written after a bar and its interval. */
 const VALUE_ROOM = 56;
 /** The least height of a bar's own part of its row. */
 const MIN_BAR_ROW = 20;
@@ -32,11 +32,18 @@ const MAX_BAR_HEIGHT = 36;
 const BAR_FILL_RATIO = 0.52;
 const BAR_RADIUS = 3;
 
+/**
+ * The values a bar's marks reach: zero, where it starts, its value and the ends of its interval.
+ * @param bar - The bar.
+ * @returns The values.
+ */
+function drawnValues(bar: Bar): readonly number[] {
+  return bar.interval === undefined ? [0, bar.value] : [0, bar.value, ...bar.interval];
+}
+
 function BarChart(props: { readonly group: BarGroup }): ReactElement {
   const { group } = props;
-  const values = group.bars.flatMap((bar) =>
-    bar.interval === undefined ? [0, bar.value] : [0, bar.value, ...bar.interval],
-  );
+  const values = group.bars.flatMap((bar) => drawnValues(bar));
   const nameRoom =
     Math.max(...group.bars.map((bar) => bar.label.length)) * CHARACTER_WIDTH + LABEL_GAP * 2;
   const draw = (width: number): Drawing => {
@@ -78,6 +85,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
           {group.bars.map((bar, index) => {
             const top = plot.top + index * rowHeight;
             const middle = top + (nameHeight + rowHeight) / 2;
+            const drawnTo = Math.max(...drawnValues(bar).map((value) => x.at(value)));
 
             return (
               <g key={bar.label}>
@@ -110,7 +118,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
                 <text
                   className={chartText}
                   dominantBaseline="middle"
-                  x={Math.max(x.at(0), x.at(bar.value)) + LABEL_GAP}
+                  x={drawnTo + LABEL_GAP}
                   y={middle}
                 >
                   {formatNumber(bar.value)}
@@ -127,7 +135,7 @@ function BarChart(props: { readonly group: BarGroup }): ReactElement {
   return (
     <Figure
       marks="picture"
-      description={`${group.title} of each varied parameter${group.bars.some((bar) => bar.interval !== undefined) ? ", with a whisker for its bootstrap interval" : ""}; the value is also written at the end of each bar.`}
+      description={`${group.title} of each varied parameter${group.bars.some((bar) => bar.interval !== undefined) ? ", with a whisker for its bootstrap interval" : ""}; the value is also written after each bar.`}
       table={
         <Table highlightOnHover striped>
           <Table.Thead>
