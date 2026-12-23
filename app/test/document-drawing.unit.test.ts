@@ -8,6 +8,7 @@ import { diskTemplates } from "../../test/support/documents.ts";
 import { msPerTick } from "../../test/support/model-costs.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 import { loadPrintedModel } from "../src/runtime/printed-model.ts";
+import { drawnSpace } from "../src/components/world-view/view-model.ts";
 import { createRunner } from "../src/runner.ts";
 
 // A registered model and the document it is edited as show the same picture: the page runs an edited document in place of the registered model, so whatever a world of the document does not draw vanishes from the view with the first edit.
@@ -201,9 +202,10 @@ async function drawn(
     mode === "slice"
       ? undefined
       : { axes: BOX_AXES, camera: defaultCamera(mode), clip: undefined, mode };
-  for (const mode of ready.modes) {
-    for (const layer of ready.layers.keys()) {
-      for (const cutaway of ready.topopolis === undefined ? [undefined] : CUTAWAY_MODES) {
+  for (const layer of ready.layers.keys()) {
+    const { modes, topopolis } = drawnSpace(ready, layer);
+    for (const mode of modes) {
+      for (const cutaway of topopolis === undefined ? [undefined] : CUTAWAY_MODES) {
         const name = `${mode}, layer ${String(layer)}, ${cutaway ?? "whole"}`;
         handle({ type: "view", view: { ...VIEW, cutaway, layer, world: world(mode) } });
         answers[name] = received.at(-1);
@@ -269,12 +271,12 @@ describe("a document's own names", () => {
         "chosenSegment",
       );
       const { ready } = await drawn("heavens-river", source);
-      expect(ready.topopolis?.focusParameter).toBe("chosenSegment");
+      expect(drawnSpace(ready, 0).topopolis?.focusParameter).toBe("chosenSegment");
     },
   );
 });
 
-/** A ring among the bodies of a star system whose only layer is of the bodies, so no layer has a value on the ring. */
+/** A ring among the bodies of a star system whose only layer is of the bodies, so no layer is drawn on the ring. */
 const BODY_LAYER_SOURCE = `import { model, u8 } from "@mearman/motes-wasm/model";
 const m = model("system");
 const sky = m.tier("sky");
@@ -296,7 +298,7 @@ export const build = m.build;
 describe("a ring world whose only layer is of its star system's bodies", () => {
   it("answers every mode it offers", async () => {
     const { answers, ready } = await drawn("heavens-river", BODY_LAYER_SOURCE);
-    expect(ready.modes).toContain("orbital");
+    expect(drawnSpace(ready, 0).modes).toEqual(["orbital", "slice"]);
     for (const [name, answer] of Object.entries(answers)) {
       expect(parseResponse(structuredClone(answer)).type, name).toBe(
         name.startsWith("an inspected cell") ? "inspection" : "frame",

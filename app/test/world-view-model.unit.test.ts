@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { defaultCamera, viewProjection, ZOOM_STEP } from "@mearman/motes/web";
-import type { AgentMarks, ReadyResponse, WorldView } from "@mearman/motes/web";
+import type { AgentMarks, DrawnSpace, ReadyResponse, WorldView } from "@mearman/motes/web";
 import {
   agentUnderPointer,
   axisName,
   cellReadout,
+  drawnSpace,
   fitWorldView,
   heldAxes,
   modeLabel,
   openingView,
   pinchSteps,
   readoutText,
+  withLayer,
   worldSummary,
 } from "../src/components/world-view/view-model.ts";
 
@@ -31,20 +33,53 @@ const BODY_COUNT = 12;
 const QUIN_TEMP = 180;
 const SEGMENT_CELLS = 384;
 
-function ready(
-  axisSizes: readonly number[],
-  modes: ReadyResponse["modes"],
-  topopolis?: ReadyResponse["topopolis"],
-): ReadyResponse {
+function cubic(axisSizes: readonly number[], modes: DrawnSpace["modes"]): DrawnSpace {
   return {
-    agentLayers: [],
     axisSizes,
     globe: undefined,
-    layers: [],
     modes,
-    // The fit of a view reads the axis sizes and the modes, never the kind itself.
     space: { axes: axisSizes.map((size) => ({ size, wrap: true })), kind: "cubic" },
-    ...(topopolis === undefined ? {} : { topopolis }),
+  };
+}
+
+const SPHERE: DrawnSpace = {
+  axisSizes: [],
+  globe: undefined,
+  modes: ["globe", "slice"],
+  space: { frequency: SIDE, kind: "geodesic" },
+};
+
+const RING: DrawnSpace = {
+  axisSizes: [TOPOPOLIS_SEGMENTS, 1, 1],
+  globe: undefined,
+  modes: ["orbital", "topopolis", "slice"],
+  space: {
+    axialCells: 1,
+    braidRadiusAu: FRACTION,
+    circumferentialCells: 1,
+    kind: "topopolis",
+    orbitRadiusAu: 1,
+    radialShells: 1,
+    segmentLengthMiles: 1,
+    segments: TOPOPOLIS_SEGMENTS,
+    strands: 1,
+    tubeRadiusMiles: 1,
+    twists: 1,
+  },
+  topopolis: { dockSegments: [0], focusSegment: 0, segments: TOPOPOLIS_SEGMENTS },
+};
+
+/** A system with one layer on each of some spaces. */
+function layeredOn(...spaces: readonly DrawnSpace[]): ReadyResponse {
+  return {
+    agentLayers: [],
+    layers: spaces.map((_space, index) => ({
+      label: `Layer ${String(index)}`,
+      palette: "binary",
+      range: "auto",
+      space: index,
+    })),
+    spaces,
     type: "ready",
   };
 }
@@ -83,21 +118,15 @@ describe("the world view's model", () => {
   });
 
   it("keeps a view the system offers and the browser can draw, and drops it otherwise", () => {
-    const cube = ready([SIDE, SIDE, SIDE], ["volume3d", "slice"]);
+    const cube = cubic([SIDE, SIDE, SIDE], ["volume3d", "slice"]);
     expect(fitWorldView(BOX, cube, true)?.mode).toBe("volume3d");
     expect(fitWorldView(BOX, cube, false)).toBeUndefined();
     expect(fitWorldView({ ...BOX, mode: "globe" }, cube, true)).toBeUndefined();
     expect(fitWorldView(undefined, cube, true)).toBeUndefined();
-    const sphere = ready([], ["globe", "slice"]);
-    expect(fitWorldView({ ...BOX, mode: "globe" }, sphere, true)?.mode).toBe("globe");
-    const hr = ready([TOPOPOLIS_SEGMENTS, 1, 1], ["orbital", "topopolis", "slice"], {
-      dockSegments: [0],
-      focusSegment: 0,
-      segments: TOPOPOLIS_SEGMENTS,
-    });
-    expect(fitWorldView({ ...BOX, mode: "orbital" }, hr, true)?.mode).toBe("orbital");
-    expect(fitWorldView({ ...BOX, mode: "topopolis" }, hr, true)?.mode).toBe("topopolis");
-    expect(fitWorldView({ ...BOX, mode: "orbital" }, hr, false)).toBeUndefined();
+    expect(fitWorldView({ ...BOX, mode: "globe" }, SPHERE, true)?.mode).toBe("globe");
+    expect(fitWorldView({ ...BOX, mode: "orbital" }, RING, true)?.mode).toBe("orbital");
+    expect(fitWorldView({ ...BOX, mode: "topopolis" }, RING, true)?.mode).toBe("topopolis");
+    expect(fitWorldView({ ...BOX, mode: "orbital" }, RING, false)).toBeUndefined();
   });
 
   it("opens a space rebuilt on other axes as a link to it opens, keeping what the view shows", () => {
@@ -109,19 +138,55 @@ describe("the world view's model", () => {
       layer: 1,
     } as const;
     expect(
-      openingView(held, ready([SIDE, SIDE, SIDE, SIDE], ["volume4d", "volume3d", "slice"])),
+      openingView(held, cubic([SIDE, SIDE, SIDE, SIDE], ["volume4d", "volume3d", "slice"])),
     ).toEqual({
       ...held,
       axes: [0, 1],
       fixed: [],
       world: { ...BOX, camera: defaultCamera("volume4d"), mode: "volume4d" },
     });
-    expect(openingView({ ...held, world: BOX }, ready([SIDE], ["slice"]))).toEqual({
+    expect(openingView({ ...held, world: BOX }, cubic([SIDE], ["slice"]))).toEqual({
       ...held,
       axes: [0, 1],
       fixed: [],
       world: undefined,
     });
+  });
+
+  it("finds the space of a view's layer, the first for a layer past the last, and the one space of a system without layers", () => {
+    const flat = cubic([SIDE, SIDE], ["slice"]);
+    const ready = layeredOn(flat, SPHERE);
+    expect(drawnSpace(ready, 0)).toBe(flat);
+    expect(drawnSpace(ready, 1)).toBe(SPHERE);
+    expect(drawnSpace(ready, 2)).toBe(flat);
+    expect(drawnSpace({ ...layeredOn(), spaces: [RING] }, 0)).toBe(RING);
+  });
+
+  it("keeps the view for a layer of a like space and opens the space's own view for a layer of another", () => {
+    const flat = cubic([SIDE, SIDE], ["slice"]);
+    const smaller = cubic([2, SIDE], ["slice"]);
+    const box = cubic([SIDE, SIDE, SIDE], ["volume3d", "slice"]);
+    const ready = layeredOn(flat, smaller, box, SPHERE, flat);
+    const held = {
+      axes: [1, 0],
+      cells: false,
+      fixed: [1, 1],
+      hiddenAgents: [0],
+      layer: 0,
+    } as const;
+    expect(withLayer(held, 1, ready)).toEqual({ ...held, layer: 1 });
+    expect(withLayer(held, FOUR, ready)).toEqual({ ...held, layer: FOUR });
+    expect(withLayer(held, 2, ready)).toEqual({
+      ...held,
+      axes: [0, 1],
+      fixed: [],
+      layer: 2,
+      world: BOX,
+    });
+    const sphere = withLayer(held, FOUR - 1, ready);
+    expect(sphere.world?.mode).toBe("globe");
+    // Back on the lattice, the globe gives way to the slice.
+    expect(withLayer(sphere, 0, ready).world).toBeUndefined();
   });
 
   it("holds every axis a box does not draw", () => {
@@ -167,6 +232,7 @@ describe("the world view's model", () => {
       cell: INSPECTED_CELL,
       centre: [1, 2, FRACTION],
       entry: 0,
+      space: 0,
       type: "inspection",
       values: [{ kind: "cell", label: "Alive", value: 1 }],
     });
@@ -175,6 +241,7 @@ describe("the world view's model", () => {
       cell: INSPECTED_CELL,
       centre: [1, 2, FRACTION],
       entry: 0,
+      space: 0,
       type: "inspection",
       values: [{ kind: "boid", label: "Horizontal velocity", value: undefined }],
     });

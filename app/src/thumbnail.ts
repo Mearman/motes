@@ -59,9 +59,8 @@ function coloursOf(layer: Layer, values: Float64Array): number {
  * @throws RangeError when the model has no layer.
  */
 function richest(model: ModelDefinition, world: ModelWorld): Candidate {
-  const choice = defaultSlice(world);
   const [first, ...rest] = model.layers.map((layer): Candidate => {
-    const slice = sliceModel(world, layer, choice);
+    const slice = sliceModel(world, layer, defaultSlice(world.tierView(layer.kind)));
 
     return { colours: coloursOf(layer, slice.values), layer, slice };
   });
@@ -110,7 +109,7 @@ function pictureOf(layer: Layer, slice: Slice): Thumbnail {
  */
 function historyOf(model: ModelDefinition, layer: Layer): Thumbnail {
   return withModelWorld(model, { seed: THUMBNAIL_SEED, values: {} }, (world) => {
-    const choice = defaultSlice(world);
+    const choice = defaultSlice(world.tierView(layer.kind));
     const rows = Array.from({ length: THUMBNAIL_SIDE }, () => {
       const { values } = sliceModel(world, layer, choice);
       world.step();

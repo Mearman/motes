@@ -4,8 +4,9 @@ import type { Locator, Page } from "@playwright/test";
 import type { SpaceKind } from "@mearman/motes-wasm";
 import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION } from "../src/web/index.ts";
 import { diskTemplates } from "../test/support/documents.ts";
+import { TIERED_SOURCE } from "../test/support/tiered-program.ts";
 import { violations } from "./support/axe.ts";
-import { RUN_PREFIX } from "./support/code-links.ts";
+import { codeLink, RUN_PREFIX } from "./support/code-links.ts";
 import { editedHeavensRiver } from "./support/edited-heavens-river.ts";
 import { textProblems } from "./support/page-contrast.ts";
 import { settleColours } from "./support/settle.ts";
@@ -51,7 +52,7 @@ async function editedHeavensRiverLink(): Promise<string> {
   return `${RUN_PREFIX}${text}`;
 }
 
-/** A page of every kind of space a world says it is on, more than one where the kind's pages offer different views. The type requires a page of every kind, so a kind added to the engine's union fails the type check until a page of it is given here. An orbital system is left out because it always holds a topopolis, which is the space its world gives. */
+/** A page of every kind of space a world says it is on, more than one where the kind's pages offer different views. The type requires a page of every kind, so a kind added to the engine's union fails the type check until a page of it is given here. */
 const SPACE_PAGES = {
   continuous: [
     {
@@ -77,6 +78,14 @@ const SPACE_PAGES = {
     { hash: "#/model/hex-trails", name: "hex-trails", space: "Hexagonal lattice, ", views: [] },
   ],
   network: [{ hash: "#/model/virus", name: "virus", space: "Network, ", views: [] }],
+  orbitalSystem: [
+    {
+      hash: await codeLink("typescript", { source: TIERED_SOURCE }),
+      name: "four tiers",
+      space: "Orbital system",
+      views: ["Orbital", "Slice"],
+    },
+  ],
   topopolis: [
     {
       hash: "#/model/heavens-river",
@@ -91,10 +100,7 @@ const SPACE_PAGES = {
       views: ["Orbital", "Topopolis", "Slice"],
     },
   ],
-} as const satisfies Record<
-  Exclude<SpaceKind["kind"], "orbitalSystem">,
-  readonly [SpacePage, ...SpacePage[]]
->;
+} as const satisfies Record<SpaceKind["kind"], readonly [SpacePage, ...SpacePage[]]>;
 
 /**
  * Waits for the view shown to draw its world: a three-dimensional view counts its frames, and a slice has its picture's text alternative.

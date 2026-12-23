@@ -28,7 +28,7 @@ import type {
   ViewMode,
   ViewOptions,
 } from "@mearman/motes/web";
-import { agentSummary } from "../agent-summary.ts";
+import { agentLayerState, agentSummary } from "../agent-summary.ts";
 import { announce } from "../workbench/output-log.ts";
 import { IdentifierText } from "./identifier-words.tsx";
 import { LayerPanel } from "./layer-panel.tsx";
@@ -194,7 +194,7 @@ export function LayersPanel(props: LayersPanelProps): ReactElement {
         <LayerPanel
           agentLayers={agentLayers}
           cells={layer}
-          drawn={frame?.agents ?? []}
+          frame={frame}
           fitted={frame === undefined ? undefined : extent(frame.values)}
           onChange={onChange}
           view={view}
@@ -388,11 +388,10 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
       {agentLayers.length === 0 ? undefined : (
         <Facts
           caption="Agents"
-          rows={agentLayers.map((spec, index) => {
-            const marks = frame?.agents.find((entry) => entry.index === index)?.marks;
-
-            return [spec.label, agentSummary(spec, marks, marks === undefined)] as const;
-          })}
+          rows={agentLayers.map(
+            (spec, index) =>
+              [spec.label, agentSummary(spec, agentLayerState(frame, index))] as const,
+          )}
         />
       )}
       {renderWork === undefined ? undefined : (

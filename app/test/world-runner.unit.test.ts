@@ -9,7 +9,7 @@ import {
   spaceShape,
   volumeLayout,
 } from "@mearman/motes/web";
-import type { ViewMode, ViewSelection, WorkerResponse } from "@mearman/motes/web";
+import type { DrawnSpace, ViewMode, ViewSelection, WorkerResponse } from "@mearman/motes/web";
 import { shapeChanges } from "../../test/support/shape-changes.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 import { loadPrintedModel } from "../src/runtime/printed-model.ts";
@@ -66,6 +66,23 @@ function started(
   return { handle, received };
 }
 
+/**
+ * The space a registered model's layers are all drawn on, as the runner says it.
+ * @param received - What the runner said.
+ * @returns The space.
+ * @throws Error when it said no other than one.
+ */
+function onlySpace(received: readonly WorkerResponse[]): DrawnSpace {
+  const [space, ...others] = received.flatMap((response) =>
+    response.type === "ready" ? response.spaces : [],
+  );
+  if (space === undefined || others.length > 0) {
+    throw new Error("the runner says one space");
+  }
+
+  return space;
+}
+
 describe("the runner's three-dimensional drawings", () => {
   it("offers the box for a cube and draws its every cell in box order", () => {
     const { received } = started(
@@ -73,9 +90,9 @@ describe("the runner's three-dimensional drawings", () => {
       { size: CUBE_SIDE },
       worldView("volume3d", [0, 0, 0]),
     );
-    const ready = received.find((response) => response.type === "ready");
-    expect(ready?.type === "ready" ? ready.modes : []).toEqual(["volume3d", "slice"]);
-    expect(ready?.type === "ready" ? ready.globe : "missing").toBeUndefined();
+    const { globe, modes } = onlySpace(received);
+    expect(modes).toEqual(["volume3d", "slice"]);
+    expect(globe).toBeUndefined();
     const [shown] = frames(received);
     expect(shown?.mode).toBe("volume3d");
     expect([shown?.width, shown?.height, shown?.depth]).toEqual([CUBE_SIDE, CUBE_SIDE, CUBE_SIDE]);
@@ -113,14 +130,14 @@ describe("the runner's three-dimensional drawings", () => {
 
   it("draws a planet as a globe: a mesh of its cells, its values in cell order, its organisms on the sphere", () => {
     const { received } = started("planet", { size: PLANET_FREQUENCY }, worldView("globe", []));
-    const ready = received.find((response) => response.type === "ready");
-    if (ready?.type !== "ready" || ready.globe === undefined) {
+    const { globe } = onlySpace(received);
+    if (globe === undefined) {
       throw new Error("the planet has a globe");
     }
     using reference = createModelWorld("planet", { size: PLANET_FREQUENCY }, SEED);
     const { cellCount, centres } = reference.space();
-    expect(Array.from(ready.globe.centres)).toEqual(Array.from(centres));
-    expect(new Set(ready.globe.cells).size).toBe(cellCount);
+    expect(Array.from(globe.centres)).toEqual(Array.from(centres));
+    expect(new Set(globe.cells).size).toBe(cellCount);
     const [shown] = frames(received);
     expect(shown?.mode).toBe("globe");
     expect([shown?.width, shown?.height, shown?.depth]).toEqual([cellCount, 1, 1]);
@@ -168,13 +185,13 @@ describe("the runner's three-dimensional drawings", () => {
 
   it("renders Heaven's River across orbital, topopolis, and slice views while preserving snapshot digest", () => {
     const { handle, received } = started("heavens-river", {}, worldView("orbital", []));
-    const ready = received.find((response) => response.type === "ready");
-    if (ready?.type !== "ready" || ready.topopolis === undefined) {
+    const { modes, topopolis } = onlySpace(received);
+    if (topopolis === undefined) {
       throw new Error("heavens-river publishes topopolis metadata");
     }
-    expect(ready.modes).toEqual(["orbital", "topopolis", "slice"]);
-    expect(ready.topopolis.segments).toBe(HEAVENS_RIVER_SEGMENTS);
-    expect(ready.topopolis.dockSegments).toHaveLength(DOCK_COUNT);
+    expect(modes).toEqual(["orbital", "topopolis", "slice"]);
+    expect(topopolis.segments).toBe(HEAVENS_RIVER_SEGMENTS);
+    expect(topopolis.dockSegments).toHaveLength(DOCK_COUNT);
     const [orbitalFrame] = frames(received);
     if (orbitalFrame?.orbital === undefined) {
       throw new Error("orbital frame missing");

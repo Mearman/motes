@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { SpaceKind, Values } from "@mearman/motes-wasm";
 import { parseResponse } from "@mearman/motes/web";
-import type { ReadyResponse, WorkerResponse } from "@mearman/motes/web";
+import type { DrawnSpace, ReadyResponse, WorkerResponse } from "@mearman/motes/web";
 import { findModel } from "../src/catalogue.ts";
 import { InspectorPanel } from "../src/components/model-panels.tsx";
+import { drawnSpace } from "../src/components/world-view/view-model.ts";
 import { createRunner } from "../src/runner.ts";
 import { loadPrintedModel } from "../src/runtime/printed-model.ts";
 import { themed } from "./themed.ts";
@@ -18,13 +19,13 @@ const SHOWN = "life";
 type ExampleWorld =
   { readonly model: string; readonly values: Values } | { readonly source: string };
 
-/** A world whose space is of a kind, or the space itself for a kind no world says it is, and the rows about its space the inspector shows. */
+/** A world whose first layer is drawn on a space of a kind, and the rows about its space the inspector shows. */
 interface Example {
-  readonly world: ExampleWorld | { readonly space: SpaceKind };
+  readonly world: ExampleWorld;
   readonly rows: Readonly<Record<string, string>>;
 }
 
-/** A program whose first tier is a star system and whose second is the topopolis of three segments the system holds. */
+/** A program whose first tier is a star system and whose second is the topopolis of three segments the system holds, with a layer of each. */
 const ORBITAL_SYSTEM_SOURCE = `import { model, u8 } from "@mearman/motes-wasm/model";
 const m = model("system");
 const sky = m.tier("sky");
@@ -38,12 +39,13 @@ sky.ringSystem({
 });
 ring.topopolis(3, 1, 1, 1);
 const body = sky.patches("body", { mark: u8(0) });
-ring.patches("segment", { mark: u8(0) });
+const segment = ring.patches("segment", { mark: u8(0) });
 m.layer(body.mark, "Mark", "sequential", [0, 1]);
+m.layer(segment.mark, "Segment", "sequential", [0, 1]);
 export const build = m.build;
 `;
 
-/** For every kind of space the engine defines, a world on it, or the space itself where no world says it is on one, and what the inspector says of it. Keyed by the `kind` of `SpaceKind`, so a kind added to the engine's union fails to compile here until it has a name. */
+/** For every kind of space the engine defines, a world whose first layer is drawn on one, and what the inspector says of it. Keyed by the `kind` of `SpaceKind`, so a kind added to the engine's union fails to compile here until it has a name. */
 const EXAMPLES: Readonly<Record<SpaceKind["kind"], Example>> = {
   continuous: {
     // Its bins are 1.5 a side, so eight of them span an axis: the row gives the space's own extent.
@@ -67,17 +69,9 @@ const EXAMPLES: Readonly<Record<SpaceKind["kind"], Example>> = {
     world: { model: "virus", values: { nodes: 1500 } },
   },
   orbitalSystem: {
-    // A star system holds a ring, and a world says its space is the ring it draws.
+    // A star system is drawn about the ring it holds, and a layer of its bodies is drawn on the system.
     rows: { Space: "Orbital system" },
-    world: {
-      space: {
-        bodyCount: 1,
-        dockCount: 0,
-        kind: "orbitalSystem",
-        starName: "Sun",
-        topopolisSectors: 2,
-      },
-    },
+    world: { source: ORBITAL_SYSTEM_SOURCE },
   },
   topopolis: {
     rows: { Segments: "1,800,000", Space: "Topopolis" },
@@ -141,13 +135,11 @@ async function readyOf(world: ExampleWorld): Promise<ReadyResponse> {
 
 /**
  * The rows about the space in the inspector's World table.
- * @param ready - What the worker said of the world, or as much of it as the panel reads of its space, or `undefined` before it has answered.
+ * @param drawn - What the worker said of the space of the layer shown, or `undefined` before it has answered.
  * @returns Each row's value by its name.
  * @throws Error when the page has no such model.
  */
-function spaceRows(
-  ready: Pick<ReadyResponse, "space" | "topopolis"> | undefined,
-): Readonly<Record<string, string>> {
+function spaceRows(drawn: DrawnSpace | undefined): Readonly<Record<string, string>> {
   const model = findModel(SHOWN);
   if (model === undefined) {
     throw new Error(`no model ${SHOWN}`);
@@ -160,8 +152,8 @@ function spaceRows(
         model,
         readout: undefined,
         seed: SEED,
-        space: ready?.space,
-        topopolis: ready?.topopolis,
+        space: drawn?.space,
+        topopolis: drawn?.topopolis,
       }),
     ),
   );
@@ -176,13 +168,13 @@ function spaceRows(
 describe("what the inspector says of a world's space", () => {
   for (const [kind, { rows, world }] of Object.entries(EXAMPLES)) {
     it(`names a ${kind} space`, async () => {
-      expect(spaceRows("space" in world ? world : await readyOf(world))).toEqual(rows);
+      expect(spaceRows(drawnSpace(await readyOf(world), 0))).toEqual(rows);
     });
   }
 
-  it("names the ring of a star system written with the model API", async () => {
+  it("names the ring for the layer of a star system's ring", async () => {
     const ready = await readyOf({ source: ORBITAL_SYSTEM_SOURCE });
-    expect(spaceRows(ready)).toEqual({ Segments: "3", Space: "Topopolis" });
+    expect(spaceRows(drawnSpace(ready, 1))).toEqual({ Segments: "3", Space: "Topopolis" });
   });
 
   it("claims no kind of space before the world is built", () => {

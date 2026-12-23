@@ -1,4 +1,4 @@
-import type { AgentLayerMarks, AgentMarks, StrokeMarks } from "@mearman/motes/web";
+import type { AgentLayerMarks, AgentMarks, FrameResponse, StrokeMarks } from "@mearman/motes/web";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
 
 /**
@@ -21,26 +21,48 @@ export function agentEncoding(spec: AgentLayerSpec): string {
   return parts.join(", ");
 }
 
+/** What a frame shows of an agent layer: its marks, that it was switched off, or that its motes live on another tier than the cell layer shown. */
+export type AgentLayerState = AgentMarks | "hidden" | "another tier";
+
 /**
- * The state of one agent layer for its legend entry.
- * @param spec - The layer.
- * @param marks - Its marks in the latest frame, `undefined` before the first frame that draws it.
- * @param hidden - Whether the layer is switched off.
- * @returns `hidden`, or how many of its motes the slice shows and how they are drawn.
+ * What a frame shows of an agent layer.
+ * @param frame - The latest frame, `undefined` before the first.
+ * @param index - The layer's place among the model's agent layers.
+ * @returns Its state, `undefined` before the first frame.
  */
-export function agentSummary(
-  spec: AgentLayerSpec,
-  marks: AgentMarks | undefined,
-  hidden: boolean,
-): string {
-  if (hidden) {
+export function agentLayerState(
+  frame: Pick<FrameResponse, "agents" | "view"> | undefined,
+  index: number,
+): AgentLayerState | undefined {
+  if (frame === undefined) {
+    return undefined;
+  }
+  if (frame.view.hiddenAgents.includes(index)) {
     return "hidden";
   }
-  if (marks === undefined) {
+
+  // The runner draws every layer that is switched on but those of the other tiers.
+  return frame.agents.find((entry) => entry.index === index)?.marks ?? "another tier";
+}
+
+/**
+ * The state of one agent layer in words, for its legend entry and its row in the inspector.
+ * @param spec - The layer.
+ * @param state - What the latest frame shows of it, `undefined` before the first frame.
+ * @returns `hidden`, that it is on another tier, or how many of its motes the slice shows and how they are drawn; empty before the first frame.
+ */
+export function agentSummary(spec: AgentLayerSpec, state: AgentLayerState | undefined): string {
+  if (state === undefined) {
     return "";
   }
+  if (state === "hidden") {
+    return state;
+  }
+  if (state === "another tier") {
+    return "on another tier than the layer shown";
+  }
   const encoding = agentEncoding(spec);
-  const shown = `${marks.x.length.toLocaleString("en-GB")} of ${marks.total.toLocaleString("en-GB")} shown`;
+  const shown = `${state.x.length.toLocaleString("en-GB")} of ${state.total.toLocaleString("en-GB")} shown`;
 
   return encoding === "" ? shown : `${shown}, ${encoding}`;
 }

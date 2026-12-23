@@ -7,6 +7,7 @@ import type {
   ModelWorld,
   SegmentFrame,
   SpaceDescription,
+  SpaceView,
 } from "@mearman/motes-wasm";
 import {
   agentGlobeProjection,
@@ -18,6 +19,7 @@ import {
   cellPlace,
   cellPolygons,
   createTimeTravel,
+  fitLayer,
   fnv1a64,
   frequencyOf,
   normaliseView,
@@ -39,6 +41,7 @@ import type {
   AgentMarks,
   StrokeMarks,
   AgentProjection,
+  DrawnSpace,
   GlobeMesh,
   InspectedValue,
   SliceLayout,
@@ -73,15 +76,24 @@ const CELL_KIND = "cell";
 /** Loads a program the stage runs in place of a registered model and gives the function that builds its world. */
 export type LoadBuild = (source: string) => BuildWorld | Promise<BuildWorld>;
 
-interface Running {
-  readonly world: ModelWorld;
-  readonly run: TimeTravel;
+/** A tier layers are drawn on, with what is read of it once. */
+interface Drawn {
+  readonly view: SpaceView;
+  /** The agent layers of other tiers, which are not drawn with the layers of this one. The star system around a ring counts as the ring's own, so a segment shows none of its motes instead of leaving them out. */
+  readonly absentAgents: readonly number[];
   /** The space, read once: its cells never change. */
   readonly space: SpaceDescription;
   /** The space's lattice axes, coordinates per point and kind, read once: reading them reads the space again, every cell's centre included. */
   readonly shape: SpaceShape;
-  /** Multi-scale topopolis metadata when the world uses a hierarchical space. */
+  /** What the page knows of the ring, for a topopolis. */
   readonly topopolis: TopopolisInfo | undefined;
+}
+
+interface Running {
+  readonly world: ModelWorld;
+  readonly run: TimeTravel;
+  /** The tiers the layers are drawn on, in the order of their first layers; of a world without layers, its primary tier alone. */
+  readonly spaces: readonly Drawn[];
 }
 
 /** What a frame's values are laid out as, and how free motes land on it. */
@@ -94,14 +106,14 @@ interface Drawing {
   readonly depth: number;
 }
 
-function topopolisInfoOf(world: ModelWorld, space: SpaceDescription): TopopolisInfo | undefined {
+function topopolisInfoOf(view: SpaceView, space: SpaceDescription): TopopolisInfo | undefined {
   if (space.spaceKind.kind !== "topopolis") {
     return undefined;
   }
   const { segments } = space.spaceKind;
-  const orbital = world.orbitalFrame();
+  const orbital = view.orbitalFrame();
   if (orbital === undefined) {
-    throw new Error(`${world.id} is a topopolis and gives no orbital frame`);
+    throw new Error("a tier on a topopolis gives no orbital frame");
   }
   const { dockSegments, focusParameter, focusSegment } = orbital;
 
@@ -114,17 +126,102 @@ function topopolisInfoOf(world: ModelWorld, space: SpaceDescription): TopopolisI
 }
 
 /**
- * A layer's value at an inspected cell. A free kind has a value only where a mote of it stands, so the engine's NaN for an empty cell is the absence of a value; a layer of the cells themselves has a value at every cell, so a non-finite one there is a defect of the model and stops the run instead of reaching a panel.
+ * The tiers a world's layers are drawn on, each once.
+ * @param world - The model's world.
+ * @returns The tiers in the order of their first layers, or the world's primary tier for a world without layers.
+ */
+function drawnSpaces(world: ModelWorld): readonly Drawn[] {
+  const views: readonly SpaceView[] =
+    world.layers.length === 0
+      ? [world]
+      : [...new Set(world.layers.map(({ kind }) => world.tierView(kind)))];
+
+  return views.map((view) => {
+    const space = view.space();
+
+    return {
+      absentAgents: world.agentLayers.flatMap(({ kind }, index) => {
+        const tier = world.tierView(kind);
+
+        return tier === view || tier.ring === view ? [] : [index];
+      }),
+      shape: spaceShape(view),
+      space,
+      topopolis: topopolisInfoOf(view, space),
+      view,
+    };
+  });
+}
+
+/**
+ * The index of the tier a layer is drawn on.
+ * @param state - The system.
+ * @param layer - The layer.
+ * @returns The index in the system's spaces.
+ */
+function spaceIndexOf(state: Readonly<Running>, layer: LayerSpec): number {
+  const own = state.world.tierView(layer.kind);
+
+  return state.spaces.findIndex(({ view }) => view === own);
+}
+
+/**
+ * The tier the layer a view shows is drawn on.
+ * @param state - The system.
+ * @param layer - The index of the layer.
+ * @returns The tier; the only one there is for a world without layers.
+ * @throws RangeError when the world has layers and none of the index.
+ */
+function drawnBy(state: Readonly<Running>, layer: number): Drawn {
+  const { spaces, world } = state;
+  const spec = world.layers[layer];
+  const drawn = spaces[spec === undefined ? 0 : spaceIndexOf(state, spec)];
+  if (drawn === undefined) {
+    throw new RangeError(`layer ${String(layer)} is drawn on no tier of ${world.id}`);
+  }
+
+  return drawn;
+}
+
+/**
+ * What the page is told of the tiers the layers are drawn on.
+ * @param state - The system.
+ * @returns One description a tier, in the order of the system's spaces.
+ */
+function describedSpaces(state: Readonly<Running>): readonly DrawnSpace[] {
+  const { spaces, world } = state;
+
+  return spaces.map(({ shape, space, topopolis, view }): DrawnSpace => {
+    const modes = viewModes(shape);
+    // A star system's orbital view shows the ring it lies around, whose segments are drawn with a layer of the ring.
+    const [first] = space.spaceKind.kind === "orbitalSystem" ? view.layers : [];
+    const ring = first === undefined ? undefined : world.tierView(first.kind).ring;
+    const ringLayer = world.layers.findIndex(({ kind }) => world.tierView(kind) === ring);
+
+    return {
+      axisSizes: shape.axisSizes,
+      globe: modes.includes("globe") ? globeMesh(view, space) : undefined,
+      modes,
+      ...(ringLayer < 0 ? {} : { ringLayer }),
+      space: space.spaceKind,
+      ...(topopolis === undefined ? {} : { topopolis }),
+    };
+  });
+}
+
+/**
+ * A layer's value at an inspected cell. A free kind has a value only where a mote of it stands, and a layer of a ring's window only in the segments it simulates or says something of, so the engine's NaN elsewhere is the absence of a value; a layer of the cells themselves has a value at every simulated cell, so a non-finite one there is a defect of the model and stops the run instead of reaching a panel.
  * @param layer - The layer.
  * @param value - What the engine read at the cell.
+ * @param simulated - Whether the cell is simulated, as every cell is but those of a ring's segments outside its window.
  * @returns The layer's label and kind with the value, or none for an empty cell.
- * @throws RangeError for a non-finite value of a layer of the cells.
+ * @throws RangeError for a non-finite value of a layer of the cells at a simulated one.
  */
-function inspectedValue(layer: LayerSpec, value: number): InspectedValue {
+function inspectedValue(layer: LayerSpec, value: number, simulated: boolean): InspectedValue {
   if (Number.isFinite(value)) {
     return { kind: layer.kind, label: layer.label, value };
   }
-  if (layer.kind === CELL_KIND) {
+  if (simulated && layer.kind === CELL_KIND) {
     throw new RangeError(`the ${layer.label} layer reads ${String(value)} at an inspected cell`);
   }
 
@@ -221,20 +318,20 @@ function projectSliceTopopolisAgents(
 }
 
 /**
- * The triangles of a geodesic sphere's cells, built from the engine's own sphere of the same frequency: its centres must equal the world's bit for bit, so the polygons are the world's cells.
- * @param world - The world.
+ * The triangles of a geodesic sphere's cells, built from the engine's own sphere of the same frequency: its centres must equal the tier's bit for bit, so the polygons are the tier's cells.
+ * @param view - The tier.
  * @param space - Its space, a geodesic sphere.
  * @returns The mesh, with the centres for picking.
- * @throws RangeError when the engine's sphere of that frequency is not the world's space.
+ * @throws RangeError when the engine's sphere of that frequency is not the tier's space.
  */
-function globeMesh(world: ModelWorld, space: SpaceDescription): GlobeMesh {
+function globeMesh(view: SpaceView, space: SpaceDescription): GlobeMesh {
   const sphere = createGeodesicSphere({ frequency: frequencyOf(space.cellCount) });
   const centres: number[] = [];
   for (let cell = 0; cell < sphere.cellCount; cell++) {
     centres.push(...sphere.centreOf(cell));
   }
   const own = Array.from({ length: space.cellCount }, (_unused, cell) =>
-    world.centreOf(cell),
+    view.centreOf(cell),
   ).flat();
   if (centres.some((value, index) => !Object.is(value, own[index]))) {
     throw new RangeError("the world's sphere is not the engine's geodesic sphere of its size");
@@ -254,17 +351,17 @@ function globeMesh(world: ModelWorld, space: SpaceDescription): GlobeMesh {
 }
 
 /**
- * How a view draws a world: the slice's picture, a box of three axes, or every cell of a globe.
- * @param world - The model's world.
- * @param space - Its space.
+ * How a view draws a tier: the slice's picture, a box of three axes, or every cell of a globe.
+ * @param drawn - The tier the view's layer is drawn on.
  * @param view - The view.
  * @returns The drawing.
  */
-function drawingOf(world: ModelWorld, space: SpaceDescription, view: ViewSelection): Drawing {
+function drawingOf(drawn: Drawn, view: ViewSelection): Drawing {
+  const { space, view: tier } = drawn;
   const mode = view.world?.mode ?? "slice";
   if (view.world !== undefined && (mode === "volume3d" || mode === "volume4d")) {
     const { axes } = view.world;
-    const layout = volumeLayout(world, axes, view.fixed);
+    const layout = volumeLayout(tier, axes, view.fixed);
     const [width, height, depth] = layout.size;
 
     return {
@@ -272,7 +369,7 @@ function drawingOf(world: ModelWorld, space: SpaceDescription, view: ViewSelecti
       height,
       layout,
       mode,
-      projection: agentVolumeProjection(world, layout, axes),
+      projection: agentVolumeProjection(tier, layout, axes),
       width,
     };
   }
@@ -284,7 +381,7 @@ function drawingOf(world: ModelWorld, space: SpaceDescription, view: ViewSelecti
       height: 1,
       layout,
       mode,
-      projection: agentGlobeProjection(world, layout),
+      projection: agentGlobeProjection(tier, layout),
       width: space.cellCount,
     };
   }
@@ -293,20 +390,20 @@ function drawingOf(world: ModelWorld, space: SpaceDescription, view: ViewSelecti
     fixed: view.fixed,
     ...(view.segment === undefined ? {} : { segment: view.segment }),
   };
-  const layout = sliceLayout(world, choice);
+  const layout = sliceLayout(tier, choice);
 
   return {
     depth: 1,
     height: layout.height,
     layout,
     mode: "slice",
-    projection: agentProjection(world, layout, choice),
+    projection: agentProjection(tier, layout, choice),
     width: layout.width,
   };
 }
 
 /**
- * The strokes of a topopolis model's views: none. A model world's drawing is its primary tier's, the star system of a topopolis model, whose orbital view draws bodies rather than positions of a space, and the other views show a segment of another tier.
+ * The strokes of an orbital view or of a view of a topopolis segment: none. An orbital view draws bodies rather than positions of a space, and a segment is drawn from its own grid of cells.
  * @returns An empty drawing.
  */
 function noStrokes(): StrokeMarks {
@@ -324,13 +421,14 @@ function noStrokes(): StrokeMarks {
 }
 
 /**
- * Fits a view to the system it is drawn from. The page fits its view to each system it hears of, but it sends a rebuild with the view of the last build, and may send that view again before it hears of the new one; a parameter such as a model's number of dimensions or size, or an edit of its document, changes the lattice or the layers in between, and a link edited by hand or made for another model may name a view the system has not, so the runner fits every view itself rather than draw the system with axes, coordinates, a layer, a segment or a mode it does not have.
+ * Fits a view to the system it is drawn from. The page fits its view to each system it hears of, but it sends a rebuild with the view of the last build, and may send that view again before it hears of the new one; a parameter such as a model's number of dimensions or size, or an edit of its document, changes the lattice or the layers in between, and a link edited by hand or made for another model may name a view the system has not, so the runner fits every view itself rather than draw the system with axes, coordinates, a layer, a segment or a mode it does not have. The layer is fitted first, since the rest of the view is of the tier the layer is drawn on.
  * @param state - The system.
  * @param view - The view, possibly made for another system.
- * @returns The view, its slice and three-dimensional view fitted to the system's lattice, layers, segments and modes.
+ * @returns The view, its slice and three-dimensional view fitted to the lattice, segments and modes of its layer's tier.
  */
 function fittedTo(state: Running, view: ViewSelection): ViewSelection {
-  const { shape, topopolis, world } = state;
+  const { world } = state;
+  const { shape, topopolis } = drawnBy(state, fitLayer(view.layer, world.layers.length));
   const fitted = normaliseView(view, {
     agentLayers: world.agentLayers.length,
     axisSizes: shape.axisSizes,
@@ -383,12 +481,39 @@ export function createRunner(
     }
   }
 
+  function frameOrbital(state: Running, drawn: Drawn): void {
+    const { run, world } = state;
+    const { series, ticks } = sampleHistory(run.history, PLOT_POINTS);
+    const orbital = drawn.view.orbitalFrame();
+    lastSegmentFrame = undefined;
+    emit({
+      agents: [],
+      depth: 1,
+      digest: fnv1a64(world.serialise()),
+      height: 0,
+      strokes: noStrokes(),
+      metrics: world.metrics(),
+      mode: "orbital",
+      ...(orbital === undefined ? {} : { orbital }),
+      playing,
+      series,
+      tick: run.tick,
+      ticks,
+      type: "frame",
+      values: new Float32Array(0),
+      view,
+      width: 0,
+    });
+  }
+
   function frameTopopolis(
     state: Running,
-    layer: ModelWorld["layers"][number],
+    drawn: Drawn,
+    layer: LayerSpec,
     topopolis: TopopolisInfo,
   ): void {
     const { run, world } = state;
+    const hiddenAgents = [...view.hiddenAgents, ...drawn.absentAgents];
     const viewedSegment = clampSegment(
       view.segment ?? topopolis.focusSegment ?? 0,
       topopolis.segments,
@@ -399,32 +524,7 @@ export function createRunner(
     const digest = fnv1a64(world.serialise());
     const metrics = world.metrics();
 
-    if (mode === "orbital") {
-      const orbital = world.orbitalFrame();
-      lastSegmentFrame = undefined;
-      emit({
-        agents: [],
-        depth: 1,
-        digest,
-        height: 0,
-        strokes: noStrokes(),
-        metrics,
-        mode: "orbital",
-        ...(orbital === undefined ? {} : { orbital }),
-        playing,
-        series,
-        tick: run.tick,
-        ticks,
-        type: "frame",
-        values: new Float32Array(0),
-        view,
-        width: 0,
-      });
-
-      return;
-    }
-
-    const segmentFrame = world.segmentFrame(viewedSegment, layer.field, layer.kind);
+    const segmentFrame = drawn.view.segmentFrame(viewedSegment, layer.field, layer.kind);
     if (segmentFrame === undefined) {
       throw new RangeError(`no segment frame for segment ${String(viewedSegment)}`);
     }
@@ -432,12 +532,7 @@ export function createRunner(
     lastSegment = viewedSegment;
 
     if (mode === "topopolis") {
-      const agents = projectTopopolisAgents(
-        segmentFrame,
-        world.agentLayers,
-        view.hiddenAgents,
-        cutaway,
-      );
+      const agents = projectTopopolisAgents(segmentFrame, world.agentLayers, hiddenAgents, cutaway);
       emit({
         agents,
         depth: segmentFrame.radialShells,
@@ -461,14 +556,21 @@ export function createRunner(
     }
 
     const effectiveView: ViewSelection = { ...view, segment: viewedSegment };
-    const key = JSON.stringify(["slice", view.axes, view.fixed, viewedSegment, cutaway]);
+    const key = JSON.stringify([
+      spaceIndexOf(state, layer),
+      "slice",
+      view.axes,
+      view.fixed,
+      viewedSegment,
+      cutaway,
+    ]);
     if (sliced === undefined || key !== layoutKey) {
-      sliced = drawingOf(world, state.space, effectiveView);
+      sliced = drawingOf(drawn, effectiveView);
       layoutKey = key;
     }
     const slice = readSlice(world, sliced.layout, layer);
     emit({
-      agents: projectSliceTopopolisAgents(segmentFrame, world.agentLayers, view.hiddenAgents),
+      agents: projectSliceTopopolisAgents(segmentFrame, world.agentLayers, hiddenAgents),
       depth: 1,
       strokes: noStrokes(),
       digest,
@@ -489,26 +591,38 @@ export function createRunner(
 
   function frame(): void {
     const state = running();
-    const { run, topopolis, world } = state;
+    const { run, world } = state;
     const layer = world.layers[view.layer];
     if (layer === undefined) {
       throw new RangeError(`there is no layer ${String(view.layer)}`);
     }
-    if (topopolis !== undefined) {
-      frameTopopolis(state, layer, topopolis);
+    const drawn = drawnBy(state, view.layer);
+    if (view.world?.mode === "orbital") {
+      frameOrbital(state, drawn);
 
       return;
     }
-    const key = JSON.stringify([view.world?.mode, view.world?.axes, view.axes, view.fixed]);
+    if (drawn.topopolis !== undefined) {
+      frameTopopolis(state, drawn, layer, drawn.topopolis);
+
+      return;
+    }
+    const key = JSON.stringify([
+      spaceIndexOf(state, layer),
+      view.world?.mode,
+      view.world?.axes,
+      view.axes,
+      view.fixed,
+    ]);
     if (sliced === undefined || key !== layoutKey) {
-      sliced = drawingOf(world, state.space, view);
+      sliced = drawingOf(drawn, view);
       layoutKey = key;
     }
     const { depth, height, layout, mode, projection, width } = sliced;
     const slice = readSlice(world, layout, layer);
     const agents: AgentLayerMarks[] = [];
     for (const [index, spec] of world.agentLayers.entries()) {
-      if (!view.hiddenAgents.includes(index)) {
+      if (!view.hiddenAgents.includes(index) && !drawn.absentAgents.includes(index)) {
         agents.push({ index, marks: projectAgents(world.agentData(index), spec, projection) });
       }
     }
@@ -516,7 +630,7 @@ export function createRunner(
     emit({
       agents,
       depth,
-      strokes: projectStrokes(world.strokes(), projection),
+      strokes: projectStrokes(drawn.view.strokes(), projection),
       digest: fnv1a64(world.serialise()),
       height,
       metrics: world.metrics(),
@@ -533,9 +647,13 @@ export function createRunner(
   }
 
   function inspect(entry: number): void {
-    const { topopolis, world } = running();
+    const state = running();
+    const { world } = state;
+    const { topopolis, view: tier } = drawnBy(state, view.layer);
+    const space = state.spaces.findIndex((drawn) => drawn.view === tier);
     if (topopolis !== undefined) {
-      if (lastSegmentFrame === undefined) {
+      const segment = lastSegmentFrame;
+      if (segment === undefined) {
         throw new RangeError("no topopolis segment is active to inspect");
       }
       const cell = view.world?.mode === "topopolis" ? entry : sliced?.layout.cells[entry];
@@ -543,11 +661,11 @@ export function createRunner(
         cell === undefined ||
         !Number.isInteger(cell) ||
         cell < 0 ||
-        cell >= lastSegmentFrame.values.length
+        cell >= segment.values.length
       ) {
         throw new RangeError(`the picture has no entry ${String(entry)}`);
       }
-      const coords = topopolisCellCoords(cell, lastSegmentFrame);
+      const coords = topopolisCellCoords(cell, segment);
       const centre = [lastSegment, coords.axial, coords.circ, coords.shell];
       if (centre.length !== INSPECT_COORD_PARTS) {
         throw new RangeError("invalid topopolis inspection coordinates");
@@ -556,29 +674,33 @@ export function createRunner(
         cell,
         centre,
         entry,
+        space,
         type: "inspection",
-        values: world.layers.map((layer) =>
+        values: tier.layers.map((layer) =>
           inspectedValue(
             layer,
-            world.inspectSegmentCell(lastSegment, layer.field, cell, layer.kind),
+            tier.inspectSegmentCell(lastSegment, layer.field, cell, layer.kind),
+            segment.isFocused,
           ),
         ),
       });
 
       return;
     }
-    const cell = sliced?.layout.cells[entry];
+    // An orbital view draws bodies and has no entry of a cell.
+    const cell = view.world?.mode === "orbital" ? undefined : sliced?.layout.cells[entry];
     if (cell === undefined) {
       throw new RangeError(`the picture has no entry ${String(entry)}`);
     }
     const one = { cells: Int32Array.of(cell), height: 1, width: 1 };
     emit({
       cell,
-      centre: world.centreOf(cell),
+      centre: tier.centreOf(cell),
       entry,
+      space,
       type: "inspection",
-      values: world.layers.map((layer) =>
-        inspectedValue(layer, readSlice(world, one, layer).values[0] ?? Number.NaN),
+      values: tier.layers.map((layer) =>
+        inspectedValue(layer, readSlice(world, one, layer).values[0] ?? Number.NaN, true),
       ),
     });
   }
@@ -688,24 +810,22 @@ export function createRunner(
       interval: SNAPSHOT_INTERVAL,
     });
     current?.world[Symbol.dispose]();
-    const space = world.space();
-    const topopolis = topopolisInfoOf(world, space);
-    const shape = spaceShape(world);
-    current = { run, shape, space, topopolis, world };
-    view = fittedTo(current, request.view);
+    const state: Running = { run, spaces: drawnSpaces(world), world };
+    current = state;
+    view = fittedTo(state, request.view);
     sliced = undefined;
     layoutKey = "";
     lastSegmentFrame = undefined;
     lastSegment = 0;
-    const modes = viewModes(shape);
     emit({
       agentLayers: world.agentLayers,
-      axisSizes: shape.axisSizes,
-      globe: modes.includes("globe") ? globeMesh(world, space) : undefined,
-      layers: world.layers.map(({ label, palette, range }) => ({ label, palette, range })),
-      modes,
-      space: space.spaceKind,
-      ...(topopolis === undefined ? {} : { topopolis }),
+      layers: world.layers.map((layer) => ({
+        label: layer.label,
+        palette: layer.palette,
+        range: layer.range,
+        space: spaceIndexOf(state, layer),
+      })),
+      spaces: describedSpaces(state),
       type: "ready",
     });
     run.seek(request.tick);

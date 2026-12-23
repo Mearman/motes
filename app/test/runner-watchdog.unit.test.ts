@@ -147,11 +147,8 @@ describe("the runner's watchdog", () => {
     watchdog.sent(INIT);
     watchdog.received({
       agentLayers: [],
-      axisSizes: [],
-      globe: undefined,
       layers: [],
-      modes: [],
-      space: { axes: [], kind: "cubic" },
+      spaces: [{ axisSizes: [], globe: undefined, modes: [], space: { axes: [], kind: "cubic" } }],
       type: "ready",
     });
     vi.advanceTimersByTime(TICK_WATCHDOG_MS);
@@ -179,7 +176,7 @@ describe("the runner's watchdog", () => {
     watchdog.sent(PLAY);
     watchdog.received(frame(true));
     watchdog.sent({ entry: 0, type: "inspect" });
-    watchdog.received({ cell: 0, centre: [], entry: 0, type: "inspection", values: [] });
+    watchdog.received({ cell: 0, centre: [], entry: 0, space: 0, type: "inspection", values: [] });
     vi.advanceTimersByTime(TICK_WATCHDOG_MS);
     expect(stalled).toHaveBeenCalledTimes(1);
   });

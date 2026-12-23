@@ -13,7 +13,12 @@ import {
   marksByColour,
   radiusOf,
 } from "../src/agent-drawing.ts";
-import { agentEncoding, agentSummary, overlayLabel } from "../src/agent-summary.ts";
+import {
+  agentEncoding,
+  agentLayerState,
+  agentSummary,
+  overlayLabel,
+} from "../src/agent-summary.ts";
 
 const RATIO = 2;
 const LARGE_CELL = 100;
@@ -155,13 +160,24 @@ const TWO_STROKES: StrokeMarks = {
 };
 
 describe("words for agents", () => {
+  it("tells a layer that was switched off from one of another tier, and both from one not drawn yet", () => {
+    const view = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [1], layer: 0 } as const;
+    const drawn = marks(2, {});
+    const frame = { agents: [{ index: 0, marks: drawn }], view };
+    expect([0, 1, 2].map((index) => agentLayerState(frame, index))).toEqual([
+      drawn,
+      "hidden",
+      "another tier",
+    ]);
+    expect(agentLayerState(undefined, 0)).toBeUndefined();
+  });
+
   it("says how a layer encodes its motes and how many are shown", () => {
     expect(agentEncoding(BOIDS)).toBe("pointing where each heads");
-    expect(agentSummary(BOIDS, marks(2, {}), false)).toBe(
-      "2 of 5 shown, pointing where each heads",
-    );
-    expect(agentSummary(BOIDS, marks(2, {}), true)).toBe("hidden");
-    expect(agentSummary(BOIDS, undefined, false)).toBe("");
+    expect(agentSummary(BOIDS, marks(2, {}))).toBe("2 of 5 shown, pointing where each heads");
+    expect(agentSummary(BOIDS, "hidden")).toBe("hidden");
+    expect(agentSummary(BOIDS, "another tier")).toBe("on another tier than the layer shown");
+    expect(agentSummary(BOIDS, undefined)).toBe("");
     expect(overlayLabel([BOIDS], [{ index: 0, marks: marks(2, {}) }], NO_STROKES)).toBe(
       "Boids: 2 of 5 shown.",
     );
