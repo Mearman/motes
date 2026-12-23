@@ -250,6 +250,9 @@ export const command = style({
   whiteSpace: "pre-wrap",
 });
 
+/** A word of the command line, kept on one line where it fits on one, so no flag is cut after its dashes. */
+export const commandWord = style({ display: "inline-block", maxWidth: "100%" });
+
 /** Card wrapping experiment data tables so headers never clip inside horizontal scrollers. */
 export const tableCard = style({
   backgroundColor: workbench.surface,

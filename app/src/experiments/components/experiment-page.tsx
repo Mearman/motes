@@ -39,6 +39,7 @@ import { useExperimentRun, useSensitivity } from "../use-experiment-run.ts";
 import type { AnalysisView, SearchView } from "../use-experiment-run.ts";
 import { defaultWorkerCount, workerBound } from "../workers.ts";
 import { AskToRun } from "./ask-to-run.tsx";
+import { CommandText } from "./command-text.tsx";
 import { ConvergenceChart, ParallelChart, ParetoChart } from "./charts.tsx";
 import { SensitivityCharts } from "./sensitivity-charts.tsx";
 import { ExperimentForm } from "./experiment-form.tsx";
@@ -564,7 +565,7 @@ function Workbench(props: {
                   <Accordion.Panel>
                     <Stack gap="xs">
                       <Code block className={commandStyle}>
-                        {command.command}
+                        <CommandText command={command.command} />
                       </Code>
                       <Group justify="space-between" wrap="wrap">
                         {command.unsupported.length === 0 ? (
