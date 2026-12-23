@@ -5,6 +5,7 @@ import {
   bestCandidate,
   convergence,
   formatNumber,
+  formatValue,
   paretoPlane,
   placeLabels,
   positionOnAxis,
@@ -323,5 +324,8 @@ describe("chart data", () => {
     expect(formatNumber(TEN)).toBe("10");
     expect(formatNumber(1 / THREE)).toBe("0.3333");
     expect(formatNumber(Number.NaN)).toBe("-");
+    expect(formatValue(1 / THREE)).toBe("0.3333");
+    expect(formatValue("torus")).toBe("torus");
+    expect(formatValue(undefined)).toBe("-");
   });
 });

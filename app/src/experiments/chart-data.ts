@@ -361,6 +361,19 @@ export function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(SIGNIFICANT)));
 }
 
+/**
+ * A parameter's value short enough for a table cell: a number as {@link formatNumber} gives it, a choice by its name.
+ * @param value - The value, absent for a parameter the run did not have.
+ * @returns Its label, or a dash for an absent value.
+ */
+export function formatValue(value: ParameterValue | undefined): string {
+  if (value === undefined) {
+    return "-";
+  }
+
+  return typeof value === "number" ? formatNumber(value) : value;
+}
+
 /** A label to place along an axis: its text and the pixel its centre belongs at. */
 export interface AxisLabel {
   readonly at: number;
