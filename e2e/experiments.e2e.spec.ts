@@ -361,6 +361,40 @@ async function expectShortNumbers(page: Page): Promise<void> {
   ).toEqual([]);
 }
 
+/**
+ * Expects each word of the search's command line, such as a flag, to be drawn on one line, on a phone and on a desktop: a flag cut after its dashes reads as the end of the options.
+ * @param page - The page of an experiment the command line can run.
+ */
+async function expectWholeWords(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "The same search on the command line" }).click();
+  await expect(page.getByText(/^motes search predator-prey /u)).toBeVisible();
+  await CHART_WINDOWS.reduce(async (earlier, window) => {
+    await earlier;
+    await page.setViewportSize(window);
+    // Page script, as text: a word is on one line when every rectangle it is laid out in has the same top.
+    await expect
+      .poll(
+        async () =>
+          page.evaluate<readonly string[]>(`(() => {
+            const command = [...document.querySelectorAll("code, pre")].find((code) => code.textContent.startsWith("motes search"));
+            const texts = document.createTreeWalker(command, NodeFilter.SHOW_TEXT);
+            const cut = [];
+            while (texts.nextNode()) {
+              for (const word of texts.currentNode.data.matchAll(/\\S+/gu)) {
+                const range = document.createRange();
+                range.setStart(texts.currentNode, word.index);
+                range.setEnd(texts.currentNode, word.index + word[0].length);
+                if (new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1) cut.push(word[0]);
+              }
+            }
+            return cut;
+          })()`),
+        { message: `words cut at ${String(window.width)} pixels wide` },
+      )
+      .toEqual([]);
+  }, Promise.resolve());
+}
+
 test("a predator-prey example draws its Pareto front with links to each member", async ({
   page,
 }) => {
@@ -378,6 +412,7 @@ test("a predator-prey example draws its Pareto front with links to each member",
   ).toBeVisible();
   await expectReadableCharts(page);
   await expectShortNumbers(page);
+  await expectWholeWords(page);
 });
 
 test("shard logs that leave a run out are refused with a plain reason", async ({ page }) => {
