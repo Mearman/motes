@@ -298,6 +298,48 @@ test("a worked example opens filled in and finds the reservoir's lowest safe dam
   }, Promise.resolve());
 });
 
+/** The windows the charts of finished runs are read in: a phone and a desktop. */
+const CHART_WINDOWS = [
+  { height: 812, width: 375 },
+  { height: 900, width: 1440 },
+] as const;
+/** The least size in pixels a chart's label may be drawn at: the size of the smallest text beside the charts. */
+const CHART_TEXT_MIN_PX = 12;
+
+/**
+ * Checks that every label of the charts on the page is drawn large enough to read, inside its card and clear of the other labels of its chart, on a phone and on a desktop, and leaves the page in the last of those windows.
+ * @param page - The experiment page, its charts drawn.
+ */
+async function expectReadableCharts(page: Page): Promise<void> {
+  await CHART_WINDOWS.reduce(async (earlier, window) => {
+    await earlier;
+    await page.setViewportSize(window);
+    // Page script, as text: the checks are compiled without the DOM's types. A chart is redrawn a frame after its card changes width, so the labels are read until they settle.
+    await expect
+      .poll(
+        async () =>
+          page.evaluate<readonly string[]>(`
+            [...document.querySelectorAll("figure svg[aria-labelledby]")].flatMap((chart) => {
+              const card = chart.closest(".mantine-Paper-root").getBoundingClientRect();
+              const labels = [...chart.querySelectorAll("text")].map((label) => ({
+                box: label.getBoundingClientRect(),
+                drawn: Number.parseFloat(getComputedStyle(label).fontSize) * Math.hypot(label.getScreenCTM().a, label.getScreenCTM().b),
+                text: label.textContent,
+              }));
+              if (labels.length === 0) return ["a chart has no labels"];
+              const crosses = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+              return labels.flatMap(({ box, drawn, text }, index) => [
+                ...(drawn < ${String(CHART_TEXT_MIN_PX)} ? [text + " is drawn at " + drawn.toFixed(1) + " pixels"] : []),
+                ...(box.left < card.left || box.right > card.right ? [text + " crosses the edge of its card"] : []),
+                ...labels.slice(index + 1).filter((other) => crosses(box, other.box)).map((other) => text + " runs into " + other.text),
+              ]);
+            })`),
+        { message: `chart labels at ${String(window.width)} pixels wide` },
+      )
+      .toEqual([]);
+  }, Promise.resolve());
+}
+
 test("a predator-prey example draws its Pareto front with links to each member", async ({
   page,
 }) => {
@@ -313,6 +355,7 @@ test("a predator-prey example draws its Pareto front with links to each member",
   await expect(
     page.getByRole("link", { name: /^Open candidate \d+ in the viewer$/u }).first(),
   ).toBeVisible();
+  await expectReadableCharts(page);
 });
 
 test("shard logs that leave a run out are refused with a plain reason", async ({ page }) => {
@@ -366,6 +409,7 @@ test("going back from a run opened from the results shows the experiment with it
   await expect(searchStatus(page)).toHaveText(told);
   await expect(page.getByRole("region", { name: "Every run" }).getByRole("row")).toHaveText(rows);
   await expect(importance).toBeVisible();
+  await expectReadableCharts(page);
 });
 
 test("a search left paused or running carries on when its page is gone back to, and writes the uninterrupted search's log", async ({
