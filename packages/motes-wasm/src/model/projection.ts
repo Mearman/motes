@@ -19,6 +19,8 @@ import { indicesBelow } from "./work.ts";
 /** The smallest share of a ring a strand holds, in segments. */
 const LEAST_STRAND = 1;
 const HALF = 2;
+/** How far a cell reaches either side of its centre, which is at its index. */
+const CELL_REACH = 0.5;
 
 /** What a projection reads of the built world. */
 export interface ProjectionSource {
@@ -69,6 +71,19 @@ export function drawnTier(declaration: Readonly<Declaration>, kind: string): num
   const { projection } = declaration;
 
   return projection?.window?.tier === tier ? projection.ring : tier;
+}
+
+/**
+ * Every tier a world is drawn on: those that hold a kind, the window of a ring counted as the ring.
+ * @param declaration - The declaration.
+ * @returns The tiers' indices: the primary tier first, then the others in the order declared.
+ */
+export function drawnTiers(declaration: Readonly<Declaration>): readonly number[] {
+  const held = new Set([...declaration.kinds.keys()].map((kind) => drawnTier(declaration, kind)));
+  const primary = primaryTier(declaration);
+  const tiers = [...held].toSorted((a, b) => a - b);
+
+  return [...tiers.filter((tier) => tier === primary), ...tiers.filter((tier) => tier !== primary)];
 }
 
 /**
@@ -171,6 +186,43 @@ function systemTier(declaration: Readonly<Declaration>, ring: number): number | 
   return index < 0 ? undefined : index;
 }
 
+/**
+ * The motes of an agent layer as a frame carries them.
+ * @param store - The store of the tier they live on.
+ * @param layer - The layer.
+ * @param motes - The slots of the motes shown.
+ * @param grid - What takes a position and a heading into the grid they are drawn in, the tier's own when left out.
+ * @returns The motes.
+ */
+function agentsOf(
+  store: Readonly<TierStore>,
+  layer: AgentLayerSpec,
+  motes: readonly number[],
+  grid: Readonly<
+    Record<"heading" | "position", (given: readonly number[]) => readonly number[]>
+  > = {
+    heading: (given) => given,
+    position: (given) => given,
+  },
+): SegmentAgentData {
+  const { colour, heading = [], kind, size } = layer;
+  const read = (field: string): readonly number[] =>
+    motes.map((slot) => store.read(kind, slot, field));
+
+  return {
+    colour: colour.by === "field" ? read(colour.field) : [],
+    heading: motes.flatMap((slot) =>
+      grid.heading(heading.map((field) => store.read(kind, slot, field))),
+    ),
+    positions: motes.flatMap((slot) => grid.position(store.positionOf(kind, slot))),
+    size: size === undefined ? [] : read(size.field),
+    slots: motes,
+  };
+}
+
+/** An agent layer whose motes a frame shows none of. */
+const NO_AGENTS: SegmentAgentData = { colour: [], heading: [], positions: [], size: [], slots: [] };
+
 function orbitalFrame(
   source: Readonly<ProjectionSource>,
   ring: Readonly<TopopolisTier>,
@@ -184,7 +236,7 @@ function orbitalFrame(
   const focusSegment = isTopopolis(windowSpace)
     ? ringSegment(projection, Math.floor(windowSpace.spec.segments / HALF))
     : undefined;
-  const frame = spaceHandle(ring.space).orbitalFrame(
+  const drawn = spaceHandle(ring.space).orbitalFrame(
     spaceHandle(itemAt(spaces, system ?? ring.index)),
     toEngineJson({
       focusParameter: projection?.focus,
@@ -199,6 +251,17 @@ function orbitalFrame(
       woken: itemAt(tiers, ring.index).woken(),
     }),
   );
+  const frame: OrbitalFrame = {
+    ...drawn,
+    agents: source.agentLayers.map((layer) => {
+      if (system === undefined || kindOf(declaration, layer.kind).tier !== system) {
+        return NO_AGENTS;
+      }
+      const store = itemAt(tiers, system);
+
+      return agentsOf(store, layer, store.slots(layer.kind));
+    }),
+  };
   const { alert, population, temperature } = projection?.readings ?? {};
   const readings: readonly (readonly ["tempK" | "alert" | "population", FieldRef])[] = [
     ...(temperature === undefined ? [] : [["tempK", temperature] as const]),
@@ -275,6 +338,82 @@ function rescaled(
   };
 }
 
+/**
+ * Where a mote of a ring is drawn in a segment's grid when another tier's resolution draws the segment: at the same share of the way along and around it, on the lowest shell of the drawn grid that its own shell covers.
+ * @param position - The mote's position on the ring: along the whole ring, around it and its shell, each cell centred on its index.
+ * @param ring - The ring.
+ * @param window - The space whose grid the segment is drawn in.
+ * @returns The position in the grid, along the segment from its own start.
+ */
+function regridded(
+  position: readonly number[],
+  ring: Readonly<TopopolisSpace>,
+  window: Readonly<TopopolisSpace>,
+): readonly number[] {
+  const [along = 0, around = 0, up = 0] = position;
+  const scaled = (value: number, from: number, to: number): number => {
+    const place = (((value + CELL_REACH) % from) + from) % from;
+
+    return (place * to) / from - CELL_REACH;
+  };
+
+  return [
+    scaled(along, ring.spec.axialCells, window.spec.axialCells),
+    scaled(around, ring.spec.circumferentialCells, window.spec.circumferentialCells),
+    Math.floor((Math.floor(up + CELL_REACH) * window.spec.radialShells) / ring.spec.radialShells),
+  ];
+}
+
+/**
+ * The heading of a mote of a ring in a segment's grid that another tier's resolution draws, stretched along each axis as the cells are.
+ * @param heading - The heading in cells of the ring, one component a coordinate.
+ * @param ring - The ring.
+ * @param window - The space whose grid the segment is drawn in.
+ * @returns The heading in cells of the grid.
+ */
+function stretched(
+  heading: readonly number[],
+  ring: Readonly<TopopolisSpace>,
+  window: Readonly<TopopolisSpace>,
+): readonly number[] {
+  const ratios = [
+    window.spec.axialCells / ring.spec.axialCells,
+    window.spec.circumferentialCells / ring.spec.circumferentialCells,
+    window.spec.radialShells / ring.spec.radialShells,
+  ];
+
+  return heading.map((component, axis) => component * itemAt(ratios, axis));
+}
+
+/**
+ * Whether a cell of a segment's grid and one of another resolution's have any of the segment in common.
+ * @param cell - The cell of the one.
+ * @param grid - The space it is a cell of.
+ * @param other - The cell of the other.
+ * @param otherGrid - The space the other is a cell of.
+ * @returns Whether they overlap along every axis.
+ */
+function overlaps(
+  cell: Readonly<TopopolisCoord>,
+  grid: Readonly<TopopolisSpace>,
+  other: Readonly<TopopolisCoord>,
+  otherGrid: Readonly<TopopolisSpace>,
+): boolean {
+  const meets = (a: number, cells: number, b: number, others: number): boolean =>
+    a * others < (b + 1) * cells && b * cells < (a + 1) * others;
+
+  return (
+    meets(cell.axial, grid.spec.axialCells, other.axial, otherGrid.spec.axialCells) &&
+    meets(
+      cell.circ,
+      grid.spec.circumferentialCells,
+      other.circ,
+      otherGrid.spec.circumferentialCells,
+    ) &&
+    meets(cell.shell, grid.spec.radialShells, other.shell, otherGrid.spec.radialShells)
+  );
+}
+
 function segmentViews(
   source: Readonly<ProjectionSource>,
   ring: Readonly<TopopolisTier>,
@@ -299,6 +438,45 @@ function segmentViews(
     declared === undefined
       ? segment
       : indicesBelow(window.spec.segments).find((local) => declared.segment(local) === segment);
+  // The motes of a kind in one segment of its own tier.
+  const within = (
+    kind: string,
+    { index, space }: Readonly<TopopolisTier>,
+    segment: number,
+  ): readonly number[] => {
+    const store = itemAt(source.tiers(), index);
+
+    return store.slots(kind).filter((slot) => {
+      const cell = space.cellContaining(store.positionOf(kind, slot));
+
+      return cell !== undefined && Math.floor(cell / space.segmentStride) === segment;
+    });
+  };
+  // Reads a field of a free kind at a cell of the segment: the mean over the motes whose own cells the cell shows, and nothing where there are none, as on any other space.
+  const meanOver = (
+    kind: string,
+    tier: Readonly<TopopolisTier>,
+    segment: number,
+    field: string,
+  ): ((cell: number) => number) => {
+    const store = itemAt(source.tiers(), tier.index);
+    const standing = within(kind, tier, segment).flatMap((slot) => {
+      const cell = tier.space.cellContaining(store.positionOf(kind, slot));
+
+      return cell === undefined
+        ? []
+        : [{ at: tier.space.decode(cell), value: store.read(kind, slot, field) }];
+    });
+
+    return (cell) => {
+      const shown = window.decode(cell);
+      const values = standing.flatMap(({ at, value }) =>
+        overlaps(shown, window, at, tier.space) ? [value] : [],
+      );
+
+      return values.reduce((sum, value) => sum + value, 0) / values.length;
+    };
+  };
   // Reads a field at a cell of the segment; with no layer no cell has a value. A layer of a kind neither the window nor the ring holds has no value there, nor has a window field that says nothing of a segment outside the window.
   const reader = (
     segment: number,
@@ -311,7 +489,14 @@ function segmentViews(
     }
     const kind = layerKind(declaration, [windowIndex, ring.index], layer, named);
     const at = (cell: number): TopopolisCoord => window.decode(cell);
-    if (kind.anchored && kind.tier === windowIndex) {
+    if (!kind.anchored) {
+      if (kind.tier === windowIndex && local !== undefined) {
+        return meanOver(kind.name, { index: windowIndex, space: window }, local, layer);
+      }
+      if (kind.tier === ring.index && ring.index !== windowIndex) {
+        return meanOver(kind.name, ring, segment, layer);
+      }
+    } else if (kind.tier === windowIndex) {
       if (local !== undefined) {
         const store = itemAt(source.tiers(), windowIndex);
 
@@ -329,7 +514,7 @@ function segmentViews(
           return report(segment, axial, circ, shell);
         };
       }
-    } else if (kind.anchored && kind.tier === ring.index) {
+    } else if (kind.tier === ring.index) {
       const store = itemAt(source.tiers(), ring.index);
 
       return (cell) =>
@@ -342,29 +527,25 @@ function segmentViews(
 
     return () => Number.NaN;
   };
-  const agentsOf = (local: number | undefined): readonly SegmentAgentData[] =>
+  const agentsIn = (segment: number, local: number | undefined): readonly SegmentAgentData[] =>
     source.agentLayers.map((layer) => {
-      const store = itemAt(source.tiers(), windowIndex);
-      const slots =
-        local === undefined || kindOf(declaration, layer.kind).tier !== windowIndex
-          ? []
-          : store.slots(layer.kind).filter((slot) => {
-              const cell = window.cellContaining(store.positionOf(layer.kind, slot));
+      const { tier } = kindOf(declaration, layer.kind);
+      if (tier === windowIndex) {
+        return local === undefined
+          ? NO_AGENTS
+          : agentsOf(
+              itemAt(source.tiers(), tier),
+              layer,
+              within(layer.kind, { index: tier, space: window }, local),
+            );
+      }
 
-              return cell !== undefined && Math.floor(cell / window.segmentStride) === local;
-            });
-      const read = (field: string): readonly number[] =>
-        slots.map((slot) => store.read(layer.kind, slot, field));
-
-      return {
-        colour: layer.colour.by === "field" ? read(layer.colour.field) : [],
-        heading: slots.flatMap((slot) =>
-          (layer.heading ?? []).map((field) => store.read(layer.kind, slot, field)),
-        ),
-        positions: slots.flatMap((slot) => store.positionOf(layer.kind, slot)),
-        size: layer.size === undefined ? [] : read(layer.size.field),
-        slots,
-      };
+      return tier === ring.index
+        ? agentsOf(itemAt(source.tiers(), tier), layer, within(layer.kind, ring, segment), {
+            heading: (heading) => stretched(heading, ring.space, window),
+            position: (position) => regridded(position, ring.space, window),
+          })
+        : NO_AGENTS;
     });
 
   return {
@@ -381,14 +562,15 @@ function segmentViews(
       source.reading((): SegmentFrame => {
         const local = localOf(checked(segment));
         const values = indicesBelow(window.segmentStride).map(reader(segment, local, layer, named));
-        const low = values.reduce((least, value) => Math.min(least, value), Infinity);
-        const high = values.reduce((most, value) => Math.max(most, value), -Infinity);
+        const shown = values.filter((value) => !Number.isNaN(value));
+        const low = shown.reduce((least, value) => Math.min(least, value), Infinity);
+        const high = shown.reduce((most, value) => Math.max(most, value), -Infinity);
         const finite = Number.isFinite(low) && Number.isFinite(high);
         const strandSegments = Math.max(LEAST_STRAND, Math.floor(segments / strands));
         const { climate, day, template } = projection ?? {};
 
         return {
-          agents: agentsOf(local),
+          agents: agentsIn(segment, local),
           axialCells: window.spec.axialCells,
           circCells: window.spec.circumferentialCells,
           ...(climate === undefined ? {} : { climateZone: climate(segment) }),

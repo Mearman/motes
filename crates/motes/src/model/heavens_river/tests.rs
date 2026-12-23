@@ -96,6 +96,25 @@ fn a_segment_outside_the_window_is_drawn_from_the_ring_as_it_stands() -> TestRes
     Ok(())
 }
 
+#[test]
+fn the_star_system_is_drawn_with_the_patrols_that_fly_in_it() -> TestResult {
+    let model = heavens_river()?;
+    let mut inst = instantiate(&model, &small_ring(), 7)?;
+    inst.run(4)?;
+    let frame = inst.orbital_frame()?.ok_or("no orbital frame")?;
+    assert_eq!(frame.agents.len(), inst.agents.len(), "one entry for each agent layer");
+    let mut flying = 0;
+    for (index, drawn) in frame.agents.iter().enumerate() {
+        if drawn.slots.is_empty() {
+            continue;
+        }
+        flying += 1;
+        assert_eq!(*drawn, inst.agent_data(index)?);
+    }
+    assert_eq!(flying, 1, "the ring's own motes are in its segments");
+    Ok(())
+}
+
 fn ring_at_start(segment: u64, field: &str) -> Result<f64> {
     instantiate(&heavens_river()?, &small_ring(), 7)?.tier(1)?.read(SEGMENT, segment, field)
 }

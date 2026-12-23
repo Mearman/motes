@@ -7,7 +7,7 @@ use motes::topopolis::TopopolisSpace;
 use motes::{CellId, Result};
 use serde::Deserialize;
 
-/// What the host read of its world for the frame. The readings of the bodies are the host's to add to the frame's bodies, which are in cell order.
+/// What the host read of its world for the frame. The readings of the bodies are the host's to add to the frame's bodies, which are in cell order, and so are the star system's motes, which the frame's `agents` leave out.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OrbitalRequest {

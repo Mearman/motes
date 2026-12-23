@@ -206,7 +206,8 @@ const CASES: Readonly<Record<string, () => void>> = {
     probe.m.layer(probe.cell.heat, "Heat", "sequential");
     const definition = probe.m.definition();
     expect(definition).toStrictEqual({
-      agentLayers: [],
+      // No layer draws the walkers, so they have one of their own.
+      agentLayers: [{ colour: { by: "class", class: 0 }, kind: "walker", label: "walker" }],
       baselineTicks: api.DEFAULT_BASELINE_TICKS,
       category: "showcase",
       defaults: { rate: 0.5, shape: "moore", size: SIDE },

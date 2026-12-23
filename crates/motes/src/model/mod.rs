@@ -314,6 +314,8 @@ pub struct OrbitalFrame {
     pub dock_segments: Vec<u64>,
     /// Light-speed signal arcs currently in transit.
     pub light_signals: Vec<OrbitalSignalSnapshot>,
+    /// The motes of each of the model's agent layers that live among the bodies, at positions in astronomical units: none for a layer whose motes live on another tier.
+    pub agents: Vec<AgentData>,
 }
 
 /// Pure `&self` projection of one topopolis segment (`0..segments-1`) for 3D cylinder or slice views.

@@ -3,6 +3,7 @@ import type { TierCouplingSpec } from "../atlas.ts";
 import { createRng } from "../functions.ts";
 import type {
   AgentData,
+  AgentLayerSpec,
   LayerData,
   LayerSpec,
   ModelWorld,
@@ -33,7 +34,7 @@ import type {
   TierDeclaration,
 } from "./frame.ts";
 import { handleOf } from "./motes.ts";
-import { drawnTier, primaryTier, projectionOf, ringOf } from "./projection.ts";
+import { drawnTier, drawnTiers, primaryTier, projectionOf, ringOf } from "./projection.ts";
 import type { ProjectionSource } from "./projection.ts";
 import { sizeOf, tierSpacesOf } from "./spaces.ts";
 import type { FieldRef, Fields } from "./types.ts";
@@ -130,6 +131,36 @@ export function layersOf(declaration: Readonly<Declaration>, values: Values): La
 
     return { ...layer, range: [low, high] };
   });
+}
+
+/**
+ * The agent layers a declaration describes: those declared, then one for each free kind no layer of either sort draws, named for the kind and in the first class no other agent layer has, so every mote of a world is seen.
+ * @param declaration - The declaration.
+ * @returns The layers as a registered model lists them.
+ */
+export function agentLayersOf(declaration: Readonly<Declaration>): AgentLayerSpec[] {
+  const declared = declaration.agentLayers.map((layer) => ({ ...layer }));
+  const drawn = new Set([...declaration.layers, ...declared].map(({ kind }) => kind));
+  const undrawn = [...declaration.kinds.values()].filter(
+    ({ anchored, name }) => !anchored && !drawn.has(name),
+  );
+
+  const taken = new Set(
+    declared.flatMap(({ colour }) => (colour.by === "class" ? [colour.class] : [])),
+  );
+  // As many classes as there are layers always leave one for each undrawn kind.
+  const free = indicesBelow(declared.length + undrawn.length).filter((index) => !taken.has(index));
+
+  return [
+    ...declared,
+    ...free.flatMap((index, order): AgentLayerSpec[] => {
+      const kind = undrawn[order];
+
+      return kind === undefined
+        ? []
+        : [{ colour: { by: "class", class: index }, kind: kind.name, label: kind.name }];
+    }),
+  ];
 }
 
 /**
@@ -337,7 +368,7 @@ export function buildWorld(
     return store;
   };
   const layers = layersOf(declaration, values);
-  const agentLayers = declaration.agentLayers.map((layer) => ({ ...layer }));
+  const agentLayers = agentLayersOf(declaration);
   const layerData = (kind: string, field: string): LayerData => {
     const { anchored } = kindOf(declaration, kind);
     const store = storeOf(kind);
@@ -427,6 +458,7 @@ export function buildWorld(
       cellContaining: (point) => space.cellContaining(point),
       centreOf: (cell) => space.centreOf(cell),
       layers: layers.filter((layer) => drawnTier(declaration, layer.kind) === tier),
+      name: declaration.tiers[tier]?.name,
       get ring() {
         return ring === undefined ? undefined : viewOf(ring);
       },
@@ -486,6 +518,7 @@ export function buildWorld(
     tierCount: () => declaration.tiers.length,
     tierSpace: describeSpace,
     tierView: (kind) => viewOf(drawnTier(declaration, kind)),
+    tierViews: () => drawnTiers(declaration).map(viewOf),
     values,
   };
 }

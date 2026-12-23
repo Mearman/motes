@@ -30,6 +30,11 @@ FOCUS_RADIUS = 1
 FLAT = [3, 2]
 LAST_FLAT = 5
 PATCH_HEAT = 8.0
+# The ring's segment a mote of the ring stands in, past those its window simulates.
+RIDDEN = 6
+# The cells of that window's segments, along and around.
+ALONG = 2
+AROUND = 4
 
 
 class Tiered:
@@ -472,6 +477,112 @@ def case_world_tier_view() -> None:
     expect.equal(undrawn.space()["spaceKind"]["kind"], "topopolis")
 
 
+def case_world_tier_views() -> None:
+    """Check that a world gives every tier that holds a kind, and every mote in its frames."""
+    probe = Tiered()
+    m = probe.m
+    flat = m.tier("flat")
+    flat.torus(FLAT)
+    flat.patches("cell", mark=api.f64(0))
+    window = m.tier("window")
+    window.topopolis(3, ALONG, AROUND, 1)
+    window.patches("patch", heat=api.f64(PATCH_HEAT))
+    m.tier("empty").torus(FLAT)
+    scout = probe.sky.agents("probe", heat=api.f64(PATCH_HEAT))
+    rider = probe.ring.agents("rider", pace=api.f64(1))
+    flat.agents("stray")
+    flat.agents("wisp")
+
+    @probe.sky.setup(1)
+    def fly() -> None:
+        api.spawn(scout, {}, [1.0, 0.0, 0.0])
+
+    @probe.ring.setup(1)
+    def ride() -> None:
+        api.spawn(rider, {}, api.centre_of(RIDDEN))
+
+    m.projection(ring=probe.ring, window=window, segment=lambda local: local)
+    m.agent_layer(scout, "Probes", colour_by="heat", heading=["heat", "heat", "heat"])
+    m.agent_layer(rider, "Riders", class_=1, heading=["pace", "pace", "pace"])
+    world = m.build(SEED)
+    _ = (fly, ride)
+
+    # The primary tier is first, no layer need draw a tier, the window is its ring and a tier with
+    # no kind is left out.
+    views = world.tier_views()
+    expect.equal([view.name for view in views], ["ring", "sky", "flat"])
+    expect.true(views[0] is world.tier_view("patch"), "the window is drawn as its ring")
+    expect.true(world.tier_views()[1] is views[1], "a tier has one view")
+    expect.true(views[1].ring is views[0], "a star system is drawn about its ring")
+
+    # A free kind no layer draws has one of its own, after those declared and in a class none of
+    # them has.
+    expect.equal(
+        [layer["label"] for layer in world.agent_layers],
+        ["Probes", "Riders", "stray", "wisp"],
+    )
+    expect.equal(
+        [layer["colour"] for layer in world.agent_layers[2:]],
+        [{"by": "class", "class": 0}, {"by": "class", "class": 2}],
+    )
+    expect.equal(m.definition()["agentLayers"], world.agent_layers)
+    none: dict[str, list[float]] = {
+        "colour": [],
+        "heading": [],
+        "positions": [],
+        "size": [],
+        "slots": [],
+    }
+    # The star system's motes are in the orbital frame, the ring's in its own segment.
+    orbital = world.orbital_frame()
+    ridden = world.segment_frame(RIDDEN)
+    other = world.segment_frame(RIDDEN + 1)
+    if orbital is None or ridden is None or other is None:
+        pytest.fail("a ring has an orbital frame and segments")
+    expect.equal(
+        orbital["agents"],
+        [
+            {
+                "colour": [PATCH_HEAT],
+                "heading": [PATCH_HEAT] * 3,
+                "positions": [1.0, 0.0, 0.0],
+                "size": [],
+                "slots": [0],
+            },
+            none,
+            none,
+            none,
+        ],
+    )
+    # The middle of the ring's one cell is that of the window's two along and four around, which
+    # stretch a heading as much.
+    expect.equal(
+        ridden["agents"],
+        [
+            none,
+            {
+                "colour": [],
+                "heading": [float(ALONG), float(AROUND), 1.0],
+                "positions": [0.5, 1.5, 0.0],
+                "size": [],
+                "slots": [0],
+            },
+            none,
+            none,
+        ],
+    )
+    expect.equal(other["agents"], [none] * 4)
+    # A cell layer of the riders has their value in every cell their own covers, and none elsewhere.
+    paced = world.segment_frame(RIDDEN, "pace", "rider")
+    if paced is None:
+        pytest.fail("a ring has segments")
+    expect.equal(paced["values"], [1.0] * (ALONG * AROUND))
+    expect.equal((paced["min"], paced["max"]), (1.0, 1.0))
+    expect.equal(world.inspect_segment_cell(RIDDEN, "pace", 0, "rider"), 1.0)
+    beyond = world.inspect_segment_cell(RIDDEN + 1, "pace", 0, "rider")
+    expect.true(math.isnan(beyond), "no rider stands in the next segment")
+
+
 TIER_CASES: dict[str, Callable[[], None]] = {
     "model.coupling": case_model_coupling,
     "model.down": case_model_down,
@@ -490,4 +601,5 @@ TIER_CASES: dict[str, Callable[[], None]] = {
     "module.watermark": case_module_watermark,
     "module.woken": case_module_woken,
     "world.tierView": case_world_tier_view,
+    "world.tierViews": case_world_tier_views,
 }

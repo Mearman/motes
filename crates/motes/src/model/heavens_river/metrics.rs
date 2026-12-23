@@ -15,7 +15,8 @@ use crate::model::heavens_river::interior::{
 };
 use crate::model::projection::{BodyReadings, BodySignal, OrbitalView};
 use crate::model::{
-    AgentData, AgentLayerSpec, OrbitalFrame, SegmentFrame, ViewProjector, read_world_agents_where,
+    AgentData, AgentLayerSpec, OrbitalFrame, SegmentFrame, ViewProjector, read_world_agents,
+    read_world_agents_where,
 };
 use crate::orbital::OrbitalSystemSpace;
 use crate::search::run::Metrics;
@@ -129,7 +130,18 @@ impl ViewProjector for HeavensRiverProjector {
         let tier0 = atlas.tier(0)?;
         let signals: Vec<BodySignal> =
             tier0.pending_signals().iter().map(BodySignal::from).collect();
-        OrbitalView {
+        let agents = self
+            .agent_specs
+            .iter()
+            .map(|spec| {
+                if tier0.is_anchored(&spec.kind).is_ok() {
+                    read_world_agents(tier0, spec)
+                } else {
+                    Ok(AgentData::default())
+                }
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let frame = OrbitalView {
             tick: tier0.tick(),
             ring: &self.macro_topo,
             system: Some(&self.orbital),
@@ -144,8 +156,8 @@ impl ViewProjector for HeavensRiverProjector {
                 alert: Some(tier0.read(BODY, cell, ALERT)?),
                 population: Some(tier0.read(BODY, cell, POPULATION)?),
             })
-        })
-        .map(Some)
+        })?;
+        Ok(Some(OrbitalFrame { agents, ..frame }))
     }
 
     fn segment_frame(

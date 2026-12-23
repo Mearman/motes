@@ -262,7 +262,8 @@ class OrbitalFrame(TypedDict):
 
     `focusSegment` is the segment simulated in detail and `focusParameter` the parameter that
     chooses it, each absent when the model has none. `activeSegments` holds the focus segment, then
-    the ones awake.
+    the ones awake. `agents` holds the star system's motes for each of the model's agent layers, at
+    positions in astronomical units, and none for a layer whose motes live on another tier.
     """
 
     tick: int
@@ -273,13 +274,15 @@ class OrbitalFrame(TypedDict):
     activeSegments: list[int]
     dockSegments: list[int]
     lightSignals: list[OrbitalSignalSnapshot]
+    agents: list[AgentData]
 
 
 class SegmentFrame(TypedDict):
     """Pure projection of one topopolis segment for 3D cylinder or slice views.
 
-    `agents` holds the motes inside the segment for each of the model's agent layers. A reading the
-    model does not keep is absent.
+    `agents` holds the motes inside the segment for each of the model's agent layers, those of the
+    window that simulates the segment and those of the ring itself. A reading the model does not
+    keep is absent.
     """
 
     tick: int

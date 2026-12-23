@@ -48,35 +48,23 @@ def build(module, seed, values):
     return module.build(seed, chosen) if chosen else module.build(seed)
 
 def drawn(world):
-    # The tiers the layers and agent layers are drawn on, each named by a kind drawn on it, or by a kind and that it is the ring that kind's tier lies around, with the kinds drawn on each and the index of its ring.
-    views, named = [], []
-    def at(view, name):
-        if view is None:
-            return None
-        if not any(view is known for known in views):
-            views.append(view)
-            named.append(name)
-        return next(index for index, known in enumerate(views) if known is view)
-    kinds = {
-        layer["kind"]: at(world.tier_view(layer["kind"]), (layer["kind"], False))
-        for layer in (*world.layers, *world.agent_layers)
-    }
-    rings = [at(view.ring, (named[index][0], True)) for index, view in enumerate(list(views))]
-    rings += range(len(rings), len(views))
+    # The tiers the world is drawn on, with the layers drawn on each, its name and the index of its ring, and the tier each drawn kind is on.
+    views = world.tier_views()
+    def at(view):
+        return next((index for index, known in enumerate(views) if known is view), None)
     return {
-        "kinds": kinds,
+        "kinds": {
+            layer["kind"]: at(world.tier_view(layer["kind"]))
+            for layer in (*world.layers, *world.agent_layers)
+        },
         "views": [
-            {"kind": kind, "layers": view.layers, "ofRing": of_ring, "ring": ring}
-            for view, (kind, of_ring), ring in zip(views, named, rings)
+            {"layers": view.layers, "name": view.name, "ring": at(view.ring)} for view in views
         ],
     }
 
-def seen(world, kind, of_ring):
+def seen(world, tier):
     # What the space, the cells and the segments are read of: a tier, or the world as its primary one.
-    if kind is None:
-        return world
-    view = world.tier_view(kind)
-    return view.ring if of_ring else view
+    return world if tier is None else world.tier_views()[tier]
 
 def about(world):
     return {
@@ -104,26 +92,26 @@ def serialise(world):
 def restore(world, snapshot):
     world.restore(snapshot.to_bytes())
 
-def space(world, *tier):
-    return reals(seen(world, *tier).space(), "centres")
+def space(world, tier):
+    return reals(seen(world, tier).space(), "centres")
 
 def tier_space(world, tier):
     return reals(world.tier_space(tier), "centres")
 
-def orbital(world, *tier):
-    return seen(world, *tier).orbital_frame()
+def orbital(world, tier):
+    return seen(world, tier).orbital_frame()
 
-def segment(world, kind_seen, of_ring, index, layer, kind):
-    return seen(world, kind_seen, of_ring).segment_frame(index, layer, kind)
+def segment(world, tier, index, layer, kind):
+    return seen(world, tier).segment_frame(index, layer, kind)
 
-def segment_cell(world, kind_seen, of_ring, index, layer, cell, kind):
-    return seen(world, kind_seen, of_ring).inspect_segment_cell(index, layer, cell, kind)
+def segment_cell(world, tier, index, layer, cell, kind):
+    return seen(world, tier).inspect_segment_cell(index, layer, cell, kind)
 
-def containing(world, kind_seen, of_ring, point):
-    return seen(world, kind_seen, of_ring).cell_containing(point.to_py())
+def containing(world, tier, point):
+    return seen(world, tier).cell_containing(point.to_py())
 
-def centre(world, kind_seen, of_ring, cell):
-    return seen(world, kind_seen, of_ring).centre_of(cell)
+def centre(world, tier, cell):
+    return seen(world, tier).centre_of(cell)
 
 def layer(world, kind, field):
     return reals(world.layer(kind, field), "values", "positions")
@@ -132,7 +120,7 @@ def agents(world, index):
     data = reals(world.agents(index), "positions", "colour", "size", "heading")
     return {**data, "slots": array("I", data["slots"])}
 
-def strokes(world, *tier):
+def strokes(world, tier):
     return [
         {
             "colour": stroke.colour,
@@ -142,7 +130,7 @@ def strokes(world, *tier):
             "tick": stroke.tick,
             "width": stroke.width,
         }
-        for stroke in seen(world, *tier).strokes()
+        for stroke in seen(world, tier).strokes()
     ]
 
 def close(world):
@@ -176,21 +164,16 @@ function isDefinition(value: unknown): value is ModelDefinition {
   return isShape(value) && typeof value.id === "string" && isShape(value.parameters);
 }
 
-/** A tier layers are drawn on as the bridge finds it: the tier of a kind, or the ring that kind's tier lies around. */
-interface Seen {
-  readonly kind: string;
-  readonly ofRing: boolean;
-}
-
 /** What a world says of itself once, when it is built. */
 type About = Pick<ModelWorld, "agentLayers" | "id" | "layers" | "seed" | "values"> & {
-  /** The tiers the world's layers are drawn on and those of the rings they lie around, with the index of each one's ring, and the index of each drawn kind's tier. */
+  /** The tiers the world is drawn on, with the index of each one's ring, and the index of each drawn kind's tier. */
   readonly drawn: {
     readonly kinds: Readonly<Record<string, number>>;
-    readonly views: readonly (Seen & {
+    readonly views: readonly {
       readonly layers: ModelWorld["layers"];
+      readonly name: string | undefined;
       readonly ring: number | undefined;
-    })[];
+    }[];
   };
   readonly tierCount: number;
 };
@@ -226,7 +209,10 @@ function isStrokes(value: unknown): value is readonly Stroke[] {
 }
 
 function isOrbitalFrame(value: unknown): value is OrbitalFrame | undefined {
-  return value === undefined || (isShape(value) && Array.isArray(value.bodies));
+  return (
+    value === undefined ||
+    (isShape(value) && Array.isArray(value.bodies) && Array.isArray(value.agents))
+  );
 }
 
 function isSegmentFrame(value: unknown): value is SegmentFrame | undefined {
@@ -303,24 +289,22 @@ export function createPythonPrograms(pyodide: PyodideAPI): (source: string) => L
     const layerData = (kind: string, field: string): LayerData =>
       ask(isLayerData, "layer", world, kind, field);
 
-    const seenOf = (tier: Seen | undefined): Omit<SpaceView, "layers"> => {
-      const place = [tier?.kind, tier?.ofRing ?? false] as const;
-
-      return {
-        cellContaining: (point) => ask(isCell, "containing", world, ...place, point),
-        centreOf: (cell) => ask(isPlace, "centre", world, ...place, cell),
-        inspectSegmentCell: (segment, layer, cell, kind) =>
-          ask(isNumber, "segment_cell", world, ...place, segment, layer, cell, kind),
-        orbitalFrame: () => ask(isOrbitalFrame, "orbital", world, ...place),
-        segmentFrame: (segment, layer, kind) =>
-          ask(isSegmentFrame, "segment", world, ...place, segment, layer, kind),
-        space: () => ask(isSpace, "space", world, ...place),
-        strokes: () => ask(isStrokes, "strokes", world, ...place),
-      };
-    };
-    const views = drawn.views.map((tier): TierView => ({
-      ...seenOf(tier),
+    // Reads of a tier by its index, or of the world as its primary tier.
+    const seenOf = (tier: number | undefined): Omit<SpaceView, "layers"> => ({
+      cellContaining: (point) => ask(isCell, "containing", world, tier, point),
+      centreOf: (cell) => ask(isPlace, "centre", world, tier, cell),
+      inspectSegmentCell: (segment, layer, cell, kind) =>
+        ask(isNumber, "segment_cell", world, tier, segment, layer, cell, kind),
+      orbitalFrame: () => ask(isOrbitalFrame, "orbital", world, tier),
+      segmentFrame: (segment, layer, kind) =>
+        ask(isSegmentFrame, "segment", world, tier, segment, layer, kind),
+      space: () => ask(isSpace, "space", world, tier),
+      strokes: () => ask(isStrokes, "strokes", world, tier),
+    });
+    const views = drawn.views.map((tier, index): TierView => ({
+      ...seenOf(index),
       layers: tier.layers,
+      name: tier.name,
       get ring() {
         return tier.ring === undefined ? undefined : views[tier.ring];
       },
@@ -362,6 +346,7 @@ export function createPythonPrograms(pyodide: PyodideAPI): (source: string) => L
 
         return view;
       },
+      tierViews: () => views,
       values,
     };
   };
