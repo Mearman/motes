@@ -67,6 +67,7 @@ export interface EngineSpaceHandle extends Disposable {
   dockCount: () => number;
   positionAtTick: (cell: number, tick: number) => Float64Array;
   orbitalLightDelayTicks: (cellA: number, cellB: number, tick: number) => number;
+  orbitalFrame: (system: Readonly<EngineSpaceHandle>, request: string) => OrbitalFrame;
   withLinks: (
     sources: Float64Array,
     targets: Float64Array,
@@ -220,6 +221,7 @@ export interface EngineAtlasHandle {
   tierAddFocus: (tier: number, id: number, center: number, radius: number) => void;
   tierSpawn: (tier: number, kind: string, position: Float64Array, fields: string) => number;
   tierWokenCells: (tier: number) => Float64Array;
+  tierPendingSignals: (tier: number) => Float64Array;
   tierSlots: (tier: number, kind: string) => Float64Array;
   tierPositionOf: (tier: number, kind: string, slot: number) => Float64Array;
   tierOccupants: (tier: number, kind: string, cell: number) => Float64Array;
@@ -293,9 +295,15 @@ export interface EngineModelWorldHandle {
   readonly tierCount: number;
   tierSpace: (tier: number) => EngineSpaceDescriptionHandle;
   orbitalFrame: () => OrbitalFrame | null;
-  segmentFrame: (segment: number, layer: string) => SegmentFrame | null;
-  inspectSegmentCell: (segment: number, layer: string, cell: number) => number;
+  segmentFrame: (segment: number, layer: string, kind: string | undefined) => SegmentFrame | null;
+  inspectSegmentCell: (
+    segment: number,
+    layer: string,
+    cell: number,
+    kind: string | undefined,
+  ) => number;
   cellContaining: (point: Float64Array) => number | undefined;
+  centreOf: (cell: number) => Float64Array;
   layer: (kind: string, field: string) => EngineLayerHandle;
 }
 

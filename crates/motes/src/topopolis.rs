@@ -277,6 +277,15 @@ impl TopopolisSpace {
         TopopolisCoord { segment, axial, circ, shell }
     }
 
+    /// The segment of the cell containing `point`, `None` outside the cylinder's shells.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`] when the point does not have three coordinates.
+    pub fn segment_containing(&self, point: &[f64]) -> Result<Option<u64>> {
+        Ok(self.cell_containing(point)?.map(|cell| cell / self.segment_stride))
+    }
+
     /// River quadrant index `0..=3` (`0 = Arcadia (+s)`, `1 = Utopia (-s)`, `2 = Paradise (+s)`, `3 = Nirvana (-s)`).
     #[must_use]
     pub const fn river_quadrant(&self, circ: u32) -> u8 {

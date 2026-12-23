@@ -37,6 +37,7 @@ pub mod particles;
 pub mod percolation;
 pub mod planet;
 pub mod predator_prey;
+pub mod projection;
 pub mod rabbits_grass;
 pub mod rain_flow;
 pub mod reaction_diffusion;
@@ -238,7 +239,7 @@ impl AgentLayerSpec {
 }
 
 /// The living motes of an agent layer's kind, for drawing, as one array per quantity aligned by mote.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct AgentData {
     /// The slot of each living mote, ascending.
     pub slots: Vec<CellId>,
@@ -266,12 +267,15 @@ pub struct OrbitalBodySnapshot {
     pub pos_au: [f64; 3],
     /// Visual radius scale.
     pub radius_vis: f64,
-    /// Surface or equilibrium temperature in Kelvin.
-    pub temp_k: f64,
-    /// Surveillance or alert intensity in `[0, 1]`.
-    pub alert: f64,
-    /// Estimated population rollup.
-    pub population: f64,
+    /// Surface or equilibrium temperature in Kelvin, absent when the model keeps none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temp_k: Option<f64>,
+    /// Surveillance or alert intensity in `[0, 1]`, absent when the model keeps none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alert: Option<f64>,
+    /// Estimated population rollup, absent when the model keeps none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub population: Option<f64>,
 }
 
 /// One in-flight or active light-speed signal arc between 3D AU endpoints.
@@ -298,7 +302,13 @@ pub struct OrbitalFrame {
     pub bodies: Vec<OrbitalBodySnapshot>,
     /// Sampled 3D `(p, q)` torus-knot centerline coordinates in AU.
     pub knot_centerline: Vec<[f64; 3]>,
-    /// Segment indices currently awake in the macro tier.
+    /// The segment simulated in detail, the middle one of the simulated window, absent when no part of the ring is simulated in more detail than the rest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub focus_segment: Option<u64>,
+    /// The parameter that chooses the focus segment, absent when none does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub focus_parameter: Option<String>,
+    /// The focus segment, when there is one, then the segments awake in the macro tier, ascending.
     pub active_segments: Vec<u64>,
     /// Segment indices hosting the 9 outer-shell space docks.
     pub dock_segments: Vec<u64>,
@@ -316,12 +326,15 @@ pub struct SegmentFrame {
     pub segment: u64,
     /// Strand index (`0..strands-1`).
     pub strand: u32,
-    /// Procedural mod-12 segment template index.
-    pub template_id: u32,
-    /// Climate zone index.
-    pub climate_zone: u32,
-    /// Day/night illumination phase (`0.0` night .. `1.0` day).
-    pub day_phase: f64,
+    /// Segment template index, absent when the model has no templates.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub template_id: Option<u32>,
+    /// Climate zone index, absent when the model has no climates.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub climate_zone: Option<u32>,
+    /// Day/night illumination phase (`0.0` night .. `1.0` day), absent when the model has no day.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub day_phase: Option<f64>,
     /// Axial resolution of the segment grid.
     pub axial_cells: u32,
     /// Circumferential resolution (4 river quadrants).
@@ -334,7 +347,7 @@ pub struct SegmentFrame {
     pub min: f64,
     /// Maximum scale value for the selected layer.
     pub max: f64,
-    /// Free agents inside or projected for this segment.
+    /// The motes of each of the model's agent layers that are inside this segment: none unless the segment is simulated in detail and the layer's motes live there.
     pub agents: Vec<AgentData>,
     /// Whether this segment is the active simulated interior tier.
     pub is_focused: bool,
@@ -349,7 +362,7 @@ pub trait ViewProjector: Send + Sync {
     /// Whatever pure reads return.
     fn orbital_frame(&self, atlas: &Atlas) -> Result<Option<OrbitalFrame>>;
 
-    /// Projects one topopolis segment (`0..segments-1`) for `layer` without mutating any chunk or state.
+    /// Projects one topopolis segment (`0..segments-1`) for the field `layer` without mutating any chunk or state: the field of `kind`, or of the finest kind that has it when no kind is named.
     ///
     /// # Errors
     ///
@@ -359,6 +372,7 @@ pub trait ViewProjector: Send + Sync {
         atlas: &Atlas,
         segment: u64,
         layer: &str,
+        kind: Option<&str>,
     ) -> Result<Option<SegmentFrame>>;
 
     /// Reads one cell value inside a projected segment cleanly.
@@ -372,6 +386,7 @@ pub trait ViewProjector: Send + Sync {
         segment: u64,
         layer: &str,
         cell: CellId,
+        kind: Option<&str>,
     ) -> Result<f64>;
 }
 
@@ -658,32 +673,43 @@ impl ModelInstance {
         }
     }
 
-    /// Pure `&self` inspection frame of segment `segment` for `layer`, leaving simulation state & snapshots unchanged.
+    /// Pure `&self` inspection frame of segment `segment` for the field `layer`, of `kind` or of the finest kind that has it, leaving simulation state & snapshots unchanged.
     ///
     /// # Errors
     ///
     /// Whatever the projector returns.
-    pub fn segment_frame(&self, segment: u64, layer: &str) -> Result<Option<SegmentFrame>> {
+    pub fn segment_frame(
+        &self,
+        segment: u64,
+        layer: &str,
+        kind: Option<&str>,
+    ) -> Result<Option<SegmentFrame>> {
         match &self.backing {
             ModelBacking::Single { .. } => Ok(None),
             ModelBacking::Atlas { atlas, projector, .. } => {
-                projector.segment_frame(atlas, segment, layer)
+                projector.segment_frame(atlas, segment, layer, kind)
             }
         }
     }
 
-    /// Pure `&self` single-cell read inside any projected segment.
+    /// Pure `&self` single-cell read inside any projected segment, of the field [`Self::segment_frame`] draws.
     ///
     /// # Errors
     ///
     /// [`Error::NotAllowed`] when this model has no topopolis projector, or whatever the projector returns.
-    pub fn segment_cell_value(&self, segment: u64, layer: &str, cell: CellId) -> Result<f64> {
+    pub fn segment_cell_value(
+        &self,
+        segment: u64,
+        layer: &str,
+        cell: CellId,
+        kind: Option<&str>,
+    ) -> Result<f64> {
         match &self.backing {
             ModelBacking::Single { .. } => {
                 Err(Error::NotAllowed("model does not support segment inspection".to_owned()))
             }
             ModelBacking::Atlas { atlas, projector, .. } => {
-                projector.segment_cell_value(atlas, segment, layer, cell)
+                projector.segment_cell_value(atlas, segment, layer, cell, kind)
             }
         }
     }
@@ -695,17 +721,27 @@ impl ModelInstance {
 ///
 /// [`Error::UnknownKind`], [`Error::UnknownField`], or [`Error::OutOfRange`].
 pub fn read_world_agents(world: &World, layer: &AgentLayerSpec) -> Result<AgentData> {
-    let living = world.living_slots(&layer.kind)?;
-    let mut data = AgentData {
-        slots: Vec::with_capacity(living.len()),
-        positions: Vec::new(),
-        colour: Vec::new(),
-        size: Vec::new(),
-        heading: Vec::new(),
-    };
-    for slot in living {
+    read_world_agents_where(world, layer, |_| Ok(true))
+}
+
+/// Reads the living motes of `layer` whose position `keep` accepts, as [`read_world_agents`] reads them all.
+///
+/// # Errors
+///
+/// As [`read_world_agents`], and whatever `keep` returns.
+pub fn read_world_agents_where(
+    world: &World,
+    layer: &AgentLayerSpec,
+    keep: impl Fn(&[f64]) -> Result<bool>,
+) -> Result<AgentData> {
+    let mut data = AgentData::default();
+    for slot in world.living_slots(&layer.kind)? {
+        let position = world.position_of(&layer.kind, slot)?;
+        if !keep(&position)? {
+            continue;
+        }
         data.slots.push(slot);
-        data.positions.extend(world.position_of(&layer.kind, slot)?);
+        data.positions.extend(position);
         if let AgentColour::Field { field, .. } = &layer.colour {
             data.colour.push(world.read(&layer.kind, slot, field)?);
         }

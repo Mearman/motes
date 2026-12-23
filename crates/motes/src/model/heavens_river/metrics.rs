@@ -5,30 +5,23 @@ use crate::hierarchy::Atlas;
 use crate::js;
 use crate::model::heavens_river::constants::{
     ALERT, AXIAL_CELLS, BAFFLE_LIGHT, BODY, BOOJUM, CIRC_CELLS, CLIMATE_ZONE, CREW, DIAPHRAGM,
-    DOCK_START, ELEVATION, EROSION, HEAT, HeavensRiverParameters, IR_SIGNATURE, MACRO_SECTORS_U64,
-    MONORAIL, PATCH, POPULATION, QUIN_CELL, QUINLAN, RADIAL_SHELLS, RESISTANCE, SECTOR_START,
-    SEGMENT, STAR_CELL, SURVEILLANCE, TECH, TEMPLATE_ID, WATER, WILDLIFE, WIND, day_phase,
-    sector_of_segment,
+    ELEVATION, EROSION, FOCUS_PARAMETER, HEAT, HeavensRiverParameters, IR_SIGNATURE, MONORAIL,
+    PATCH, POPULATION, QUIN_CELL, QUINLAN, RADIAL_SHELLS, RESISTANCE, SEGMENT, SURVEILLANCE, TECH,
+    TEMPLATE_ID, WATER, WILDLIFE, WIND, day_phase,
 };
 use crate::model::heavens_river::interior::{
     global_segment_for_local, interior_baseline_elevation, interior_baseline_heat,
     interior_baseline_water,
 };
-use crate::model::heavens_river::macro_segments::baseline_segment_field;
+use crate::model::projection::{BodyReadings, BodySignal, OrbitalView};
 use crate::model::{
-    AgentData, AgentLayerSpec, OrbitalBodySnapshot, OrbitalFrame, OrbitalSignalSnapshot,
-    SegmentFrame, ViewProjector, read_world_agents,
+    AgentData, AgentLayerSpec, OrbitalFrame, SegmentFrame, ViewProjector, read_world_agents_where,
 };
 use crate::orbital::OrbitalSystemSpace;
 use crate::search::run::Metrics;
-use crate::topology::{CellId, Space};
-use crate::topopolis::{DOCK_COUNT, TopopolisCoord, TopopolisSpace};
+use crate::topology::CellId;
+use crate::topopolis::{TopopolisCoord, TopopolisSpace};
 use std::sync::Arc;
-
-/// Number of points sampled along the 3-strand (3,2) torus-knot centerline in orbital views.
-const CENTERLINE_SAMPLES: usize = 180;
-/// Subsampling stride for discrete signal rays rendered on the orbital overview.
-const MAX_PROJECTED_SIGNALS: usize = 64;
 
 /// Pure `&self` projector: inspecting orbital state or any segment `0..segments-1` never mutates `Atlas`, `World`, or RNG.
 pub struct HeavensRiverProjector {
@@ -40,13 +33,26 @@ pub struct HeavensRiverProjector {
     pub macro_topo: Arc<TopopolisSpace>,
     /// Tier 2 focused 3-segment interior cylinder space.
     pub interior_space: Arc<TopopolisSpace>,
-    /// Seed used for deterministic procedural interpolation on unfocused segments.
-    pub seed: u32,
-    /// Interior free-agent specs projected into focused segment frames.
-    pub interior_agent_specs: Vec<AgentLayerSpec>,
+    /// The model's agent layers, whose interior motes are drawn in the segments they are in.
+    pub agent_specs: Vec<AgentLayerSpec>,
 }
 
 impl HeavensRiverProjector {
+    /// Reads the value drawn for one cell of an arbitrary `segment`: a field of the patches, or of the segment itself when its kind is named or the patches have no such field.
+    fn project_layer_value(
+        &self,
+        atlas: &Atlas,
+        (layer, kind): (&str, Option<&str>),
+        coord: TopopolisCoord,
+        local_seg: Option<u64>,
+    ) -> Result<f64> {
+        match kind {
+            Some(SEGMENT) => atlas.tier(1)?.read(SEGMENT, coord.segment, layer),
+            Some(PATCH) | None => self.project_cell_value(atlas, layer, coord, local_seg),
+            Some(other) => Err(Error::UnknownKind(other.to_owned())),
+        }
+    }
+
     /// Reads the baseline or active Tier 2 value for one cell of an arbitrary `segment`.
     fn project_cell_value(
         &self,
@@ -77,36 +83,7 @@ impl HeavensRiverProjector {
         let tier1 = atlas.tier(1)?;
         let tick = tier1.tick();
         let phase = day_phase(coord.segment, tick);
-        let seg_temp = baseline_segment_field(
-            coord.segment,
-            self.params.segments,
-            TECH,
-            self.params.surveillance,
-        );
-        let seg_erosion = baseline_segment_field(
-            coord.segment,
-            self.params.segments,
-            EROSION,
-            self.params.surveillance,
-        );
-        let seg_alert = baseline_segment_field(
-            coord.segment,
-            self.params.segments,
-            ALERT,
-            self.params.surveillance,
-        );
-        let seg_resist = baseline_segment_field(
-            coord.segment,
-            self.params.segments,
-            RESISTANCE,
-            self.params.surveillance,
-        );
-        let seg_pop = baseline_segment_field(
-            coord.segment,
-            self.params.segments,
-            POPULATION,
-            self.params.surveillance,
-        );
+        let ring = |field: &str| tier1.read(SEGMENT, coord.segment, field);
         match layer {
             WATER => Ok(interior_baseline_water(coord)),
             HEAT => Ok(interior_baseline_heat(coord, coord.segment, tick)),
@@ -119,23 +96,15 @@ impl HeavensRiverProjector {
             }
             SURVEILLANCE => {
                 let circ_mod = f64::from(coord.circ % 4) * 0.04;
-                let base_alert = seg_alert * 2.5;
+                let base_alert = ring(ALERT)? * 2.5;
                 Ok(js::min(1.0, base_alert + circ_mod))
             }
             TECH => {
                 let axial_mod = f64::from(coord.axial) * 0.015;
-                Ok(js::min(1.0, seg_temp + axial_mod))
+                Ok(js::min(1.0, ring(TECH)? + axial_mod))
             }
-            DIAPHRAGM => Ok(if seg_alert > 0.72 { 0.25 } else { 1.0 }),
-            EROSION => Ok(seg_erosion),
-            POPULATION => Ok(seg_pop),
-            ALERT => Ok(seg_alert),
-            RESISTANCE => Ok(seg_resist),
-            TEMPLATE_ID => Ok(js::u64_to_f64(coord.segment % 12)),
-            CLIMATE_ZONE => {
-                let strand_span = (self.params.segments / 3).max(1);
-                Ok(js::u64_to_f64(((coord.segment % strand_span) * 6) / strand_span))
-            }
+            DIAPHRAGM => Ok(if ring(ALERT)? > 0.72 { 0.25 } else { 1.0 }),
+            EROSION | POPULATION | ALERT | RESISTANCE | TEMPLATE_ID | CLIMATE_ZONE => ring(layer),
             _ => Err(Error::UnknownField { kind: PATCH.to_owned(), field: layer.to_owned() }),
         }
     }
@@ -158,95 +127,25 @@ impl HeavensRiverProjector {
 impl ViewProjector for HeavensRiverProjector {
     fn orbital_frame(&self, atlas: &Atlas) -> Result<Option<OrbitalFrame>> {
         let tier0 = atlas.tier(0)?;
-        let tier1 = atlas.tier(1)?;
-        let tick = tier0.tick();
-        let body_count = self.orbital.cell_count();
-        let mut bodies = Vec::with_capacity(
-            usize::try_from(body_count)
-                .map_err(|_| Error::OutOfRange("orbital body count exceeds usize".to_owned()))?,
-        );
-        let focus_sector = js::usize_to_cell(SECTOR_START)?
-            + sector_of_segment(self.params.effective_focus, self.params.segments);
-
-        for cell in 0..body_count {
-            let cell_idx = js::cell_to_usize(cell)?;
-            let meta = self
-                .orbital
-                .bodies()
-                .get(cell_idx)
-                .ok_or_else(|| Error::OutOfRange(format!("missing orbital body {cell}")))?;
-            let pos_au = self.orbital.position_at_tick(cell, tick)?;
-            let temp_k = tier0.read(BODY, cell, HEAT)?;
-            let alert = tier0.read(BODY, cell, ALERT)?;
-            let population = tier0.read(BODY, cell, POPULATION)?;
-            let radius_vis = match meta.body_kind {
-                crate::orbital::OrbitalBodyKind::Star => 0.14,
-                crate::orbital::OrbitalBodyKind::GasGiant => 0.085,
-                crate::orbital::OrbitalBodyKind::Rocky
-                | crate::orbital::OrbitalBodyKind::RockyDead
-                | crate::orbital::OrbitalBodyKind::RockyMined => 0.045,
-                crate::orbital::OrbitalBodyKind::TopopolisSector => {
-                    if cell == focus_sector {
-                        0.032
-                    } else {
-                        0.016
-                    }
-                }
-                crate::orbital::OrbitalBodyKind::SpaceDock => 0.03,
-            };
-            bodies.push(OrbitalBodySnapshot {
-                id: cell,
-                name: meta.name.clone(),
-                kind: meta.body_kind,
-                pos_au,
-                radius_vis,
-                temp_k,
-                alert,
-                population,
-            });
+        let signals: Vec<BodySignal> =
+            tier0.pending_signals().iter().map(BodySignal::from).collect();
+        OrbitalView {
+            tick: tier0.tick(),
+            ring: &self.macro_topo,
+            system: Some(&self.orbital),
+            focus_segment: Some(self.params.effective_focus),
+            focus_parameter: Some(FOCUS_PARAMETER),
+            woken: &atlas.tier(1)?.woken_cells(),
+            signals: &signals,
         }
-
-        let mut knot_centerline = Vec::with_capacity(CENTERLINE_SAMPLES);
-        let segs_f = js::u64_to_f64(self.params.segments);
-        let denom_f = js::usize_to_f64(CENTERLINE_SAMPLES);
-        for i in 0..CENTERLINE_SAMPLES {
-            let s_pos = (js::usize_to_f64(i) * segs_f) / denom_f;
-            knot_centerline.push(self.macro_topo.centerline_au(s_pos)?);
-        }
-
-        let mut active_segments = vec![self.params.effective_focus];
-        for seg in tier1.woken_cells() {
-            if seg != self.params.effective_focus {
-                active_segments.push(seg);
-            }
-        }
-        let mut dock_segments = Vec::new();
-        for d in 0..DOCK_COUNT {
-            dock_segments.push(self.macro_topo.dock_segment(d));
-        }
-
-        let mut light_signals = Vec::new();
-        for sig in tier0.pending_signals().iter().take(MAX_PROJECTED_SIGNALS) {
-            let from_au = self.orbital.position_at_tick(sig.source, tick)?;
-            let to_au = self.orbital.position_at_tick(sig.target, tick)?;
-            let [intensity, ..] = sig.payload;
-            light_signals.push(OrbitalSignalSnapshot {
-                from_au,
-                to_au,
-                intensity: js::max(0.1, intensity),
-                channel: sig.channel,
-            });
-        }
-
-        let _ = (DOCK_START, STAR_CELL, MACRO_SECTORS_U64);
-        Ok(Some(OrbitalFrame {
-            tick,
-            bodies,
-            knot_centerline,
-            active_segments,
-            dock_segments,
-            light_signals,
-        }))
+        .frame(|cell| {
+            Ok(BodyReadings {
+                temp_k: Some(tier0.read(BODY, cell, HEAT)?),
+                alert: Some(tier0.read(BODY, cell, ALERT)?),
+                population: Some(tier0.read(BODY, cell, POPULATION)?),
+            })
+        })
+        .map(Some)
     }
 
     fn segment_frame(
@@ -254,6 +153,7 @@ impl ViewProjector for HeavensRiverProjector {
         atlas: &Atlas,
         segment: u64,
         layer: &str,
+        kind: Option<&str>,
     ) -> Result<Option<SegmentFrame>> {
         if segment >= self.params.segments {
             return Err(Error::OutOfRange(format!(
@@ -278,9 +178,9 @@ impl ViewProjector for HeavensRiverProjector {
         for axial in 0..AXIAL_CELLS {
             for circ in 0..CIRC_CELLS {
                 for shell in 0..RADIAL_SHELLS {
-                    let val = self.project_cell_value(
+                    let val = self.project_layer_value(
                         atlas,
-                        layer,
+                        (layer, kind),
                         TopopolisCoord { segment, axial, circ, shell },
                         local_seg,
                     )?;
@@ -295,24 +195,22 @@ impl ViewProjector for HeavensRiverProjector {
             max_v = 1.0;
         }
 
-        let agents = if is_focused {
-            let mut out = Vec::with_capacity(self.interior_agent_specs.len());
-            for spec in &self.interior_agent_specs {
-                out.push(read_world_agents(tier2, spec)?);
-            }
-            out
-        } else {
-            self.interior_agent_specs
-                .iter()
-                .map(|_| AgentData {
-                    slots: Vec::new(),
-                    positions: Vec::new(),
-                    colour: Vec::new(),
-                    size: Vec::new(),
-                    heading: Vec::new(),
-                })
-                .collect()
-        };
+        let agents = self
+            .agent_specs
+            .iter()
+            .map(|spec| {
+                local_seg.filter(|_| tier2.is_anchored(&spec.kind).is_ok()).map_or_else(
+                    || Ok(AgentData::default()),
+                    |local| {
+                        read_world_agents_where(tier2, spec, |position| {
+                            self.interior_space
+                                .segment_containing(position)
+                                .map(|s| s == Some(local))
+                        })
+                    },
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
 
         let strand_len = (self.params.segments / 3).max(1);
         let strand_u64 = (segment / strand_len).min(2);
@@ -328,9 +226,9 @@ impl ViewProjector for HeavensRiverProjector {
             tick,
             segment,
             strand,
-            template_id,
-            climate_zone,
-            day_phase: day_phase(segment, tick),
+            template_id: Some(template_id),
+            climate_zone: Some(climate_zone),
+            day_phase: Some(day_phase(segment, tick)),
             axial_cells: AXIAL_CELLS,
             circ_cells: CIRC_CELLS,
             radial_shells: RADIAL_SHELLS,
@@ -348,6 +246,7 @@ impl ViewProjector for HeavensRiverProjector {
         segment: u64,
         layer: &str,
         cell: CellId,
+        kind: Option<&str>,
     ) -> Result<f64> {
         if segment >= self.params.segments {
             return Err(Error::OutOfRange(format!(
@@ -370,9 +269,9 @@ impl ViewProjector for HeavensRiverProjector {
             return Err(Error::OutOfRange(format!("local interior cell {cell} out of range")));
         }
         let local_seg = self.local_segment_of(segment);
-        self.project_cell_value(
+        self.project_layer_value(
             atlas,
-            layer,
+            (layer, kind),
             TopopolisCoord { segment, axial, circ, shell },
             local_seg,
         )

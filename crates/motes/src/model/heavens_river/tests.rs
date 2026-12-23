@@ -3,7 +3,7 @@
 use super::*;
 use crate::model::heavens_river::constants::{HEAT, PATCH, WATER};
 use crate::model::testing::{TestResult, metric, resumes_instance_identically, seeds};
-use crate::model::{evaluate_model, instantiate};
+use crate::model::{AgentData, evaluate_model, instantiate};
 use crate::search::parameter::Values;
 
 #[test]
@@ -22,9 +22,9 @@ fn canonical_1_8m_model_runs_conserves_ledgers_and_is_observation_invariant() ->
     let orbital = inst.orbital_frame()?;
     assert!(orbital.is_some());
     for seg in [0_u64, 1, 299_999, 899_999, 900_000, 900_001, 1_799_999] {
-        let frame = inst.segment_frame(seg, WATER)?;
+        let frame = inst.segment_frame(seg, WATER, None)?;
         assert!(frame.is_some());
-        let val = inst.segment_cell_value(seg, HEAT, 0)?;
+        let val = inst.segment_cell_value(seg, HEAT, 0, None)?;
         assert!(val.is_finite());
     }
     let after = inst.serialise()?;
@@ -69,5 +69,65 @@ fn repeats_deterministically_for_a_seed_and_varies_between_seeds() -> TestResult
     assert_eq!(inst_a.serialise()?, inst_b.serialise()?);
     assert_ne!(inst_a.serialise()?, inst_c.serialise()?);
     let _ = (PATCH, WATER, HEAT);
+    Ok(())
+}
+
+/// The smallest ring, whose dock segments and focus window are woken from the start.
+fn small_ring() -> Values {
+    Values::new().with("segments", 360.0).with("focusSegment", 180.0)
+}
+
+#[test]
+fn a_segment_outside_the_window_is_drawn_from_the_ring_as_it_stands() -> TestResult {
+    let model = heavens_river()?;
+    let mut inst = instantiate(&model, &small_ring(), 7)?;
+    inst.run(12)?;
+    let frame = inst.orbital_frame()?.ok_or("no orbital frame")?;
+    // A dock's segment is a focus region of the ring's tier, so it steps although nothing simulates its interior.
+    let awake = frame.dock_segments.get(1).copied().ok_or("no dock")?;
+    let ring = inst.tier(1)?;
+    for field in [TECH, ALERT, EROSION, POPULATION, RESISTANCE] {
+        let live = ring.read(SEGMENT, awake, field)?;
+        assert_ne!(live.to_bits(), ring_at_start(awake, field)?.to_bits(), "{field} never moved");
+        // The first cell of a segment holds the ring's tech exactly, and the patches have none of the other fields.
+        let drawn = inst.segment_cell_value(awake, field, 0, None)?;
+        assert_eq!(drawn.to_bits(), live.to_bits(), "{field} is drawn as it was at the start");
+    }
+    Ok(())
+}
+
+fn ring_at_start(segment: u64, field: &str) -> Result<f64> {
+    instantiate(&heavens_river()?, &small_ring(), 7)?.tier(1)?.read(SEGMENT, segment, field)
+}
+
+#[test]
+fn a_segment_in_the_window_holds_its_own_motes_and_no_other_segments() -> TestResult {
+    let model = heavens_river()?;
+    let mut inst = instantiate(&model, &small_ring(), 7)?;
+    inst.run(4)?;
+    let frames = [179_u64, 180, 181]
+        .into_iter()
+        .map(|segment| {
+            inst.segment_frame(segment, WATER, None)?
+                .ok_or_else(|| Error::NotAllowed("no frame".to_owned()))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let interior = inst.tier(2)?;
+    for (index, layer) in inst.agents.iter().enumerate() {
+        if interior.is_anchored(&layer.kind).is_err() {
+            assert!(
+                frames.iter().all(|frame| frame.agents.get(index) == Some(&AgentData::default()))
+            );
+            continue;
+        }
+        let mut drawn = Vec::new();
+        for frame in &frames {
+            let motes = frame.agents.get(index).ok_or("no agent layer")?;
+            assert!(!motes.slots.is_empty(), "no {} in a segment", layer.kind);
+            drawn.extend(motes.slots.iter().copied());
+        }
+        drawn.sort_unstable();
+        assert_eq!(drawn, interior.living_slots(&layer.kind)?);
+    }
     Ok(())
 }

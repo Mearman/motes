@@ -281,22 +281,33 @@ impl ModelWorld {
         self.instance.orbital_frame()
     }
 
-    /// Pure `&self` window over any segment of a topopolis model without mutating state.
+    /// Pure `&self` window over any segment of a topopolis model without mutating state: its field `layer`, of `kind` or of the finest kind that has it.
     ///
     /// # Errors
     ///
     /// Whatever the projector returns.
-    pub fn segment_frame(&self, segment: u64, layer: &str) -> Result<Option<SegmentFrame>> {
-        self.instance.segment_frame(segment, layer)
+    pub fn segment_frame(
+        &self,
+        segment: u64,
+        layer: &str,
+        kind: Option<&str>,
+    ) -> Result<Option<SegmentFrame>> {
+        self.instance.segment_frame(segment, layer, kind)
     }
 
-    /// Pure `&self` single-cell read inside any segment of a multi-scale model.
+    /// Pure `&self` single-cell read inside any segment of a multi-scale model, of the field [`Self::segment_frame`] draws.
     ///
     /// # Errors
     ///
     /// [`Error::NotAllowed`] when the model has no topopolis projector, or whatever the projector returns.
-    pub fn inspect_segment_cell(&self, segment: u64, layer: &str, cell: CellId) -> Result<f64> {
-        self.instance.segment_cell_value(segment, layer, cell)
+    pub fn inspect_segment_cell(
+        &self,
+        segment: u64,
+        layer: &str,
+        cell: CellId,
+        kind: Option<&str>,
+    ) -> Result<f64> {
+        self.instance.segment_cell_value(segment, layer, cell, kind)
     }
 
     /// The cell of the world's primary space containing a point, as [`Space::cell_containing`].
@@ -306,6 +317,15 @@ impl ModelWorld {
     /// [`Error::InvalidArgument`] when the point does not have the space's number of coordinates.
     pub fn cell_containing(&self, point: &[f64]) -> Result<Option<CellId>> {
         self.instance.space.cell_containing(point)
+    }
+
+    /// The centre of a cell of the world's primary space, as [`Space::centre_of`]: for a space of any size, where [`SpaceDescription::centres`] lists only a small one's.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] for a cell the space does not have.
+    pub fn centre_of(&self, cell: CellId) -> Result<Vec<f64>> {
+        self.instance.space.centre_of(cell)
     }
 
     /// Reads one field of every living mote of a kind from the owning tier (searching finest-to-coarsest).

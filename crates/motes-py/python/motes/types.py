@@ -225,7 +225,10 @@ class SpaceDescription(TypedDict):
 
 
 class OrbitalBodySnapshot(TypedDict):
-    """Snapshot of one orbiting body or macro node for pure viewer rendering."""
+    """Snapshot of one orbiting body or macro node for pure viewer rendering.
+
+    A reading the model does not keep is absent.
+    """
 
     id: int
     name: str
@@ -240,9 +243,9 @@ class OrbitalBodySnapshot(TypedDict):
     ]
     posAu: list[float]
     radiusVis: float
-    tempK: float
-    alert: float
-    population: float
+    tempK: NotRequired[float]
+    alert: NotRequired[float]
+    population: NotRequired[float]
 
 
 class OrbitalSignalSnapshot(TypedDict):
@@ -255,25 +258,36 @@ class OrbitalSignalSnapshot(TypedDict):
 
 
 class OrbitalFrame(TypedDict):
-    """Pure multi-scale projection of an orbital megastructure system at a tick."""
+    """Pure multi-scale projection of an orbital megastructure system at a tick.
+
+    `focusSegment` is the segment simulated in detail and `focusParameter` the parameter that
+    chooses it, each absent when the model has none. `activeSegments` holds the focus segment, then
+    the ones awake.
+    """
 
     tick: int
     bodies: list[OrbitalBodySnapshot]
     knotCenterline: list[list[float]]
+    focusSegment: NotRequired[int]
+    focusParameter: NotRequired[str]
     activeSegments: list[int]
     dockSegments: list[int]
     lightSignals: list[OrbitalSignalSnapshot]
 
 
 class SegmentFrame(TypedDict):
-    """Pure projection of one topopolis segment for 3D cylinder or slice views."""
+    """Pure projection of one topopolis segment for 3D cylinder or slice views.
+
+    `agents` holds the motes inside the segment for each of the model's agent layers. A reading the
+    model does not keep is absent.
+    """
 
     tick: int
     segment: int
     strand: int
-    templateId: int
-    climateZone: int
-    dayPhase: float
+    templateId: NotRequired[int]
+    climateZone: NotRequired[int]
+    dayPhase: NotRequired[float]
     axialCells: int
     circCells: int
     radialShells: int

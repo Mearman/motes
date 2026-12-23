@@ -31,13 +31,13 @@ fn dumps(data: &Bound<'_, PyAny>) -> PyResult<String> {
 }
 
 /// An engine result as Python data: its JSON text read by `json.loads`.
-fn loads<T: serde::Serialize>(py: Python<'_>, result: Result<T, Error>) -> PyResult<Py<PyAny>> {
+pub fn loads<T: serde::Serialize>(py: Python<'_>, result: Result<T, Error>) -> PyResult<Py<PyAny>> {
     let text = py_result(result.and_then(|value| write(&value)))?;
     Ok(py.import("json")?.call_method1("loads", (text,))?.unbind())
 }
 
 /// Reads Python data into a request type.
-fn read<T: for<'de> serde::Deserialize<'de>>(data: &Bound<'_, PyAny>) -> PyResult<T> {
+pub fn read<T: for<'de> serde::Deserialize<'de>>(data: &Bound<'_, PyAny>) -> PyResult<T> {
     py_result(parse(&dumps(data)?))
 }
 
@@ -192,31 +192,40 @@ impl ModelWorld {
         loads(py, Ok(frame))
     }
 
-    /// Pure window over any segment of a topopolis model without mutating state, or None.
+    /// Pure window over any segment of a topopolis model without mutating state, drawing the field `layer` of `kind`, or of the finest kind that has it, or None.
+    #[pyo3(signature = (segment, layer, kind=None))]
     fn segment_frame(
         &self,
         py: Python<'_>,
         segment: ValidCellId,
         layer: &str,
+        kind: Option<&str>,
     ) -> PyResult<Py<PyAny>> {
-        let frame = self.with(|world| world.segment_frame(segment.0, layer))?;
+        let frame = self.with(|world| world.segment_frame(segment.0, layer, kind))?;
         loads(py, Ok(frame))
     }
 
-    /// Pure single-cell read inside any segment of a multi-scale model.
+    /// Pure single-cell read inside any segment of a multi-scale model, of the field `segment_frame` draws.
+    #[pyo3(signature = (segment, layer, cell, kind=None))]
     fn inspect_segment_cell(
         &self,
         segment: ValidCellId,
         layer: &str,
         cell: ValidCellId,
+        kind: Option<&str>,
     ) -> PyResult<f64> {
-        self.with(|world| world.inspect_segment_cell(segment.0, layer, cell.0))
+        self.with(|world| world.inspect_segment_cell(segment.0, layer, cell.0, kind))
     }
 
     /// The cell of the space containing a point, or `None` outside a bounded space.
     fn cell_containing(&self, point: &Bound<'_, PyAny>) -> PyResult<Option<CellId>> {
         let point = point.extract::<Vec<f64>>()?;
         self.with(|world| world.cell_containing(&point))
+    }
+
+    /// The centre of a cell of the space.
+    fn centre_of(&self, cell: ValidCellId) -> PyResult<Vec<f64>> {
+        self.with(|world| world.centre_of(cell.0))
     }
 
     /// One field of the living motes of a kind: `anchored`, `slots`, `values` and the free motes' flattened `positions`.

@@ -13,6 +13,8 @@ pub const SEGMENTS_MIN: f64 = 360.0;
 pub const SEGMENTS_MAX: f64 = 1_800_000.0;
 /// Default segment count.
 pub const SEGMENTS_DEFAULT: f64 = 1_800_000.0;
+/// The parameter that chooses the segment simulated in detail.
+pub const FOCUS_PARAMETER: &str = "focusSegment";
 /// Default focus segment along the continuous loop.
 pub const FOCUS_DEFAULT: f64 = 900_000.0;
 /// Default river flow multiplier.
@@ -129,9 +131,9 @@ pub const INITIAL_SALT: u32 = 0x4852_0001;
 pub struct HeavensRiverParameters {
     /// Total segment count in `[360, 1_800_000]`.
     pub segments: u64,
-    /// Raw `focusSegment` parameter.
+    /// Raw [`FOCUS_PARAMETER`] value.
     pub focus_segment: u64,
-    /// Validated `focusSegment % segments` active inside the built world.
+    /// `focus_segment % segments`, active inside the built world.
     pub effective_focus: u64,
     /// Impeller speed factor `[0.1, 2.0]`.
     pub river_flow: f64,
@@ -150,7 +152,7 @@ pub struct HeavensRiverParameters {
 /// [`crate::Error::Range`] when any parameter is missing or malformed.
 pub fn heavens_river_parameters(values: &Values) -> Result<HeavensRiverParameters> {
     let segments = count_u64(values, MODEL_ID, "segments")?;
-    let focus_segment = count_u64(values, MODEL_ID, "focusSegment")?;
+    let focus_segment = count_u64(values, MODEL_ID, FOCUS_PARAMETER)?;
     let effective_focus = focus_segment % segments;
     Ok(HeavensRiverParameters {
         segments,
