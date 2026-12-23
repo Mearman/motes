@@ -979,6 +979,16 @@
     "firefox": 5.2,
     "webkit": 6.9
   },
+  "layer-tiers.e2e.spec.ts › a model written with four tiers draws and inspects each layer on its own tier's space as its layers are switched, in the dark scheme": {
+    "chromium": 15.8,
+    "firefox": 24.5,
+    "webkit": 31.9
+  },
+  "layer-tiers.e2e.spec.ts › a model written with four tiers draws and inspects each layer on its own tier's space as its layers are switched, in the light scheme": {
+    "chromium": 18.8,
+    "firefox": 39.5,
+    "webkit": 26.7
+  },
   "layout.e2e.spec.ts › a first visit at 1024x768 shows every control to run and tune the model without opening anything, and they hold still as it loads and runs": {
     "chromium": 3.4,
     "firefox": 5.5,
@@ -2753,6 +2763,16 @@
     "chromium": 7.8,
     "firefox": 11.5,
     "webkit": 16.4
+  },
+  "space-kinds.e2e.spec.ts › the four tiers page passes axe and keeps its contrast in every view, and its inspector names the space, in the dark scheme": {
+    "chromium": 7.8,
+    "firefox": 15.3,
+    "webkit": 13.2
+  },
+  "space-kinds.e2e.spec.ts › the four tiers page passes axe and keeps its contrast in every view, and its inspector names the space, in the light scheme": {
+    "chromium": 7.7,
+    "firefox": 15.6,
+    "webkit": 15.1
   },
   "space-kinds.e2e.spec.ts › the heavens-river page passes axe and keeps its contrast in every view, and its inspector names the space, in the dark scheme": {
     "chromium": 14.1,
