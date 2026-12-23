@@ -8,10 +8,14 @@ import type {
   Values,
 } from "@mearman/motes-wasm";
 
+/** What the viewer shows of a model: the parts of a library model's definition it reads, which a document of the user's own has as well. */
+export type ViewedModel = Pick<
+  ModelDefinition,
+  "defaults" | "id" | "parameters" | "summary" | "title"
+>;
+
 /** A program as the stage runs it in place of the registered model: a block model's printed TypeScript or a model written as TypeScript, and the parameters it declares, which the stage's values and the parameter panel follow. */
 export interface PrintedModel {
-  /** Where the program comes from: printed from a block model's document, which the link names by the registered model, or a model written as code, which the link carries. */
-  readonly origin: "code" | "document";
   readonly source: string;
   /** The document's parameters, in the order it declares them. */
   readonly parameters: ParameterSpace;
@@ -43,18 +47,39 @@ function specOf(parameter: MotesDocument["params"][number]): ParameterSpec {
 }
 
 /**
+ * A document's parameters with their defaults, in the order it declares them.
+ * @param document - The document.
+ * @returns The parameters and the value of each when none is chosen.
+ */
+function declaredBy(document: MotesDocument): Pick<PrintedModel, "defaults" | "parameters"> {
+  return {
+    defaults: Object.fromEntries(document.params.map((parameter) => [parameter.id, parameter.def])),
+    parameters: Object.fromEntries(
+      document.params.map((parameter) => [parameter.id, specOf(parameter)]),
+    ),
+  };
+}
+
+/**
  * The program the stage runs for a document.
  * @param document - The document.
  * @returns Its printed TypeScript and its parameters.
  */
 export function printedModel(document: MotesDocument): PrintedModel {
+  return { ...declaredBy(document), source: printTypeScript(document).text };
+}
+
+/**
+ * The model a document of the user's own is, whether or not the library has one of its name.
+ * @param document - The document.
+ * @returns The model, titled by the document's title, or by its name when it has none.
+ */
+export function documentModel(document: MotesDocument): ViewedModel {
   return {
-    defaults: Object.fromEntries(document.params.map((parameter) => [parameter.id, parameter.def])),
-    origin: "document",
-    parameters: Object.fromEntries(
-      document.params.map((parameter) => [parameter.id, specOf(parameter)]),
-    ),
-    source: printTypeScript(document).text,
+    ...declaredBy(document),
+    id: document.name,
+    summary: "",
+    title: document.title ?? document.name,
   };
 }
 
@@ -67,7 +92,6 @@ export function printedModel(document: MotesDocument): PrintedModel {
 export function codeModel(source: string, definition: ModelDefinition): PrintedModel {
   return {
     defaults: definition.defaults,
-    origin: "code",
     parameters: definition.parameters,
     source,
   };
@@ -79,10 +103,7 @@ export function codeModel(source: string, definition: ModelDefinition): PrintedM
  * @param printed - The printed program, or undefined while the registered model runs.
  * @returns The model to show.
  */
-export function shownModel(
-  model: ModelDefinition,
-  printed: PrintedModel | undefined,
-): ModelDefinition {
+export function shownModel(model: ViewedModel, printed: PrintedModel | undefined): ViewedModel {
   return printed === undefined
     ? model
     : { ...model, defaults: printed.defaults, parameters: printed.parameters };
@@ -107,7 +128,10 @@ function holds(spec: ParameterSpec, value: ParameterValue): boolean {
  * @param values - The values chosen so far.
  * @returns A value for each parameter.
  */
-export function valuesFor(model: ModelDefinition, values: Values): Values {
+export function valuesFor(
+  model: Pick<ViewedModel, "defaults" | "parameters">,
+  values: Values,
+): Values {
   return Object.fromEntries(
     Object.entries(model.parameters).map(([name, spec]) => {
       const chosen = values[name];

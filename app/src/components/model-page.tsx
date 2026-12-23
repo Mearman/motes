@@ -3,10 +3,11 @@ import type { LazyExoticComponent, ReactElement } from "react";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { usePaneChoice } from "../document-editor/pane-choice.ts";
 import { panesOfLetters } from "../document-editor/panes.ts";
-import { openRoute } from "../open.ts";
+import { openRoute, openTyped } from "../open.ts";
 import { printedModel } from "../runtime/printed.ts";
 import type { PrintedModel } from "../runtime/printed.ts";
 import type { MotesDocument } from "@mearman/motes/document";
+import type { ModelReference } from "@mearman/motes/web";
 import type { Opened } from "../open.ts";
 import type { Route } from "../route.ts";
 import { useLayout } from "../workbench/layout.tsx";
@@ -16,6 +17,7 @@ import { Contained } from "./error-boundary.tsx";
 import type { ModelSource as ModelSourceComponent, OnDocument } from "./model-source.tsx";
 import { EditorSkeleton, ModelSkeleton, ProblemState } from "./states.tsx";
 import { CodeModel } from "./code-model.tsx";
+import { DocumentModel } from "./document-model.tsx";
 import { ModelLayout } from "./model-layout.tsx";
 import { Viewer } from "./viewer.tsx";
 
@@ -68,24 +70,74 @@ function Source(props: SourceProps): ReactElement {
   );
 }
 
-/** A block model's document once edited: the program the stage runs, and the document the link carries while it means something other than the template. */
-interface Edit {
-  readonly printed: PrintedModel;
-  readonly linked: MotesDocument | undefined;
+/** A library model as the page shows it: the model as the link carries it, and once its document is edited the program the stage runs. */
+interface Shown {
+  readonly link: ModelReference;
+  readonly printed: PrintedModel | undefined;
 }
 
 /**
- * The edit a document makes.
+ * What the page shows of a library model once its document is edited.
+ * @param id - The model's id.
  * @param document - The document.
- * @param edited - Whether it means something other than the model's template.
- * @returns The edit.
+ * @param edited - Whether it means something other than the model's template, so the link must carry it.
+ * @returns The program and the link.
  */
-function editOf(document: MotesDocument, edited: boolean): Edit {
-  return { linked: edited ? document : undefined, printed: printedModel(document) };
+function editOf(id: string, document: MotesDocument, edited: boolean): Shown {
+  return {
+    link: edited ? { document, id, kind: "document" } : { id, kind: "id" },
+    printed: printedModel(document),
+  };
 }
 
 /**
- * Opens a route to a model and lays it out across the workbench (`ModelLayout`): the world on the stage in the main area, the parameters, layers and inspector in the side panel's model view, the plots and run table in the bottom panel, and the source where the user docks it. A link that carries a model written as code opens it as code alone (`CodeModel`). Everything stays mounted, so moving a pane never stops the simulation or loses an edit.
+ * What the page shows of a library model as it opens. A link that carries an edited document runs it from the first build, so the stage never shows the template's world first.
+ * @param opened - The opened model.
+ * @returns The program, if the link carries a document, and the link.
+ */
+function openingOf(opened: Extract<Opened, { kind: "open" }>): Shown {
+  const { id } = opened.model;
+
+  return opened.document === undefined
+    ? { link: { id, kind: "id" }, printed: undefined }
+    : editOf(id, opened.document, true);
+}
+
+/** The properties of {@link LibraryModel}. */
+interface LibraryModelProps {
+  readonly opened: Extract<Opened, { kind: "open" }>;
+}
+
+/**
+ * A model of the library: the registry's model on the stage and its template document in the source panel. An edit of the document runs on the stage as the program it prints, from then on, and an edit that changes what the template means rides in the link.
+ * @param props - The opened model.
+ * @returns The page.
+ */
+function LibraryModel(props: LibraryModelProps): ReactElement {
+  const { opened } = props;
+  const { model } = opened;
+  const [shown, setShown] = useState(() => openingOf(opened));
+
+  return (
+    <ModelLayout
+      source={
+        <Source
+          initial={opened.document}
+          model={model}
+          onDocument={(document, edited) => {
+            setShown(editOf(model.id, document, edited));
+          }}
+        />
+      }
+      stage={
+        <Viewer initial={opened.state} link={shown.link} model={model} printed={shown.printed} />
+      }
+    />
+  );
+}
+
+/**
+ * Opens a route to a model and lays it out across the workbench (`ModelLayout`): the world on the stage in the main area, the parameters, layers and inspector in the side panel's model view, the plots and run table in the bottom panel, and the source where the user docks it. A link that carries a model of the user's own opens it as its three views when it is a document or code of the block dialect (`DocumentModel`), and as code alone when it is code outside the dialect (`CodeModel`). Everything stays mounted, so moving a pane never stops the simulation or loses an edit.
  * @param props - The route.
  * @returns The page.
  */
@@ -94,25 +146,21 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   const [opened, setOpened] = useState<Opened>();
   const layout = useLayout();
   const [, choosePanes] = usePaneChoice();
-  const chooseLinkPanes = useEffectEvent((letters: string) => {
-    choosePanes(panesOfLetters(letters));
+  const show = useEffectEvent((result: Opened) => {
+    // A link that names the editor's views opens with them chosen, before the editor is drawn.
+    const letters =
+      result.kind === "open" || result.kind === "document" ? result.state.view.panes : undefined;
+    if (letters !== undefined) {
+      choosePanes(panesOfLetters(letters));
+    }
+    setOpened(result);
   });
-  // An edit of a block model's document runs on the stage as the program it prints, from then on, and an edit that changes what the template means rides in the link.
-  const [edit, setEdit] = useState<Edit>();
 
   useEffect(() => {
     let current = true;
     void openRoute(route).then((result) => {
       if (current) {
-        // A link that names the editor's views opens with them chosen, before the editor is drawn.
-        const letters = result.kind === "open" ? result.state.view.panes : undefined;
-        if (letters !== undefined) {
-          chooseLinkPanes(letters);
-        }
-        // A link that carries an edited document runs it from the first build, so the stage never shows the template's world first.
-        const document = result.kind === "open" ? result.document : undefined;
-        setEdit(document === undefined ? undefined : editOf(document, true));
-        setOpened(result);
+        show(result);
       }
     });
 
@@ -143,6 +191,13 @@ export function ModelPage(props: ModelPageProps): ReactElement {
 
       return undefined;
     }
+    if (opened.kind === "document") {
+      // A model of the user's own is named by its document, which an edit may rename, so its page records it.
+      log("info", `Opened ${opened.document.title ?? opened.document.name} from its link.`);
+      revealModel();
+
+      return undefined;
+    }
     setOpenModel({ engine: opened.state.engine, id: opened.model.id, title: opened.model.title });
     log("info", `Opened ${opened.model.title}.`);
     revealModel();
@@ -159,24 +214,21 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     return <ProblemState message={opened.message} title={opened.title} />;
   }
   if (opened.kind === "code") {
-    return <CodeModel language={opened.language} source={opened.source} state={opened.state} />;
+    return (
+      <CodeModel
+        language={opened.language}
+        onDialect={(text) => {
+          // The address holds the seed, the tick, the values and the view the code runs at, whichever of the page and the stage keeps them.
+          void openTyped(text, window.location.hash).then(setOpened);
+        }}
+        source={opened.source}
+        state={opened.state}
+      />
+    );
   }
-  const { model, state } = opened;
+  if (opened.kind === "document") {
+    return <DocumentModel document={opened.document} state={opened.state} typed={opened.typed} />;
+  }
 
-  return (
-    <ModelLayout
-      source={
-        <Source
-          initial={opened.document}
-          model={model}
-          onDocument={(document, edited) => {
-            setEdit(editOf(document, edited));
-          }}
-        />
-      }
-      stage={
-        <Viewer document={edit?.linked} initial={state} model={model} printed={edit?.printed} />
-      }
-    />
-  );
+  return <LibraryModel opened={opened} />;
 }

@@ -25,7 +25,8 @@ import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
 import { useElementSize } from "@mantine/hooks";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from "react";
-import type { AgentLayerSpec, ModelDefinition } from "@mearman/motes-wasm";
+import type { AgentLayerSpec } from "@mearman/motes-wasm";
+import type { ViewedModel } from "../runtime/printed.ts";
 import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import { overlayLabel } from "../agent-summary.ts";
 import { cellAt, placementOf } from "../model/stage-geometry.ts";
@@ -123,7 +124,7 @@ async function copyDigest(value: string): Promise<void> {
 
 /** What the stage shows: the model, its latest frame and what it is drawn with. */
 export interface StageState {
-  readonly model: ModelDefinition;
+  readonly model: ViewedModel;
   readonly frame: FrameResponse | undefined;
   /** The cell layer drawn, once the system is built. */
   readonly layer: LayerInfo | undefined;

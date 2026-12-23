@@ -16,7 +16,8 @@ import IconFilter from "@tabler/icons-react/icons/IconFilter";
 import IconRotate2 from "@tabler/icons-react/icons/IconRotate2";
 import { useId, useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
-import type { ModelDefinition, ParameterSpec, ParameterValue } from "@mearman/motes-wasm";
+import type { ParameterSpec, ParameterValue } from "@mearman/motes-wasm";
+import type { ViewedModel } from "../runtime/printed.ts";
 import { formatValue, sliderAxis, sliderNumber, valueOfSlider } from "../parameter-control.ts";
 import { IdentifierText } from "./identifier-words.tsx";
 import { NumberEntryField } from "./number-entry-field.tsx";
@@ -36,7 +37,7 @@ import {
 /** The properties of the parameter panel. */
 interface ParameterPanelProps {
   /** The model whose parameters are shown. */
-  readonly model: ModelDefinition;
+  readonly model: ViewedModel;
   /** The current value of every parameter. */
   readonly values: Readonly<Record<string, ParameterValue>>;
   /** Called with the new values when one is changed. */

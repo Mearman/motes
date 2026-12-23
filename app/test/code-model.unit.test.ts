@@ -8,7 +8,7 @@ import { findModel } from "../src/catalogue.ts";
 import { codeLanguageOf, runsOnStage } from "../src/runtime/code-language.ts";
 import { contain, OUTWARD_CAPABILITIES, OUTWARD_NAVIGATOR } from "../src/runtime/contain.ts";
 import { describeProgram } from "../src/runtime/describe.ts";
-import { noBlocksReason } from "../src/runtime/no-blocks.ts";
+import { readDialect } from "../src/runtime/dialect.ts";
 import { loadProgram } from "../src/runtime/printed-model.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 import { msPerTick } from "../../test/support/model-costs.ts";
@@ -78,7 +78,8 @@ describe("a model written as code", () => {
   ] as const)(
     "says where %s outside the block dialect leaves it, in place of the blocks",
     (language, text) => {
-      expect(noBlocksReason(language, text)).toMatch(
+      const read = readDialect(language, text);
+      expect(read.document === undefined ? read.reason : read).toMatch(
         /^No blocks: this code is outside the block dialect at line \d+ \(.+\)\.$/u,
       );
     },

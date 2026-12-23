@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkDocument, documentHash } from "@mearman/motes/document";
+import { checkDocument, documentHash, printPython, printTypeScript } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import {
   base64urlDecode,
@@ -13,6 +13,7 @@ import {
 } from "@mearman/motes/web";
 import type { ViewerState } from "@mearman/motes/web";
 import { findModel } from "../src/catalogue.ts";
+import { editorState } from "../src/document-editor/controller.ts";
 import { openRoute } from "../src/open.ts";
 import { templates } from "../src/templates.ts";
 import { defaultState } from "../src/viewer-state.ts";
@@ -196,5 +197,80 @@ describe("opening a link to an edited model", () => {
     expect(opened.kind === "problem" ? opened.title : opened.kind).toBe(
       "This link is from another version",
     );
+  });
+});
+
+/** The id of a model no library model has. */
+const OWN_NAME = "windy-life";
+
+/** A document by an id: the library's, or one it does not have. */
+const NAMES = [OWN_NAME, "life"] as const;
+
+describe("opening a link to a model of the user's own", () => {
+  const cases = NAMES.flatMap((name) =>
+    (["typescript", "python"] as const).map((language) => ({ language, name })),
+  );
+
+  it.each(cases)(
+    "opens $language in the dialect, named $name, as a document whose view keeps the link's exact text, at the link's seed, tick and values",
+    async ({ language, name }) => {
+      const document: MotesDocument = { ...editedLife(), name };
+      const printed = (language === "python" ? printPython : printTypeScript)(document).text;
+      // Quotes and spacing the printers never write.
+      const source = printed.replaceAll('"', "'").replaceAll(", ", ",  ");
+      const state: ViewerState = {
+        ...defaultState(life),
+        model: { kind: "source", source },
+        seed: CODE_SEED,
+        tick: CODE_TICK,
+        values: { ...defaultState(life).values, gusts: GUSTS_VALUE },
+      };
+      const opened = await openRoute(await run(state));
+      if (opened.kind !== "document") {
+        throw new Error(`the link did not open as a document: ${JSON.stringify(opened)}`);
+      }
+      expect(opened.document.name).toBe(name);
+      expect(opened.document.setup.salt).toBe(EDITED_SALT);
+      expect(opened.typed).toEqual({ language, text: source });
+      expect(opened.state).toEqual(state);
+      const editor = editorState(opened.document, opened.typed);
+      expect(editor.code[language].text).toBe(source);
+      expect(editor.refused).toBeUndefined();
+    },
+  );
+
+  it("drops a value the document's parameters do not accept, for the document's default", async () => {
+    const source = printTypeScript({ ...editedLife(), name: OWN_NAME }).text;
+    const opened = await openRoute(
+      await run({
+        ...defaultState(life),
+        model: { kind: "source", source },
+        values: { gusts: GUSTS.def + 1 / 2, unknown: 1 },
+      }),
+    );
+    expect(opened.kind === "document" ? opened.state.values : opened).toEqual(
+      Object.fromEntries(editedLife().params.map((parameter) => [parameter.id, parameter.def])),
+    );
+  });
+
+  it("opens the whole document an edited model of the user's own is linked by, block positions included", async () => {
+    const document: MotesDocument = {
+      ...editedLife(),
+      name: "life",
+      ui: { setup: { x: 40, y: 80 } },
+    };
+    const state: ViewerState = {
+      ...defaultState(life),
+      model: { document, kind: "document" },
+      tick: LATER_TICK,
+      values: { ...defaultState(life).values, gusts: GUSTS_VALUE },
+    };
+    const opened = await openRoute(await run(state));
+    expect(opened).toEqual({
+      document,
+      kind: "document",
+      state,
+      typed: undefined,
+    });
   });
 });

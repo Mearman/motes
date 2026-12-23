@@ -1,6 +1,6 @@
 import { Text, Title } from "@mantine/core";
 import { deflateCodec, encodeState } from "@mearman/motes/web";
-import type { ViewerState } from "@mearman/motes/web";
+import type { ModelReference, ViewerState } from "@mearman/motes/web";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { LazyExoticComponent, ReactElement } from "react";
@@ -42,12 +42,16 @@ function lazyCodeSource(): LazyExoticComponent<typeof CodeModelSourceComponent> 
 /** A TypeScript model's code as the stage runs it: the definition the code gives and the program built from it. */
 interface Built {
   readonly definition: ModelDefinition;
+  /** The code as the address carries it. */
+  readonly link: ModelReference;
   readonly printed: PrintedModel;
 }
 
 /** The properties of {@link CodeModel}. */
 interface CodeModelProps {
   readonly language: CodeLanguage;
+  /** Called with the code to show it as its three views, once an edit has brought it into the block dialect. */
+  readonly onDialect: (text: string) => void;
   /** The code the link carries. */
   readonly source: string;
   /** The link's state: the seed, the tick, the values and the view. */
@@ -122,7 +126,7 @@ const STAND_INS = {
  * @returns The page.
  */
 export function CodeModel(props: CodeModelProps): ReactElement {
-  const { language, state } = props;
+  const { language, onDialect, state } = props;
   const name = LANGUAGE_NAMES[language];
   const [text, setText] = useState(props.source);
   const settled = useDebounced(text, SETTLE_MS);
@@ -153,7 +157,11 @@ export function CodeModel(props: CodeModelProps): ReactElement {
       }
       // A failed edit leaves the world the code last built on the stage.
       if (result.type === "described") {
-        setBuilt({ definition: result.definition, printed: codeModel(settled, result.definition) });
+        setBuilt({
+          definition: result.definition,
+          link: { kind: "source", source: settled },
+          printed: codeModel(settled, result.definition),
+        });
       }
       setAttempt({
         failure: result.type === "failed" ? result.message : undefined,
@@ -209,6 +217,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
               <CodeModelSource
                 initial={ran}
                 language="python"
+                onDialect={onDialect}
                 onEdit={setText}
                 onRan={(seed, ticks) => {
                   setRan({ seed, ticks });
@@ -222,6 +231,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
                 built={built !== undefined}
                 failure={failure}
                 language="typescript"
+                onDialect={onDialect}
                 onEdit={setText}
                 onRun={() => {
                   setRunning(true);
@@ -235,7 +245,12 @@ export function CodeModel(props: CodeModelProps): ReactElement {
       }
       stage={
         language === "typescript" && built !== undefined ? (
-          <Viewer initial={state} model={built.definition} printed={built.printed} />
+          <Viewer
+            initial={state}
+            link={built.link}
+            model={built.definition}
+            printed={built.printed}
+          />
         ) : (
           <CodeStage message={standIn.message} panels={standIn.panels} title={title} />
         )
