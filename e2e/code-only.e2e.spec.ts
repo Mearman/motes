@@ -143,7 +143,7 @@ test("the TypeScript a link carries runs without the site's storage or the brows
   page,
 }) => {
   await page.setViewportSize(WIDE);
-  await page.goto(`/${await codeLink("typescript", probedSource("typescript"))}`);
+  await page.goto(`/${await codeLink("typescript", { source: probedSource("typescript") })}`);
   const source = await codeShown(page, "TypeScript");
   // The probe throws, naming what it reached, wherever it runs with an outward capability in reach: in the worker that reads its definition, and on the stage. The world builds only where it reaches none.
   expect(await runOnStage(page, source)).toBe(typescriptDigest());
@@ -156,7 +156,7 @@ test("the Python a link carries runs in a Pyodide without the site's storage or 
   await page.setViewportSize(WIDE);
   using reference = createModelWorld("life", {}, CODE_SEED);
   reference.run(CODE_TICKS);
-  await page.goto(`/${await codeLink("python", probedSource("python"))}`);
+  await page.goto(`/${await codeLink("python", { source: probedSource("python") })}`);
   const form = (await codeShown(page, "Python")).getByRole("form", { name: "Run in Python" });
   await form.getByRole("button", { name: "Run in Python" }).click();
   await expect(form.getByRole("status")).toHaveText(
@@ -173,7 +173,7 @@ test("TypeScript that builds a World with the engine alone opens as code, saying
     join(import.meta.dirname, "..", "examples", "typescript", "life.ts"),
     "utf8",
   );
-  await page.goto(`/${await codeLink("typescript", engineOnly)}`);
+  await page.goto(`/${await codeLink("typescript", { source: engineOnly })}`);
   const source = page.getByRole("region", { name: "Model source" });
   await expect(source.getByRole("textbox", { name: "TypeScript" })).toContainText("createWorld", {
     timeout: OPEN_MS,

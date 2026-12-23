@@ -3,18 +3,11 @@ import { diagnosedIn, observe, test } from "./support/stall-diagnostics.ts";
 import type { BrowserType, Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import { MAX_LINK_PAYLOAD_CHARACTERS } from "../src/document/index.ts";
-import {
-  base64urlDecode,
-  decodeState,
-  deflateCodec,
-  fnv1a64,
-  utf8Decode,
-} from "../src/web/index.ts";
-import { diskTemplates } from "../test/support/documents.ts";
-import type { ViewerState } from "../src/web/index.ts";
+import { base64urlDecode, fnv1a64, utf8Decode } from "../src/web/index.ts";
 import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
+import { RUN_PREFIX } from "./support/code-links.ts";
+import { editSalt, NEW_SALT, PRINTED_SALT, shownDigest, stateOf } from "./support/life-editing.ts";
 import { addLineAfter, pageTo, showOnly, showView, VIEWS, viewFrame } from "./support/views.ts";
-import type { View } from "./support/views.ts";
 
 /** Opening the model page and rebuilding the world from a printed program on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
@@ -24,12 +17,6 @@ const WIDE = { height: 1080, width: 1920 };
 const SEED = 1;
 /** The ticks stepped before the link is copied. */
 const STEPS = 3;
-const DIGEST = /^[0-9a-f]{16}$/u;
-const PREFIX = "#/run/";
-/** The salt the edit gives the Game of Life's setup, which seeds its first state differently from the template's. */
-const NEW_SALT = 4242;
-/** The template's salt and the edited one as both code views print them, in lower case hex. */
-const PRINTED_SALT = { from: "0x2a2a", to: "0x1092" };
 /** The salt of heavens-river's first tier as the TypeScript prints it, and the edit's, which seeds the tier differently. */
 const HEAVENS_SALT = { from: "0x48520001", to: "0x48520002" };
 /** The comment the edit of heavens-river adds below the model's line. */
@@ -88,64 +75,6 @@ async function copiedLink(page: Page): Promise<string | undefined> {
   const copied: unknown = await page.evaluate(`globalThis.${COPIED}`);
 
   return typeof copied === "string" ? copied : undefined;
-}
-
-/**
- * The state a link holds, read with the library's own decoder.
- * @param link - The link.
- * @returns The state.
- */
-async function stateOf(link: string): Promise<ViewerState> {
-  const { hash } = new URL(link);
-  if (!hash.startsWith(PREFIX)) {
-    throw new Error(`the link ${link} holds no run`);
-  }
-
-  return decodeState(hash.slice(PREFIX.length), deflateCodec, diskTemplates);
-}
-
-/**
- * The snapshot digest a page shows once its world is built.
- * @param page - The viewer.
- * @returns The digest.
- */
-async function shownDigest(page: Page): Promise<string> {
-  const output = page.getByRole("status", { name: "Snapshot digest" });
-  await expect(output).toHaveText(DIGEST, { timeout: OPEN_MS });
-
-  return (await output.textContent()) ?? "";
-}
-
-/**
- * Changes the setup's salt in one view of the editor, as a user would there.
- * @param page - The model's page, with the view shown alone.
- * @param view - The view.
- */
-async function editSalt(page: Page, view: View): Promise<void> {
-  if (view === "Blocks") {
-    // The setup hat's own field, its salt, apart from the fields of the steps it holds.
-    const salt = viewFrame(page, "Blocks").locator('[id^="b/setup_field"].blocklyEditableField');
-    const input = page.locator(".blocklyHtmlInput");
-    await expect
-      .poll(async () => {
-        await salt.click();
-
-        return input.isVisible();
-      })
-      .toBe(true);
-    await input.fill(String(NEW_SALT));
-    await input.press("Enter");
-
-    return;
-  }
-  const { from, to } = PRINTED_SALT;
-  // A double click selects the whole number, which is then typed over.
-  await viewFrame(page, view)
-    .locator(".cm-line")
-    .filter({ hasText: `.setup(${from}` })
-    .locator("span", { hasText: new RegExp(`^${from}$`, "u") })
-    .dblclick();
-  await page.keyboard.insertText(to);
 }
 
 /**
@@ -242,7 +171,7 @@ async function openEach(
  * @returns The payload and the length of the link's third segment.
  */
 function payloadOf(link: string): { readonly payload: unknown; readonly third: number } {
-  const [, payload, third] = new URL(link).hash.slice(PREFIX.length).split(".");
+  const [, payload, third] = new URL(link).hash.slice(RUN_PREFIX.length).split(".");
   const parsed: unknown = JSON.parse(utf8Decode(base64urlDecode(payload ?? "")));
 
   return { payload: parsed, third: third?.length ?? 0 };
