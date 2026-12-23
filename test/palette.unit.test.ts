@@ -10,9 +10,9 @@ const CHECKS_OF_ERRORS = 2;
 
 describe("type checker", () => {
   it("types a model against the motes API", { timeout: budgetFor(1, MS_PER_CHECK) }, async () => {
-    const program = readFileSync(join(ROOT, "examples", "typescript", "life.ts"), "utf8");
+    const program = readFileSync(join(ROOT, "examples", "typescript", "model", "life.ts"), "utf8");
 
-    expect(await diagnosticsOf(program, "/examples/typescript/life.ts")).toEqual([]);
+    expect(await diagnosticsOf(program, "/examples/typescript/model/life.ts")).toEqual([]);
   });
 
   it(

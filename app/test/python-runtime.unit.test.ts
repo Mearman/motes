@@ -1,21 +1,24 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { printPython } from "@mearman/motes/document";
 import { fnv1a64 } from "@mearman/motes/web";
 import { loadPyodide } from "pyodide";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createPythonRuntime } from "../src/runtime/python.ts";
 import type { PythonRuntime } from "../src/runtime/python.ts";
+import { diskTemplates } from "../../test/support/documents.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 import { msPerTick } from "../../test/support/model-costs.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const WHEELS = join(ROOT, "crates", "motes-py", "dist-pyodide");
-const MODELS = join(ROOT, "examples", "python");
 /** What starting Pyodide and installing the engine costs on an idle host in milliseconds, taken as the slowest of repeated runs there: it reads the wheel and the interpreter and compiles them. */
 const MS_TO_START = 5000;
 /** How many times the cost of a tick of the model in model-costs.ts a tick costs in Python, taken as the slowest of repeated runs on an idle host over every model. */
 const PYTHON_FACTOR = 2.5;
+/** The runs of one tick that show an edited source runs afresh: the source as printed and as edited. */
+const EDITED_RUNS = 2;
 const EXPECTED_FORMAT_VERSION = 3;
 const MANIFEST_SCHEMA_DESCRIPTOR =
   "motes-v3-manifest|top:baselines,crossLanguageModels,formatVersion,maths,noise,rng,schemaHash,search,searchNumeric,spaces,transfers,worlds|space:axisSizes,cellContaining,cellCount,cellsWithin(0, 2),centres,kind,reverseEdge,rowStart,sources,targets|world:probesAfterEachTick,snapshots";
@@ -23,7 +26,7 @@ const MANIFEST_SCHEMA_DESCRIPTOR =
 interface ModelDigests {
   readonly seed: number;
   readonly ticks: number;
-  readonly models: Readonly<Record<string, { readonly digest: string; readonly module: string }>>;
+  readonly models: Readonly<Record<string, { readonly digest: string }>>;
 }
 
 function isObjectRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -74,6 +77,21 @@ function wheel(): string {
   return join(WHEELS, name);
 }
 
+/**
+ * The Python a library model's template prints.
+ * @param id - The model's id.
+ * @returns The source.
+ * @throws Error when the library has no template of that id.
+ */
+async function printedTemplate(id: string): Promise<string> {
+  const template = await diskTemplates(id);
+  if (template === undefined) {
+    throw new Error(`${id} has no template`);
+  }
+
+  return printPython(template).text;
+}
+
 let runtime: PythonRuntime;
 
 beforeAll(
@@ -95,10 +113,10 @@ describe("the Python runtime", () => {
         Math.max(...Object.keys(digests.models).map(msPerTick)) * PYTHON_FACTOR,
       ),
     },
-    (_, { digest, module }) => {
+    async (id, { digest }) => {
       const result = runtime.run({
         seed: digests.seed,
-        source: readFileSync(join(MODELS, `${module}.py`), "utf8"),
+        source: await printedTemplate(id),
         ticks: digests.ticks,
       });
       expect(result.type === "ran" ? fnv1a64(result.snapshot) : result).toBe(digest);
@@ -106,17 +124,21 @@ describe("the Python runtime", () => {
     },
   );
 
-  it("runs an edited source afresh", () => {
-    const source = readFileSync(join(MODELS, "life.py"), "utf8");
-    const first = runtime.run({ seed: 1, source, ticks: 1 });
-    const edited = runtime.run({
-      seed: 1,
-      source: source.replace("DENSITY_DEFAULT = 0.3", "DENSITY_DEFAULT = 0.6"),
-      ticks: 1,
-    });
-    expect(first.type === "ran" && edited.type === "ran").toBe(true);
-    expect(first).not.toEqual(edited);
-  });
+  it(
+    "runs an edited source afresh",
+    { timeout: budgetFor(EDITED_RUNS, msPerTick("life") * PYTHON_FACTOR) },
+    async () => {
+      const source = await printedTemplate("life");
+      const first = runtime.run({ seed: 1, source, ticks: 1 });
+      const edited = runtime.run({
+        seed: 1,
+        source: source.replace("initial=0.3", "initial=0.6"),
+        ticks: 1,
+      });
+      expect(first.type === "ran" && edited.type === "ran").toBe(true);
+      expect(first).not.toEqual(edited);
+    },
+  );
 
   it("reports an exception with the line of the model it was raised on", () => {
     const source =

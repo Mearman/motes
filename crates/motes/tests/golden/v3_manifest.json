@@ -3499,20 +3499,16 @@
   "crossLanguageModels": {
     "models": {
       "flocking": {
-        "digest": "9afd65c4b89ea85c",
-        "module": "flocking"
+        "digest": "9afd65c4b89ea85c"
       },
       "forest-fire": {
-        "digest": "39707590fa63d02c",
-        "module": "forest_fire"
+        "digest": "39707590fa63d02c"
       },
       "heat-diffusion": {
-        "digest": "b1fb297a2629f5e3",
-        "module": "heat_diffusion"
+        "digest": "b1fb297a2629f5e3"
       },
       "life": {
-        "digest": "3770d4ba41c618f2",
-        "module": "life"
+        "digest": "3770d4ba41c618f2"
       }
     },
     "seed": 7,
