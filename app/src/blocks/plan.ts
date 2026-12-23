@@ -30,7 +30,13 @@ export interface HatLayout {
 export type FieldPlan =
   | { readonly field: "dropdown"; readonly name: string; readonly options: Options }
   | { readonly field: "label"; readonly text: string }
-  | { readonly field: "names"; readonly name: string; readonly of: NameSource }
+  | {
+      readonly field: "names";
+      readonly name: string;
+      readonly of: NameSource;
+      /** Whether the dropdown also offers nothing. */
+      readonly optional?: true;
+    }
   | { readonly field: "number"; readonly name: string }
   | { readonly field: "text"; readonly name: string };
 
@@ -219,6 +225,30 @@ export function ledgerNames(
     toField: `${item}_to_field`,
     toKind: `${item}_to_kind`,
   };
+}
+
+/**
+ * The names of the fields of a reference to a field of a kind.
+ * @param key - The member's name.
+ * @returns The field names.
+ */
+export function fieldRefNames(key: string): { readonly field: string; readonly kind: string } {
+  return { field: `${key}_field`, kind: `${key}_kind` };
+}
+
+/**
+ * The names of the fields of one item of a list of fields and the reporters that give them.
+ * @param key - The member's name.
+ * @param index - The item's index.
+ * @returns The field names.
+ */
+export function fieldReporterNames(
+  key: string,
+  index: number,
+): { readonly field: string; readonly kind: string; readonly reporter: string } {
+  const item = itemName(key, index);
+
+  return { ...fieldRefNames(item), reporter: `${item}_reporter` };
 }
 
 /** The kinds of body a ring system's bodies are chosen from: the star and the planets. */
@@ -420,11 +450,35 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       }
       break;
     }
+    case "fieldRef": {
+      const names = fieldRefNames(key);
+      planner.field({ field: "names", name: names.kind, of: "kind", optional: true });
+      planner.field({ field: "names", name: names.field, of: "field", optional: true });
+      planner.input(endName(key), "endRow");
+      break;
+    }
+    case "fieldReporters": {
+      planner.input(headName(key), "endRow");
+      for (let index = 0; index < count(extra, key, 0); index++) {
+        const names = fieldReporterNames(key, index);
+        planner.field({ field: "names", name: names.kind, of: "kind" });
+        planner.field({ field: "names", name: names.field, of: "field" });
+        planner.field({ field: "label", text: "from" });
+        planner.field({ field: "names", name: names.reporter, of: "routine" });
+        planner.input(endName(itemName(key, index)), "endRow");
+      }
+      break;
+    }
     case "name": {
       planner.field(
         member.of === undefined
           ? { field: "text", name: key }
-          : { field: "names", name: key, of: member.of },
+          : {
+              field: "names",
+              name: key,
+              of: member.of,
+              ...(member.optional === true ? { optional: true } : {}),
+            },
       );
       break;
     }

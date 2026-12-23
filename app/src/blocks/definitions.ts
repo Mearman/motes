@@ -108,7 +108,7 @@ function makeField(plan: Exclude<FieldPlan, { field: "label" }>): Blockly.Field 
       return new Blockly.FieldNumber(0);
     }
     case "names": {
-      return new NameField(plan.of);
+      return new NameField(plan.of, plan.optional);
     }
     case "dropdown": {
       return new Blockly.FieldDropdown(
@@ -252,6 +252,14 @@ function resizable(key: string, member: Member): Resize | undefined {
     case "ledgers": {
       return { add: "Add a ledger", least: 0, remove: "Remove the last ledger", start: 0 };
     }
+    case "fieldReporters": {
+      return {
+        add: "Add a field elsewhere",
+        least: 0,
+        remove: "Remove the last field elsewhere",
+        start: 0,
+      };
+    }
     case "choiceValues": {
       return { add: "Add a choice", least: 1, remove: "Remove the last choice", start: 0 };
     }
@@ -276,6 +284,7 @@ function resizable(key: string, member: Member): Resize | undefined {
     case "body":
     case "choiceValue":
     case "const":
+    case "fieldRef":
     case "flag":
     case "mark":
     case "name":

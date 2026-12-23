@@ -4,6 +4,9 @@ import type { NameSource } from "./spec-types.ts";
 /** The name of the field that holds a declaration's name. */
 const DECLARED_NAME = "id";
 
+/** The value of a dropdown on no name. */
+const NOTHING = "";
+
 /** The field of each block type that declares a kind of name, by the kind of name: `id`, or the model hat's `tier` for the first tier's name; `undefined` for a type that declares none. */
 const DECLARERS: Readonly<Record<NameSource, (type: string) => string | undefined>> = {
   field: (type) => (type.startsWith("motes_field") ? DECLARED_NAME : undefined),
@@ -20,13 +23,17 @@ const DECLARERS: Readonly<Record<NameSource, (type: string) => string | undefine
 export class NameField extends Blockly.FieldDropdown {
   private readonly source: NameSource;
 
+  private readonly optional: boolean;
+
   /**
    * Makes a dropdown of one kind of name.
    * @param source - Which declarations' names it offers.
+   * @param optional - Whether it also offers nothing, for a member a node may lack.
    */
-  public constructor(source: NameSource) {
+  public constructor(source: NameSource, optional = false) {
     super([["", ""]]);
     this.source = source;
+    this.optional = optional;
   }
 
   /**
@@ -51,9 +58,14 @@ export class NameField extends Blockly.FieldDropdown {
     const value: unknown = this.getValue();
     // While the field is being made it holds no value yet, and a dropdown must offer at least one option.
     const current = typeof value === "string" ? value : "";
-    const names = [...new Set([...declared, current])].toSorted();
+    const names = [
+      ...new Set([...(this.optional ? [NOTHING] : []), ...declared, current]),
+    ].toSorted();
 
-    return names.map((name): Blockly.MenuOption => [name, name]);
+    return names.map((name): Blockly.MenuOption => [
+      this.optional && name === NOTHING ? "nothing" : name,
+      name,
+    ]);
   }
 
   /**

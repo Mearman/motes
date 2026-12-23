@@ -608,6 +608,48 @@ describe("names chosen from the declared ones", () => {
     field.setValue("cell");
     expect(field.getOptions().map(([, value]) => value)).toEqual(["cell"]);
   });
+
+  it("offers nothing where a member may be left out, and leaves it out when nothing is chosen", () => {
+    const ring = schemaDocument(readJson(join(CORPUS, "ring-view.json")));
+    const workspace = drawn(ring);
+    const [projection] = workspace.getBlocksByType("motes_projection", false);
+    const day = projection?.getField("day");
+    if (!(day instanceof NameField)) {
+      throw new Error("a projection's reporters are chosen from the declared routines");
+    }
+    expect(day.getOptions()).toEqual([
+      ["nothing", ""],
+      ["day_of", "day_of"],
+      ["segment_of", "segment_of"],
+      ["water_far", "water_far"],
+    ]);
+    day.setValue("");
+    projection?.setFieldValue("", "alert_kind");
+    projection?.setFieldValue("", "alert_field");
+    const edited = schemaDocument(readWorkspace(workspace).draft);
+    expect(edited.projection).toEqual({
+      ...ring.projection,
+      alert: undefined,
+      day: undefined,
+    });
+    expect(checkDocument(edited).ok).toBe(true);
+  });
+
+  it("adds and removes what is elsewhere from the block's menu, which leaves no list behind when it is empty", () => {
+    const ring = schemaDocument(readJson(join(CORPUS, "ring-view.json")));
+    const workspace = drawn(ring);
+    const [projection] = workspace.getBlocksByType("motes_projection", false);
+    if (projection === undefined) {
+      throw new Error("the document has a projection");
+    }
+    const remove = blockMenu(projection).find(
+      (option) => option.text === "Remove the last field elsewhere",
+    );
+    remove?.run();
+    const edited = schemaDocument(readWorkspace(workspace).draft);
+    expect(edited.projection).not.toHaveProperty("elsewhere");
+    expect(blockMenu(projection).map((option) => option.text)).toContain("Add a field elsewhere");
+  });
 });
 
 describe("a document changed from outside", () => {

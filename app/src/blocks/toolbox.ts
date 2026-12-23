@@ -35,7 +35,7 @@ function startOf(key: string, member: Member): unknown {
       return SETTING_OPTIONS[member.shadow][0]?.[1];
     }
     case "name": {
-      return key;
+      return member.of !== undefined && member.optional === true ? undefined : key;
     }
     case "text": {
       return member.optional === true ? undefined : key;
@@ -58,7 +58,9 @@ function startOf(key: string, member: Member): unknown {
     case "agentHeading": {
       return [];
     }
-    case "agentSize": {
+    case "agentSize":
+    case "fieldRef":
+    case "fieldReporters": {
       return undefined;
     }
     case "choiceValue": {
