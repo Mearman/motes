@@ -38,6 +38,8 @@ const OPENING = defaultCamera("volume4d");
 /** The hypercube's default side, whose middle is where its fourth axis is held at first. */
 const HYPER_SIDE = 7;
 const W_AXIS = 3;
+/** A phone. */
+const PHONE = { height: 812, width: 375 } as const;
 const HEAVENS_RIVER_TEST_SEGMENT = 123_456;
 
 /**
@@ -325,7 +327,19 @@ test.describe("the three-dimensional views", () => {
     await page.getByRole("checkbox", { name: /^Organisms/u }).uncheck();
     await expect.poll(async () => work(canvas, "agents")).toBe(0);
     await canvas.click();
-    await expect(page.getByTestId("inspector-readout")).toContainText(/^Cell \d+ at \(/u);
+    const readout = page.getByTestId("inspector-readout");
+    await expect(readout).toContainText(/^Cell \d+ at \(/u);
+
+    // On a phone the readout goes under the globe, which it would otherwise cover, the clicked cell included.
+    await page.setViewportSize(PHONE);
+    await expect(readout).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [drawn, read] = await Promise.all([canvas.boundingBox(), readout.boundingBox()]);
+
+        return drawn === null || read === null ? undefined : read.y >= drawn.y + drawn.height;
+      })
+      .toBe(true);
   });
 
   test("falls back to the slice with a notice when WebGL2 is missing, keeping the link's 3D view", async ({
