@@ -92,7 +92,12 @@ test("a template starts a model of the user's own that keeps its edits, is copie
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
   await saved.getByRole("button", { name: `Delete ${COPY_HEADING}` }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete the model" }).click();
+  const confirm = page.getByRole("dialog").getByRole("button", { name: "Delete the model" });
+  await expect(confirm).toBeVisible();
+  await settleColours(page);
+  const asked = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  expect(asked.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  await confirm.click();
   await expect(page.getByText("Nothing is saved yet.")).toBeVisible();
   await page.goto(address);
   await headed(page, "No such model in this browser");
@@ -162,6 +167,7 @@ test("pasted or imported code of the block dialect is kept as blocks and code, a
   }
   await page.goto("/#/mine");
   const code = page.getByRole("textbox", { name: "A model’s code" });
+  await expect(code).toHaveCSS("font-family", /monospace/u);
   await code.fill("print(1)");
   await page.getByRole("button", { name: "Open the code" }).click();
   await expect(page.getByText("This code is no model")).toBeVisible();

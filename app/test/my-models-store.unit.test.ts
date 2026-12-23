@@ -94,12 +94,12 @@ describe("My models", () => {
   });
 
   it.each([
-    ["text that is not JSON", "{", "It is not JSON"],
-    ["an entry of another form", JSON.stringify({ document: BLANK_DOCUMENT }), "saved"],
+    ["text that is not JSON", "{", "cut short or damaged"],
+    ["an entry of another form", JSON.stringify({ document: BLANK_DOCUMENT }), "form this app"],
     [
       "a document that is not valid",
       JSON.stringify({ document: { ...BLANK_DOCUMENT, name: 3 }, saved: 1, version: 1 }),
-      "",
+      "form this app",
     ],
     [
       "a document of a later version of the app",
@@ -120,7 +120,10 @@ describe("My models", () => {
     expect(rest).toEqual([]);
     expect(first?.kind).toBe("model");
     expect(second).toMatchObject({ id: "broken", kind: "unreadable" });
-    expect(second?.kind === "unreadable" ? second.reason : "").toContain(reason);
+    const said = second?.kind === "unreadable" ? second.reason : "";
+    expect(said).toContain(reason);
+    // The reason is read by the model's author, who knows neither JSON nor the schema's paths.
+    expect(said).not.toMatch(/JSON|Invalid|✖|→/u);
     expect(storage.getItem(`${KEY_PREFIX}broken`)).toBe(text);
   });
 

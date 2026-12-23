@@ -22,6 +22,9 @@ import type { MotesDocument } from "../src/document/index.ts";
 import { diskTemplates, fixture, withValue } from "./support/documents.ts";
 import { budgetFor } from "./support/test-budget.ts";
 
+/** The characters left of the source of a link that lost its end: whole groups of four, so the base64url still reads and the compressed data does not. */
+const CUT_SOURCE = 20;
+
 /** A reversible stand-in for compression, so the round trips of the format do not depend on a compressor. */
 const REVERSING: ByteCodec = {
   compress: async (bytes) => Promise.resolve(Uint8Array.from(bytes).reverse()),
@@ -310,6 +313,29 @@ describe("the shareable url state", () => {
       );
     });
   }
+
+  it("says a link that cannot be read is cut short or damaged, not what the decoder says", async () => {
+    const [first] = cases.golden;
+    if (first === undefined) {
+      throw new Error("no golden state");
+    }
+    const source = 'import { model } from "@mearman/motes-wasm/model";';
+    const whole = await encodeState(
+      { ...fromGolden(first), model: { kind: "source", source } },
+      deflateCodec,
+      diskTemplates,
+    );
+    const start = whole.lastIndexOf(".") + 1;
+    const version = String(ENGINE_MAJOR_VERSION);
+    await Promise.all(
+      [whole.slice(0, start + CUT_SOURCE), `${version}.***`, `${version}.bm9wZQ`].map(
+        async (text) =>
+          expect(decodeState(text, deflateCodec, diskTemplates)).rejects.toThrow(
+            /^The link is not valid: it is cut short or damaged\.$/u,
+          ),
+      ),
+    );
+  });
 
   it("refuses to encode what it could not decode", async () => {
     const [first] = cases.golden;
