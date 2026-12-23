@@ -131,6 +131,38 @@ function focus_sector(): number {
 function mix(value: number, keep: number, take: number, incoming: number): number {
   return min(1, value * keep + incoming * take);
 }
+
+// What is drawn of a segment outside the simulated three: its patches as they are laid out, lit by its day and moved by the ring's own alert, technology and erosion.
+function day_now(seg: number): number {
+  return day_phase(seg, tick());
+}
+function water_elsewhere(seg: number, axial: number, circ: number, shell: number): number {
+  return water_at(axial, circ, shell);
+}
+function heat_elsewhere(seg: number, axial: number, circ: number, shell: number): number {
+  return heat_at(shell, seg, tick());
+}
+function elevation_elsewhere(seg: number, axial: number, circ: number, shell: number): number {
+  return elevation_at(axial, circ, shell);
+}
+function light_elsewhere(seg: number, axial: number, circ: number, shell: number): number {
+  return day_now(seg);
+}
+function wind_elsewhere(seg: number, axial: number, circ: number, shell: number): number {
+  return (day_now(seg) > 0.5 ? 1 : -1) * stormIntensity.value * (shell === 0 ? 1 : 0.35);
+}
+function surveillance_elsewhere(seg: number, axial: number, circ: number, shell: number): number {
+  return min(1, segment.at(seg).alert * 2.5 + circ % 4 * 0.04);
+}
+function tech_elsewhere(seg: number, axial: number, circ: number, shell: number): number {
+  return min(1, segment.at(seg).tech + axial * 0.015);
+}
+function diaphragm_elsewhere(seg: number, axial: number, circ: number, shell: number): number {
+  return segment.at(seg).alert > 0.72 ? 0.25 : 1;
+}
+function erosion_elsewhere(seg: number, axial: number, circ: number, shell: number): number {
+  return segment.at(seg).erosion;
+}
 // The star holds the system's heat, the sectors and docks are populated, and a Boojum patrols from each dock.
 orbital.setup(0x48520001, () => {
   for (const b of body.all()) {
@@ -487,4 +519,7 @@ heavens_river.agentLayer(quinlan, "Quinlan Vessels & Cells", { colourBy: "role",
 heavens_river.agentLayer(wildlife, "Riverine Wildlife", { class: 3, sizeBy: "scale", sizeRange: [0.5, 2] });
 heavens_river.agentLayer(monorail, "Vacuum Monorail", { colourBy: "state", palette: "categorical", colourRange: [0, 1] });
 heavens_river.agentLayer(crew, "ANEC-23 Crew", { colourBy: "state", palette: "binary", colourRange: [0, 1] });
+
+// The ring is drawn with the three segments about the focus as the cylinder simulates them, and every other as the ring stands.
+heavens_river.projection({ ring: macro, window: interior, segment: global_segment, focus: focusSegment, temperature: body.heat, alert: body.alert, population: body.population, day: day_now, climate: climate_of, template: template_of, elsewhere: [[patch.water, water_elsewhere], [patch.heat, heat_elsewhere], [patch.elevation, elevation_elsewhere], [patch.baffle_light, light_elsewhere], [patch.wind, wind_elsewhere], [patch.surveillance, surveillance_elsewhere], [patch.tech, tech_elsewhere], [patch.diaphragm, diaphragm_elsewhere], [patch.erosion, erosion_elsewhere]] });
 export const build = heavens_river.build;

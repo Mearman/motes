@@ -744,6 +744,11 @@
     "firefox": 12.6,
     "webkit": 16.4
   },
+  "edited-ring-view.e2e.spec.ts › Heaven's River keeps its bodies and its segments in view once its source is edited, and simulates a chosen segment": {
+    "chromium": 14.9,
+    "firefox": 20.8,
+    "webkit": 40.7
+  },
   "edited-share-link.e2e.spec.ts › refuses to copy a link of an edit too large for one, and says why": {
     "chromium": 3.6,
     "firefox": 6.4,

@@ -13,7 +13,7 @@ import { diskTemplates, fixture, noTemplates, withValue } from "../test/support/
 import { editedTemplate, TEMPLATE_EDITS } from "../test/support/template-edits.ts";
 
 /**
- * Regenerates the links of edited documents the web app's own encoder writes (`test/fixtures/document-link-reference.json`), which every later revision must still open to the same document: each edit as a whole document (the form a link of a model with no template takes, and the form every edited link took before links were made relative to a template) and relative to its template. The command line, the WebAssembly package and the Python package link a library model by its id alone, so these links are the web app's only. Run with `node scripts/document-link-reference.ts`.
+ * Regenerates the links of edited documents the web app's own encoder writes (`test/fixtures/document-link-reference.json`), which every later revision must still open to the same document, but for a link relative to a template the revision changed, which it refuses as another release's and which is regenerated with the template: each edit as a whole document (the form a link of a model with no template takes, and the form every edited link took before links were made relative to a template) and relative to its template. The command line, the WebAssembly package and the Python package link a library model by its id alone, so these links are the web app's only. Run with `node scripts/document-link-reference.ts`.
  */
 interface Case {
   readonly name: string;

@@ -28,6 +28,10 @@ MANIFEST = ROOT / "test" / "fixtures" / "document" / "corpus.json"
 DECLARED = ("id", "parameters", "defaults", "layers", "agentLayers")
 DIRECTORY_VARIABLE = "MOTES_CORPUS_DIR"
 
+# The tick a gallery form's picture is compared at, and how many woken segments are read there.
+SHOWN_TICKS = 6
+SEGMENTS_READ = 5
+
 Described = Union[float, str]
 
 
@@ -109,6 +113,35 @@ def test_the_printed_python_matches_the_printed_typescript(case: dict[str, objec
     expect.equal(metrics, expected["metrics"])
     expect.equal(fnv1a64(world.serialise()), expected["digest"])
     expect.equal(readouts(world), expected["agents"])
+
+
+def shown(world: Simulation | motes.ModelWorld) -> list[object]:
+    """Return what a world shows of its spaces, its ring and some of the ring's segments."""
+    orbital = world.orbital_frame()
+    segments = (
+        [0]
+        if orbital is None
+        else sorted({0, *orbital["dockSegments"][:1], *orbital["activeSegments"][:SEGMENTS_READ]})
+    )
+    frames = [
+        world.segment_frame(segment, layer["field"], layer["kind"])
+        for segment in segments
+        for layer in world.layers
+    ]
+    last = world.space()["cellCount"] - 1
+    spaces = [world.tier_space(tier) for tier in range(world.tier_count)]
+    return [world.space(), spaces, world.centre_of(last), orbital, *frames]
+
+
+@pytest.mark.parametrize("case", registered_cases(), ids=lambda case: str(case["id"]))
+def test_the_printed_python_shows_what_the_registered_model_shows(case: dict[str, object]) -> None:
+    """A gallery form's spaces, orbital frame and segments are the registered model's own."""
+    seed = cast("int", case["seed"])
+    world = build_of(corpus_directory() / f"{case['id']}.py")(seed, None)
+    registered = motes.models.create(str(case["registered"]), seed=seed)
+    world.run(SHOWN_TICKS)
+    registered.run(SHOWN_TICKS)
+    expect.equal(shown(world), shown(registered))
 
 
 def baseline_comparisons() -> list[tuple[dict[str, object], int]]:

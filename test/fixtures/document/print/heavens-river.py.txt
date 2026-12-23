@@ -113,6 +113,28 @@ def focus_sector() -> float:
     return 7.0 + sector_of(focus_segment())
 def mix(value: float, keep: float, take: float, incoming: float) -> float:
     return minimum(1.0, value * keep + incoming * take)
+
+# What is drawn of a segment outside the simulated three: its patches as they are laid out, lit by its day and moved by the ring's own alert, technology and erosion.
+def day_now(seg: float) -> float:
+    return day_phase(seg, tick())
+def water_elsewhere(seg: float, axial: float, circ: float, shell: float) -> float:
+    return water_at(axial, circ, shell)
+def heat_elsewhere(seg: float, axial: float, circ: float, shell: float) -> float:
+    return heat_at(shell, seg, tick())
+def elevation_elsewhere(seg: float, axial: float, circ: float, shell: float) -> float:
+    return elevation_at(axial, circ, shell)
+def light_elsewhere(seg: float, axial: float, circ: float, shell: float) -> float:
+    return day_now(seg)
+def wind_elsewhere(seg: float, axial: float, circ: float, shell: float) -> float:
+    return (1.0 if day_now(seg) > 0.5 else -1.0) * stormIntensity.value * (1.0 if shell == 0.0 else 0.35)
+def surveillance_elsewhere(seg: float, axial: float, circ: float, shell: float) -> float:
+    return minimum(1.0, segment.at(seg).alert * 2.5 + fmod(circ, 4.0) * 0.04)
+def tech_elsewhere(seg: float, axial: float, circ: float, shell: float) -> float:
+    return minimum(1.0, segment.at(seg).tech + axial * 0.015)
+def diaphragm_elsewhere(seg: float, axial: float, circ: float, shell: float) -> float:
+    return 0.25 if segment.at(seg).alert > 0.72 else 1.0
+def erosion_elsewhere(seg: float, axial: float, circ: float, shell: float) -> float:
+    return segment.at(seg).erosion
 # The star holds the system's heat, the sectors and docks are populated, and a Boojum patrols from each dock.
 @orbital.setup(0x48520001)
 def setup():
@@ -435,4 +457,7 @@ heavens_river.agent_layer(quinlan, "Quinlan Vessels & Cells", colour_by="role", 
 heavens_river.agent_layer(wildlife, "Riverine Wildlife", class_=3, size_by="scale", size_range=(0.5, 2))
 heavens_river.agent_layer(monorail, "Vacuum Monorail", colour_by="state", palette="categorical", colour_range=(0, 1))
 heavens_river.agent_layer(crew, "ANEC-23 Crew", colour_by="state", palette="binary", colour_range=(0, 1))
+
+# The ring is drawn with the three segments about the focus as the cylinder simulates them, and every other as the ring stands.
+heavens_river.projection(ring=macro, window=interior, segment=global_segment, focus=focusSegment, temperature=body.heat, alert=body.alert, population=body.population, day=day_now, climate=climate_of, template=template_of, elsewhere=[(patch.water, water_elsewhere), (patch.heat, heat_elsewhere), (patch.elevation, elevation_elsewhere), (patch.baffle_light, light_elsewhere), (patch.wind, wind_elsewhere), (patch.surveillance, surveillance_elsewhere), (patch.tech, tech_elsewhere), (patch.diaphragm, diaphragm_elsewhere), (patch.erosion, erosion_elsewhere)])
 build = heavens_river.build
