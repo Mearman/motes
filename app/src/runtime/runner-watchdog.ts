@@ -1,5 +1,6 @@
 import { MAX_LOOP_PRODUCT } from "@mearman/motes/document";
 import type { WorkerRequest, WorkerResponse } from "@mearman/motes/web";
+import type { CodeLanguage } from "../document-editor/controller.ts";
 
 /** The microseconds one step of a tick's work takes on an idle machine: a mote a rule visits, a pass of a loop or an element of a list, each through the engine and the printed program. */
 const STEP_MICROSECONDS = 1;
@@ -19,6 +20,18 @@ export const TICK_WATCHDOG_MS =
   Math.ceil(
     (MAX_LOOP_PRODUCT * STEP_MICROSECONDS * SHARED_MACHINE_SLOWDOWN) / MICROSECONDS_PER_SECOND,
   ) * MILLISECONDS_PER_SECOND;
+
+/** How many times longer the page waits for a tick of a model written in Python: a step passes through the Python interpreter, which is itself WebAssembly. */
+const PYTHON_SLOWDOWN = 3;
+
+/**
+ * How long the page waits for one tick, for a model of a language.
+ * @param language - The language the runner's models are written in.
+ * @returns The wait in milliseconds.
+ */
+export function tickWatchdogMs(language: CodeLanguage): number {
+  return language === "python" ? TICK_WATCHDOG_MS * PYTHON_SLOWDOWN : TICK_WATCHDOG_MS;
+}
 
 /**
  * How many ticks a request makes the runner compute before it answers, which its wait is multiplied by: a build computes up to the tick it opens at (and builds the world, which counts as one more), a seek at most the tick it goes to, and a frame of a playing run as many as the speed asks for in a frame.

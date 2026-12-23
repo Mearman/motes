@@ -4,6 +4,7 @@ import type { ViewSelection, WorkerRequest, WorkerResponse } from "@mearman/mote
 import {
   TICK_STALLED_MESSAGE,
   TICK_WATCHDOG_MS,
+  tickWatchdogMs,
   createRunnerWatchdog,
 } from "../src/runtime/runner-watchdog.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
@@ -216,5 +217,10 @@ describe("the runner's watchdog", () => {
     watchdog.dispose();
     vi.advanceTimersByTime(TICK_WATCHDOG_MS * 2);
     expect(stalled).not.toHaveBeenCalled();
+  });
+
+  it("waits longer for a tick of a model written in Python than of one written in TypeScript", () => {
+    expect(tickWatchdogMs("typescript")).toBe(TICK_WATCHDOG_MS);
+    expect(tickWatchdogMs("python")).toBeGreaterThan(TICK_WATCHDOG_MS);
   });
 });

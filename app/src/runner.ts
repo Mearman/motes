@@ -1,5 +1,6 @@
 import { createGeodesicSphere, createModelWorld } from "@mearman/motes-wasm";
 import { loadPrintedModel } from "./runtime/printed-model.ts";
+import type { BuildWorld } from "./runtime/printed-model.ts";
 import type {
   AgentLayerSpec,
   LayerSpec,
@@ -68,6 +69,9 @@ const RED_SHIFT = BITS_PER_BYTE * 2;
 const INSPECT_COORD_PARTS = 4;
 /** The kind of a layer that reads the cells themselves. */
 const CELL_KIND = "cell";
+
+/** Loads a program the stage runs in place of a registered model and gives the function that builds its world. */
+export type LoadBuild = (source: string) => BuildWorld | Promise<BuildWorld>;
 
 interface Running {
   readonly world: ModelWorld;
@@ -341,10 +345,12 @@ function fittedTo(state: Running, view: ViewSelection): ViewSelection {
 /**
  * The part of the worker that does not depend on the worker: it takes requests, owns the system (a registered model's world in the WebAssembly engine) and says what to draw. The module worker wires it to `postMessage`, and the tests drive it directly.
  * @param emit - Receives each response.
+ * @param load - Loads the program a build names, in the language of its worker; TypeScript unless given.
  * @returns A function that takes one request.
  */
 export function createRunner(
   emit: (response: WorkerResponse) => void,
+  load: LoadBuild = loadPrintedModel,
 ): (request: WorkerRequest) => void {
   let current: Running | undefined;
   let view: ViewSelection = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 };
@@ -637,23 +643,28 @@ export function createRunner(
 
       return;
     }
-    void loadPrintedModel(source).then(
-      (build) => {
-        // Building, seeking and drawing run outside the request's handler once the program loads, so a failure there is answered here.
-        try {
-          if (asked === initialised) {
-            start(request, build(request.seed, request.values));
+    void Promise.resolve(source)
+      .then(load)
+      .then(
+        (build) => {
+          // Building, seeking and drawing run outside the request's handler once the program loads, so a failure there is answered here.
+          try {
+            if (asked === initialised) {
+              start(request, build(request.seed, request.values));
+            }
+          } catch (error) {
+            fail(error);
           }
-        } catch (error) {
-          fail(error);
-        }
-      },
-      (error: unknown) => {
-        if (asked === initialised) {
-          emit({ message: error instanceof Error ? error.message : String(error), type: "error" });
-        }
-      },
-    );
+        },
+        (error: unknown) => {
+          if (asked === initialised) {
+            emit({
+              message: error instanceof Error ? error.message : String(error),
+              type: "error",
+            });
+          }
+        },
+      );
   }
 
   function start(request: Extract<WorkerRequest, { type: "init" }>, world: ModelWorld): void {

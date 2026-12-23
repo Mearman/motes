@@ -3,6 +3,7 @@ import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconPuzzle from "@tabler/icons-react/icons/IconPuzzle";
 import { useMemo } from "react";
 import type { ReactElement } from "react";
+import type { CodeLanguage } from "../document-editor/controller.ts";
 import { LANGUAGE_NAMES } from "../runtime/code-language.ts";
 import { readDialect } from "../runtime/dialect.ts";
 import type { PythonRunRequest, PythonRunResult } from "../runtime/python.ts";
@@ -15,21 +16,8 @@ const ICON = 14;
 /** The code view's findings: none, since code outside the dialect is not read as a document and is not type checked. */
 const NO_DIAGNOSTICS: readonly [] = [];
 
-/** What the source panel of a model written as code is given, whatever its language. */
-interface CodeSourceCommon {
-  /** The code as it stands. */
-  readonly text: string;
-  /** Called with the code after each edit. */
-  readonly onEdit: (text: string) => void;
-  /** Called with the code to show it as its three views, offered while it reads as the block dialect. */
-  readonly onDialect: (text: string) => void;
-}
-
-/** A model written as TypeScript, which runs on the stage once Run is pressed. */
-interface TypeScriptSource extends CodeSourceCommon {
-  readonly language: "typescript";
-  /** Whether the stage can run the code: code written with the model API can, code that builds a `World` with the engine's `createWorld` cannot, and has no Run. */
-  readonly runnable: boolean;
+/** How the stage runs a model written with the model API. */
+interface StageRun {
   /** Whether the stage holds the world the code builds, after which the header's Run plays it. */
   readonly built: boolean;
   /** Whether the code is being loaded and its world built. */
@@ -40,9 +28,8 @@ interface TypeScriptSource extends CodeSourceCommon {
   readonly onRun: () => void;
 }
 
-/** A model written as Python, which runs in Pyodide from the form under its code. */
-interface PythonSource extends CodeSourceCommon {
-  readonly language: "python";
+/** How Python that builds a `World` with the engine alone runs: in Pyodide, from the form under its code. */
+interface PythonRun {
   /** The seed and the ticks the run form opens with: the link's. */
   readonly initial: { readonly seed: number; readonly ticks: number };
   /** Called with the seed and the ticks of each run that ends with a world. */
@@ -52,15 +39,27 @@ interface PythonSource extends CodeSourceCommon {
 }
 
 /** The properties of {@link CodeModelSource}. */
-export type CodeModelSourceProps = PythonSource | TypeScriptSource;
+export interface CodeModelSourceProps {
+  readonly language: CodeLanguage;
+  /** The code as it stands. */
+  readonly text: string;
+  /** Called with the code after each edit. */
+  readonly onEdit: (text: string) => void;
+  /** Called with the code to show it as its three views, offered while it reads as the block dialect. */
+  readonly onDialect: (text: string) => void;
+  /** The stage's run, or undefined for code the stage cannot run, which has no Run. */
+  readonly stage: StageRun | undefined;
+  /** The run form, or undefined for code that has none. */
+  readonly python: PythonRun | undefined;
+}
 
 /**
- * The source panel of a model written as code outside the block dialect: its one language in a code view, editable, with a line in place of the blocks saying why there are none, and the way it runs. TypeScript runs on the stage from the header's Run; Python runs in Pyodide from the form under the code.
+ * The source panel of a model written as code outside the block dialect: its one language in a code view, editable, with a line in place of the blocks saying why there are none, and the way it runs: on the stage from the header's Run, or in Pyodide from the form under the code.
  * @param props - The language, the code and how it runs.
  * @returns The section.
  */
 export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
-  const { language, onDialect, onEdit, text } = props;
+  const { language, onDialect, onEdit, python, stage, text } = props;
   const dark = useComputedColorScheme("light") === "dark";
   const name = LANGUAGE_NAMES[language];
   const read = useMemo(() => readDialect(language, text), [language, text]);
@@ -70,13 +69,13 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
     </Text>
   );
   let header: ReactElement;
-  if (props.language === "python" || !props.runnable) {
+  if (stage === undefined) {
     header = (
       <Group className={sourceHeader} gap="xs" wrap="nowrap">
         {label}
       </Group>
     );
-  } else if (props.built) {
+  } else if (stage.built) {
     header = <SourceHeader>{label}</SourceHeader>;
   } else {
     header = (
@@ -84,8 +83,8 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
         <Button
           color="moss"
           leftSection={<IconPlayerPlay aria-hidden size={ICON} />}
-          loading={props.building}
-          onClick={props.onRun}
+          loading={stage.building}
+          onClick={stage.onRun}
           size="compact-sm"
         >
           Run
@@ -128,11 +127,11 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
           </Button>
         </Group>
       )}
-      {props.language === "typescript" && props.failure !== undefined ? (
+      {stage?.failure === undefined ? undefined : (
         <Text c="red" ff="monospace" role="alert" size="xs">
-          {props.failure}
+          {stage.failure}
         </Text>
-      ) : undefined}
+      )}
       <section aria-label={name} className={codePane}>
         <DocumentCodeView
           dark={dark}
@@ -143,9 +142,14 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
           text={text}
         />
       </section>
-      {props.language === "python" ? (
-        <PythonRunForm initial={props.initial} onRan={props.onRan} run={props.run} source={text} />
-      ) : undefined}
+      {python === undefined ? undefined : (
+        <PythonRunForm
+          initial={python.initial}
+          onRan={python.onRan}
+          run={python.run}
+          source={text}
+        />
+      )}
     </Stack>
   );
 }

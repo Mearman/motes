@@ -1,4 +1,8 @@
 import type { PyodideAPI } from "pyodide";
+import { definitionOf } from "./definition.ts";
+import type { DescribeResult } from "./describe-protocol.ts";
+import { failureOf, HOME, MODEL_FILE, MODULE } from "./python-module.ts";
+import { createPythonPrograms } from "./python-program.ts";
 
 /** A model to run: its Python source, which defines `build(seed)` returning a `motes.World`, the seed and how many ticks to run. */
 export interface PythonRunRequest {
@@ -9,7 +13,7 @@ export interface PythonRunRequest {
 
 /** What a run gives: the world's tick and snapshot, or the Python exception it raised with the line of the model it points at. */
 export type PythonRunResult =
-  | { readonly type: "failed"; readonly message: string; readonly line: number | undefined }
+  | { readonly type: "failed"; readonly message: string; readonly line?: number | undefined }
   | { readonly type: "ran"; readonly tick: number; readonly snapshot: Uint8Array };
 
 /** Runs Python models on the motes engine inside one Pyodide. */
@@ -20,12 +24,14 @@ export interface PythonRuntime {
    * @returns The result.
    */
   readonly run: (request: PythonRunRequest) => PythonRunResult;
+  /**
+   * Reads the definition of a model written with the model API, loading its module anew.
+   * @param source - The model's source.
+   * @returns The definition, or why the module did not load or its world did not build.
+   */
+  readonly describe: (source: string) => DescribeResult;
 }
 
-/** The module name a model is imported as, from Pyodide's home directory. */
-const MODULE = "motes_model";
-const HOME = "/home/pyodide";
-const MODEL_FILE = `${HOME}/${MODULE}.py`;
 /**
  * Python that writes the model's source where it is imported from, imports it afresh, builds and runs it, and ends with the tick and the snapshot as hex, so only one plain string crosses back into JavaScript. The source is written into the code as a JSON string, which is also a Python string literal.
  * @param request - The model, the seed and the ticks.
@@ -46,29 +52,11 @@ f"{_motes_world.tick} {_motes_world.serialise().hex()}"
 `;
 }
 
-const MODEL_LINE = new RegExp(`File "${MODEL_FILE}", line (\\d+)`, "gu");
 const HEX_BASE = 16;
 const HEX_PAIR = /../gu;
 
 function bytesOfHex(hex: string): Uint8Array {
   return Uint8Array.from(hex.match(HEX_PAIR) ?? [], (pair) => Number.parseInt(pair, HEX_BASE));
-}
-
-/**
- * Reads the exception a run raised: the traceback's last line, and the line of the model its innermost frame in the model points at.
- * @param error - What `runPython` threw.
- * @returns The failure.
- */
-function failureOf(error: unknown): Extract<PythonRunResult, { type: "failed" }> {
-  const text = error instanceof Error ? error.message : String(error);
-  const lines = text.trimEnd().split("\n");
-  const last = [...text.matchAll(MODEL_LINE)].at(-1)?.[1];
-
-  return {
-    line: last === undefined ? undefined : Number(last),
-    message: lines.at(-1) ?? text,
-    type: "failed",
-  };
 }
 
 /**
@@ -82,8 +70,16 @@ export async function createPythonRuntime(
   wheel: string,
 ): Promise<PythonRuntime> {
   await pyodide.loadPackage(wheel);
+  const load = createPythonPrograms(pyodide);
 
   return {
+    describe: (source) => {
+      try {
+        return { definition: definitionOf(load(source)), type: "described" };
+      } catch (error) {
+        return { message: error instanceof Error ? error.message : String(error), type: "failed" };
+      }
+    },
     run: (request) => {
       let result: unknown;
       try {

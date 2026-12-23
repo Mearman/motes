@@ -40,7 +40,10 @@ self.addEventListener("message", (event: MessageEvent<unknown>) => {
   }
   void started().then(
     (loaded) => {
-      post({ id: request.id, result: loaded.run(request) });
+      post({
+        id: request.id,
+        result: request.type === "run" ? loaded.run(request) : loaded.describe(request.source),
+      });
     },
     (error: unknown) => {
       post({

@@ -56,8 +56,10 @@ describe("a model written as code", () => {
     expect(codeLanguageOf('import { readFileSync } from "node:fs";\n')).toBeUndefined();
   });
 
-  it("runs on the stage when written with the model API, and not when it builds a World with the engine alone", () => {
+  it("runs on the stage when written with the model API of either language, and not when it builds a World with the engine alone", () => {
     expect(runsOnStage(TYPESCRIPT)).toBe(true);
+    expect(runsOnStage(PYTHON)).toBe(true);
+    expect(runsOnStage("import motes\n")).toBe(false);
     expect(runsOnStage(ENGINE_ONLY)).toBe(false);
   });
 

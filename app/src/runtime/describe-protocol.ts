@@ -6,10 +6,10 @@ export interface DescribeRequest {
   readonly source: string;
 }
 
-/** What describing a program gives: its definition, or why it did not load or build. */
+/** What describing a program gives: its definition, or why it did not load or build, with the line at fault where the message does not name it. */
 export type DescribeResult =
   | { readonly type: "described"; readonly definition: ModelDefinition }
-  | { readonly type: "failed"; readonly message: string };
+  | { readonly type: "failed"; readonly message: string; readonly line?: number | undefined };
 
 /** The describing worker's answer to a request. */
 export interface DescribeResponse {

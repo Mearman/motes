@@ -597,17 +597,13 @@ function offlineRoutes(links: StateLinks): Readonly<Record<Route["kind"], readon
       }),
       link("a model written in Python, from its link", links.code.python, async (page) => {
         await headed(page, CODE_HEADINGS.python);
-        const form = page
-          .getByRole("region", { name: "Model source" })
-          .getByRole("form", { name: "Run in Python" });
-        // The link's seed and tick are the run's seed and ticks.
-        await expect(form.getByLabel("Seed")).toHaveValue(String(CODE_SEED));
-        await expect(form.getByLabel("Ticks")).toHaveValue(String(CODE_TICKS));
-        await form.getByRole("button", { name: "Run in Python" }).click();
-        await expect(form.getByRole("status")).toHaveText(
-          `Tick ${String(CODE_TICKS)}, snapshot digest ${registeredDigest("life", CODE_SEED, CODE_TICKS)}`,
-          { timeout: READY_MS },
-        );
+        const source = page.getByRole("region", { name: "Model source" });
+        await source.getByRole("button", { exact: true, name: "Run" }).click();
+        await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(CODE_TICKS)}`, {
+          timeout: READY_MS,
+        });
+        expect(await shownDigest(page)).toBe(registeredDigest("life", CODE_SEED, CODE_TICKS));
+        await headed(page, titleOf("life"));
       }),
     ],
   } satisfies Record<ModelReference["kind"], readonly OfflineLink[]>;
