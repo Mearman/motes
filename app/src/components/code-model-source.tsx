@@ -1,9 +1,10 @@
 import { Button, Group, Stack, Text, useComputedColorScheme } from "@mantine/core";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
+import IconPuzzle from "@tabler/icons-react/icons/IconPuzzle";
 import { useMemo } from "react";
 import type { ReactElement } from "react";
 import { LANGUAGE_NAMES } from "../runtime/code-language.ts";
-import { noBlocksReason } from "../runtime/no-blocks.ts";
+import { readDialect } from "../runtime/dialect.ts";
 import type { PythonRunRequest, PythonRunResult } from "../runtime/python.ts";
 import { DocumentCodeView } from "../document-editor/document-code-view.tsx";
 import { codePane } from "./code-model-source.css.ts";
@@ -20,6 +21,8 @@ interface CodeSourceCommon {
   readonly text: string;
   /** Called with the code after each edit. */
   readonly onEdit: (text: string) => void;
+  /** Called with the code to show it as its three views, offered while it reads as the block dialect. */
+  readonly onDialect: (text: string) => void;
 }
 
 /** A model written as TypeScript, which runs on the stage once Run is pressed. */
@@ -57,10 +60,10 @@ export type CodeModelSourceProps = PythonSource | TypeScriptSource;
  * @returns The section.
  */
 export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
-  const { language, onEdit, text } = props;
+  const { language, onDialect, onEdit, text } = props;
   const dark = useComputedColorScheme("light") === "dark";
   const name = LANGUAGE_NAMES[language];
-  const reason = useMemo(() => noBlocksReason(language, text), [language, text]);
+  const read = useMemo(() => readDialect(language, text), [language, text]);
   const label = (
     <Text c="dimmed" component="span" size="xs">
       {name}
@@ -104,9 +107,27 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
       p="xs"
     >
       {header}
-      <Text c="dimmed" size="xs">
-        {reason}
-      </Text>
+      {read.document === undefined ? (
+        <Text c="dimmed" size="xs">
+          {read.reason}
+        </Text>
+      ) : (
+        <Group gap="xs" justify="space-between">
+          <Text c="dimmed" size="xs">
+            This code reads as the block dialect.
+          </Text>
+          <Button
+            leftSection={<IconPuzzle aria-hidden size={ICON} />}
+            onClick={() => {
+              onDialect(text);
+            }}
+            size="compact-sm"
+            variant="light"
+          >
+            Show as blocks and code
+          </Button>
+        </Group>
+      )}
       {props.language === "typescript" && props.failure !== undefined ? (
         <Text c="red" ff="monospace" role="alert" size="xs">
           {props.failure}

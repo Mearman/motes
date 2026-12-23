@@ -21,6 +21,8 @@ Each kind of space has its own view:
 
 The address always holds the whole reproducible state: model, parameters, seed, tick, what is drawn and from where. A link such as `#/run/3.<payload>` therefore shares a running model as it was shown. Once the model's source is edited in any view, the address also carries the edit relative to the model's template (`#/run/3.<payload>.<edit>`, see [`document.md`](document.md#in-a-link)), so the link reopens the edited world, an edit of the largest template included. An edit too large for a link is not copied: every copy of the link (the stage's button, the status bar's and the palette's) says why instead. A link made from a template another release of the app had opens with a message saying it is from another version.
 
+A link can also carry a model of the user's own, as a document or as TypeScript or Python code, whether or not its name is a library model's. A document, and code that reads as the block dialect of [`document.md`](document.md), opens as blocks, TypeScript and Python, all three editable, and runs on the stage at the link's seed, tick and values. The view of the code's language shows the code exactly as it was written, and the address keeps it so until an edit changes what the document says; from then on the address carries the document. Code outside the dialect opens as code alone with a line saying where it leaves the dialect, and runs only when asked to. Once an edit brings it into the dialect, "Show as blocks and code" opens it as the three views.
+
 The experiments page at `#/experiments` searches a model's parameters on a pool of workers in the browser. It shows live charts, offers downloads identical to `motes search` and writes links that rerun an experiment. See [`experiments.md`](experiments.md).
 
 ## The workbench
@@ -80,7 +82,6 @@ The panel has these controls:
 
 - **Blocks, TypeScript and Python:** the view switch. "Blocks" draws the program as blocks, "TypeScript" and "Python" as text in a code editor. A panel wide enough for several views shows a toggle for each and the views that are on sit side by side; a narrower one shows one view at a time. In both, the selected view is the raised one, and the others are flat on the track. The command palette offers the source as blocks, as code and as both side by side. The code is the code view read most recently, the TypeScript before any was. Where the panel is too narrow for two views, the palette widens it into the world, or hides the side panel to do so as the choice a toggle asks does; where neither makes room, the blocks are shown and a message in the events says why.
 - **Run:** plays or stops the model on the stage. It reads "Stop" while the model plays.
-- **Restore the shipped source:** appears once you have edited a module, and puts the original back.
 
 Blocks and code are two views of one document, the format of [`document.md`](document.md), so a change in either view prints back without losing the comments and spacing around it.
 

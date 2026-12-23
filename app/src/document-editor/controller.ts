@@ -50,15 +50,30 @@ function printed(language: CodeLanguage, document: MotesDocument): CodeText {
   return { diagnostics: [], hash: documentHash(document), text: PRINTERS[language](document).text };
 }
 
+/** The text a document was read from, in the language it was written in. */
+export interface TypedCode {
+  readonly language: CodeLanguage;
+  readonly text: string;
+}
+
 /**
- * The editor's state for a document: both code views printed from it.
+ * The editor's state for a document: both code views printed from it, or the view of the language it was written in showing the text it was read from, as written.
  * @param document - The document.
+ * @param typed - The text the document was read from, or undefined for a document that was not read from code.
  * @returns The state.
  */
-export function editorState(document: MotesDocument): EditorState {
+export function editorState(document: MotesDocument, typed?: TypedCode): EditorState {
+  const code = {
+    python: printed("python", document),
+    typescript: printed("typescript", document),
+  };
+
   return {
     blockFindings: [],
-    code: { python: printed("python", document), typescript: printed("typescript", document) },
+    code:
+      typed === undefined
+        ? code
+        : { ...code, [typed.language]: { ...code[typed.language], text: typed.text } },
     document,
     refused: undefined,
   };

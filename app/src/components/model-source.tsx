@@ -3,6 +3,7 @@ import type { ModelDefinition } from "@mearman/motes-wasm";
 import { fnv1a64 } from "@mearman/motes/web";
 import { documentHash } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
+import type { TypedCode } from "../document-editor/controller.ts";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
 import { Button, Group, Skeleton, Stack, Text, VisuallyHidden } from "@mantine/core";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
@@ -224,17 +225,19 @@ export type OnDocument = (document: MotesDocument, edited: boolean) => void;
 
 /** The props of {@link ModelSource}. */
 interface ModelSourceProps {
-  readonly model: ModelDefinition;
+  readonly model: Pick<ModelDefinition, "id">;
   /** The document to open in place of the model's template, as a link to an edited model carries it; undefined opens the template. */
   readonly initial?: MotesDocument | undefined;
   /** Called with each new document an edit of the model makes. */
   readonly onDocument?: OnDocument | undefined;
 }
 
-/** The props of {@link BlockModelSource}. */
-interface BlockModelSourceProps {
+/** The props of {@link DocumentSource}. */
+interface DocumentSourceProps {
   /** The document the editor opens with. */
   readonly document: MotesDocument;
+  /** The code the document was read from, which the view of its language opens with as written; undefined opens both code views as printed. */
+  readonly typed?: TypedCode | undefined;
   /** Called with each new document an edit makes, which the stage runs. */
   readonly onDocument?: ((document: MotesDocument) => void) | undefined;
 }
@@ -244,7 +247,7 @@ interface BlockModelSourceProps {
  * @param props - The document.
  * @returns The section.
  */
-function BlockModelSource(props: BlockModelSourceProps): ReactElement {
+export function DocumentSource(props: DocumentSourceProps): ReactElement {
   const layout = useLayout();
   // Only the bottom panel is short of height for the blocks: the other docks run the window's height.
   const enlarge =
@@ -268,6 +271,7 @@ function BlockModelSource(props: BlockModelSourceProps): ReactElement {
     >
       <DocumentEditor
         document={props.document}
+        typed={props.typed}
         {...(props.onDocument === undefined ? {} : { onDocument: props.onDocument })}
         {...(enlarge === undefined ? {} : { onEnlarge: enlarge })}
         pythonTools={(text) => <PythonRunForm source={text} />}
@@ -343,7 +347,7 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
   const templateHash = documentHash(loaded.document);
 
   return (
-    <BlockModelSource
+    <DocumentSource
       document={initial ?? loaded.document}
       onDocument={
         onDocument === undefined

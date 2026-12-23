@@ -19,12 +19,8 @@ import IconDownload from "@tabler/icons-react/icons/IconDownload";
 import IconFlask from "@tabler/icons-react/icons/IconFlask";
 import type { ReactElement, ReactNode } from "react";
 import { extent } from "@mearman/motes/web";
-import type {
-  AgentLayerSpec,
-  ModelDefinition,
-  ParameterValue,
-  SpaceKind,
-} from "@mearman/motes-wasm";
+import type { AgentLayerSpec, ParameterValue, SpaceKind } from "@mearman/motes-wasm";
+import type { ViewedModel } from "../runtime/printed.ts";
 import type {
   FrameResponse,
   LayerInfo,
@@ -86,7 +82,7 @@ function downloadCsv(name: string, csv: string): void {
 
 /** The properties of {@link ParametersPanel}. */
 interface ParametersPanelProps {
-  readonly model: ModelDefinition;
+  readonly model: ViewedModel;
   readonly values: Readonly<Record<string, ParameterValue>>;
   readonly onChange: (values: Readonly<Record<string, ParameterValue>>) => void;
   /** Whether the parameters can be searched in an experiment, which runs models of the library by their identifier and not a model written as code. */
@@ -222,7 +218,7 @@ export function LayersPanel(props: LayersPanelProps): ReactElement {
 
 /** The properties of {@link InspectorPanel}. */
 interface InspectorPanelProps {
-  readonly model: ModelDefinition;
+  readonly model: ViewedModel;
   readonly frame: FrameResponse | undefined;
   /** What the world's space is, once the system is built. */
   readonly space: SpaceKind | undefined;

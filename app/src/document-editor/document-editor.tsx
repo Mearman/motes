@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { DocumentBlocksView } from "../blocks/document-blocks-view.tsx";
 import { editable, editBlocks, editCode, editorState } from "./controller.ts";
-import type { CodeLanguage, EditorState, Pane } from "./controller.ts";
+import type { CodeLanguage, EditorState, Pane, TypedCode } from "./controller.ts";
 import { DocumentCodeView } from "./document-code-view.tsx";
 import { PaneEditor } from "./pane-editor.tsx";
 import { useTypeProblems } from "./type-check.ts";
@@ -13,6 +13,8 @@ import { useTypeProblems } from "./type-check.ts";
 export interface DocumentEditorProps {
   /** The document the editor opens with; the editor holds it from then on. */
   readonly document: MotesDocument;
+  /** The code the document was read from, which the view of its language opens with as written; undefined opens both code views as printed. */
+  readonly typed?: TypedCode | undefined;
   /** Called with each new document an edit in any view makes. */
   readonly onDocument?: (document: MotesDocument) => void;
   /** What the Python view shows under its code, given the code: the run in Pyodide. */
@@ -63,7 +65,7 @@ function CheckedTypeScript(props: CheckedTypeScriptProps): ReactElement {
  */
 export function DocumentEditor(props: DocumentEditorProps): ReactElement {
   const { onDocument, onEnlarge, pythonTools, renderBar } = props;
-  const [state, setState] = useState<EditorState>(() => editorState(props.document));
+  const [state, setState] = useState<EditorState>(() => editorState(props.document, props.typed));
   const dark = useComputedColorScheme("light") === "dark";
   const update = (next: EditorState): void => {
     setState(next);

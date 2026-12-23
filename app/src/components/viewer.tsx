@@ -4,8 +4,6 @@ import type { ReactElement } from "react";
 import { defaultCamera, deflateCodec, encodeState, normaliseView } from "@mearman/motes/web";
 import type { ModelReference, ViewerState, ViewOptions } from "@mearman/motes/web";
 import { LinkPayloadError } from "@mearman/motes/document";
-import type { MotesDocument } from "@mearman/motes/document";
-import type { ModelDefinition } from "@mearman/motes-wasm";
 import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { useRunner } from "../hooks/use-runner.ts";
@@ -13,7 +11,7 @@ import { templates } from "../templates.ts";
 import { runHash } from "../route.ts";
 import { useLinkPanes } from "../document-editor/pane-choice.ts";
 import { shownModel, valuesFor } from "../runtime/printed.ts";
-import type { PrintedModel } from "../runtime/printed.ts";
+import type { PrintedModel, ViewedModel } from "../runtime/printed.ts";
 import { copyLink, provideLink } from "../workbench/commands.tsx";
 import type { LinkReadiness } from "../workbench/commands.tsx";
 import { log } from "../workbench/output-log.ts";
@@ -37,13 +35,13 @@ import { WorldViewCanvas } from "./world-view/world-view.tsx";
 /** The properties of the viewer. */
 interface ViewerProps {
   /** The model. */
-  readonly model: ModelDefinition;
+  readonly model: ViewedModel;
   /** The state to open it at: parameters, seed, tick and view. */
   readonly initial: ViewerState;
-  /** The program run in place of the registry's model: the one a block model's edited document prints, or a model written as code, which the link then carries; or undefined to run the registry's. */
+  /** The program run in place of the registry's model: the one a document prints, or a model written as code; or undefined to run the registry's. */
   readonly printed?: PrintedModel | undefined;
-  /** The edited document the link carries while it means something other than the model's template, or undefined while the link names the registered model alone. */
-  readonly document?: MotesDocument | undefined;
+  /** The model as the address and the links carry it: a library model by its id while its document means what its template does, else the edited document, the document of the user's own or the code. The same object while it carries the same model. */
+  readonly link: ModelReference;
 }
 
 /** What the viewer says when it cannot draw in three dimensions. */
@@ -103,7 +101,7 @@ async function writeStateAddress(state: ViewerState): Promise<LinkReadiness> {
  * @returns The viewer.
  */
 export function Viewer(props: ViewerProps): ReactElement {
-  const { document, initial, model, printed } = props;
+  const { initial, link, model, printed } = props;
   const { clearInspection, send, snapshot } = useRunner();
   const [build, setBuild] = useState({ seed: initial.seed, values: initial.values });
   const [rawView, setRawView] = useState<ViewOptions>(initial.view);
@@ -132,13 +130,13 @@ export function Viewer(props: ViewerProps): ReactElement {
     () => (printed === undefined ? build.values : valuesFor(shown, build.values)),
     [build.values, printed, shown],
   );
-  // A link that names the registered model holds only the parameters that model has; a link that carries the code or the edited document holds their own.
+  // A link that names a library model alone holds only the parameters that model has; a link that carries a document or code holds their own.
   const linkValues = useMemo(
     () =>
-      printed === undefined || printed.origin === "code" || document !== undefined
+      printed === undefined || link.kind !== "id"
         ? values
         : Object.fromEntries(Object.entries(values).filter(([name]) => name in model.parameters)),
-    [document, model.parameters, printed, values],
+    [link, model.parameters, printed, values],
   );
   const [firstBuild] = useState(build);
   const [firstPrinted] = useState(printed);
@@ -248,28 +246,19 @@ export function Viewer(props: ViewerProps): ReactElement {
   const tick = frame?.tick;
   const panes = useLinkPanes();
   const engine = initial.engine;
-  const modelId = model.id;
-  const code = printed?.origin === "code" ? printed.source : undefined;
   const snapshotOfState = useMemo((): ViewerState | undefined => {
-    let reference: ModelReference = { id: modelId, kind: "id" };
-    if (code !== undefined) {
-      reference = { kind: "source", source: code };
-    } else if (document !== undefined) {
-      reference = { document, id: modelId, kind: "document" };
-    }
-
     return tick === undefined
       ? undefined
       : {
           engine,
-          model: reference,
+          model: link,
           seed,
           tick,
           values: linkValues,
           // The editor's views ride in the link when they are not what the first visit shows at the editor's width.
           view: panes === undefined ? linkView : { ...linkView, panes },
         };
-  }, [code, document, engine, linkValues, linkView, modelId, panes, seed, tick]);
+  }, [engine, link, linkValues, linkView, panes, seed, tick]);
   const addressState = useDebounced(snapshotOfState, ADDRESS_DELAY_MS);
   // An edit too large for a link is said in the events when the state first outgrows a link, not again on each change while it stays too large.
   const tooLarge = useRef(false);
@@ -423,7 +412,7 @@ export function Viewer(props: ViewerProps): ReactElement {
       <InSlot name="parameters">
         <ParametersPanel
           model={shown}
-          searchable={code === undefined}
+          searchable={link.kind !== "source" && link.id !== undefined}
           onChange={(next) => {
             setBuild({ ...build, values: next });
           }}

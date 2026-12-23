@@ -1,10 +1,11 @@
 import type { CodeLanguage } from "../document-editor/controller.ts";
 
 /** The one import of the TypeScript model API's functions that a program the stage loads starts a line with: `loadProgram` rewrites it to read the API this bundle carries. */
-export const TYPESCRIPT_MODEL_IMPORT = /^import \{([^}]*)\} from "@mearman\/motes-wasm\/model";/mu;
+export const TYPESCRIPT_MODEL_IMPORT =
+  /^import \{([^}]*)\} from ["']@mearman\/motes-wasm\/model["'];?/mu;
 /** An import from the TypeScript engine or its model API at the start of a line. */
 const TYPESCRIPT_MOTES_IMPORT =
-  /^import (?:type )?\{[^}]*\} from "@mearman\/motes-wasm(?:\/model)?";/mu;
+  /^import (?:type )?\{[^}]*\} from ["']@mearman\/motes-wasm(?:\/model)?["'];?/mu;
 /** An import of the Python engine or its model API at the start of a line, which every model Pyodide runs makes. */
 const PYTHON_MOTES_IMPORT = /^(?:import motes\b|from motes(?:\.model)? import )/mu;
 
