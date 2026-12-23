@@ -171,10 +171,10 @@ describe("the payload of a whole document", () => {
   });
 
   it("refuses text that is not base64url or not deflate or not JSON", async () => {
-    await expect(decodeDocumentPayload("not base64url!", deflateCodec)).rejects.toThrow(
-      LinkPayloadError,
-    );
-    await expect(decodeDocumentPayload("AAAA", deflateCodec)).rejects.toThrow(LinkPayloadError);
+    // What the decoder itself says of the text names its parts, which mean nothing to the reader of a link.
+    const damaged = "The payload is cut short or damaged.";
+    await expect(decodeDocumentPayload("not base64url!", deflateCodec)).rejects.toThrow(damaged);
+    await expect(decodeDocumentPayload("AAAA", deflateCodec)).rejects.toThrow(damaged);
     const notJson = base64urlEncode(await deflateCodec.compress(utf8Encode("{")));
     await expect(decodeDocumentPayload(notJson, deflateCodec)).rejects.toThrow(LinkPayloadError);
   });
@@ -326,6 +326,14 @@ describe("a link to an edited template", () => {
     await expect(decodeState(text, deflateCodec, noTemplates)).rejects.toBeInstanceOf(
       UrlStateError,
     );
+  });
+
+  it("says in one sentence that a link's document cannot be read", async () => {
+    const text = await encodeState(linkedState("life", edited), deflateCodec, diskTemplates);
+    const start = text.lastIndexOf(".") + 1;
+    await expect(
+      decodeState(`${text.slice(0, start)}not base64url!`, deflateCodec, diskTemplates),
+    ).rejects.toThrow(/^The link's document cannot be read: The edit is cut short or damaged\.$/u);
   });
 
   it("opens only the edit the encoder writes, so a document has one link", async () => {

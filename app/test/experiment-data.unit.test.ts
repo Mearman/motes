@@ -16,7 +16,7 @@ import {
   ExperimentLinkError,
   parseSearcher,
 } from "../src/experiments/codec.ts";
-import { commandLine, defaultExperiment, problems } from "../src/experiments/experiment.ts";
+import { commandLine, defaultExperiment, listed, problems } from "../src/experiments/experiment.ts";
 import type { CommandLine, Experiment } from "../src/experiments/experiment.ts";
 import { libraryTarget } from "../src/experiments/target.ts";
 import { librarySearch } from "./support/library-experiments.ts";
@@ -35,6 +35,10 @@ const PRECISION = 12;
 const TWO = 2;
 const THREE = 3;
 const HUNDRED = 100;
+/** The characters left of the payload of a link that lost its end: whole groups of four, so the base64url still reads and the compressed data does not. */
+const CUT_LINK = 40;
+/** What a damaged experiment link says. */
+const DAMAGED_LINK = "The experiment link is not valid: it is cut short or damaged.";
 
 /** Rebuilds plain data with every object's keys in reverse order. */
 function reversedKeys(value: unknown): unknown {
@@ -138,9 +142,19 @@ describe("experiment links", () => {
 
   it("refuses a link of another format, a broken payload and a missing field, naming the problem", async () => {
     await expect(decodeExperiment("2.AAAA")).rejects.toThrow(/format 2/u);
-    await expect(decodeExperiment("1.%%%")).rejects.toThrow(ExperimentLinkError);
+    await expect(decodeExperiment("1.%%%")).rejects.toThrow(DAMAGED_LINK);
     await expect(decodeExperiment("1")).rejects.toThrow(ExperimentLinkError);
     expect(() => parseSearcher({ name: "hill-climbing" })).toThrow(/no searcher hill-climbing/u);
+  });
+
+  it("says a link that lost its end is cut short, in the app's own words", async () => {
+    if (PRESET === undefined) {
+      throw new Error("no presets");
+    }
+    const text = await encodeExperiment(PRESET.experiment);
+    await expect(decodeExperiment(text.slice(0, "1.".length + CUT_LINK))).rejects.toThrow(
+      DAMAGED_LINK,
+    );
   });
 });
 
@@ -187,6 +201,15 @@ describe("experiments", () => {
     });
     expect(genetic.command).toContain(`--population ${String(TEN)}`);
     expect(genetic.unsupported).toEqual(["the searcher setting eliteCount"]);
+  });
+
+  it("list what the command line has no flag for as a sentence does", () => {
+    const [first, second, third] = ["the bound on sheep", "the bound on wolves", "the shard"];
+    expect(listed([first])).toBe("the bound on sheep");
+    expect(listed([first, second])).toBe("the bound on sheep and the bound on wolves");
+    expect(listed([first, second, third])).toBe(
+      "the bound on sheep, the bound on wolves and the shard",
+    );
   });
 
   it("name what the command line would refuse", () => {
