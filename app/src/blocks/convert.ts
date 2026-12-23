@@ -5,6 +5,8 @@ import {
   bodyNames,
   choiceValueNames,
   clauseNames,
+  fieldRefNames,
+  fieldReporterNames,
   fieldValueNames,
   FLAG,
   itemName,
@@ -58,7 +60,7 @@ export const SOCKET_DEFAULTS: Readonly<Record<Socket, unknown>> = {
   number: 0,
 };
 
-/** The key of each hat in the document's `ui`: the model, the setup and the outputs by their role, and a rule or a routine by its name, so a hat keeps its place while its order changes. */
+/** The key of each hat in the document's `ui`: the model, the setup, the outputs and the projection by their role, and a rule or a routine by its name, so a hat keeps its place while its order changes. */
 export function hatKey(
   type: string,
   fields: Readonly<Record<string, unknown>>,
@@ -78,6 +80,9 @@ export function hatKey(
   }
   if (type === OUTPUTS_TYPE) {
     return "outputs";
+  }
+  if (type === "motes_projection") {
+    return "projection";
   }
   const { id, name } = fields;
   if (type === "motes_rule" && typeof name === "string") {
@@ -366,6 +371,25 @@ export class StateWriter {
         });
         break;
       }
+      case "fieldRef": {
+        const names = fieldRefNames(key);
+        for (const part of ["field", "kind"] as const) {
+          const name = memberOf(value, part);
+          fields[names[part]] = typeof name === "string" ? name : ABSENT;
+        }
+        break;
+      }
+      case "fieldReporters": {
+        const entries = listOf(value);
+        counts[key] = entries.length;
+        entries.forEach((entry, index) => {
+          const names = fieldReporterNames(key, index);
+          fields[names.kind] = String(memberOf(memberOf(entry, "field"), "kind"));
+          fields[names.field] = String(memberOf(memberOf(entry, "field"), "field"));
+          fields[names.reporter] = String(memberOf(entry, "reporter"));
+        });
+        break;
+      }
       case "fieldValues": {
         const pairs = listOf(value);
         counts[key] = pairs.length;
@@ -638,6 +662,25 @@ export class StateReader {
           };
         });
       }
+      case "fieldRef": {
+        const names = fieldRefNames(key);
+        const { [names.field]: name, [names.kind]: kind } = fields;
+
+        return name === ABSENT && kind === ABSENT ? undefined : { field: name, kind };
+      }
+      case "fieldReporters": {
+        const entries = Array.from({ length: counted(0) }, (_, index) => {
+          const names = fieldReporterNames(key, index);
+
+          return {
+            field: { field: fields[names.field], kind: fields[names.kind] },
+            reporter: fields[names.reporter],
+          };
+        });
+
+        // A list of no fields is no list: the document has none to hold.
+        return entries.length === 0 ? undefined : entries;
+      }
       case "fieldValues": {
         return Array.from({ length: counted(0) }, (_, index) => {
           const names = fieldValueNames(index);
@@ -650,7 +693,11 @@ export class StateReader {
       }
       case "name":
       case "text": {
-        return member.optional === true && !wasPresent && field === "" ? undefined : field;
+        const chosen = member.m === "name" && member.of !== undefined;
+
+        return member.optional === true && (chosen || !wasPresent) && field === ABSENT
+          ? undefined
+          : field;
       }
       case "number": {
         return member.optional === true && !wasPresent && field === (member.absent ?? 0)

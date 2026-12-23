@@ -1,5 +1,16 @@
 import type { DeclarationKind } from "@mearman/motes/document";
-import { BODY, FIELD, KIND, NAME, NUMBER, options, PALETTE, single, TIER } from "./spec-types.ts";
+import {
+  BODY,
+  FIELD,
+  KIND,
+  NAME,
+  NUMBER,
+  optionalName,
+  options,
+  PALETTE,
+  single,
+  TIER,
+} from "./spec-types.ts";
 import type { BlockSpec } from "./spec-types.ts";
 
 /** The blocks of every kind of declaration, a block per form of a kind with several, typed over the schema's declaration kinds so a kind without a block fails to compile. */
@@ -165,6 +176,26 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
       type: "motes_parameter_choice",
     },
   ],
+  projection: single("projection", {
+    members: {
+      alert: { m: "fieldRef" },
+      climate: optionalName("routine"),
+      day: optionalName("routine"),
+      elsewhere: { m: "fieldReporters" },
+      focus: optionalName("param"),
+      population: { m: "fieldRef" },
+      ring: TIER,
+      segment: optionalName("routine"),
+      temperature: { m: "fieldRef" },
+      template: optionalName("routine"),
+      window: optionalName("tier"),
+    },
+    message:
+      "draw the ring of %ring with its window %window on segments %segment about %focus, each body's temperature %temperature alert %alert population %population and each segment's day %day climate %climate template %template and elsewhere %elsewhere",
+    shape: { as: "hat" },
+    tooltip:
+      "How a topopolis ring and its star system are drawn: the tier that simulates some of its segments in detail, what is known of each body and segment, and what the window's fields are in the segments outside it.",
+  }),
   routine: [
     {
       members: {

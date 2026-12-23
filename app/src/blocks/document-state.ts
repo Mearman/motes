@@ -28,7 +28,7 @@ function countBlocks(state: BlockState | undefined): number {
 }
 
 /**
- * The document as a workspace: the model hat holding the parameters, the space and the kinds; a hat for each routine, the setup and each rule; and the outputs hat holding the metrics and layers. Every expression socket holds a shadow, a number is the shadow's own value, and each block's id is the path of its node. A hat sits where the document's `ui` puts it, or else in a column in the document's order; the model hat records both, so reading the workspace back writes `ui` only for a hat that has moved.
+ * The document as a workspace: the model hat holding the parameters, the space and the kinds; a hat for each routine, the setup and each rule; the outputs hat holding the metrics and layers; and the projection, when there is one. Every expression socket holds a shadow, a number is the shadow's own value, and each block's id is the path of its node. A hat sits where the document's `ui` puts it, or else in a column in the document's order; the model hat records both, so reading the workspace back writes `ui` only for a hat that has moved.
  * @param document - A document the schema accepts, whether or not the validator does.
  * @returns The workspace's JSON.
  */
@@ -108,6 +108,9 @@ export function documentToState(document: MotesDocument): WorkspaceState {
     }
   }
   hats.push({ id: "outputs", inputs: outputs, type: OUTPUTS_TYPE });
+  if (document.projection !== undefined) {
+    hats.push(writer.node("projection", document.projection, ["projection"]));
+  }
 
   const placed: Record<string, Position> = {};
   let y = 0;
@@ -187,7 +190,7 @@ function isPositions(value: unknown): value is Readonly<Record<string, Position>
 }
 
 /**
- * Reads a workspace back into a document: the model hat's name, title and sections, the routines and rules in their recorded order (a hat made in the workspace goes after them, top to bottom), the setup and the outputs. Blocks left loose on the workspace are not part of the document. `ui` is the document's own, with the position of each hat that has moved since it was drawn; a document drawn without `ui` reads back without one until a hat moves.
+ * Reads a workspace back into a document: the model hat's name, title and sections, the routines and rules in their recorded order (a hat made in the workspace goes after them, top to bottom), the setup, the outputs and the projection. Blocks left loose on the workspace are not part of the document. `ui` is the document's own, with the position of each hat that has moved since it was drawn; a document drawn without `ui` reads back without one until a hat moves.
  * @param state - The workspace's JSON, as Blockly saves it.
  * @returns The document and the path of each block.
  */
@@ -199,6 +202,7 @@ export function stateToDocument(state: unknown): WorkspaceReading {
   const [model] = ofType((type) => type === "motes_model");
   const setups = ofType((type) => type === "motes_setup");
   const [outputs] = ofType((type) => type === OUTPUTS_TYPE);
+  const [projection] = ofType((type) => type === "motes_projection");
   const routines = ofType((type) => type.startsWith("motes_routine_")).toSorted(byOrder);
   const rules = ofType((type) => type === "motes_rule").toSorted(byOrder);
   const tierHats = ofType((type) => type === "motes_tier").toSorted(byOrder);
@@ -209,7 +213,16 @@ export function stateToDocument(state: unknown): WorkspaceReading {
   const layout = readLayout(model);
   const ui: Record<string, Position> = { ...layout.ui };
   let moved = false;
-  for (const top of [model, ...tierHats, ...routines, ...setups, ...rules, ...couplings, outputs]) {
+  for (const top of [
+    model,
+    ...tierHats,
+    ...routines,
+    ...setups,
+    ...rules,
+    ...couplings,
+    outputs,
+    projection,
+  ]) {
     const key =
       typeof top?.type === "string"
         ? hatKey(top.type, isRecord(top.fields) ? top.fields : {}, tierOf(top))
@@ -279,6 +292,7 @@ export function stateToDocument(state: unknown): WorkspaceReading {
     layers: reader.stack(outputInputs.layers, ["layers"]),
     metrics: reader.stack(outputInputs.metrics, ["metrics"]),
     params: reader.stack(modelInputs.params, ["params"]),
+    ...(projection === undefined ? {} : { projection: reader.block(projection, ["projection"]) }),
     routines: routines.map((routine, index) => reader.block(routine, ["routines", index])),
     rules: rulesOf(0, []),
     setup: setupOf(0, []),

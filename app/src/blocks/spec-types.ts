@@ -29,15 +29,19 @@ export type Options = readonly (readonly [label: string, value: string])[];
  * - `fieldValues`: the field and starting value of each field a spawn sets.
  * - `bodies`: the bodies of a ring system before its ring's, each a name, a kind, a distance, an angle and a speed.
  * - `ledgers`: the ledgers of a coupling, each a field of the parent's kind and one of the child's.
+ * - `fieldRef`: a field of a kind, one dropdown each, both empty when the member is absent.
+ * - `fieldReporters`: a list of fields of kinds, each with the reporter that gives its value, absent when the list is empty.
  * - `const`: a tag the block's type stands for, shown by nothing.
  *
- * An `optional` member may be absent from the node; the block keeps whether it was present, so a document reads back exactly as it was.
+ * An optional `name` chosen from the declared ones is absent when its dropdown is on nothing, since no name is empty. Any other `optional` member may be absent from the node; the block keeps whether it was present, so a document reads back exactly as it was.
  */
 export type Member =
   | { readonly m: "bodies" }
   | { readonly m: "body" }
   | { readonly m: "clauses" }
   | { readonly m: "const"; readonly value: string }
+  | { readonly m: "fieldRef" }
+  | { readonly m: "fieldReporters" }
   | { readonly m: "fieldValues" }
   | { readonly m: "flag"; readonly labels: readonly [whenFalse: string, whenTrue: string] }
   | { readonly m: "ledgers" }
@@ -108,6 +112,10 @@ export const FIELD: Member = { m: "name", of: "field" };
 export const PARAMETER: Member = { m: "name", of: "param" };
 /** A tier, chosen from the declared tiers. */
 export const TIER: Member = { m: "name", of: "tier" };
+/** One of the declared names of a source, or nothing. */
+export function optionalName(of: NameSource): Member {
+  return { m: "name", of, optional: true };
+}
 /** A routine, chosen from the declared routines. */
 export const ROUTINE: Member = { m: "name", of: "routine" };
 export const BODY: Member = { m: "body" };

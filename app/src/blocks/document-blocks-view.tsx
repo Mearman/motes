@@ -447,6 +447,8 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     registerRenderer();
     const workspace = Blockly.inject(parent, {
       comments: true,
+      // A document holds one projection, and a second hat would be dropped on reading back.
+      maxInstances: { motes_projection: 1 },
       // Blockly's images and cursors come from the app's own origin, which the service worker precaches; Blockly's default is its own site, which is out of reach offline.
       media: `${import.meta.env.BASE_URL}${BLOCKLY_MEDIA_DIRECTORY}`,
       move: { drag: true, scrollbars: true, wheel: false },
