@@ -321,6 +321,18 @@ export interface CommandLine {
   readonly unsupported: readonly string[];
 }
 
+/** Joins a list as a sentence does. */
+const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+/**
+ * A list as it reads in a sentence, such as the settings a command line has no flag for.
+ * @param items - The items, in order.
+ * @returns The items with commas between them and "and" before the last.
+ */
+export function listed(items: readonly string[]): string {
+  return LIST.format(items);
+}
+
 /** The flag of each searcher setting the command line has; the others have none. */
 const SEARCHER_FLAGS: Readonly<Record<string, string>> = {
   finalTemperature: "--final-temperature",

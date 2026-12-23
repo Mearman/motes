@@ -173,8 +173,11 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function fail(reason: string): never {
-  throw new UrlStateError(`The link is not valid: ${reason}.`);
+/** What is wrong with a link whose text does not decode. The decoder's own words name its parts, which mean nothing to whoever follows the link, so they are kept as the error's cause. */
+const DAMAGED = "it is cut short or damaged";
+
+function fail(reason: string, cause?: unknown): never {
+  throw new UrlStateError(`The link is not valid: ${reason}.`, { cause });
 }
 
 function integer(value: unknown, name: string): number {
@@ -596,7 +599,9 @@ async function modelOf(
           : await editOf(payload, id, third, templates);
     } catch (error) {
       if (error instanceof LinkPayloadError) {
-        return fail(`the document cannot be read: ${error.message}`);
+        throw new UrlStateError(`The link's document cannot be read: ${error.message}`, {
+          cause: error,
+        });
       }
       throw error;
     }
@@ -613,7 +618,7 @@ async function modelOf(
   try {
     return { kind: "source", source: utf8Decode(await codec.decompress(base64urlDecode(third))) };
   } catch (error) {
-    return fail(error instanceof Error ? error.message : "it cannot be read");
+    return fail(DAMAGED, error);
   }
 }
 
@@ -651,7 +656,7 @@ export async function decodeState(
   try {
     parsed = JSON.parse(utf8Decode(base64urlDecode(payloadText)));
   } catch (error) {
-    return fail(error instanceof Error ? error.message : "it cannot be read");
+    return fail(DAMAGED, error);
   }
   if (!isRecord(parsed)) {
     return fail("the payload must be an object");

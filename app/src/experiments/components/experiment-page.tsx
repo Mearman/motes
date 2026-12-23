@@ -29,7 +29,7 @@ import { approveCode } from "../../runtime/run-approval.ts";
 import { announce } from "../../workbench/output-log.ts";
 import { encodeExperiment } from "../codec.ts";
 import { keepExperiment, keptExperiment } from "../kept-experiments.ts";
-import { commandLine, problems, searchedSpace, WHOLE } from "../experiment.ts";
+import { commandLine, listed, problems, searchedSpace, WHOLE } from "../experiment.ts";
 import type { Experiment } from "../experiment.ts";
 import { readLog } from "../log-files.ts";
 import { openExperiment } from "../open-route.ts";
@@ -572,8 +572,8 @@ function Workbench(props: {
                           </Text>
                         ) : (
                           <Text c="dimmed" size="sm">
-                            The command line has no flag for {command.unsupported.join(", ")}, so
-                            this command runs a different search; set them here instead.
+                            The command line has no flag for {listed(command.unsupported)}, so this
+                            command runs a different search; set them here instead.
                           </Text>
                         )}
                         <Button

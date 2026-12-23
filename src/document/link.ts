@@ -59,8 +59,8 @@ export function payloadCharactersBound(canonicalBytes: number): number {
 
 /** A payload that cannot be a link's document: too long, not base64url or deflate, or not JSON. */
 export class LinkPayloadError extends Error {
-  public constructor(message: string) {
-    super(message);
+  public constructor(message: string, options?: Readonly<ErrorOptions>) {
+    super(message, options);
     this.name = "LinkPayloadError";
   }
 }
@@ -102,19 +102,11 @@ export async function decodeDocumentPayload(
       `The payload has ${String(text.length)} characters, and a link holds at most ${String(MAX_LINK_PAYLOAD_CHARACTERS)}.`,
     );
   }
-  let inflated: Uint8Array;
-  try {
-    inflated = await codec.decompress(base64urlDecode(text));
-  } catch (error) {
-    throw new LinkPayloadError(
-      error instanceof Error ? error.message : "The payload is not compressed data.",
-    );
-  }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(utf8Decode(inflated));
-  } catch {
-    throw new LinkPayloadError("The payload is not JSON.");
+    parsed = JSON.parse(utf8Decode(await codec.decompress(base64urlDecode(text))));
+  } catch (error) {
+    throw new LinkPayloadError("The payload is cut short or damaged.", { cause: error });
   }
 
   return checkDocument(parsed);
@@ -277,9 +269,7 @@ export function decodeTemplateEdit(text: string, template: MotesDocument): Check
   try {
     steps = JSON.parse(utf8Decode(base64urlDecode(text)));
   } catch (error) {
-    throw new LinkPayloadError(
-      error instanceof Error ? error.message : "The edit is not base64url of JSON.",
-    );
+    throw new LinkPayloadError("The edit is cut short or damaged.", { cause: error });
   }
   if (!Array.isArray(steps)) {
     throw new LinkPayloadError("The edit is not a list of steps.");
