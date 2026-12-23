@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
-import { printPython } from "../src/document/index.ts";
+import { printPython, printTypeScript } from "../src/document/index.ts";
 import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
 import { diskTemplates } from "../test/support/documents.ts";
 import { CODE_HEADINGS } from "./support/code-links.ts";
@@ -153,7 +153,7 @@ test("a library model opens as a credited copy at the state shown", async ({ pag
   expect(await shownDigest(page)).toBe(digest);
 });
 
-test("pasted Python of the block dialect is kept as blocks and code, an example outside it opens as code, and text that is no model says so", async ({
+test("pasted or imported code of the block dialect is kept as blocks and code, an example outside it opens as code, and text that is no model says so", async ({
   page,
 }) => {
   const template = await diskTemplates("life");
@@ -169,6 +169,16 @@ test("pasted Python of the block dialect is kept as blocks and code, an example 
   await page.getByRole("button", { name: "Open the code" }).click();
   await headed(page, "Pasted life");
   using world = createModelWorld("life", {}, 1);
+  expect(await shownDigest(page)).toBe(fnv1a64(world.serialise()));
+  await expect(page).toHaveURL(SAVED_ADDRESS);
+
+  await page.goto("/#/mine");
+  await page.getByLabel("A file of a model’s code").setInputFiles({
+    buffer: Buffer.from(printTypeScript({ ...template, title: "Imported life" }).text),
+    mimeType: "text/plain",
+    name: "imported-life.ts",
+  });
+  await headed(page, "Imported life");
   expect(await shownDigest(page)).toBe(fnv1a64(world.serialise()));
   await expect(page).toHaveURL(SAVED_ADDRESS);
 

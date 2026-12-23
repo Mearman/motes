@@ -1379,7 +1379,7 @@
     "firefox": 25.2,
     "webkit": 19.9
   },
-  "my-models.e2e.spec.ts › pasted Python of the block dialect is kept as blocks and code, an example outside it opens as code, and text that is no model says so": {
+  "my-models.e2e.spec.ts › pasted or imported code of the block dialect is kept as blocks and code, an example outside it opens as code, and text that is no model says so": {
     "chromium": 2.5,
     "firefox": 7.6,
     "webkit": 10.6
