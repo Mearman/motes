@@ -41,6 +41,9 @@ type Suite = z.infer<typeof SUITE>;
 
 const REPORT = z.object({ suites: z.array(SUITE) });
 
+/** The part of a Playwright JSON report that says what went wrong outside a test, such as a file that did not load. */
+const REPORT_ERRORS = z.object({ errors: z.array(z.object({ message: z.string() })) });
+
 /** One test of one project in a report or listing. */
 export interface ReportedTest {
   /** The project (the browser engine) the test belongs to. */
@@ -90,12 +93,26 @@ export function reportedTests(report: unknown): readonly ReportedTest[] {
 }
 
 /**
+ * Says why a listing that exited non-zero did so. The JSON reporter writes the errors it collects into its report on stdout, leaving stderr to warnings; when Playwright stops before any reporter runs, stdout holds no report and stderr has the reason.
+ * @param stdout - What the listing wrote to stdout.
+ * @param stderr - What the listing wrote to stderr.
+ * @returns The report's error messages, when there is a report, followed by stderr.
+ */
+function failureReason(stdout: string, stderr: string): string {
+  const reported = stdout.startsWith("{")
+    ? REPORT_ERRORS.parse(JSON.parse(stdout)).errors.map((error) => error.message)
+    : [];
+
+  return [...reported, stderr].join("\n");
+}
+
+/**
  * Lists the tests a run with the given filter would run, without running them.
  * @param root - The directory of `playwright.config.ts`.
  * @param filter - The arguments that select tests, as the run would pass them (`--grep`, `--grep-invert`, `--project`, `--shard`).
  * @param env - Environment variables for the run, such as the one that makes a sharded run divide its tests by cost.
  * @returns Each test of each selected project, as the run would run it: the configured reporter that divides a sharded run takes part, so a listing of a shard is the shard's tests.
- * @throws Error when Playwright fails to list.
+ * @throws Error when Playwright fails to list, with the errors Playwright reported.
  */
 export function listTests(
   root: string,
@@ -114,9 +131,13 @@ export function listTests(
       maxBuffer: LISTING_LIMIT_MIB * BYTES_PER_MIB,
     },
   );
-  if (listing.error !== undefined || listing.status !== 0) {
+  // A process that never ran, or whose output overran the buffer, has no report to read.
+  if (listing.error !== undefined) {
+    throw new Error(`playwright test --list did not run: ${listing.error.message}`);
+  }
+  if (listing.status !== 0) {
     throw new Error(
-      `playwright test --list failed (${String(listing.status)}): ${listing.error?.message ?? listing.stderr}`,
+      `playwright test --list failed (${String(listing.status)}): ${failureReason(listing.stdout, listing.stderr)}`,
     );
   }
 
