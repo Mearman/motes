@@ -1,6 +1,7 @@
 import {
   defaultWorldView,
   describeCamera,
+  fitLayer,
   normaliseWorldView,
   project,
   ZOOM_STEP,
@@ -8,6 +9,7 @@ import {
 import type { AgentLayerSpec, SpaceKind } from "@mearman/motes-wasm";
 import type {
   AgentMarks,
+  DrawnSpace,
   InspectedValue,
   InspectionResponse,
   Matrix4,
@@ -82,45 +84,86 @@ export function spaceName(space: SpaceKind): string {
 const SPHERE_DIMENSIONS = 3;
 
 /**
- * Fits a link's three-dimensional view to the system the worker built as the worker fits it (`normaliseWorldView`), or drops it for the slice when the browser cannot draw in three dimensions.
- * @param world - The view from the link or the controls.
+ * The space a layer is drawn on, which decides the modes, axes and coordinates a view of the layer has.
  * @param ready - What the worker said the system offers.
+ * @param layer - The layer a view names; one past the last is the first, as `normaliseView` fits it.
+ * @returns The space, or the system's one space when it has no layers.
+ * @throws RangeError when the system lists no such space, which the worker never says.
+ */
+export function drawnSpace(ready: ReadyResponse, layer: number): DrawnSpace {
+  const { layers, spaces } = ready;
+  const info = layers[fitLayer(layer, layers.length)];
+  const space = spaces[info === undefined ? 0 : info.space];
+  if (space === undefined) {
+    throw new RangeError(`layer ${String(layer)} is drawn on no space the worker gave`);
+  }
+
+  return space;
+}
+
+/**
+ * Whether two spaces are of one kind with as many lattice axes, so a view of one shows the same things of the other once its coordinates are clamped.
+ * @param before - One space.
+ * @param after - The other.
+ * @returns Whether a view of the one is kept for the other.
+ */
+export function sharesView(before: DrawnSpace, after: DrawnSpace): boolean {
+  return (
+    before.space.kind === after.space.kind && before.axisSizes.length === after.axisSizes.length
+  );
+}
+
+/**
+ * Fits a link's three-dimensional view to the space the worker built as the worker fits it (`normaliseWorldView`), or drops it for the slice when the browser cannot draw in three dimensions.
+ * @param world - The view from the link or the controls.
+ * @param space - The space its layer is drawn on.
  * @param drawable - Whether this browser has WebGL2.
  * @returns The view the worker draws, or `undefined` for the slice.
  */
 export function fitWorldView(
   world: WorldView | undefined,
-  ready: ReadyResponse,
+  space: DrawnSpace,
   drawable: boolean,
 ): WorldView | undefined {
-  return drawable ? normaliseWorldView(world, readyShape(ready)) : undefined;
+  return drawable ? normaliseWorldView(world, shapeOf(space)) : undefined;
 }
 
 /**
- * The shape of the space the worker built, as much of it as the three-dimensional views read.
- * @param ready - What the worker said the system offers.
- * @returns Its axis sizes, coordinates per point, whether it is a topopolis, and whether its world draws the topopolis's segments, which it does where it offers their view.
+ * The shape of a space the worker built, as much of it as the three-dimensional views read.
+ * @param drawn - What the worker said of the space.
+ * @returns Its axis sizes, coordinates per point, kind, and whether its world draws a topopolis's segments, which it does where it offers their view.
  */
-function readyShape(ready: ReadyResponse): SpaceShape {
-  const dimensions = ready.modes.includes("globe") ? SPHERE_DIMENSIONS : ready.axisSizes.length;
-  const spaceKind = ready.topopolis !== undefined ? "topopolis" : undefined;
-
+function shapeOf(drawn: DrawnSpace): SpaceShape {
   return {
-    axisSizes: ready.axisSizes,
-    dimensions,
-    drawsSegments: ready.modes.includes("topopolis"),
-    ...(spaceKind === undefined ? {} : { spaceKind }),
+    axisSizes: drawn.axisSizes,
+    dimensions: drawn.modes.includes("globe") ? SPHERE_DIMENSIONS : drawn.axisSizes.length,
+    drawsSegments: drawn.modes.includes("topopolis"),
+    spaceKind: drawn.space.kind,
   };
 }
 
 /**
- * The view a space opens with, for a view held while the system was rebuilt on another number of lattice axes (a model's dimensions changed in its parameters): the first two axes, cut through the middle of the others once fitted, and the space's preferred three-dimensional view, as a link made for those parameters opens. What the view shows of the model (its layer, cells and hidden agent layers) is kept.
- * @param view - The view held from the last build.
- * @param ready - What the worker said the rebuilt system offers.
+ * The view a space opens with, for a view held while its layer's space became another (a model's dimensions changed in its parameters, or a layer of another tier chosen): the first two axes, cut through the middle of the others once fitted, and the space's preferred three-dimensional view, as a link made for it opens. What the view shows of the model (its layer, cells and hidden agent layers) is kept.
+ * @param view - The view held.
+ * @param space - The space its layer is drawn on now.
  * @returns The view, to be fitted like any other.
  */
-export function openingView(view: ViewOptions, ready: ReadyResponse): ViewOptions {
-  return { ...view, axes: [0, 1], fixed: [], world: defaultWorldView(readyShape(ready)) };
+export function openingView(view: ViewOptions, space: DrawnSpace): ViewOptions {
+  return { ...view, axes: [0, 1], fixed: [], world: defaultWorldView(shapeOf(space)) };
+}
+
+/**
+ * A view with another layer: as it is where the two layers' spaces share a view, else the view the new layer's space opens with.
+ * @param view - The view held.
+ * @param layer - The layer chosen.
+ * @param ready - What the worker said the system offers.
+ * @returns The view, to be fitted like any other.
+ */
+export function withLayer(view: ViewOptions, layer: number, ready: ReadyResponse): ViewOptions {
+  const next = { ...view, layer };
+  const space = drawnSpace(ready, layer);
+
+  return sharesView(drawnSpace(ready, view.layer), space) ? next : openingView(next, space);
 }
 
 /**

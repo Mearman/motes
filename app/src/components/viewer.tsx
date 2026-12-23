@@ -4,7 +4,7 @@ import IconDeviceFloppy from "@tabler/icons-react/icons/IconDeviceFloppy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { defaultCamera, deflateCodec, encodeState, normaliseView } from "@mearman/motes/web";
-import type { ModelReference, ViewerState, ViewOptions } from "@mearman/motes/web";
+import type { ModelReference, ReadyResponse, ViewerState, ViewOptions } from "@mearman/motes/web";
 import { LinkPayloadError } from "@mearman/motes/document";
 import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
@@ -32,7 +32,14 @@ import { headerAction } from "./stage.css.ts";
 import { supportsWebGL2 } from "./world-view/renderer.ts";
 import type { RenderWork } from "./world-view/renderer.ts";
 import { COMPACT_QUERY, WorldControls } from "./world-view/world-controls.tsx";
-import { cellReadout, fitWorldView, openingView } from "./world-view/view-model.ts";
+import {
+  cellReadout,
+  drawnSpace,
+  fitWorldView,
+  openingView,
+  sharesView,
+  withLayer,
+} from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
 import { WorldViewCanvas } from "./world-view/world-view.tsx";
 
@@ -171,12 +178,13 @@ export function Viewer(props: ViewerProps): ReactElement {
   const viewNow = useRef(initial.view);
   const cells = useRef<HTMLCanvasElement>(null);
   const { error, frame, inspection, ready } = snapshot;
-  // The number of lattice axes of the last system built. A rebuild on another number (a model's dimensions changed in its parameters, or restored by Reset defaults) shows the new space as a link to it opens, not the old space's axes and coordinates clamped into it; the first build keeps the view of the link, unless it named none.
-  const [builtAxes, setBuiltAxes] = useState<number | undefined>();
-  if (ready !== undefined && ready.axisSizes.length !== builtAxes) {
-    setBuiltAxes(ready.axisSizes.length);
-    if (builtAxes !== undefined || unviewed) {
-      setRawView(openingView(rawView, ready));
+  // What the last system built offers. A rebuild that puts the layer shown on another kind of space, or on another number of lattice axes (a model's dimensions changed in its parameters, or restored by Reset defaults), shows the new space as a link to it opens, not the old space's axes and coordinates clamped into it; the first build keeps the view of the link, unless it named none.
+  const [built, setBuilt] = useState<ReadyResponse | undefined>();
+  if (ready !== undefined && ready !== built) {
+    setBuilt(ready);
+    const space = drawnSpace(ready, rawView.layer);
+    if (built === undefined ? unviewed : !sharesView(drawnSpace(built, rawView.layer), space)) {
+      setRawView(openingView(rawView, space));
     }
   }
   const { seed } = build;
@@ -203,23 +211,32 @@ export function Viewer(props: ViewerProps): ReactElement {
     if (ready === undefined) {
       return rawView;
     }
+    const space = drawnSpace(ready, rawView.layer);
 
     return {
       ...normaliseView(rawView, {
         agentLayers: ready.agentLayers.length,
-        axisSizes: ready.axisSizes,
+        axisSizes: space.axisSizes,
         layers: ready.layers.length,
-        segments: ready.topopolis?.segments,
+        segments: space.topopolis?.segments,
       }),
-      world: fitWorldView(rawView.world, ready, drawable),
+      world: fitWorldView(rawView.world, space, drawable),
     };
   }, [drawable, rawView, ready]);
   const linkView = useMemo(
     () =>
-      ready === undefined ? rawView : { ...view, world: fitWorldView(rawView.world, ready, true) },
+      ready === undefined
+        ? rawView
+        : { ...view, world: fitWorldView(rawView.world, drawnSpace(ready, rawView.layer), true) },
     [rawView, ready, view],
   );
-  const readout = agentReadout ?? (inspection === undefined ? undefined : cellReadout(inspection));
+  const shownSpace = ready === undefined ? undefined : drawnSpace(ready, view.layer);
+  // An inspection answered after a layer of another tier was chosen is of a cell of the space left.
+  const inspected =
+    inspection !== undefined && ready?.spaces[inspection.space] === shownSpace
+      ? inspection
+      : undefined;
+  const readout = agentReadout ?? (inspected === undefined ? undefined : cellReadout(inspected));
   const clearReadout = useCallback(() => {
     setAgentReadout(undefined);
     clearInspection();
@@ -239,11 +256,17 @@ export function Viewer(props: ViewerProps): ReactElement {
     viewNow.current = next;
     setRawView(next);
   }, []);
+  // The bodies of a star system are layers of its own tier, so opening a segment of the ring they lie around shows a layer of the ring.
+  const ringLayer = shownSpace?.space.kind === "orbitalSystem" ? shownSpace.ringLayer : view.layer;
   const selectSegment = useCallback(
     (segment: number) => {
       const current = viewNow.current;
+      if (ringLayer === undefined) {
+        return;
+      }
       updateView({
         ...current,
+        layer: ringLayer,
         cutaway: current.cutaway ?? "cutaway",
         fixed: current.fixed.map((value, index) => (index === 0 ? segment : value)),
         segment,
@@ -255,9 +278,25 @@ export function Viewer(props: ViewerProps): ReactElement {
         },
       });
     },
-    [updateView],
+    [ringLayer, updateView],
   );
-  const focusParameter = ready?.topopolis?.focusParameter;
+  const changeLayers = useCallback(
+    (next: ViewOptions) => {
+      if (ready === undefined || next.layer === viewNow.current.layer) {
+        updateView(next);
+
+        return;
+      }
+      setAgentReadout(undefined);
+      updateView(withLayer(viewNow.current, next.layer, ready));
+    },
+    [ready, updateView],
+  );
+  const ring =
+    ready === undefined || ringLayer === undefined
+      ? undefined
+      : drawnSpace(ready, ringLayer).topopolis;
+  const focusParameter = shownSpace?.topopolis?.focusParameter;
   const simulateSegment = useCallback(
     (segment: number) => {
       if (focusParameter !== undefined) {
@@ -409,14 +448,22 @@ export function Viewer(props: ViewerProps): ReactElement {
       </Badge>
     );
   }
-  const sizes = ready?.axisSizes;
+  const sizes = shownSpace?.axisSizes;
   const compactControls = useMediaQuery(COMPACT_QUERY, false, { getInitialValueInEffect: false });
   const layers = ready?.layers ?? [];
   const agentLayers = ready?.agentLayers ?? [];
   const layer = layers[view.layer];
+  // The last frame is held until the worker answers a change of layer, and a frame of another space is not a picture of this layer: until its own arrives, the stage waits.
+  const pictured =
+    frame !== undefined && ready !== undefined && drawnSpace(ready, frame.view.layer) === shownSpace
+      ? layer
+      : undefined;
   const world =
-    frame !== undefined && layer !== undefined && view.world !== undefined && frame.mode !== "slice"
-      ? { frame, layer, world: view.world }
+    frame !== undefined &&
+    pictured !== undefined &&
+    view.world !== undefined &&
+    frame.mode !== "slice"
+      ? { frame, layer: pictured, world: view.world }
       : undefined;
 
   return (
@@ -458,11 +505,11 @@ export function Viewer(props: ViewerProps): ReactElement {
           beside,
           error,
           fallback:
-            fallback === undefined || ready === undefined || ready.modes.length <= 1
+            fallback === undefined || shownSpace === undefined || shownSpace.modes.length <= 1
               ? undefined
               : fallback,
           frame,
-          layer,
+          layer: pictured,
           model,
           playing,
           readout: world === undefined ? readout : undefined,
@@ -470,11 +517,11 @@ export function Viewer(props: ViewerProps): ReactElement {
           speed,
           view,
           worldControls:
-            compactControls && ready?.modes !== undefined ? (
+            compactControls && shownSpace !== undefined ? (
               <WorldControls
                 compact
                 drawable={drawable}
-                modes={ready.modes}
+                modes={shownSpace.modes}
                 onChange={updateView}
                 sizes={sizes ?? []}
                 view={view}
@@ -486,7 +533,7 @@ export function Viewer(props: ViewerProps): ReactElement {
                 agentLayers={agentLayers}
                 cells={view.cells}
                 frame={world.frame}
-                globe={ready?.globe}
+                globe={shownSpace?.globe}
                 layer={world.layer}
                 onCamera={(camera) => {
                   updateView({ ...view, world: { ...world.world, camera } });
@@ -498,7 +545,7 @@ export function Viewer(props: ViewerProps): ReactElement {
                 onSelectSegment={selectSegment}
                 onWork={setRenderWork}
                 readout={readout}
-                topopolis={ready?.topopolis}
+                topopolis={ring}
                 world={world.world}
               />
             ),
@@ -519,13 +566,13 @@ export function Viewer(props: ViewerProps): ReactElement {
           agentLayers={agentLayers}
           controlsBesidePicture={compactControls}
           drawable={drawable}
-          modes={ready?.modes}
+          modes={shownSpace?.modes}
           onSimulateSegment={simulateSegment}
           frame={frame}
           layers={layers}
-          onChange={updateView}
+          onChange={changeLayers}
           sizes={sizes}
-          topopolis={ready?.topopolis}
+          topopolis={shownSpace?.topopolis}
           view={view}
         />
       </InSlot>
@@ -538,8 +585,8 @@ export function Viewer(props: ViewerProps): ReactElement {
           readout={readout}
           renderWork={world === undefined ? undefined : renderWork}
           seed={seed}
-          space={ready?.space}
-          topopolis={ready?.topopolis}
+          space={shownSpace?.space}
+          topopolis={shownSpace?.topopolis}
         />
       </InSlot>
       <InSlot name="plots">

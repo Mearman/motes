@@ -1,9 +1,9 @@
 import { Card, Checkbox, Group, Stack, Text } from "@mantine/core";
 import type { ReactElement, ReactNode } from "react";
-import type { AgentLayerMarks, LayerInfo, ViewOptions } from "@mearman/motes/web";
+import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
 import { agentSwatch, paletteEnds, paletteSwatch } from "../agent-drawing.ts";
-import { agentSummary } from "../agent-summary.ts";
+import { agentLayerState, agentSummary } from "../agent-summary.ts";
 import {
   agentSwatch as agentSwatchClass,
   cellsSwatch,
@@ -23,8 +23,8 @@ interface LayerPanelProps {
   readonly cells: LayerInfo;
   /** The model's agent layers. */
   readonly agentLayers: readonly AgentLayerSpec[];
-  /** The marks of the drawn agent layers in the latest frame. */
-  readonly drawn: readonly AgentLayerMarks[];
+  /** The latest frame, which holds the marks of the drawn agent layers. */
+  readonly frame: Pick<FrameResponse, "agents" | "view"> | undefined;
   /** The values the colours stand for when the layer's range is fitted to the picture: the least and the greatest drawn, or none before a picture is drawn. */
   readonly fitted: readonly [number, number] | undefined;
   /** The view, whose switches the panel reads. */
@@ -119,7 +119,7 @@ function ValueSwatches(props: ValueSwatchesProps): ReactElement {
  * @returns The panel.
  */
 export function LayerPanel(props: LayerPanelProps): ReactElement {
-  const { agentLayers, cells, drawn, fitted, onChange, view } = props;
+  const { agentLayers, cells, fitted, frame, onChange, view } = props;
   const gradient = paletteSwatch(cells.palette);
   const range = cells.range === "auto" ? fitted : cells.range;
   const [lowLabel, highLabel] =
@@ -180,12 +180,11 @@ export function LayerPanel(props: LayerPanelProps): ReactElement {
       ) : (
         agentLayers.map((spec, index) => {
           const hidden = view.hiddenAgents.includes(index);
-          const marks = drawn.find((entry) => entry.index === index)?.marks;
 
           return (
             <LayerCard
               checked={!hidden}
-              detail={agentSummary(spec, marks, hidden)}
+              detail={agentSummary(spec, hidden ? "hidden" : agentLayerState(frame, index))}
               key={spec.label}
               label={spec.label}
               onChange={(checked) => {

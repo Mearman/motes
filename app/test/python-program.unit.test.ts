@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { printPython, printTypeScript } from "@mearman/motes/document";
+import { parseTypeScript, printPython, printTypeScript } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
-import type { WorkerRequest, WorkerResponse } from "@mearman/motes/web";
+import { defaultCamera } from "@mearman/motes/web";
+import type { ViewSelection, WorkerRequest, WorkerResponse } from "@mearman/motes/web";
 import { listModels } from "@mearman/motes-wasm";
 import type { ModelDefinition, Values } from "@mearman/motes-wasm";
 import { loadPyodide } from "pyodide";
@@ -20,6 +21,7 @@ import { diskTemplates } from "../../test/support/documents.ts";
 import { msPerTick } from "../../test/support/model-costs.ts";
 import { pyodideWheel } from "../../test/support/pyodide-wheel.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
+import { TIERED_LAYERS, TIERED_SOURCE } from "../../test/support/tiered-program.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const SEED = 11;
@@ -137,6 +139,71 @@ describe("a model written in Python on the stage", () => {
       },
     );
   }
+
+  it(
+    "draws each layer of a model of tiers on its own tier's space, as its TypeScript does",
+    { timeout: budgetFor(1, MS_TO_BUILD) },
+    async () => {
+      const parsed = parseTypeScript(TIERED_SOURCE);
+      if (!parsed.ok) {
+        throw new Error(JSON.stringify(parsed.diagnostics));
+      }
+      const { document } = parsed;
+      const view: ViewSelection = {
+        axes: [0, 1],
+        cells: true,
+        fixed: [],
+        hiddenAgents: [],
+        layer: 0,
+        segment: 0,
+      };
+      // Every layer in every mode its space may have, there and back, each with a cell of it inspected.
+      const modes = ["orbital", "topopolis", "slice"] as const;
+      const layers = TIERED_LAYERS.map((_, layer) => layer);
+      const turns = [...layers, ...layers.toReversed()].flatMap((layer) =>
+        modes.flatMap((mode): readonly WorkerRequest[] => [
+          {
+            type: "view",
+            view: {
+              ...view,
+              layer,
+              world: { axes: [0, 1, 2], camera: defaultCamera(mode), clip: undefined, mode },
+            },
+          },
+          { entry: 0, type: "inspect" },
+        ]),
+      );
+      const requests: readonly WorkerRequest[] = [
+        { model: "tiers", seed: SEED, source: "", tick: TICKS, type: "init", values: {}, view },
+        ...turns,
+      ];
+      const sourced = (source: string): readonly WorkerRequest[] =>
+        requests.map((request) => (request.type === "init" ? { ...request, source } : request));
+      const typescript = await answers(loadPrintedModel, sourced(printTypeScript(document).text));
+      const python = await answers(
+        (source) => load(source).build,
+        sourced(printPython(document).text),
+      );
+      expect(python).toEqual(typescript);
+      const slices = typescript.flatMap((answer) =>
+        answer.type === "frame" && answer.mode === "slice" ? [answer] : [],
+      );
+      expect(
+        new Set(
+          slices.map(
+            ({ height, view: { layer }, width }) =>
+              `${String(layer)}: ${String(width)} by ${String(height)}`,
+          ),
+        ),
+      ).toEqual(
+        new Set(
+          TIERED_LAYERS.map(
+            ({ height, width }, layer) => `${String(layer)}: ${String(width)} by ${String(height)}`,
+          ),
+        ),
+      );
+    },
+  );
 
   it("builds its world at the values it is given", async () => {
     const life = listModels().find(({ id }) => id === "life");

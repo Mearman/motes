@@ -7,7 +7,9 @@ import type {
   OrbitalFrame,
   SegmentFrame,
   SpaceDescription,
+  SpaceView,
   Stroke,
+  TierView,
   Values,
 } from "@mearman/motes-wasm";
 import type { PyodideAPI } from "pyodide";
@@ -45,8 +47,40 @@ def build(module, seed, values):
     chosen = json.loads(values)
     return module.build(seed, chosen) if chosen else module.build(seed)
 
+def drawn(world):
+    # The tiers the layers and agent layers are drawn on, each named by a kind drawn on it, or by a kind and that it is the ring that kind's tier lies around, with the kinds drawn on each and the index of its ring.
+    views, named = [], []
+    def at(view, name):
+        if view is None:
+            return None
+        if not any(view is known for known in views):
+            views.append(view)
+            named.append(name)
+        return next(index for index, known in enumerate(views) if known is view)
+    kinds = {
+        layer["kind"]: at(world.tier_view(layer["kind"]), (layer["kind"], False))
+        for layer in (*world.layers, *world.agent_layers)
+    }
+    rings = [at(view.ring, (named[index][0], True)) for index, view in enumerate(list(views))]
+    rings += range(len(rings), len(views))
+    return {
+        "kinds": kinds,
+        "views": [
+            {"kind": kind, "layers": view.layers, "ofRing": of_ring, "ring": ring}
+            for view, (kind, of_ring), ring in zip(views, named, rings)
+        ],
+    }
+
+def seen(world, kind, of_ring):
+    # What the space, the cells and the segments are read of: a tier, or the world as its primary one.
+    if kind is None:
+        return world
+    view = world.tier_view(kind)
+    return view.ring if of_ring else view
+
 def about(world):
     return {
+        "drawn": drawn(world),
         "agentLayers": world.agent_layers,
         "id": world.id,
         "layers": world.layers,
@@ -70,26 +104,26 @@ def serialise(world):
 def restore(world, snapshot):
     world.restore(snapshot.to_bytes())
 
-def space(world):
-    return reals(world.space(), "centres")
+def space(world, *tier):
+    return reals(seen(world, *tier).space(), "centres")
 
 def tier_space(world, tier):
     return reals(world.tier_space(tier), "centres")
 
-def orbital(world):
-    return world.orbital_frame()
+def orbital(world, *tier):
+    return seen(world, *tier).orbital_frame()
 
-def segment(world, index, layer, kind):
-    return world.segment_frame(index, layer, kind)
+def segment(world, kind_seen, of_ring, index, layer, kind):
+    return seen(world, kind_seen, of_ring).segment_frame(index, layer, kind)
 
-def segment_cell(world, index, layer, cell, kind):
-    return world.inspect_segment_cell(index, layer, cell, kind)
+def segment_cell(world, kind_seen, of_ring, index, layer, cell, kind):
+    return seen(world, kind_seen, of_ring).inspect_segment_cell(index, layer, cell, kind)
 
-def containing(world, point):
-    return world.cell_containing(point.to_py())
+def containing(world, kind_seen, of_ring, point):
+    return seen(world, kind_seen, of_ring).cell_containing(point.to_py())
 
-def centre(world, cell):
-    return world.centre_of(cell)
+def centre(world, kind_seen, of_ring, cell):
+    return seen(world, kind_seen, of_ring).centre_of(cell)
 
 def layer(world, kind, field):
     return reals(world.layer(kind, field), "values", "positions")
@@ -98,7 +132,7 @@ def agents(world, index):
     data = reals(world.agents(index), "positions", "colour", "size", "heading")
     return {**data, "slots": array("I", data["slots"])}
 
-def strokes(world):
+def strokes(world, *tier):
     return [
         {
             "colour": stroke.colour,
@@ -108,7 +142,7 @@ def strokes(world):
             "tick": stroke.tick,
             "width": stroke.width,
         }
-        for stroke in world.strokes()
+        for stroke in seen(world, *tier).strokes()
     ]
 
 def close(world):
@@ -142,13 +176,33 @@ function isDefinition(value: unknown): value is ModelDefinition {
   return isShape(value) && typeof value.id === "string" && isShape(value.parameters);
 }
 
+/** A tier layers are drawn on as the bridge finds it: the tier of a kind, or the ring that kind's tier lies around. */
+interface Seen {
+  readonly kind: string;
+  readonly ofRing: boolean;
+}
+
 /** What a world says of itself once, when it is built. */
 type About = Pick<ModelWorld, "agentLayers" | "id" | "layers" | "seed" | "values"> & {
+  /** The tiers the world's layers are drawn on and those of the rings they lie around, with the index of each one's ring, and the index of each drawn kind's tier. */
+  readonly drawn: {
+    readonly kinds: Readonly<Record<string, number>>;
+    readonly views: readonly (Seen & {
+      readonly layers: ModelWorld["layers"];
+      readonly ring: number | undefined;
+    })[];
+  };
   readonly tierCount: number;
 };
 
 function isAbout(value: unknown): value is About {
-  return isShape(value) && Array.isArray(value.layers) && Array.isArray(value.agentLayers);
+  return (
+    isShape(value) &&
+    Array.isArray(value.layers) &&
+    Array.isArray(value.agentLayers) &&
+    isShape(value.drawn) &&
+    Array.isArray(value.drawn.views)
+  );
 }
 
 function isMetrics(value: unknown): value is Metrics {
@@ -238,39 +292,58 @@ export function createPythonPrograms(pyodide: PyodideAPI): (source: string) => L
     return result;
   };
   const worldOf = (world: PyProxy): ModelWorld => {
-    const { agentLayers, id, layers, seed, tierCount, values } = ask(isAbout, "about", world);
+    const { agentLayers, drawn, id, layers, seed, tierCount, values } = ask(
+      isAbout,
+      "about",
+      world,
+    );
     const run = (ticks: number): void => {
       ask(isNothing, "run", world, ticks);
     };
     const layerData = (kind: string, field: string): LayerData =>
       ask(isLayerData, "layer", world, kind, field);
 
+    const seenOf = (tier: Seen | undefined): Omit<SpaceView, "layers"> => {
+      const place = [tier?.kind, tier?.ofRing ?? false] as const;
+
+      return {
+        cellContaining: (point) => ask(isCell, "containing", world, ...place, point),
+        centreOf: (cell) => ask(isPlace, "centre", world, ...place, cell),
+        inspectSegmentCell: (segment, layer, cell, kind) =>
+          ask(isNumber, "segment_cell", world, ...place, segment, layer, cell, kind),
+        orbitalFrame: () => ask(isOrbitalFrame, "orbital", world, ...place),
+        segmentFrame: (segment, layer, kind) =>
+          ask(isSegmentFrame, "segment", world, ...place, segment, layer, kind),
+        space: () => ask(isSpace, "space", world, ...place),
+        strokes: () => ask(isStrokes, "strokes", world, ...place),
+      };
+    };
+    const views = drawn.views.map((tier): TierView => ({
+      ...seenOf(tier),
+      layers: tier.layers,
+      get ring() {
+        return tier.ring === undefined ? undefined : views[tier.ring];
+      },
+    }));
+
     return {
+      ...seenOf(undefined),
       agentData: (index) => ask(isAgentData, "agents", world, index),
       agentLayers,
-      cellContaining: (point) => ask(isCell, "containing", world, point),
-      centreOf: (cell) => ask(isPlace, "centre", world, cell),
       id,
-      inspectSegmentCell: (segment, layer, cell, kind) =>
-        ask(isNumber, "segment_cell", world, segment, layer, cell, kind),
       layerBytes: (kind, field) => Uint8Array.from(layerData(kind, field).values),
       layerData,
       layers,
       metrics: () => ask(isMetrics, "metrics", world),
-      orbitalFrame: () => ask(isOrbitalFrame, "orbital", world),
       restore: (bytes) => {
         ask(isNothing, "restore", world, bytes);
       },
       run,
       seed,
-      segmentFrame: (segment, layer, kind) =>
-        ask(isSegmentFrame, "segment", world, segment, layer, kind),
       serialise: () => ask(isBytes, "serialise", world),
-      space: () => ask(isSpace, "space", world),
       step: (ticks = 1) => {
         run(ticks);
       },
-      strokes: () => ask(isStrokes, "strokes", world),
       [Symbol.dispose]: () => {
         ask(isNothing, "close", world);
         world.destroy();
@@ -280,6 +353,15 @@ export function createPythonPrograms(pyodide: PyodideAPI): (source: string) => L
       },
       tierCount: () => tierCount,
       tierSpace: (tier) => ask(isSpace, "tier_space", world, tier),
+      tierView: (kind) => {
+        const index = drawn.kinds[kind];
+        const view = index === undefined ? undefined : views[index];
+        if (view === undefined) {
+          throw new RangeError(`no layer of ${id} draws the kind ${kind}`);
+        }
+
+        return view;
+      },
       values,
     };
   };

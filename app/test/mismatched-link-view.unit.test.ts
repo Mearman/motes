@@ -23,6 +23,7 @@ import { diskTemplates } from "../../test/support/documents.ts";
 import { msPerTick } from "../../test/support/model-costs.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 import { loadPrintedModel } from "../src/runtime/printed-model.ts";
+import { drawnSpace } from "../src/components/world-view/view-model.ts";
 import { createRunner } from "../src/runner.ts";
 
 const SEED = 7;
@@ -189,13 +190,13 @@ function lastFrame(received: readonly WorkerResponse[]): FrameResponse | undefin
  * @returns A sentence per misfit; empty when the view fits.
  */
 function misfits(view: ViewSelection, mode: ViewMode, ready: ReadyResponse): string[] {
-  const sizes = ready.axisSizes;
+  const { axisSizes: sizes, modes, topopolis } = drawnSpace(ready, view.layer);
   const found: string[] = [];
-  if (!ready.modes.includes(mode)) {
+  if (!modes.includes(mode)) {
     found.push(`the frame is drawn in ${mode}, which the space does not offer`);
   }
   const asked = view.world?.mode ?? "slice";
-  if (!ready.modes.includes(asked)) {
+  if (!modes.includes(asked)) {
     found.push(`the view asks for ${asked}, which the space does not offer`);
   }
   if (view.layer >= ready.layers.length) {
@@ -216,7 +217,7 @@ function misfits(view: ViewSelection, mode: ViewMode, ready: ReadyResponse): str
   if (sizes.length > 1 && view.axes[0] === view.axes[1]) {
     found.push("the slice draws one axis twice");
   }
-  const segments = ready.topopolis?.segments;
+  const segments = topopolis?.segments;
   if (view.segment !== undefined && segments !== undefined && view.segment >= segments) {
     found.push("the segment is past the last");
   }
@@ -292,7 +293,7 @@ describe("a link whose view does not fit its model", () => {
         { timeout: budgetFor(WORLDS_PER_CHECK, MS_PER_OPEN + TICK * msPerTick(model)) },
         async () => {
           const { handle, received } = await opened(model, await program(), PLANE);
-          const { modes } = readyOf(received);
+          const { modes } = drawnSpace(readyOf(received), PLANE.layer);
           const drawn: Record<string, string> = {};
           for (const mode of modes) {
             handle({
