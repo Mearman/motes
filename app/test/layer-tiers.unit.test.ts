@@ -195,10 +195,9 @@ const RING_CASES: ReadonlySet<SpaceCase> = new Set(SPACES.topopolis);
 function marked(tier: api.Tier, index: number, name: string): Mark {
   const kind = tier.patches(name, { mark: api.f64(0) });
   tier.setup(index + 1, () => {
-    // The patches are listed in the order of their cells; the bodies of a star system may share a place, so the place does not tell the cell.
-    [...kind.all()].forEach((patch, cell) => {
-      patch.set(kind.mark, TIER_BASE * (index + 1) + cell);
-    });
+    for (const patch of kind.all()) {
+      patch.set(kind.mark, TIER_BASE * (index + 1) + api.cellIndex(patch));
+    }
   });
 
   return kind;

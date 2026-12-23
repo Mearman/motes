@@ -1,5 +1,5 @@
 import { cellsWithin } from "../space.ts";
-import { current, kindOf, spendWork } from "./frame.ts";
+import { checkedCell, current, kindOf, spaceOf, spendWork } from "./frame.ts";
 import type { Declaration, KindDeclaration } from "./frame.ts";
 import type {
   AgentKind,
@@ -33,23 +33,21 @@ export class MoteHandle {
   }
 
   get position(): readonly number[] {
-    const { access, declaration, space } = current();
+    const frame = current();
+    const kind = kindOf(frame.declaration, this[KIND]);
 
-    return kindOf(declaration, this[KIND]).anchored
-      ? space.centreOf(this[SLOT])
-      : access.position(this[KIND], this[SLOT]);
+    return kind.anchored
+      ? spaceOf(frame, kind).centreOf(this[SLOT])
+      : frame.access.position(this[KIND], this[SLOT]);
   }
 
   get cell(): Mote<Fields> {
-    const { access, declaration, space } = current();
+    const { declaration } = current();
     const own = kindOf(declaration, this[KIND]);
     if (own.anchored) {
       return moteOf(this, own.fields);
     }
-    const cell = space.cellContaining(access.position(this[KIND], this[SLOT]));
-    if (cell === undefined) {
-      throw new RangeError(`the ${this[KIND]} in slot ${String(this[SLOT])} is outside the space`);
-    }
+    const cell = cellOfHandle(this);
     const patches = [...declaration.kinds.values()].filter(
       (kind) => kind.anchored && kind.tier === own.tier,
     );
@@ -69,20 +67,22 @@ export class MoteHandle {
   }
 
   neighbours(): MoteList<Fields> {
-    const { declaration, space } = current();
+    const frame = current();
+    const { declaration } = frame;
     const kind = this.#patch(declaration);
 
-    const cells = Array.from(space.neighbours(this[SLOT]));
+    const cells = Array.from(spaceOf(frame, kind).neighbours(this[SLOT]));
     spendWork(cells.length);
 
     return listOf(cells.map((cell) => moteOf(handleOf(declaration, kind.name, cell), kind.fields)));
   }
 
   within(radius: number): MoteList<Fields> {
-    const { declaration, space } = current();
+    const frame = current();
+    const { declaration } = frame;
     const kind = this.#patch(declaration);
 
-    const cells = cellsWithin(space, this[SLOT], radius);
+    const cells = cellsWithin(spaceOf(frame, kind), this[SLOT], radius);
     spendWork(cells.length);
 
     return listOf(cells.map((cell) => moteOf(handleOf(declaration, kind.name, cell), kind.fields)));
@@ -172,6 +172,27 @@ export class MoteHandle {
 
     return kind;
   }
+}
+
+/**
+ * The cell a mote of the running world is in, in the space of its own kind's tier, whichever tier the callback acts in: a patch's is its slot, never looked up from its position, since the bodies of a star system can share one, and a free mote's is the cell containing its position.
+ * @param mote - The mote.
+ * @returns The cell's index.
+ * @throws RangeError for a free mote outside the space, or a patch in a slot the space has no cell for.
+ */
+export function cellOfHandle(mote: MoteHandle): number {
+  const frame = current();
+  const kind = kindOf(frame.declaration, mote[KIND]);
+  const space = spaceOf(frame, kind);
+  if (kind.anchored) {
+    return checkedCell(mote[SLOT], space);
+  }
+  const cell = space.cellContaining(frame.access.position(kind.name, mote[SLOT]));
+  if (cell === undefined) {
+    throw new RangeError(`the ${kind.name} in slot ${String(mote[SLOT])} is outside the space`);
+  }
+
+  return cell;
 }
 
 /** A handle class: `new` makes the handle of a mote. */

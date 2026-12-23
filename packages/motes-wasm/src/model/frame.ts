@@ -345,3 +345,40 @@ export function kindOf(declaration: Readonly<Declaration>, name: string): KindDe
 
   return kind;
 }
+
+/**
+ * The space a kind's motes are in, which is not the running callback's where the kind lives on another tier: a metric reads every tier's motes, and a coupling its parent's and its child's.
+ * @param frame - The running callback's frame.
+ * @param kind - The kind.
+ * @returns The space of the kind's tier.
+ * @throws RangeError when the world has no such tier, a broken invariant of the declaration.
+ */
+export function spaceOf(frame: Readonly<Frame>, kind: Readonly<KindDeclaration>): Space {
+  const space = frame.tierSpaces[kind.tier];
+  if (space === undefined) {
+    throw new RangeError(`the world has no tier ${String(kind.tier)}`);
+  }
+
+  return space;
+}
+
+/**
+ * Checks a cell index against a space.
+ * @param cell - A cell index.
+ * @param space - The space, that of the tier the running callback acts in unless given.
+ * @returns The same index.
+ * @throws RangeError unless it is a whole number from 0 below the number of cells.
+ */
+export function checkedCell(
+  cell: number,
+  space: Readonly<Pick<Space, "cellCount">> = current().space,
+): number {
+  const { cellCount } = space;
+  if (!Number.isInteger(cell) || cell < 0 || cell >= cellCount) {
+    throw new RangeError(
+      `a cell is a whole number from 0 below ${String(cellCount)}, not ${String(cell)}`,
+    );
+  }
+
+  return cell;
+}
