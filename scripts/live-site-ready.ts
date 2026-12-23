@@ -34,13 +34,16 @@ export interface Fetched {
 
 /** The result of the wait: ready, or why it was not by the last round made. */
 export type Outcome =
-  { readonly ok: true; readonly rounds: number } | { readonly ok: false; readonly reason: string };
+  | { readonly ok: true; readonly build: string; readonly rounds: number }
+  | { readonly ok: false; readonly reason: string };
 
 export interface AwaitOptions {
   /** The address of the site, ending in `/`. */
   readonly site: string;
-  /** The build the version file must name. */
+  /** The build the version file must name, unless it names a later one. */
   readonly expectedBuild: string;
+  /** Whether a build other than the expected one was made from a descendant of its commit, so a newer push's deployment replaced it. Rejects when that cannot be told. */
+  readonly isLater: (build: string) => Promise<boolean>;
   /** The files to request, below the site's address; the empty path is the document. */
   readonly files: readonly string[];
   /** Requests a file. The version file's answer carries its build. Rejects when the host cannot be reached. */
@@ -67,57 +70,66 @@ export function liveSiteFiles(
   ];
 }
 
-/**
- * Describes why one file does not yet count as served, or says nothing when it does.
- * @param url - The file's address.
- * @param fetched - What it came back with.
- * @param expectedBuild - The build the version file must name.
- * @param isVersion - Whether the file is the version file.
- * @returns The fault, or undefined when the file is served as expected.
- */
-function fault(
-  url: string,
-  fetched: Fetched,
-  expectedBuild: string,
-  isVersion: boolean,
-): string | undefined {
-  if (fetched.status !== HTTP_OK) {
-    return `${url}: answered ${String(fetched.status)}`;
-  }
-  if (isVersion && fetched.build !== expectedBuild) {
-    return `${url}: names build ${String(fetched.build)}, not the expected ${expectedBuild}`;
-  }
-
-  return undefined;
+/** What one request showed: why the file does not yet count as served, or the build it names when it is the version file and is served. */
+interface Checked {
+  readonly build?: string | undefined;
+  readonly fault?: string | undefined;
 }
 
+/** A run of correct rounds in a row that all named one build. */
+interface Streak {
+  readonly build: string | undefined;
+  readonly rounds: number;
+}
+
+const NO_STREAK: Streak = { build: undefined, rounds: 0 };
+
 /**
- * Requests every file of the site in rounds until all of them answer 200, with the version file naming the expected build, for the required number of rounds in a row. A host still answering 503 after a deployment, or still serving an earlier build, is waited out; a site that does not settle within the bounded rounds fails with the last fault seen. The strict fault check of the browser spec stays as it is: this only keeps it from starting while a deployment is settling.
+ * Requests every file of the site in rounds until all of them answer 200, with the version file naming the expected build or a later one, the same in each, for the required number of rounds in a row. A deployment that replaces the build part-way through starts the run of rounds again. A host still answering 503 after a deployment, or still serving an earlier build, is waited out; a site that does not settle within the bounded rounds fails with the last fault seen. The strict fault check of the browser spec stays as it is: this only keeps it from starting while a deployment is settling.
  * @param options - The site, the expected build, the files and the means of requesting and waiting.
- * @returns Ready after the rounds in a row, or the last fault when the bound is exceeded.
+ * @returns Ready after the rounds in a row, with the build they all named, or the last fault when the bound is exceeded.
  */
 export async function awaitLiveSite(options: AwaitOptions): Promise<Outcome> {
   const required = options.consecutiveRounds ?? CONSECUTIVE_ROUNDS;
   const maxRounds = options.maxRounds ?? MAX_ROUNDS;
   const intervalMs = options.intervalMs ?? INTERVAL_MS;
 
-  /** One file's fault, or undefined when it is served as expected; a host that cannot be reached is a fault. */
-  const check = async (file: string): Promise<string | undefined> => {
+  /** Requests one file; a host that cannot be reached is a fault. */
+  const check = async (file: string): Promise<Checked> => {
     const url = `${options.site}${file}`;
     try {
-      return fault(url, await options.fetchFile(url), options.expectedBuild, file === VERSION_FILE);
+      const { build, status } = await options.fetchFile(url);
+      if (status !== HTTP_OK) {
+        return { fault: `${url}: answered ${String(status)}` };
+      }
+      if (file !== VERSION_FILE) {
+        return {};
+      }
+      const accepted =
+        build !== undefined && (build === options.expectedBuild || (await options.isLater(build)));
+
+      return accepted
+        ? { build }
+        : {
+            fault: `${url}: names build ${String(build)}, not the expected ${options.expectedBuild} or a later one`,
+          };
     } catch (error) {
-      return `${url}: unreachable (${error instanceof Error ? error.message : String(error)})`;
+      return {
+        fault: `${url}: could not be checked (${error instanceof Error ? error.message : String(error)})`,
+      };
     }
   };
 
-  const round = async (number: number, streak: number, last: string): Promise<Outcome> => {
-    const found = (await Promise.all(options.files.map(check))).filter(
-      (fileFault) => fileFault !== undefined,
-    );
-    const steady = found.length === 0 ? streak + 1 : 0;
-    if (steady >= required) {
-      return { ok: true, rounds: number };
+  const round = async (number: number, streak: Streak, last: string): Promise<Outcome> => {
+    const checked = await Promise.all(options.files.map(check));
+    const found = checked.flatMap(({ fault }) => (fault === undefined ? [] : [fault]));
+    const build = checked.find((file) => file.build !== undefined)?.build;
+    const steady =
+      found.length === 0
+        ? { build, rounds: build === streak.build ? streak.rounds + 1 : 1 }
+        : NO_STREAK;
+    if (steady.build !== undefined && steady.rounds >= required) {
+      return { build: steady.build, ok: true, rounds: number };
     }
     const latest = found.length === 0 ? last : found.join("; ");
     if (number >= maxRounds) {
@@ -131,5 +143,34 @@ export async function awaitLiveSite(options: AwaitOptions): Promise<Outcome> {
     return round(number + 1, steady, latest);
   };
 
-  return round(1, 0, "no request was made");
+  return round(1, NO_STREAK, "no request was made");
+}
+
+export interface CheckOptions {
+  /** Waits until the site serves a build steadily, as `awaitLiveSite` does. */
+  readonly awaitSite: () => Promise<Outcome>;
+  /** Identifies the deployment the site serves now: equal for two readings of one deployment, different once another has replaced it. */
+  readonly deployment: () => Promise<string>;
+  /** Runs the check against the site, resolving to whether it passed. */
+  readonly run: () => Promise<boolean>;
+}
+
+/**
+ * Checks the live site once it is served steadily. A newer push can deploy at any moment, and a browser that meets two builds in one visit reports faults neither build has: Chromium looks for a new service worker even with the network cut, and that worker's install then fails. So a run that failed while its deployment was replaced says nothing about either, and the new deployment is waited for and checked in its turn; a run that failed against an unchanged deployment is the result.
+ * @param options - The wait, the reading of the deployment and the check.
+ * @returns The build that passed, or why the site did not.
+ */
+export async function checkLiveSite(options: CheckOptions): Promise<Outcome> {
+  const settled = await options.awaitSite();
+  if (!settled.ok) {
+    return settled;
+  }
+  const before = await options.deployment();
+  if (await options.run()) {
+    return settled;
+  }
+
+  return (await options.deployment()) === before
+    ? { ok: false, reason: `the check failed against build ${settled.build}` }
+    : checkLiveSite(options);
 }
