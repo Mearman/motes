@@ -41,6 +41,7 @@ const DOCUMENT_TITLES: Readonly<Record<Route["kind"], string>> = {
   "my-models": "My models · motes",
   "new-experiment": "Experiment · motes",
   "new-model": "New block model · motes",
+  "new-own-experiment": "Experiment · motes",
   preset: "Experiment · motes",
   run: "Model · motes",
   unknown: "Page not found · motes",
@@ -75,6 +76,7 @@ function titleFor(route: Route, openModelTitle: string | undefined): string {
     case "experiments":
     case "gallery":
     case "my-models":
+    case "new-own-experiment":
     case "unknown":
       break;
   }
@@ -106,6 +108,7 @@ function Page(props: { readonly route: Route }): ReactElement {
       );
     case "experiment":
     case "new-experiment":
+    case "new-own-experiment":
     case "preset":
       return (
         <Suspense fallback={<DocumentSkeleton label="Loading the experiment" />}>

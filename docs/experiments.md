@@ -2,9 +2,17 @@
 
 > The experiments page searches a model's parameters for the values that best meet one or more objectives. It runs in the browser on your own device and is for anyone tuning or exploring a model.
 
-The page lives at `#/experiments`. Open it from the workbench's Experiments activity, from the command palette, or from a model's Parameters tab with "Search these parameters in an experiment".
+The page lives at `#/experiments`. Open it from the workbench's Experiments activity, from the command palette, or from a model's Parameters tab with "Search them in an experiment".
 
 It runs the model in parallel module Web Workers. It is built on [`@mearman/motes-wasm`](../packages/motes-wasm) alone. The search, the replicates, the Pareto sorting, the confidence intervals and the sensitivity indices are the Rust library's. A search in the browser therefore gives exactly the log `motes search` writes.
+
+## Models
+
+Any model with a parameter can be searched: one of the library's, an edited one, one kept in My models, or one a link carries as blocks or as code. The list on the experiments page offers the library's models and My models; the others start from their own page.
+
+A model that is not one of the library's as shipped runs as a program, in the page's own workers: a document as the program it prints, code of the block dialect as the document it reads as, and other code as it was written, TypeScript on the WebAssembly engine and Python in Pyodide. Those workers have none of the site's storage and none of the browser's network calls. The search, its replicates and its seeds are the same whichever way the model runs, so a program that reproduces a library model writes the same metrics.
+
+Code outside the block dialect that arrives in a link runs only once you say so. The page shows the code first and sets up the experiment after "Run the code". Code you have already run since the page loaded is not asked about again.
 
 The page sits in the workbench's main area and scrolls inside it. Messages appear where they matter:
 
@@ -32,7 +40,7 @@ The rest of the form sets how much work the search does:
 - Every replicate index uses the same seed for every candidate (common random numbers).
 - The batch size and the shard (`i` of `n`) are part of what makes the search reproducible, as with `motes search --batch-size` and `--shard`. The shard also applies to the sensitivity analysis, as with `motes analyse --shard`.
 
-Under "The same search on the command line", the page shows the `motes search` command for the experiment. It also names any setting the command line has no flag for, because with one of those the command runs a different search. Those settings are:
+Under "The same search on the command line", the page shows the `motes search` command for the experiment. A model that is not the library's has no such command, since the command line searches models by name. The page also names any setting the command line has no flag for, because with one of those the command runs a different search. Those settings are:
 
 - An objective's bound.
 - Searcher settings other than `--levels`, `--population`, `--initial-temperature`, `--final-temperature` and `--step-size`.
@@ -41,7 +49,7 @@ Under "The same search on the command line", the page shows the `motes search` c
 
 Everything an experiment is lives in the address as `#/experiment/1.<payload>`. That covers:
 
-- The model, the fixed values and the ranges.
+- The model, the fixed values and the ranges. A library model is held by its id; an edited one, a model of the user's own and code are held whole.
 - The objectives, the searcher and its settings.
 - The budget, replicates, seed, batch size and shard.
 - Ticks per run and the sensitivity analysis.
@@ -54,7 +62,7 @@ The address follows the form as it is edited. It calls `history.replaceState` ra
 
 ## Running
 
-The page starts one module worker per logical processor the browser reports (`navigator.hardwareConcurrency`, at most 16). You can change the count before a run. It changes only how fast the search runs. Each worker loads the `@mearman/motes-wasm` engine once and performs runs with `evaluateRun`.
+The page starts one module worker per logical processor the browser reports (`navigator.hardwareConcurrency`, at most 16, or 4 for a model written in Python, whose workers each hold an interpreter). You can change the count before a run. It changes only how fast the search runs. Each worker loads the `@mearman/motes-wasm` engine once and performs runs with `evaluateRun`, or by running the model's program ([`program-runs.ts`](../app/src/experiments/program-runs.ts)).
 
 The page's main thread owns the step search (`createSearch`). It hands the runs of each batch to idle workers and tells their records back in whatever order they finish. The engine replays its own search driver over the records it holds. The log is therefore byte for byte the sequential one, whatever the number of workers or their order.
 

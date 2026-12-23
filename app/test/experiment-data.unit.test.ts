@@ -16,12 +16,10 @@ import {
   ExperimentLinkError,
   parseSearcher,
 } from "../src/experiments/codec.ts";
-import {
-  commandLine,
-  defaultExperiment,
-  problems,
-  searchOptions,
-} from "../src/experiments/experiment.ts";
+import { commandLine, defaultExperiment, problems } from "../src/experiments/experiment.ts";
+import type { CommandLine, Experiment } from "../src/experiments/experiment.ts";
+import { libraryTarget } from "../src/experiments/target.ts";
+import { librarySearch } from "./support/library-experiments.ts";
 import { byteOrder } from "../src/experiments/log-files.ts";
 import { PRESETS } from "../src/experiments/presets.ts";
 import { displayDouble, jsonDouble } from "../src/experiments/rust-format.ts";
@@ -89,6 +87,15 @@ const LIFE_LIKE = (() => {
   return { ...first.experiment, objectives: [{ direction: "minimise" as const, name: "x" }] };
 })();
 
+function commandOf(experiment: Experiment): CommandLine {
+  const line = commandLine(experiment);
+  if (line === undefined) {
+    throw new Error("the experiment has no command");
+  }
+
+  return line;
+}
+
 describe("numbers as the command line spells them", () => {
   it.each(cases)("spells $input as serde_json and Display do", ({ display, input, json }) => {
     expect(jsonDouble(Number(input))).toBe(json);
@@ -146,7 +153,7 @@ describe("experiments", () => {
     { timeout: budgetFor(listModels().length, MS_PER_MODEL) },
     () => {
       for (const model of listModels()) {
-        const experiment = defaultExperiment(model, ["placeholder"]);
+        const experiment = defaultExperiment(libraryTarget(model.id), ["placeholder"]);
         if (Object.keys(experiment.ranges).length > 0) {
           expect(Object.keys(experiment.ranges).every((name) => name in model.parameters)).toBe(
             true,
@@ -158,8 +165,8 @@ describe("experiments", () => {
 
   it("ship presets the engine accepts", () => {
     for (const preset of PRESETS) {
-      expect(problems(preset.experiment)).toEqual([]);
-      const search = createSearch(searchOptions(preset.experiment));
+      expect(problems(preset.experiment, ["any"])).toEqual([]);
+      const search = createSearch(librarySearch(preset.experiment));
       expect(search.done).toBe(false);
       search[Symbol.dispose]();
     }
@@ -167,14 +174,14 @@ describe("experiments", () => {
 
   it("give the motes search command and name what it cannot express", () => {
     for (const preset of PRESETS) {
-      const { command, unsupported } = commandLine(preset.experiment);
+      const { command, unsupported } = commandOf(preset.experiment);
       expect(command.startsWith(`motes search ${preset.experiment.model} --searcher `)).toBe(true);
       const bounded = preset.experiment.objectives.filter(
         (objective) => objective.bound !== undefined,
       );
       expect(unsupported).toEqual(bounded.map((objective) => `the bound on ${objective.name}`));
     }
-    const genetic = commandLine({
+    const genetic = commandOf({
       ...LIFE_LIKE,
       searcher: { eliteCount: 1, name: "genetic", populationSize: TEN },
     });
@@ -196,7 +203,7 @@ describe("experiments", () => {
       replicates: TWO_REPLICATES,
       searcher: { name: "cmaes" as const },
     };
-    expect(problems(bad)).toEqual([
+    expect(problems(bad, ["any"])).toEqual([
       "Vary at least one parameter.",
       "This searcher optimises one objective, but 2 are chosen.",
       "An objective appears twice.",

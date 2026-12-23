@@ -6,10 +6,12 @@ import {
 } from "@mearman/motes-wasm";
 import type { EvaluationRecord } from "@mearman/motes-wasm";
 import { describe, expect, it } from "vitest";
-import { analysisOptions, searchOptions, WHOLE } from "../src/experiments/experiment.ts";
+import { WHOLE } from "../src/experiments/experiment.ts";
 import type { Experiment, ShardSpec } from "../src/experiments/experiment.ts";
-import { jsonlText, logRows, readLog } from "../src/experiments/log-files.ts";
+import { jsonlText, readLog } from "../src/experiments/log-files.ts";
 import { performAll } from "../src/experiments/use-experiment-run.ts";
+import { libraryAnalysis, libraryRows, librarySearch } from "./support/library-experiments.ts";
+import type { LibraryExperiment } from "./support/library-experiments.ts";
 
 const BASE = "https://mearman.github.io/motes/";
 /** Shard counts that split the designs below unevenly, the last more than a trajectory has points. */
@@ -20,7 +22,7 @@ const SHARD_COUNTS = [HALVES, THIRDS, MANY_SHARDS] as const;
 const WORKERS = 3;
 
 /** `motes analyse life --param size=8 --param-range density=0.1:0.6 --method <m> --objective density --replicates 2 --seed 3 --ticks 5`. */
-function life(method: Experiment["sensitivity"]["method"]): Experiment {
+function life(method: Experiment["sensitivity"]["method"]): LibraryExperiment {
   return {
     batchSize: 2,
     budget: 6,
@@ -38,8 +40,11 @@ function life(method: Experiment["sensitivity"]["method"]): Experiment {
 }
 
 /** The records of the runs the options name, performed as the app's pool performs them (by evaluators, whichever finishes first) and put in design order as the app does. */
-async function perform(experiment: Experiment, shard: ShardSpec): Promise<EvaluationRecord[]> {
-  const search = searchOptions(experiment);
+async function perform(
+  experiment: LibraryExperiment,
+  shard: ShardSpec,
+): Promise<EvaluationRecord[]> {
+  const search = librarySearch(experiment);
   const evaluators = Array.from({ length: WORKERS }, () => ({
     evaluate: async (run: Parameters<typeof evaluateRun>[1]) =>
       Promise.resolve(evaluateRun(search, run)),
@@ -47,7 +52,7 @@ async function perform(experiment: Experiment, shard: ShardSpec): Promise<Evalua
 
   const records = await performAll(
     evaluators,
-    createAnalysis(analysisOptions(experiment, shard)).runs,
+    createAnalysis(libraryAnalysis(experiment, shard)).runs,
     () => undefined,
   );
 
@@ -61,7 +66,7 @@ describe("a sharded sensitivity analysis in the app", () => {
   ] as const)(
     "merges the shards of a %s analysis into the unsharded indices",
     async (_, experiment) => {
-      const whole = analyseSensitivity(analysisOptions(experiment, WHOLE));
+      const whole = analyseSensitivity(libraryAnalysis(experiment, WHOLE));
       await Promise.all(
         SHARD_COUNTS.map(async (count) => {
           const shards = await Promise.all(
@@ -71,10 +76,10 @@ describe("a sharded sensitivity analysis in the app", () => {
           );
           expect(shards.every((shard) => shard.length > 0)).toBe(true);
           expect(
-            mergeAnalysisLogs(analysisOptions(experiment, WHOLE), shards.toReversed()),
+            mergeAnalysisLogs(libraryAnalysis(experiment, WHOLE), shards.toReversed()),
           ).toEqual(whole);
           expect(() =>
-            mergeAnalysisLogs(analysisOptions(experiment, WHOLE), shards.slice(1)),
+            mergeAnalysisLogs(libraryAnalysis(experiment, WHOLE), shards.slice(1)),
           ).toThrow(RangeError);
         }),
       );
@@ -85,7 +90,7 @@ describe("a sharded sensitivity analysis in the app", () => {
     const experiment = life({ levels: 4, name: "morris", trajectories: 3 });
     const shard = { count: 3, index: 2 };
     const records = await perform(experiment, shard);
-    const rows = await logRows(experiment, records, BASE);
+    const rows = await libraryRows(experiment, records, BASE);
     expect(rows).toHaveLength(records.length);
     expect(rows.every((row) => row.link.startsWith(`${BASE}#/run/`))).toBe(true);
     expect(rows.every((row) => row.index % shard.count === shard.index - 1)).toBe(true);

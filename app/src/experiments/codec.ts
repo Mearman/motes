@@ -1,3 +1,4 @@
+import { checkDocument } from "@mearman/motes/document";
 import {
   base64urlDecode,
   base64urlEncode,
@@ -14,7 +15,7 @@ import type {
   ReproductionSpec,
   SearcherSpec,
 } from "@mearman/motes-wasm";
-import type { Experiment, SensitivitySpec, ShardSpec } from "./experiment.ts";
+import type { Experiment, ExperimentModel, SensitivitySpec, ShardSpec } from "./experiment.ts";
 
 /**
  * The version of the experiment link format. A link of another version is refused rather than read as something it is not.
@@ -307,6 +308,34 @@ function parseShard(value: unknown): ShardSpec {
 }
 
 /**
+ * Reads the model of an experiment: a registered model's id, or the document or the code of a model of the user's own.
+ * @param value - The parsed JSON.
+ * @returns The model.
+ */
+function parseModel(value: unknown): ExperimentModel {
+  if (typeof value === "string" && ID_PATTERN.test(value)) {
+    return value;
+  }
+  if (isRecord(value) && value.kind === "source" && typeof value.source === "string") {
+    return { kind: "source", source: value.source };
+  }
+  if (isRecord(value) && value.kind === "document") {
+    const { id } = value;
+    if (id !== undefined && (typeof id !== "string" || !ID_PATTERN.test(id))) {
+      return fail("the library model its document edits must be a model's identifier");
+    }
+    const checked = checkDocument(value.document);
+    if (!checked.ok) {
+      return fail(`its document is no model: ${checked.diagnostics[0]?.message ?? "it is empty"}`);
+    }
+
+    return { document: checked.document, kind: "document", ...optional("id", id) };
+  }
+
+  return fail("it must name a model");
+}
+
+/**
  * Reads an experiment from parsed JSON, checking the shape of every field; the engine checks the values against the model when the search is created.
  * @param value - The parsed JSON.
  * @returns The experiment.
@@ -314,10 +343,8 @@ function parseShard(value: unknown): ShardSpec {
  */
 export function parseExperiment(value: unknown): Experiment {
   const experiment = record(value, "the experiment");
-  const { model, objectives } = experiment;
-  if (typeof model !== "string" || !ID_PATTERN.test(model)) {
-    return fail("it must name a model");
-  }
+  const { objectives } = experiment;
+  const model = parseModel(experiment.model);
   if (!Array.isArray(objectives)) {
     return fail("the objectives must be a list");
   }

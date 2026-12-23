@@ -30,6 +30,7 @@ import {
   CODE_SEED,
   CODE_TICKS,
   codeLink,
+  ownExperimentLink,
   RUN_PREFIX,
 } from "./support/code-links.ts";
 import type { CODE_SOURCES } from "./support/code-links.ts";
@@ -434,6 +435,8 @@ interface OfflineLink {
 interface StateLinks {
   readonly code: Readonly<Record<keyof typeof CODE_SOURCES, string>>;
   readonly edited: string;
+  /** New experiments on the code, by its language. */
+  readonly experiments: Readonly<Record<keyof typeof CODE_SOURCES, string>>;
   readonly heavens: EditedHeavensRiver;
   readonly registered: string;
 }
@@ -668,6 +671,19 @@ function offlineRoutes(links: StateLinks): Readonly<Record<Route["kind"], readon
         await expect(page).toHaveURL(EXPERIMENT_LINK);
       }),
     ],
+    "new-own-experiment": (["typescript", "python"] as const).map((language) =>
+      link(
+        `a new experiment on ${language}, whose code runs in the experiment's own worker`,
+        links.experiments[language],
+        async (page) => {
+          await page.getByRole("button", { name: "Run the code" }).click({ timeout: VIEW_MS });
+          await expect(
+            page.getByRole("heading", { level: 1, name: `Experiment: ${titleOf("life")}` }),
+          ).toBeVisible({ timeout: READY_MS });
+          await expect(page).toHaveURL(EXPERIMENT_LINK);
+        },
+      ),
+    ),
     preset: [
       link("the worked example", `#/experiments/example/${PRESET}`, async (page) => {
         await headed(page, `Experiment: ${titleOf(PRESET_SEARCH.model)}`);
@@ -713,6 +729,10 @@ test("after one visit, every route, a model, a Python model and an experiment wo
   const routes = offlineRoutes({
     code: { python: await codeLink("python"), typescript: await codeLink("typescript") },
     edited: await runLink({ document: editedLife(), id: "life", kind: "document" }),
+    experiments: {
+      python: await ownExperimentLink("python"),
+      typescript: await ownExperimentLink("typescript"),
+    },
     heavens: await editedHeavensRiver(test.info().outputPath("printed")),
     registered: await runLink({ id: "life", kind: "id" }),
   });

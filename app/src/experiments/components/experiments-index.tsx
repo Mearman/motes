@@ -12,24 +12,94 @@ import {
 } from "@mantine/core";
 import IconArrowRight from "@tabler/icons-react/icons/IconArrowRight";
 import IconFlask from "@tabler/icons-react/icons/IconFlask";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactElement } from "react";
+import type { ModelReference } from "@mearman/motes/web";
 import { findModel, models } from "../../catalogue.ts";
 import { card, documentPage, rowGrid } from "../../components/pages.css.ts";
-import { newExperimentHash, presetHash } from "../../route.ts";
+import { useExperimentHash } from "../../hooks/use-new-experiment.ts";
+import { useMyModels } from "../../my-models/my-models.ts";
+import { presetHash } from "../../route.ts";
+import { documentModel } from "../../runtime/printed.ts";
+import type { ViewedModel } from "../../runtime/printed.ts";
 import { SEARCHERS } from "../experiment.ts";
 import { PRESETS } from "../presets.ts";
 import { panel } from "./experiments.css.ts";
 
 const ICON = 18;
 
+/** A model the list offers a new experiment on. */
+interface Choice {
+  /** What the list knows it by: an id of the library, or an id of My models after a prefix no library id has. */
+  readonly key: string;
+  readonly link: ModelReference;
+  readonly model: ViewedModel;
+}
+
+/** What the key of a model of the user's own starts with. */
+const MINE = "mine:";
+
+/** The library's models as the list offers them. */
+const LIBRARY: readonly Choice[] = models.map((model) => ({
+  key: model.id,
+  link: { id: model.id, kind: "id" },
+  model,
+}));
+
+/** The properties of what shows one choice. */
+interface ChoiceProps {
+  readonly choice: Choice;
+}
+
 /**
- * The experiments page: the worked examples, each opening pre-filled and runnable in one click, and a new experiment on any model.
+ * The button that opens a new experiment on the chosen model, and what the model is.
+ * @param props - The choice.
+ * @returns The button's link, once its address is worked out.
+ */
+function SetUp(props: ChoiceProps): ReactElement | undefined {
+  const href = useExperimentHash(props.choice.link);
+
+  return href === undefined ? undefined : (
+    <Button
+      component="a"
+      href={href}
+      rightSection={<IconArrowRight aria-hidden size={ICON - 2} />}
+      size="xs"
+    >
+      Set up an experiment
+    </Button>
+  );
+}
+
+function Option(props: ChoiceProps): ReactElement {
+  const { key, model } = props.choice;
+
+  return <option value={key}>{model.title}</option>;
+}
+
+/**
+ * The experiments page: the worked examples, each opening pre-filled and runnable in one click, and a new experiment on any model of the library or of the user's own.
  * @returns The page.
  */
 export function ExperimentsIndex(): ReactElement {
-  const [model, setModel] = useState(models[0]?.id);
-  const selectedModel = model === undefined ? undefined : findModel(model);
+  const entries = useMyModels();
+  const mine = useMemo(
+    () =>
+      entries.flatMap((entry): readonly Choice[] =>
+        entry.kind === "model"
+          ? [
+              {
+                key: `${MINE}${entry.id}`,
+                link: { document: entry.document, kind: "document" },
+                model: documentModel(entry.document),
+              },
+            ]
+          : [],
+      ),
+    [entries],
+  );
+  const [chosen, setChosen] = useState(LIBRARY[0]?.key);
+  const choice = [...LIBRARY, ...mine].find(({ key }) => key === chosen);
 
   return (
     <div className={documentPage}>
@@ -104,31 +174,29 @@ export function ExperimentsIndex(): ReactElement {
               label="Model"
               miw={0}
               onChange={(event) => {
-                setModel(event.currentTarget.value);
+                setChosen(event.currentTarget.value);
               }}
               size="xs"
-              value={model}
+              value={chosen}
             >
-              {models.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.title}
-                </option>
-              ))}
+              {mine.length === 0 ? undefined : (
+                <optgroup label="My models">
+                  {mine.map((entry) => (
+                    <Option choice={entry} key={entry.key} />
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="The library">
+                {LIBRARY.map((entry) => (
+                  <Option choice={entry} key={entry.key} />
+                ))}
+              </optgroup>
             </NativeSelect>
-            {model === undefined ? undefined : (
-              <Button
-                component="a"
-                href={newExperimentHash(model)}
-                rightSection={<IconArrowRight aria-hidden size={ICON - 2} />}
-                size="xs"
-              >
-                Set up an experiment
-              </Button>
-            )}
+            {choice === undefined ? undefined : <SetUp choice={choice} />}
           </Group>
-          {selectedModel === undefined ? undefined : (
+          {choice === undefined ? undefined : (
             <Text c="dimmed" size="xs">
-              {selectedModel.summary} ({Object.keys(selectedModel.parameters).length} parameters)
+              {choice.model.summary} ({Object.keys(choice.model.parameters).length} parameters)
             </Text>
           )}
         </Paper>

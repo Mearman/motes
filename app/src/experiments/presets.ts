@@ -7,7 +7,8 @@ export interface Preset {
   readonly id: string;
   readonly title: string;
   readonly question: string;
-  readonly experiment: Experiment;
+  /** The experiment, on a model the engine registers. */
+  readonly experiment: Experiment & { readonly model: string };
   /** The best value of a parameter the experiment finds, checked by a Rust test reading this file. */
   readonly answer?: { readonly parameter: string; readonly value: number };
 }
@@ -15,7 +16,7 @@ export interface Preset {
 /** The worked examples, read from `presets.json` and checked with the experiment link's own reader, so a preset is exactly what a link can hold. */
 export const PRESETS: readonly Preset[] = stored.map((preset) => ({
   ...preset,
-  experiment: parseExperiment(preset.experiment),
+  experiment: { ...parseExperiment(preset.experiment), model: preset.experiment.model },
 }));
 
 /**

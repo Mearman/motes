@@ -7,6 +7,7 @@ import {
   myModelsHash,
   newExperimentHash,
   newModelHash,
+  newOwnExperimentHash,
   parseRoute,
   presetHash,
   runHash,
@@ -42,6 +43,10 @@ describe("routes", () => {
   it("reads the experiments, an experiment link, a new experiment on a model and a worked example", () => {
     expect(parseRoute(experimentsHash())).toEqual({ kind: "experiments" });
     expect(parseRoute(experimentHash("1.abc"))).toEqual({ kind: "experiment", state: "1.abc" });
+    expect(parseRoute(newOwnExperimentHash("3.abc"))).toEqual({
+      kind: "new-own-experiment",
+      state: "3.abc",
+    });
     expect(parseRoute(newExperimentHash("predator-prey"))).toEqual({
       kind: "new-experiment",
       model: "predator-prey",
@@ -60,6 +65,7 @@ describe("routes", () => {
       "#/mine//3.abc",
       "#/experiment/",
       "#/experiments/model/",
+      "#/experiments/run/",
       "#/elsewhere",
       "#x",
     ]) {

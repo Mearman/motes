@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { newOwnExperimentHash } from "../../app/src/route.ts";
 import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION } from "../../src/web/index.ts";
 import { diskTemplates } from "../../test/support/documents.ts";
 import type { ViewerState } from "../../src/web/index.ts";
@@ -108,4 +109,13 @@ export async function codeLink(
   };
 
   return `${RUN_PREFIX}${await encodeState(state, deflateCodec, diskTemplates)}`;
+}
+
+/**
+ * The fragment of a link that begins an experiment on the Game of Life's code.
+ * @param language - The code's language.
+ * @returns The fragment, starting with `#`.
+ */
+export async function ownExperimentLink(language: keyof typeof CODE_SOURCES): Promise<string> {
+  return newOwnExperimentHash((await codeLink(language)).slice(RUN_PREFIX.length));
 }

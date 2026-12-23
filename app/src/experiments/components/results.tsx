@@ -17,6 +17,7 @@ import type { ReactElement } from "react";
 import type { CandidateSummary, EvaluationRecord, LogSummary } from "@mearman/motes-wasm";
 import { bestCandidate, formatNumber, metricValue } from "../chart-data.ts";
 import type { Experiment } from "../experiment.ts";
+import type { Target } from "../target.ts";
 import { csvText, jsonlText, logRows, runLinker } from "../log-files.ts";
 import { scrollRegion } from "../../components/scroll-region.ts";
 import {
@@ -44,16 +45,18 @@ interface Keyed {
 /**
  * The share links of records, worked out a few at a time after each change so a long log never blocks the page.
  * @param experiment - The experiment the records belong to.
+ * @param target - Its model.
  * @param records - The records.
  * @returns The link of each record by its run key (`candidate/replicate`), filling in as they are made.
  */
 export function useRunLinks(
   experiment: Experiment | undefined,
+  target: Target,
   records: readonly EvaluationRecord[],
 ): ReadonlyMap<string, string> {
   const linker = useMemo(
-    () => (experiment === undefined ? undefined : runLinker(experiment, "")),
-    [experiment],
+    () => (experiment === undefined ? undefined : runLinker(experiment, target, "")),
+    [experiment, target],
   );
   // Links are kept with the linker that made them, so a new experiment starts with none.
   const [made, setMade] = useState<Made>({ linker, links: EMPTY });
@@ -125,6 +128,8 @@ function appAddress(): string {
 /** The properties of the downloads. */
 interface DownloadsProps {
   readonly experiment: Experiment;
+  /** Its model, which names the files. */
+  readonly target: Target;
   /** The finished log. */
   readonly log: readonly EvaluationRecord[];
   /** What the log is of, which names the files and the buttons. */
@@ -137,16 +142,16 @@ interface DownloadsProps {
  * @returns The buttons.
  */
 export function Downloads(props: DownloadsProps): ReactElement {
-  const { experiment, log, of } = props;
+  const { experiment, log, of, target } = props;
   const noun = of === "search" ? "log" : "analysis runs";
   const [problem, setProblem] = useState<string>();
   const save = (kind: "jsonl" | "csv"): void => {
-    void logRows(experiment, log, appAddress()).then(
+    void logRows(experiment, target, log, appAddress()).then(
       (rows) => {
         if (kind === "jsonl") {
-          download(`${experiment.model}-${of}.jsonl`, jsonlText(rows), "application/jsonl");
+          download(`${target.id}-${of}.jsonl`, jsonlText(rows), "application/jsonl");
         } else {
-          download(`${experiment.model}-${of}.csv`, csvText(rows), "text/csv");
+          download(`${target.id}-${of}.csv`, csvText(rows), "text/csv");
         }
       },
       (error: unknown) => {

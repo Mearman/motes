@@ -16,7 +16,6 @@ import IconPlus from "@tabler/icons-react/icons/IconPlus";
 import { useId } from "react";
 import type { ReactElement } from "react";
 import type {
-  ModelDefinition,
   ObjectiveSpec,
   ParameterSpec,
   ParameterValue,
@@ -26,12 +25,13 @@ import type {
 import { parseSearcher } from "../codec.ts";
 import { fullRange, SEARCHERS, singleObjective } from "../experiment.ts";
 import type { Experiment } from "../experiment.ts";
+import type { Target } from "../target.ts";
 import { form, pairGrid, panel, row, variedFieldset } from "./experiments.css.ts";
 
 /** The properties of the experiment form. */
 interface ExperimentFormProps {
   readonly experiment: Experiment;
-  readonly model: ModelDefinition;
+  readonly model: Target;
   /** The metrics the model reports, in order. */
   readonly metrics: readonly string[];
   readonly onChange: (experiment: Experiment) => void;
@@ -576,7 +576,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
           </Text>
         </Stack>
         <NumberField
-          hint={`Ticks each run lasts before its metrics are read; the model's baseline is ${String(model.baselineTicks)}.`}
+          hint={`Ticks each run lasts before its metrics are read${model.baselineTicks === undefined ? "" : `; the model's baseline is ${String(model.baselineTicks)}`}.`}
           label="Ticks per run"
           min={0}
           onChange={(ticks) => {

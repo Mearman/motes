@@ -1,17 +1,36 @@
-import type { EvaluationRecord, SearchOptions } from "@mearman/motes-wasm";
+import type { EvaluationRecord, RunRequest, SearchOptions } from "@mearman/motes-wasm";
+import type { CodeLanguage } from "../document-editor/controller.ts";
+import { searchOptions } from "./experiment.ts";
+import type { Experiment } from "./experiment.ts";
 import type { Evaluator } from "./pool.ts";
+import { startProgramWorker } from "./program-client.ts";
+import type { Program } from "./program-client.ts";
+import type { ProgramAnswer, ProgramRequest, RunSettings } from "./program-runs.ts";
 import type { EvaluatedMessage, EvaluateMessage, StartedMessage } from "./protocol.ts";
+import type { Target } from "./target.ts";
 
 /** The most workers a pool starts, whatever the machine reports: each holds its own copy of the engine. */
 export const MAX_WORKERS = 16;
+/** The most workers a pool starts for a model written in Python: each holds a Python interpreter of its own beside the engine. */
+export const MAX_PYTHON_WORKERS = 4;
 
 /**
- * The number of workers a pool starts by default: one per logical processor the browser reports, at least one and at most `MAX_WORKERS`.
+ * The most workers a pool starts for a model.
+ * @param language - The language of the program that runs it, or undefined for a registered model.
+ * @returns The bound.
+ */
+export function workerBound(language: CodeLanguage | undefined): number {
+  return language === "python" ? MAX_PYTHON_WORKERS : MAX_WORKERS;
+}
+
+/**
+ * The number of workers a pool starts by default: one per logical processor the browser reports, at least one and at most the bound of the model.
  * @param reported - `navigator.hardwareConcurrency`, which a browser may round or cap.
+ * @param bound - The most workers its model takes (`workerBound`).
  * @returns The worker count.
  */
-export function defaultWorkerCount(reported: number): number {
-  return Math.min(MAX_WORKERS, Math.max(1, Math.floor(reported)));
+export function defaultWorkerCount(reported: number, bound: number): number {
+  return Math.min(bound, Math.max(1, Math.floor(reported)));
 }
 
 /** Module workers that each load the engine once and perform runs, and the means to stop them all. */
@@ -21,14 +40,55 @@ export interface WorkerPool {
   readonly terminate: () => void;
 }
 
+/** What a pool's workers run: the runs of a registered model's search, which the engine performs, or those of a program. */
+export type Job =
+  | { readonly kind: "model"; readonly options: SearchOptions }
+  | { readonly kind: "program"; readonly program: Program; readonly settings: RunSettings };
+
+/**
+ * What the workers run for an experiment, its search and its sensitivity analysis alike.
+ * @param experiment - The experiment.
+ * @param target - Its model.
+ * @returns The job.
+ */
+export function jobOf(experiment: Experiment, target: Pick<Target, "parameters" | "program">): Job {
+  return target.program === undefined
+    ? { kind: "model", options: searchOptions(experiment, target) }
+    : {
+        kind: "program",
+        program: target.program,
+        settings: { ticks: experiment.ticks, values: experiment.values },
+      };
+}
+
+/**
+ * The message that sends a run to a worker of a job.
+ * @param job - The job.
+ * @param id - The number to match the answer by.
+ * @param run - The run.
+ * @returns The message.
+ */
+function runMessage(job: Job, id: number, run: RunRequest): EvaluateMessage | ProgramRequest {
+  return job.kind === "model"
+    ? { id, options: job.options, run }
+    : { id, kind: "run", run, settings: job.settings, source: job.program.source };
+}
+
+/** What a worker of either kind of job says to its pool. */
+type WorkerMessage = EvaluatedMessage | ProgramAnswer | StartedMessage;
+
 /**
  * Starts a module worker and settles once it says its engine has loaded or failed to.
+ * @param job - What it is to run.
  * @returns The worker and when it started.
  */
-function startWorker(): { readonly worker: Worker; readonly started: Promise<void> } {
-  const worker = new Worker(new URL("evaluate.worker.ts", import.meta.url), { type: "module" });
+function startWorker(job: Job): { readonly worker: Worker; readonly started: Promise<void> } {
+  const worker =
+    job.kind === "model"
+      ? new Worker(new URL("evaluate.worker.ts", import.meta.url), { type: "module" })
+      : startProgramWorker(job.program.language);
   const started = new Promise<void>((resolve) => {
-    const listener = (event: MessageEvent<EvaluatedMessage | StartedMessage>): void => {
+    const listener = (event: MessageEvent<WorkerMessage>): void => {
       if (event.data.kind === "started") {
         worker.removeEventListener("message", listener);
         resolve();
@@ -45,12 +105,12 @@ function startWorker(): { readonly worker: Worker; readonly started: Promise<voi
 }
 
 /**
- * Starts module workers, each performing one run at a time with `evaluateRun` on its own copy of the WebAssembly engine. They start one after another, each once the one before has its engine: WebKit fails to serve one file to several workers at once from its service worker's caches, which stalled a search offline, and the engine comes from the browser's caches quickly enough that the stagger costs little. Runs sent to a worker not yet started wait for it.
+ * Starts module workers, each performing one run at a time on its own copy of the WebAssembly engine. They start one after another, each once the one before has its engine: WebKit fails to serve one file to several workers at once from its service worker's caches, which stalled a search offline, and the engine comes from the browser's caches quickly enough that the stagger costs little. Runs sent to a worker not yet started wait for it.
  * @param count - How many workers.
- * @param options - The search whose runs they perform; sent with every run.
+ * @param job - What they run; sent with every run.
  * @returns The evaluators and a way to stop them.
  */
-export function startWorkers(count: number, options: SearchOptions): WorkerPool {
+export function startWorkers(count: number, job: Job): WorkerPool {
   const workers: Worker[] = [];
   let stopped = false;
   let previous: Promise<void> = Promise.resolve();
@@ -59,7 +119,7 @@ export function startWorkers(count: number, options: SearchOptions): WorkerPool 
       if (stopped) {
         return undefined;
       }
-      const { started, worker } = startWorker();
+      const { started, worker } = startWorker(job);
       workers.push(worker);
 
       return { started, worker };
@@ -72,22 +132,19 @@ export function startWorkers(count: number, options: SearchOptions): WorkerPool 
     >();
     void ready.then((started) => {
       const worker = started?.worker;
-      worker?.addEventListener(
-        "message",
-        (event: MessageEvent<EvaluatedMessage | StartedMessage>) => {
-          const answer = event.data;
-          if (answer.kind === "started") {
-            return;
-          }
-          const pending = waiting.get(answer.id);
-          waiting.delete(answer.id);
-          if (answer.kind === "record") {
-            pending?.resolve(answer.record);
-          } else {
-            pending?.reject(new RangeError(answer.message));
-          }
-        },
-      );
+      worker?.addEventListener("message", (event: MessageEvent<WorkerMessage>) => {
+        const answer = event.data;
+        if (answer.kind === "started") {
+          return;
+        }
+        const pending = waiting.get(answer.id);
+        waiting.delete(answer.id);
+        if (answer.kind === "record") {
+          pending?.resolve(answer.record);
+        } else if (answer.kind === "error") {
+          pending?.reject(new RangeError(answer.message));
+        }
+      });
       worker?.addEventListener("error", (event) => {
         for (const pending of waiting.values()) {
           pending.reject(new Error(`a worker failed: ${event.message}`));
@@ -102,9 +159,8 @@ export function startWorkers(count: number, options: SearchOptions): WorkerPool 
           next += 1;
           const id = next;
           waiting.set(id, { reject, resolve });
-          const message: EvaluateMessage = { id, options, run };
           void ready.then((started) => {
-            started?.worker.postMessage(message);
+            started?.worker.postMessage(runMessage(job, id, run));
           });
         }),
     };

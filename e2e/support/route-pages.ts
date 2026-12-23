@@ -1,5 +1,5 @@
 import type { Route } from "../../app/src/route.ts";
-import { CODE_HEADINGS, codeLink } from "./code-links.ts";
+import { CODE_HEADINGS, codeLink, ownExperimentLink } from "./code-links.ts";
 import { experimentLink } from "./experiment-search.ts";
 
 /** A page a check opens: what the check calls it (the checks' titles follow it with "page"), the fragment that opens it and the level-one heading that shows it has drawn. */
@@ -49,6 +49,13 @@ export const ROUTE_PAGES = {
       hash: "#/experiments/model/life",
       heading: "Experiment: Game of Life",
       name: "new experiment",
+    },
+  ],
+  "new-own-experiment": [
+    {
+      hash: await ownExperimentLink("typescript"),
+      heading: "An experiment on a model written as code",
+      name: "new experiment on code",
     },
   ],
   preset: [

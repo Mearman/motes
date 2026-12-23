@@ -1,10 +1,12 @@
-import { createModelWorld } from "@mearman/motes-wasm";
 import type { EvaluationRecord, Metrics, ParameterValue, Values } from "@mearman/motes-wasm";
 import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION, utf8Encode } from "@mearman/motes/web";
-import type { ViewOptions } from "@mearman/motes/web";
-import { runHash } from "../route.ts";
+import type { ViewerState, ViewOptions } from "@mearman/motes/web";
+import { modelHash, runHash } from "../route.ts";
 import { templates } from "../templates.ts";
+import { DEFAULT_SEED } from "../viewer-state.ts";
 import type { Experiment } from "./experiment.ts";
+import type { Target } from "./target.ts";
+import type { Opening } from "./program-runs.ts";
 import { displayDouble, jsonDouble } from "./rust-format.ts";
 
 /** One line of a search log, as `motes search --out` writes it. */
@@ -36,71 +38,90 @@ export function linkView(axisSizes: readonly number[]): ViewOptions {
   };
 }
 
-/** A run's full values and default view, worked out once per distinct set of parameter values, as the command line caches them. */
-interface Opened {
-  readonly values: Values;
-  readonly view: ViewOptions;
+/**
+ * The fragment that opens a world of an experiment's model in the viewer, at the default view.
+ * @param target - The model.
+ * @param opening - What the world says of itself as it is built.
+ * @param at - Which world.
+ * @returns The fragment.
+ */
+async function worldHash(
+  target: Pick<Target, "reference">,
+  opening: Opening,
+  at: Pick<ViewerState, "seed" | "tick">,
+): Promise<string> {
+  const { reference } = target;
+
+  return runHash(
+    await encodeState(
+      {
+        engine: ENGINE_MAJOR_VERSION,
+        model: typeof reference === "string" ? { id: reference, kind: "id" } : reference,
+        seed: at.seed,
+        tick: at.tick,
+        values: opening.values,
+        view: linkView(opening.axisSizes),
+      },
+      deflateCodec,
+      templates,
+    ),
+  );
 }
 
-function openRun(model: string, values: Values, seed: number): Opened {
-  const world = createModelWorld(model, values, seed);
-  try {
-    return { values: world.values, view: linkView(Array.from(world.space().axisSizes)) };
-  } finally {
-    world[Symbol.dispose]();
-  }
+/**
+ * The fragment that opens an experiment's model on its own: a registered model's page, or a model of the user's own at its defaults.
+ * @param target - The model.
+ * @returns The fragment.
+ */
+export async function modelLink(target: Target): Promise<string> {
+  return typeof target.reference === "string"
+    ? modelHash(target.reference)
+    : worldHash(target, await target.open({}, DEFAULT_SEED), { seed: DEFAULT_SEED, tick: 0 });
 }
 
 /**
  * A function giving the share link of each record of a log: the model with the fixed values and the record's parameters over its defaults, the record's seed, the experiment's tick count and the default view.
  * @param experiment - The experiment the records belong to.
+ * @param target - Its model.
  * @param base - What goes before `#/run/`: empty for a link within the app, the app's address for a file read elsewhere.
  * @returns The function; it builds each distinct set of values' world once.
  */
 export function runLinker(
   experiment: Experiment,
+  target: Target,
   base: string,
 ): (record: EvaluationRecord) => Promise<string> {
-  const opened = new Map<string, Opened>();
+  // Kept as they are asked for, so records of one candidate asked about together share its world.
+  const opened = new Map<string, Promise<Opening>>();
 
   return async (record) => {
     const chosen = { ...experiment.values, ...record.candidate.values };
     const key = JSON.stringify(chosen);
     let run = opened.get(key);
     if (run === undefined) {
-      run = openRun(experiment.model, chosen, record.seed);
+      run = target.open(chosen, record.seed);
       opened.set(key, run);
     }
-    const state = await encodeState(
-      {
-        engine: ENGINE_MAJOR_VERSION,
-        model: { id: experiment.model, kind: "id" },
-        seed: record.seed,
-        tick: experiment.ticks,
-        values: run.values,
-        view: run.view,
-      },
-      deflateCodec,
-      templates,
-    );
 
-    return `${base}${runHash(state)}`;
+    return `${base}${await worldHash(target, await run, { seed: record.seed, tick: experiment.ticks })}`;
   };
 }
 
 /**
  * The rows of a log with their links, in the log's order.
  * @param experiment - The experiment the log belongs to.
+ * @param target - Its model.
  * @param records - The log.
  * @param base - What goes before each link's fragment.
  * @returns The rows.
  */
 export async function logRows(
   experiment: Experiment,
+  target: Target,
   records: readonly EvaluationRecord[],
   base: string,
 ): Promise<LogRow[]> {
-  const link = runLinker(experiment, base);
+  const link = runLinker(experiment, target, base);
 
   return Promise.all(
     records.map(async (record) => ({
