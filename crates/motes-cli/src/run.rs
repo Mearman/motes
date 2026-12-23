@@ -37,9 +37,12 @@ struct TierSpaceSummary {
 struct SegmentFrameSummary {
     segment: u64,
     strand: u32,
-    template_id: u32,
-    climate_zone: u32,
-    day_phase: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    template_id: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    climate_zone: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    day_phase: Option<f64>,
     is_focused: bool,
     min: f64,
     max: f64,
@@ -131,7 +134,7 @@ fn project_segment(
         .layers
         .first()
         .ok_or_else(|| CliError::failure(format!("{model_id} has no layers")))?;
-    let frame = match instance.segment_frame(segment, &layer.field) {
+    let frame = match instance.segment_frame(segment, &layer.field, Some(&layer.kind)) {
         Ok(Some(frame)) => frame,
         Ok(None) => {
             return Err(CliError::usage(format!("{model_id} does not support --segment")));
@@ -139,7 +142,7 @@ fn project_segment(
         Err(motes::Error::OutOfRange(message)) => return Err(CliError::usage(message)),
         Err(error) => return Err(error.into()),
     };
-    if !frame.day_phase.is_finite()
+    if frame.day_phase.is_some_and(|phase| !phase.is_finite())
         || !frame.min.is_finite()
         || !frame.max.is_finite()
         || frame.values.iter().any(|value| !value.is_finite())

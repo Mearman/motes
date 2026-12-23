@@ -1,8 +1,8 @@
 //! Hierarchical multi-tier atlas simulation specifications and runners.
 
 use crate::cell::{
-    cell_to_js, cells_to_js, parse_cell_id, parse_safe_u64, parse_safe_usize, parse_u32, u64_to_js,
-    unpack_signal,
+    cell_to_js, cells_to_js, pack_signals, parse_cell_id, parse_safe_u64, parse_safe_usize,
+    parse_u32, u64_to_js, unpack_signal,
 };
 use crate::host::{Host, host_threw, run_with_atlas_hosts, to_js};
 use crate::pass::{pack_pen, pack_strokes, parse_colour};
@@ -842,6 +842,17 @@ impl EngineAtlas {
     pub fn tier_woken_cells(&self, tier: usize) -> Result<Vec<f64>, JsValue> {
         let world = js_result(self.atlas.tier(tier))?;
         js_result(cells_to_js(world.woken_cells()))
+    }
+
+    /// The signals pending in `tier`, in delivery order, packed as the pending signals of a world.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for an unknown tier or a cell or tick above 53 bits.
+    #[wasm_bindgen(js_name = tierPendingSignals)]
+    pub fn tier_pending_signals(&self, tier: usize) -> Result<Vec<f64>, JsValue> {
+        let world = js_result(self.atlas.tier(tier))?;
+        js_result(pack_signals(&world.pending_signals()))
     }
 
     /// Watermarks packed as flat `[scopeId, cell, tick, ...]`.

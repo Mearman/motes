@@ -23,12 +23,12 @@ use crate::error::{Error, Result};
 use crate::hierarchy::{Atlas, CouplingFn, LedgerBinding, TierCoupling};
 use crate::js;
 use crate::model::heavens_river::constants::{
-    ALERT, BASELINE_TICKS, BODY, BOOJUM, CREW, DIAPHRAGM, ELEVATION, EROSION, FOCUS_DEFAULT, HEAT,
-    HeavensRiverParameters, INTERIOR_FOCUS_SEG, MACRO_SECTORS_U64, MODEL_ID, MONORAIL, PATCH,
-    POPULATION, QUANTUM, QUINLAN, RESISTANCE, RIVER_FLOW_DEFAULT, ROLE, SCALE_FIELD, SECTOR_START,
-    SEGMENT, SEGMENTS_DEFAULT, SEGMENTS_MAX, SEGMENTS_MIN, STATE_FIELD, STORM_INTENSITY_DEFAULT,
-    SURVEILLANCE, SURVEILLANCE_DEFAULT, TECH, TECH_DRIFT_DEFAULT, WATER, WILDLIFE, WIND,
-    representative_segment_of_sector, sector_of_segment,
+    ALERT, BASELINE_TICKS, BODY, BOOJUM, CREW, DIAPHRAGM, ELEVATION, EROSION, FOCUS_DEFAULT,
+    FOCUS_PARAMETER, HEAT, HeavensRiverParameters, INTERIOR_FOCUS_SEG, MACRO_SECTORS_U64, MODEL_ID,
+    MONORAIL, PATCH, POPULATION, QUANTUM, QUINLAN, RESISTANCE, RIVER_FLOW_DEFAULT, ROLE,
+    SCALE_FIELD, SECTOR_START, SEGMENT, SEGMENTS_DEFAULT, SEGMENTS_MAX, SEGMENTS_MIN, STATE_FIELD,
+    STORM_INTENSITY_DEFAULT, SURVEILLANCE, SURVEILLANCE_DEFAULT, TECH, TECH_DRIFT_DEFAULT, WATER,
+    WILDLIFE, WIND, representative_segment_of_sector, sector_of_segment,
 };
 use crate::model::heavens_river::interior::{build_interior_tier, global_segment_for_local};
 use crate::model::heavens_river::macro_segments::build_macro_tier;
@@ -59,7 +59,6 @@ pub fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 
     let couplings = build_atlas_couplings(params, &macro_space, &interior_space);
     let atlas = Atlas::from_worlds(vec![orbital_world, macro_world, interior_world], couplings)?;
-    let interior_agent_specs = heavens_river_interior_agents();
     let mut agents = vec![AgentLayerSpec::field(
         BOOJUM,
         "Boojum Patrols",
@@ -67,14 +66,13 @@ pub fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
         PaletteName::Binary,
         LayerRange::Fixed([0.0, 1.0]),
     )];
-    agents.extend(interior_agent_specs.clone());
+    agents.extend(heavens_river_interior_agents());
     let projector = Arc::new(HeavensRiverProjector {
         params,
         orbital: orbital_space,
         macro_topo: Arc::clone(&macro_space),
         interior_space,
-        seed,
-        interior_agent_specs,
+        agent_specs: agents.clone(),
     });
     let space_dyn: Arc<dyn Space> = macro_space;
     Ok(ModelInstance::new_atlas(
@@ -382,14 +380,14 @@ pub fn heavens_river() -> Result<ModelDefinition> {
         summary: "Multi-scale 3-strand (3,2) torus-knot topopolis of 1,800,000 × 560-mile segments in Eta Leporis with counter-flowing rivers, hollow mountain boundaries, day/night baffles, conserved thermal and hydrologic ledgers, and Quinlan vs ANEC-23 surveillance under light-speed delay.".to_owned(),
         category: ModelCategory::Showcase,
         parameters: ParameterSpace::new()
-            .with("focusSegment", ParameterSpec::integer(0.0, SEGMENTS_MAX - 1.0))
+            .with(FOCUS_PARAMETER, ParameterSpec::integer(0.0, SEGMENTS_MAX - 1.0))
             .with("riverFlow", ParameterSpec::real(0.1, 2.0))
             .with("segments", ParameterSpec::integer(SEGMENTS_MIN, SEGMENTS_MAX))
             .with("stormIntensity", ParameterSpec::real(0.0, 2.0))
             .with("surveillance", ParameterSpec::real(0.0, 1.0))
             .with("techDrift", ParameterSpec::real(0.0, 1.0)),
         defaults: Values::new()
-            .with("focusSegment", FOCUS_DEFAULT)
+            .with(FOCUS_PARAMETER, FOCUS_DEFAULT)
             .with("riverFlow", RIVER_FLOW_DEFAULT)
             .with("segments", SEGMENTS_DEFAULT)
             .with("stormIntensity", STORM_INTENSITY_DEFAULT)

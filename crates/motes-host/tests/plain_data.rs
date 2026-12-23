@@ -599,7 +599,7 @@ fn heavens_river_model_world_exposes_tiers_and_pure_views() -> Result<()> {
     let before = world.serialise()?;
     assert!(before.starts_with(&0x4d4f_5441_u32.to_le_bytes()), "expected MAGIC_ATLAS header");
     assert!(world.orbital_frame()?.is_some());
-    assert!(world.segment_frame(1_234_567, "water")?.is_some());
+    assert!(world.segment_frame(1_234_567, "water", None)?.is_some());
     assert_eq!(
         world.serialise()?,
         before,

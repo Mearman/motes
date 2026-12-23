@@ -3,7 +3,14 @@ import type { EngineAtlasAccessHandle, EngineAtlasHandle } from "./engine.ts";
 import { assertCellId } from "./functions.ts";
 import { toEngineJson } from "./json.ts";
 import type { Cell } from "./space.ts";
-import { Binding, buildEngineSpec, packSignalArgs, unpackPen, unpackStrokes } from "./world.ts";
+import {
+  Binding,
+  buildEngineSpec,
+  packSignalArgs,
+  unpackPen,
+  unpackSignals,
+  unpackStrokes,
+} from "./world.ts";
 import type { Pen, Signal, SpawnInit, Stroke, WorldSpec } from "./world.ts";
 
 const WATERMARK_STRIDE = 3;
@@ -87,6 +94,8 @@ export interface Atlas extends Disposable {
   tierSpawn: (tier: number, kind: string, init: Readonly<SpawnInit>) => number;
   /** The cells woken for the next tick in a tier, in ascending order. */
   tierWokenCells: (tier: number) => readonly Cell[];
+  /** The signals pending in a tier, in delivery order. */
+  tierPendingSignals: (tier: number) => readonly Signal[];
   /** The slots of the living motes of a kind in a tier, in ascending order: every cell for a patch kind. */
   tierSlots: (tier: number, kind: string) => readonly Cell[];
   /** The position of a mote of a kind in a tier: the centre of its cell for a patch. */
@@ -211,6 +220,7 @@ function wrapAtlas(handle: Readonly<EngineAtlasHandle>, dimensions: readonly num
         toEngineJson(init.fields ?? {}),
       ),
     tierWokenCells: (tier) => [...handle.tierWokenCells(tier)],
+    tierPendingSignals: (tier) => unpackSignals(handle.tierPendingSignals(tier)),
     tierOccupants: (tier, kind, cell) => [
       ...handle.tierOccupants(tier, kind, assertCellId(cell, "cell")),
     ],

@@ -350,15 +350,20 @@ impl EngineModelWorld {
         data(self.inner.orbital_frame())
     }
 
-    /// A windowed frame of one segment and layer as parsed JSON data, or `null` when unavailable.
+    /// A windowed frame of one segment and its field `layer`, of `kind` or of the finest kind that has it, as parsed JSON data, or `null` when unavailable.
     ///
     /// # Errors
     ///
     /// A `RangeError` when `segment` is invalid or inspection fails.
     #[wasm_bindgen(js_name = segmentFrame)]
-    pub fn segment_frame(&self, segment: f64, layer: &str) -> Result<JsValue, JsValue> {
+    pub fn segment_frame(
+        &self,
+        segment: f64,
+        layer: &str,
+        kind: &JsValue,
+    ) -> Result<JsValue, JsValue> {
         let segment = engine(parse_safe_u64(segment, "segment"))?;
-        data(self.inner.segment_frame(segment, layer))
+        data(self.inner.segment_frame(segment, layer, optional_text(kind, "a kind")?.as_deref()))
     }
 
     /// Purely observes one cell inside a topopolis segment layer without altering simulation state.
@@ -372,10 +377,16 @@ impl EngineModelWorld {
         segment: f64,
         layer: &str,
         cell: f64,
+        kind: &JsValue,
     ) -> Result<f64, JsValue> {
         let segment = engine(parse_safe_u64(segment, "segment"))?;
         let cell = engine(parse_cell_id(cell, "cell"))?;
-        engine(self.inner.inspect_segment_cell(segment, layer, cell))
+        engine(self.inner.inspect_segment_cell(
+            segment,
+            layer,
+            cell,
+            optional_text(kind, "a kind")?.as_deref(),
+        ))
     }
 
     /// The cell of the space containing a point, or `undefined` outside a bounded space.
@@ -386,6 +397,16 @@ impl EngineModelWorld {
     #[wasm_bindgen(js_name = cellContaining)]
     pub fn cell_containing(&self, point: &[f64]) -> Result<Option<f64>, JsValue> {
         engine(self.inner.cell_containing(point).and_then(opt_cell_to_js))
+    }
+
+    /// The centre of a cell of the space.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` for a cell the space does not have.
+    #[wasm_bindgen(js_name = centreOf)]
+    pub fn centre_of(&self, cell: f64) -> Result<Vec<f64>, JsValue> {
+        engine(parse_cell_id(cell, "cell").and_then(|cell| self.inner.centre_of(cell)))
     }
 
     /// One field of the living motes of a kind.
@@ -557,18 +578,19 @@ pub fn evaluate_search_run(request: &str, run: &str) -> Result<JsValue, JsValue>
     data(evaluate_run(&request, &run))
 }
 
-/// The base address a share link is put after: none for `undefined`, else the text given.
+/// Text that may be left out: none for `undefined`, else the text given.
 ///
 /// # Errors
 ///
 /// A `RangeError` for anything else, which the TypeScript layer's types rule out.
-fn base_of(base_url: &JsValue) -> Result<Option<String>, JsValue> {
-    if base_url.is_undefined() {
+fn optional_text(value: &JsValue, what: &str) -> Result<Option<String>, JsValue> {
+    if value.is_undefined() {
         return Ok(None);
     }
-    base_url.as_string().map(Some).ok_or_else(|| {
-        to_js(&Error::InvalidArgument("a share link's base address must be text".to_owned()))
-    })
+    value
+        .as_string()
+        .map(Some)
+        .ok_or_else(|| to_js(&Error::InvalidArgument(format!("{what} must be text"))))
 }
 
 /// The share link of a run of a registered model (JSON text of its model, values over the defaults, seed and tick), prefixed with `base_url` when one is given: what `motes link` prints.
@@ -578,7 +600,7 @@ fn base_of(base_url: &JsValue) -> Result<Option<String>, JsValue> {
 /// A `RangeError` for an unknown model, a value it refuses, or a seed or tick that is not a whole number in range.
 #[wasm_bindgen(js_name = shareLink)]
 pub fn share_link(run: &str, base_url: &JsValue) -> Result<String, JsValue> {
-    let base_url = base_of(base_url)?;
+    let base_url = optional_text(base_url, "a share link's base address")?;
     let run: ModelRun = engine(parse(run))?;
     engine(run.link(base_url.as_deref()))
 }
@@ -590,7 +612,7 @@ pub fn share_link(run: &str, base_url: &JsValue) -> Result<String, JsValue> {
 /// A `RangeError` for options naming no model or an unknown one, or a record the model refuses.
 #[wasm_bindgen(js_name = recordLink)]
 pub fn record_link(request: &str, record: &str, base_url: &JsValue) -> Result<String, JsValue> {
-    let base_url = base_of(base_url)?;
+    let base_url = optional_text(base_url, "a share link's base address")?;
     let subject: LinkSubject = engine(parse(request))?;
     let record: EvaluationRecord = engine(parse(record))?;
     engine(link::record_link(&subject, &record, base_url.as_deref()))
@@ -607,7 +629,7 @@ pub fn record_links(
     records: &str,
     base_url: &JsValue,
 ) -> Result<Vec<String>, JsValue> {
-    let base_url = base_of(base_url)?;
+    let base_url = optional_text(base_url, "a share link's base address")?;
     let subject: LinkSubject = engine(parse(request))?;
     let records: Vec<EvaluationRecord> = engine(parse(records))?;
     engine(link::record_links(&subject, &records, base_url.as_deref()))

@@ -15,6 +15,7 @@ use motes::network::NetworkSpace;
 use motes::orbital::{OrbitalBodyKind, OrbitalBodySpec, OrbitalSystemSpace};
 use motes::topopolis::{DEFAULT_SECONDS_PER_TICK, TopopolisCoord, TopopolisSpace, TopopolisSpec};
 use motes::{CellId, Error, Link, Rng, Space, Topology, cells_within, js};
+use motes_host::projection::{OrbitalRequest, project_orbital};
 use motes_host::request::{parse, write};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -1092,6 +1093,19 @@ impl EngineSpace {
             let b = parse_cell_id(cell_b, "cellB")?;
             let tick = parse_safe_u64(tick, "tick")?;
             orbital.light_delay_ticks(a, b, tick)
+        })())
+    }
+
+    /// The orbital frame of this [`TopopolisSpace`] from what was read of its world (JSON text), with the bodies of `system`; a `system` that is no star system, as this space itself, gives a frame without bodies.
+    ///
+    /// # Errors
+    ///
+    /// A `RangeError` when not a `TopopolisSpace`, for invalid JSON or for a signal between cells `system` lacks.
+    #[wasm_bindgen(js_name = orbitalFrame)]
+    pub fn orbital_frame(&self, system: &Self, request_json: &str) -> Result<JsValue, JsValue> {
+        data((|| {
+            let request: OrbitalRequest = parse(request_json)?;
+            project_orbital(&request, self.as_topopolis()?, system.orbital().ok())
         })())
     }
 }

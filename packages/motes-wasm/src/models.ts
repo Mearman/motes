@@ -141,16 +141,16 @@ export interface SegmentAgentData {
   readonly heading: readonly number[];
 }
 
-/** Snapshot of one orbiting body or macro node in an {@link OrbitalFrame}. */
+/** Snapshot of one orbiting body or macro node in an {@link OrbitalFrame}. A reading the model does not keep is absent. */
 export interface OrbitalBodySnapshot {
   readonly id: number;
   readonly name: string;
   readonly kind: OrbitalBodyKind;
   readonly posAu: readonly [number, number, number];
   readonly radiusVis: number;
-  readonly tempK: number;
-  readonly alert: number;
-  readonly population: number;
+  readonly tempK?: number;
+  readonly alert?: number;
+  readonly population?: number;
 }
 
 /** One light-speed signal arc between 3D AU endpoints in an {@link OrbitalFrame}. */
@@ -166,25 +166,32 @@ export interface OrbitalFrame {
   readonly tick: number;
   readonly bodies: readonly OrbitalBodySnapshot[];
   readonly knotCenterline: readonly (readonly [number, number, number])[];
+  /** The segment simulated in detail, absent when no part of the ring is simulated in more detail than the rest. */
+  readonly focusSegment?: number;
+  /** The parameter that chooses the focus segment, absent when none does. */
+  readonly focusParameter?: string;
+  /** The focus segment, when there is one, then the segments awake, ascending. */
   readonly activeSegments: readonly number[];
   readonly dockSegments: readonly number[];
   readonly lightSignals: readonly OrbitalSignalSnapshot[];
 }
 
-/** Pure side-effect-free projection of one topopolis segment layer at a tick. */
+/** Pure side-effect-free projection of one topopolis segment layer at a tick. A reading the model does not keep is absent. */
 export interface SegmentFrame {
   readonly tick: number;
   readonly segment: number;
   readonly strand: number;
-  readonly templateId: number;
-  readonly climateZone: number;
-  readonly dayPhase: number;
+  readonly templateId?: number;
+  readonly climateZone?: number;
+  /** How light it is, from 0 at night to 1 by day. */
+  readonly dayPhase?: number;
   readonly axialCells: number;
   readonly circCells: number;
   readonly radialShells: number;
   readonly values: readonly number[];
   readonly min: number;
   readonly max: number;
+  /** The motes inside the segment for each of the model's agent layers: none unless the segment is simulated in detail and the layer's motes live there. */
   readonly agents: readonly SegmentAgentData[];
   readonly isFocused: boolean;
 }
@@ -287,15 +294,17 @@ export interface ModelWorld extends Disposable {
    * Pure windowed projection of one topopolis segment and layer, or `undefined` when unavailable.
    * @param segment - Segment index.
    * @param layer - Layer field name.
+   * @param kind - The kind whose field it is; the finest kind with such a field when absent.
    */
-  segmentFrame: (segment: number, layer: string) => SegmentFrame | undefined;
+  segmentFrame: (segment: number, layer: string, kind?: string) => SegmentFrame | undefined;
   /**
    * Purely observes one cell inside a topopolis segment layer without altering simulation state.
    * @param segment - Segment index.
    * @param layer - Layer field name.
-   * @param cell - Cell index within the segment or topopolis.
+   * @param cell - Cell index within the segment.
+   * @param kind - The kind whose field it is, as for `segmentFrame`.
    */
-  inspectSegmentCell: (segment: number, layer: string, cell: number) => number;
+  inspectSegmentCell: (segment: number, layer: string, cell: number, kind?: string) => number;
   /**
    * The cell of the space containing a point: the nearest cell on a sphere, and on a cubic lattice the cell at integer coordinates (a cell's centre is its coordinates), folded along wrapping axes.
    * @param point - One coordinate per dimension of the space.
@@ -303,6 +312,13 @@ export interface ModelWorld extends Disposable {
    * @throws RangeError when the point has the wrong number of coordinates.
    */
   cellContaining: (point: readonly number[]) => number | undefined;
+  /**
+   * The centre of a cell of the space, for a space of any size: a description lists the centres of a small one only.
+   * @param cell - The cell.
+   * @returns One coordinate per dimension of the space.
+   * @throws RangeError for a cell the space does not have.
+   */
+  centreOf: (cell: number) => readonly number[];
   /**
    * One field of the living motes of a kind.
    * @param kind - The kind.
@@ -402,14 +418,16 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     agentData,
     agentLayers,
     cellContaining: (point) => handle.cellContaining(Float64Array.from(point)),
+    centreOf: (cell) => [...handle.centreOf(assertCellId(cell, "cell"))],
     get id() {
       return handle.id;
     },
-    inspectSegmentCell: (segment, layer, cell) =>
+    inspectSegmentCell: (segment, layer, cell, kind) =>
       handle.inspectSegmentCell(
         assertCellId(segment, "segment"),
         layer,
         assertCellId(cell, "cell"),
+        kind,
       ),
     layerBytes: (kind, field) => Uint8Array.from(layerData(kind, field).values),
     layerData,
@@ -425,8 +443,8 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     get seed() {
       return handle.seed;
     },
-    segmentFrame: (segment, layer) =>
-      handle.segmentFrame(assertCellId(segment, "segment"), layer) ?? undefined,
+    segmentFrame: (segment, layer, kind) =>
+      handle.segmentFrame(assertCellId(segment, "segment"), layer, kind) ?? undefined,
     serialise: () => handle.serialise(),
     space,
     step: (ticks = ONE_TICK) => {

@@ -105,7 +105,7 @@ fn pause_resume_equality_holds_for_all_shipped_models() -> Result<()> {
         let _metrics = straight.metrics()?;
         let _orbital = straight.orbital_frame()?;
         if model.id == "heavens-river" {
-            let _seg = straight.segment_frame(0, "water")?;
+            let _seg = straight.segment_frame(0, "water", None)?;
         }
         assert_eq!(
             straight.serialise()?,
@@ -308,7 +308,7 @@ fn heavens_river_canonical_1_8m_invariants() -> Result<()> {
     }
     for &seg in &inspected {
         let frame = inst
-            .segment_frame(seg, "water")?
+            .segment_frame(seg, "water", None)?
             .ok_or_else(|| motes::Error::InvalidSpec("missing segment frame".to_owned()))?;
         assert_eq!(frame.segment, seg);
         assert_eq!(frame.values.len(), 8 * 16 * 3);
@@ -316,14 +316,17 @@ fn heavens_river_canonical_1_8m_invariants() -> Result<()> {
         let expected_focus = matches!(seg, 899_999..=900_001);
         assert_eq!(frame.is_focused, expected_focus);
         if expected_focus {
-            assert_eq!(frame.agents.len(), 4);
+            assert_eq!(frame.agents.len(), inst.agents.len());
         }
         let next_seg = (seg + 1) % 1_800_000;
         let next_frame = inst
-            .segment_frame(next_seg, "baffle_light")?
+            .segment_frame(next_seg, "baffle_light", None)?
             .ok_or_else(|| motes::Error::InvalidSpec("missing next segment frame".to_owned()))?;
         assert!(
-            (frame.day_phase - next_frame.day_phase).abs() > 0.5,
+            frame
+                .day_phase
+                .zip(next_frame.day_phase)
+                .is_some_and(|(here, next)| (here - next).abs() > 0.5),
             "adjacent segments {seg} and {next_seg} must have opposite day/night phase"
         );
     }

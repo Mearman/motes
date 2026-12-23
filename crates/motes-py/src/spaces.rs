@@ -2,6 +2,7 @@
 
 use crate::errors::{ValidCellId, py_result};
 use crate::functions::Rng;
+use crate::scenario::{loads, read};
 use motes::continuous::{
     ContinuousAxis as EngineContinuousAxis, ContinuousSpace as EngineContinuous,
 };
@@ -22,6 +23,7 @@ use motes::topopolis::{
     TopopolisSpec as EngineTopoSpec,
 };
 use motes::{Error, cells_within};
+use motes_host::projection::{OrbitalRequest, project_orbital};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
@@ -1416,6 +1418,18 @@ space_methods!(TopopolisSpace, topo, {
     /// Physical light-speed communication delay in ticks between two segments across 3D space.
     fn light_delay_ticks(&self, seg_a: ValidCellId, seg_b: ValidCellId) -> PyResult<u32> {
         py_result(self.topo.light_delay_ticks(seg_a.0, seg_b.0))
+    }
+
+    /// The orbital frame of this ring from what was read of its world: `tick`, `woken` cells, pending `signals` and, where the model has them, `focusSegment` and `focusParameter`; with the bodies of `system` when the ring lies in one.
+    #[pyo3(signature = (request, system = None))]
+    fn orbital_frame(
+        &self,
+        py: Python<'_>,
+        request: &Bound<'_, PyAny>,
+        system: Option<&OrbitalSystemSpace>,
+    ) -> PyResult<Py<PyAny>> {
+        let request: OrbitalRequest = read(request)?;
+        loads(py, project_orbital(&request, &self.topo, system.map(|found| found.orbital.as_ref())))
     }
 });
 
