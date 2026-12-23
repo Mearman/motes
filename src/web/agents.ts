@@ -1,5 +1,5 @@
 import { asin, atan2, cos, sin } from "@mearman/motes-wasm";
-import type { AgentData, AgentLayerSpec, ModelWorld } from "@mearman/motes-wasm";
+import type { AgentData, AgentLayerSpec, SpaceView } from "@mearman/motes-wasm";
 import { categoricalClassCount, paletteColour } from "./palettes.ts";
 import { axisSizes } from "./slice.ts";
 import type { SliceChoice, SliceLayout } from "./slice.ts";
@@ -10,7 +10,7 @@ import type { SliceChoice, SliceLayout } from "./slice.ts";
  * - `lattice`: a cubic lattice of two or more axes, drawn through two of them; a mote sits within its cell by its offset from the cell's centre along each drawn axis.
  * - `line`: a one-dimensional lattice, drawn as a strip; the offset along the axis is kept and the mote sits on the strip's middle row.
  * - `sphere`: a geodesic sphere, drawn as an equirectangular map; a mote sits at its own longitude and latitude.
- * - `cells`: any other space with a strip of cells (a network): a mote sits at the centre of its cell's pixel.
+ * - `cells`: any other space with a strip of cells (a network, a star system): a mote sits at the centre of its cell's pixel.
  * - `volume`: a box of a lattice of three or more axes over three drawn axes (`volumeLayout`); a mote sits within its cell by its offset along each drawn axis, in box coordinates where cell (x, y, z) spans [x, x + 1) along each axis.
  * - `globe`: a geodesic sphere drawn as a globe; a mote sits at its own point of the unit sphere.
  * - `hex`: a hexagonal lattice drawn as its axial grid, `columns` by `rows`; a point of the plane lands at its axial coordinates (q, r) shifted by half a pixel, so the centre of cell (q, r) is the centre of its pixel, and a mote sits within its cell by its offset from the cell's centre in axial coordinates, taken the shorter way round a wrapped axis.
@@ -86,7 +86,6 @@ export interface AgentMarks {
 export const MARK_COLOUR_LEVELS = 32;
 
 const HALF = 0.5;
-const SPHERE_DIMENSIONS = 3;
 const BITS_PER_CHANNEL = 8;
 const RED_SHIFT = BITS_PER_CHANNEL * 2;
 const HALF_TURN = Math.PI;
@@ -116,19 +115,19 @@ export function pixelsOfCells(layout: SliceLayout, cellCount: number): Int32Arra
 }
 
 /**
- * How a model's world lays out free motes on a slice, matching `sliceLayout` for the same world and choice.
- * @param world - The model's world.
- * @param layout - The slice's layout, from `sliceLayout(world, choice)`.
+ * How a tier of a model's world lays out free motes on a slice, matching `sliceLayout` for the same tier and choice.
+ * @param view - The tier.
+ * @param layout - The slice's layout, from `sliceLayout(view, choice)`.
  * @param choice - The slice.
  * @returns The frame.
  */
 export function agentProjection(
-  world: ModelWorld,
+  view: SpaceView,
   layout: SliceLayout,
   choice: SliceChoice,
 ): AgentProjection {
-  const { cellCount, dimensions, spaceKind } = world.space();
-  const sizes = axisSizes(world);
+  const { cellCount, dimensions, spaceKind } = view.space();
+  const sizes = axisSizes(view);
   const bin = spaceKind.kind === "continuous" ? { bin: spaceKind.bin } : {};
   let plane: AgentPlane = { kind: "cells" };
   if (spaceKind.kind === "hex") {
@@ -143,12 +142,12 @@ export function agentProjection(
     plane = { kind: "line", ...bin };
   } else if (sizes.length > 1) {
     plane = { across: choice.axes[0], down: choice.axes[1], kind: "lattice", ...bin };
-  } else if (dimensions === SPHERE_DIMENSIONS) {
+  } else if (spaceKind.kind === "geodesic") {
     plane = { kind: "sphere" };
   }
 
   return {
-    cellContaining: (point) => world.cellContaining(point),
+    cellContaining: (point) => view.cellContaining(point),
     dimensions,
     layout,
     pixelOf: pixelsOfCells(layout, cellCount),
@@ -157,22 +156,22 @@ export function agentProjection(
 }
 
 /**
- * How a model's world lays out free motes in a box of three of its lattice's axes, matching `volumeLayout` for the same world and axes: a mote is shown exactly when the cell containing it is in the box, so on four or more axes only motes within half a cell of the held coordinates appear.
- * @param world - The model's world.
+ * How a tier of a model's world lays out free motes in a box of three of its lattice's axes, matching `volumeLayout` for the same tier and axes: a mote is shown exactly when the cell containing it is in the box, so on four or more axes only motes within half a cell of the held coordinates appear.
+ * @param view - The tier.
  * @param layout - The box's layout, from `volumeLayout`.
  * @param axes - The three drawn axes.
  * @returns The frame.
  */
 export function agentVolumeProjection(
-  world: ModelWorld,
+  view: SpaceView,
   layout: SliceLayout & { readonly size: readonly [number, number, number] },
   axes: readonly [number, number, number],
 ): AgentProjection {
-  const { cellCount, dimensions, spaceKind } = world.space();
+  const { cellCount, dimensions, spaceKind } = view.space();
   const bin = spaceKind.kind === "continuous" ? { bin: spaceKind.bin } : {};
 
   return {
-    cellContaining: (point) => world.cellContaining(point),
+    cellContaining: (point) => view.cellContaining(point),
     dimensions,
     layout,
     pixelOf: pixelsOfCells(layout, cellCount),
@@ -181,16 +180,16 @@ export function agentVolumeProjection(
 }
 
 /**
- * How a model's world on a geodesic sphere lays out free motes on its globe: every mote at its own point of the sphere.
- * @param world - The model's world.
+ * How a tier of a model's world on a geodesic sphere lays out free motes on its globe: every mote at its own point of the sphere.
+ * @param view - The tier.
  * @param layout - The cells in their own order, from `cellOrderLayout`.
  * @returns The frame.
  */
-export function agentGlobeProjection(world: ModelWorld, layout: SliceLayout): AgentProjection {
-  const { cellCount, dimensions } = world.space();
+export function agentGlobeProjection(view: SpaceView, layout: SliceLayout): AgentProjection {
+  const { cellCount, dimensions } = view.space();
 
   return {
-    cellContaining: (point) => world.cellContaining(point),
+    cellContaining: (point) => view.cellContaining(point),
     dimensions,
     layout,
     pixelOf: pixelsOfCells(layout, cellCount),

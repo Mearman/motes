@@ -13,6 +13,7 @@ export { categoricalClassCount, colourise, extent, paletteColour } from "./palet
 export {
   axisSizes,
   defaultSlice,
+  fitLayer,
   GEODESIC_MAP_WIDTH,
   normaliseView,
   readSlice,
@@ -55,6 +56,7 @@ export type { TimeTravel, TimeTravelOptions, TravelInstance, TravelWorld } from 
 export { parseRequest, parseResponse, transferablesOf } from "./protocol.ts";
 export type {
   AgentLayerMarks,
+  DrawnSpace,
   ErrorResponse,
   FrameResponse,
   GlobeMesh,
