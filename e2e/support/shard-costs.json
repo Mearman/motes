@@ -2669,6 +2669,86 @@
     "firefox": 10,
     "webkit": 14.2
   },
+  "space-kinds.e2e.spec.ts › the edited heavens-river page passes axe and keeps its contrast in every view, and its inspector names the space, in the dark scheme": {
+    "chromium": 10.2,
+    "firefox": 13,
+    "webkit": 14.6
+  },
+  "space-kinds.e2e.spec.ts › the edited heavens-river page passes axe and keeps its contrast in every view, and its inspector names the space, in the light scheme": {
+    "chromium": 7.8,
+    "firefox": 11.5,
+    "webkit": 16.4
+  },
+  "space-kinds.e2e.spec.ts › the heavens-river page passes axe and keeps its contrast in every view, and its inspector names the space, in the dark scheme": {
+    "chromium": 14.1,
+    "firefox": 15.2,
+    "webkit": 15.5
+  },
+  "space-kinds.e2e.spec.ts › the heavens-river page passes axe and keeps its contrast in every view, and its inspector names the space, in the light scheme": {
+    "chromium": 10.6,
+    "firefox": 15.8,
+    "webkit": 22.2
+  },
+  "space-kinds.e2e.spec.ts › the hex-trails page passes axe and keeps its contrast in every view, and its inspector names the space, in the dark scheme": {
+    "chromium": 6,
+    "firefox": 8,
+    "webkit": 11.5
+  },
+  "space-kinds.e2e.spec.ts › the hex-trails page passes axe and keeps its contrast in every view, and its inspector names the space, in the light scheme": {
+    "chromium": 7.5,
+    "firefox": 11.1,
+    "webkit": 9.4
+  },
+  "space-kinds.e2e.spec.ts › the life page passes axe and keeps its contrast in every view, and its inspector names the space, in the dark scheme": {
+    "chromium": 7.5,
+    "firefox": 10.3,
+    "webkit": 12.1
+  },
+  "space-kinds.e2e.spec.ts › the life page passes axe and keeps its contrast in every view, and its inspector names the space, in the light scheme": {
+    "chromium": 5.8,
+    "firefox": 9.3,
+    "webkit": 15.7
+  },
+  "space-kinds.e2e.spec.ts › the life-cubic page passes axe and keeps its contrast in every view, and its inspector names the space, in the dark scheme": {
+    "chromium": 11.7,
+    "firefox": 13.7,
+    "webkit": 13.1
+  },
+  "space-kinds.e2e.spec.ts › the life-cubic page passes axe and keeps its contrast in every view, and its inspector names the space, in the light scheme": {
+    "chromium": 9.7,
+    "firefox": 12.4,
+    "webkit": 17.7
+  },
+  "space-kinds.e2e.spec.ts › the particles page passes axe and keeps its contrast in every view, and its inspector names the space, in the dark scheme": {
+    "chromium": 6,
+    "firefox": 11.8,
+    "webkit": 14.7
+  },
+  "space-kinds.e2e.spec.ts › the particles page passes axe and keeps its contrast in every view, and its inspector names the space, in the light scheme": {
+    "chromium": 9,
+    "firefox": 10.6,
+    "webkit": 11.9
+  },
+  "space-kinds.e2e.spec.ts › the planet page passes axe and keeps its contrast in every view, and its inspector names the space, in the dark scheme": {
+    "chromium": 7.8,
+    "firefox": 13.1,
+    "webkit": 17.2
+  },
+  "space-kinds.e2e.spec.ts › the planet page passes axe and keeps its contrast in every view, and its inspector names the space, in the light scheme": {
+    "chromium": 7.4,
+    "firefox": 10.7,
+    "webkit": 17.3
+  },
+  "space-kinds.e2e.spec.ts › the virus page passes axe and keeps its contrast in every view, and its inspector names the space, in the dark scheme": {
+    "chromium": 9.1,
+    "firefox": 10.3,
+    "webkit": 9.8
+  },
+  "space-kinds.e2e.spec.ts › the virus page passes axe and keeps its contrast in every view, and its inspector names the space, in the light scheme": {
+    "chromium": 7.6,
+    "firefox": 10.4,
+    "webkit": 10.5
+  },
   "splitter-drag.e2e.spec.ts › dragging the bottom panel's separator past its least size stops the pane at that size": {
     "chromium": 2.8,
     "firefox": 6.7,
