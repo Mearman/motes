@@ -28,6 +28,7 @@ import { FIRST_FRAME, frameFirstScreen } from "../editor/framing.ts";
 import { NARROW_QUERY } from "../workbench/layout.tsx";
 import { hatKey } from "./convert.ts";
 import { EditGate } from "./edit-gate.ts";
+import { HAT_ORDER } from "./hat-order.ts";
 import { markedBlock } from "./marks.ts";
 import { blockExtra, setPlaced } from "./definitions.ts";
 import type { Position } from "./plan.ts";
@@ -80,17 +81,6 @@ const ICON = 16;
 /** How far the blocks may pass the view's right edge before the view cues that there is more to scroll to, in pixels. */
 const CUE_TOLERANCE_PX = 1;
 
-/** The order the view lays hats out in, one column: the scripts (the setup, the rules and the routines) first, where the workspace opens, then the model's declarations and its outputs. One column keeps the first screen to the scripts' width, which the framing fits. */
-const COLUMNS: readonly (readonly ((type: string) => boolean)[])[] = [
-  [
-    (type) => type === "motes_setup",
-    (type) => type === "motes_rule",
-    (type) => type.startsWith("motes_routine_"),
-    (type) => type === "motes_model",
-    (type) => type === "motes_outputs",
-  ],
-];
-
 function keyOf(block: Blockly.Block): string | undefined {
   const fields = Object.fromEntries(
     block.inputList.flatMap((input) =>
@@ -104,7 +94,7 @@ function keyOf(block: Blockly.Block): string | undefined {
 }
 
 /**
- * Lays out the hats the document gives no position for, in two columns by their drawn sizes, and records where every hat now is, so only a hat the user moves is written to the document's `ui`.
+ * Lays out the hats the document gives no position for, in one column by their drawn sizes, and records where every hat now is, so only a hat the user moves is written to the document's `ui`.
  * @param workspace - A drawn workspace.
  */
 function layOut(workspace: Blockly.WorkspaceSvg): void {
@@ -114,24 +104,17 @@ function layOut(workspace: Blockly.WorkspaceSvg): void {
     return;
   }
   const given = blockExtra(model).layout?.ui ?? {};
-  let left = LAYOUT_GAP;
-  for (const column of COLUMNS) {
-    let top = LAYOUT_GAP;
-    let width = 0;
-    for (const test of column) {
-      for (const block of tops.filter((candidate) => test(candidate.type))) {
-        const key = keyOf(block);
-        const size = block.getHeightWidth();
-        if (key !== undefined && given[key] === undefined) {
-          const { x, y } = block.getRelativeToSurfaceXY();
-          block.moveBy(left - x, top - y);
-          // Blockly saves a position in whole units, so the layout keeps to them and a hat left where it was put reads back as not moved.
-          top += Math.ceil(size.height) + LAYOUT_GAP;
-          width = Math.max(width, size.width);
-        }
+  let top = LAYOUT_GAP;
+  for (const types of HAT_ORDER) {
+    for (const block of tops.filter((candidate) => types.includes(candidate.type))) {
+      const key = keyOf(block);
+      if (key !== undefined && given[key] === undefined) {
+        const { x, y } = block.getRelativeToSurfaceXY();
+        block.moveBy(LAYOUT_GAP - x, top - y);
+        // Blockly saves a position in whole units, so the layout keeps to them and a hat left where it was put reads back as not moved.
+        top += Math.ceil(block.getHeightWidth().height) + LAYOUT_GAP;
       }
     }
-    left += Math.ceil(width) + LAYOUT_GAP;
   }
   const placed: Record<string, Position> = {};
   for (const block of tops) {
