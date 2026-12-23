@@ -862,14 +862,19 @@ describe("GitHub Actions workflows", () => {
 
   it("holds each deployed-site browser job back until the live site serves steadily with the build the wait found", () => {
     const steps = stepsOf("pages-offline");
-    const spec = steps.findIndex((step) => String(step.run).includes("e2e/offline.e2e.spec.ts"));
+    // One step waits for the site and runs the spec, so a deployment that replaces the site under the spec is checked in its turn.
     const precondition = steps.findIndex((step) =>
-      /node scripts\/await-live-site\.ts\s+"\$MOTES_DEPLOYED_URL"\s+"\$MOTES_LIVE_BUILD"/u.test(
+      /node scripts\/check-live-site\.ts\s+"\$MOTES_DEPLOYED_URL"\s+"\$MOTES_LIVE_BUILD"\s+xvfb-run .*e2e\/offline\.e2e\.spec\.ts/u.test(
         String(step.run),
       ),
     );
     expect(precondition).toBeGreaterThanOrEqual(0);
-    expect(precondition).toBeLessThan(spec);
+    expect(
+      steps.filter((step) => String(step.run).includes("e2e/offline.e2e.spec.ts")),
+    ).toHaveLength(1);
+    // The wait asks the repository's history whether a build that replaced the expected one is a later one.
+    const waitEnv = steps[precondition]?.env;
+    expect(isRecord(waitEnv) ? waitEnv.GH_TOKEN : undefined).toBe("${{ github.token }}");
     const download = steps.findIndex(
       (step) => isRecord(step.with) && step.with.name === "motes-pyodide",
     );
