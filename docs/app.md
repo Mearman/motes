@@ -23,7 +23,7 @@ The address always holds the whole reproducible state: model, parameters, seed, 
 
 A link can also carry a model of the user's own, as a document or as TypeScript or Python code, whether or not its name is a library model's. A document, and code that reads as the block dialect of [`document.md`](document.md), opens as blocks, TypeScript and Python, all three editable, and runs on the stage at the link's seed, tick and values. The view of the code's language shows the code exactly as it was written, and the address keeps it so until an edit changes what the document says; from then on the address carries the document. Code outside the dialect opens as code alone with a line saying where it leaves the dialect, and runs only when asked to: once Run is pressed, code written with the model API of either language runs on the stage at the link's seed, tick and values, TypeScript on the page's engine and Python in Pyodide. Code that builds a `World` with the engine alone has no layers for the stage to draw; its Python runs from the source panel. Once an edit brings it into the dialect, "Show as blocks and code" opens it as the three views.
 
-The experiments page at `#/experiments` searches a model's parameters on a pool of workers in the browser. It shows live charts, offers downloads identical to `motes search` and writes links that rerun an experiment. See [`experiments.md`](experiments.md).
+The experiments page at `#/experiments` searches the parameters of a library model or of the user's own, blocks and code alike, on a pool of workers in the browser. It shows live charts, offers downloads identical to `motes search` and writes links that rerun an experiment. See [`experiments.md`](experiments.md).
 
 ## My models
 

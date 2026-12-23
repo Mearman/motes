@@ -13,7 +13,6 @@ import {
   modelHash,
   myModelHash,
   myModelsHash,
-  newExperimentHash,
   newModelHash,
   presetHash,
 } from "../route.ts";
@@ -226,7 +225,7 @@ function showSourceViews(
  */
 export function useCommands(openShortcuts: () => void): readonly Command[] {
   const layout = useLayout();
-  const { model, run } = useWorkbenchStatus();
+  const { experiment, model, run } = useWorkbenchStatus();
   const { setColorScheme } = useMantineColorScheme();
   const computed = useComputedColorScheme("dark");
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
@@ -305,15 +304,13 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
         },
       })),
     ];
-    // An experiment runs a model of the library by its identifier, which a model written as code has none of.
-    const libraryId = model?.id;
-    if (model !== undefined && libraryId !== undefined) {
+    if (model !== undefined && experiment !== undefined) {
       commands.push({
         group: "Experiments",
         id: "new-experiment",
         label: `Search ${model.title}'s parameters in a new experiment`,
         run: () => {
-          go(newExperimentHash(libraryId));
+          go(experiment);
         },
       });
     }
@@ -475,5 +472,16 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
     );
 
     return commands;
-  }, [chosenViews, computed, layout, mine, model, narrow, openShortcuts, run, setColorScheme]);
+  }, [
+    chosenViews,
+    computed,
+    experiment,
+    layout,
+    mine,
+    model,
+    narrow,
+    openShortcuts,
+    run,
+    setColorScheme,
+  ]);
 }

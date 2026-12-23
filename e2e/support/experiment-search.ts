@@ -27,11 +27,12 @@ export async function experimentLink(id: string): Promise<string> {
 /**
  * Runs an experiment's search to its end from its page.
  * @param page - The experiment page.
+ * @param limit - How long the search may take, in milliseconds.
  */
-async function runSearch(page: Page): Promise<void> {
+async function runSearch(page: Page, limit = SEARCH_MS): Promise<void> {
   await page.getByRole("button", { name: "Run the search" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible({
-    timeout: SEARCH_MS,
+    timeout: limit,
   });
   await expect(page.getByRole("region", { name: "Every run" })).toBeVisible();
 }
@@ -51,10 +52,11 @@ export async function finishExperiment(page: Page): Promise<void> {
 /**
  * Shortens a single-objective experiment's search to a few runs of a few ticks and runs it to its end, so the page shows the table of runs and the best candidate.
  * @param page - The experiment page.
+ * @param limit - How long the search may take, in milliseconds: more for a model whose workers each start Python.
  */
-export async function finishShortSearch(page: Page): Promise<void> {
+export async function finishShortSearch(page: Page, limit = SEARCH_MS): Promise<void> {
   await page.getByLabel("Budget").fill(String(SHORT_BUDGET));
   await page.getByLabel("Ticks per run").fill(String(SHORT_TICKS));
-  await runSearch(page);
+  await runSearch(page, limit);
   await expect(page.getByRole("region", { name: "Best so far" })).toBeVisible();
 }

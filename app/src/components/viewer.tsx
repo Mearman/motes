@@ -8,6 +8,7 @@ import type { ModelReference, ViewerState, ViewOptions } from "@mearman/motes/we
 import { LinkPayloadError } from "@mearman/motes/document";
 import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
+import { useNewExperiment } from "../hooks/use-new-experiment.ts";
 import { useRunner } from "../hooks/use-runner.ts";
 import { templates } from "../templates.ts";
 import { myModelHash, runHash } from "../route.ts";
@@ -185,6 +186,7 @@ export function Viewer(props: ViewerProps): ReactElement {
     () => (printed === undefined ? build.values : valuesFor(shown, build.values)),
     [build.values, printed, shown],
   );
+  const experiment = useNewExperiment(link, Object.keys(shown.parameters).length > 0);
   // A link that names a library model alone holds only the parameters that model has; a link that carries a document or code holds their own.
   const linkValues = useMemo(
     () =>
@@ -505,7 +507,7 @@ export function Viewer(props: ViewerProps): ReactElement {
       <InSlot name="parameters">
         <ParametersPanel
           model={shown}
-          searchable={link.kind !== "source" && link.id !== undefined}
+          experiment={experiment}
           onChange={(next) => {
             setBuild({ ...build, values: next });
           }}

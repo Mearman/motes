@@ -8,6 +8,7 @@ import type { CodeLanguage } from "../document-editor/controller.ts";
 import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { runHash } from "../route.ts";
+import { approveCode } from "../runtime/run-approval.ts";
 import { LANGUAGE_NAMES, runsOnStage } from "../runtime/code-language.ts";
 import { describeInWorker } from "../runtime/describe-client.ts";
 import { templates } from "../templates.ts";
@@ -236,6 +237,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
                       built: onStage,
                       failure,
                       onRun: () => {
+                        approveCode(text);
                         setRunning(true);
                       },
                     }

@@ -3,7 +3,7 @@ import type { WorkerRequest } from "@mearman/motes/web";
 
 /** The model the main area shows, as the status bar and the command palette describe it. */
 export interface OpenModel {
-  /** The model's identifier in the library, or undefined for a model written as code that a link carries, which is none of the library's. */
+  /** The model's identifier in the library, or undefined for a model of the user's own, which is none of the library's. */
   readonly id: string | undefined;
   /** Its title. */
   readonly title: string;
@@ -27,11 +27,13 @@ export interface RunState {
 export interface WorkbenchStatus {
   /** The model open, if any. */
   readonly model: OpenModel | undefined;
+  /** The fragment that opens a new experiment on the model shown, once its world declares a parameter to search. */
+  readonly experiment: string | undefined;
   /** The simulation's state, while one runs. */
   readonly run: RunState | undefined;
 }
 
-let status: WorkbenchStatus = { model: undefined, run: undefined };
+let status: WorkbenchStatus = { experiment: undefined, model: undefined, run: undefined };
 let runner: ((request: WorkerRequest) => void) | undefined;
 const listeners = new Set<() => void>();
 
@@ -56,6 +58,14 @@ function subscribe(listener: () => void): () => void {
  */
 export function setOpenModel(model: OpenModel | undefined): void {
   update({ ...status, model });
+}
+
+/**
+ * Records the address of a new experiment on the open model; called by the viewer as the model changes.
+ * @param experiment - The fragment, or undefined when there is no model on the stage or nothing in it to search.
+ */
+export function setExperimentHash(experiment: string | undefined): void {
+  update({ ...status, experiment });
 }
 
 /**

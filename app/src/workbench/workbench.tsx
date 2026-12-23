@@ -240,6 +240,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
     route.kind === "experiments" ||
     route.kind === "experiment" ||
     route.kind === "new-experiment" ||
+    route.kind === "new-own-experiment" ||
     route.kind === "preset";
   const followRoute = useEffectEvent(() => {
     if (onExperimentsRoute && (layout.side === "models" || layout.side === "model")) {
@@ -302,6 +303,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
     route.kind === "experiments" ||
     route.kind === "experiment" ||
     route.kind === "new-experiment" ||
+    route.kind === "new-own-experiment" ||
     route.kind === "preset"
   ) {
     crumb = "Experiments";

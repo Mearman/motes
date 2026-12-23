@@ -1,13 +1,16 @@
+import { DEFAULT_BASELINE_TICKS } from "@mearman/motes-wasm/model";
+import type { ModelReference } from "@mearman/motes/web";
 import type {
   AnalysisOptions,
   MethodSpec,
-  ModelDefinition,
   ObjectiveSpec,
+  ParameterSpace,
   ParameterSpec,
   ParameterValue,
   RangeSpec,
   SearcherSpec,
   SearchOptions,
+  Subject,
   Values,
 } from "@mearman/motes-wasm";
 
@@ -23,12 +26,24 @@ export interface SensitivitySpec {
   readonly method: MethodSpec;
 }
 
+/** The model an experiment searches: the id of one the engine registers, or a document or code as a run link carries it, which the page runs as a program. */
+export type ExperimentModel = string | Exclude<ModelReference, { readonly kind: "id" }>;
+
+/** What an experiment needs to know of its model: what names it and the parameters it declares. */
+export interface SearchedModel {
+  readonly reference: ExperimentModel;
+  readonly parameters: ParameterSpace;
+  /** The value of each parameter when none is chosen. */
+  readonly defaults: Values;
+  /** The ticks the model names as its baseline, or undefined for one that names none. */
+  readonly baselineTicks: number | undefined;
+}
+
 /**
  * Everything an experiment is: the model, which parameters vary over which ranges and which are held at a value, the objectives, the searcher and its settings, the budget, replicates, search seed, batch size, shard and the ticks each run lasts, and the sensitivity analysis it offers. Two equal experiments give the same log.
  */
 export interface Experiment {
-  /** The registered model's id. */
-  readonly model: string;
+  readonly model: ExperimentModel;
   /** The parameters held at a value. */
   readonly values: Values;
   /** The parameters varied, each over a range within its declared one. */
@@ -76,46 +91,122 @@ const MORRIS_TRAJECTORIES = 4;
 export const WHOLE: ShardSpec = { count: 1, index: 1 };
 
 /**
- * The search the engine runs for an experiment, in the shape `createSearch` and `evaluateRun` take.
- * @param experiment - The experiment.
- * @returns Its search options.
+ * The declaration of a varied parameter narrowed to the range searched, keeping its kind, scale and unit.
+ * @param name - The parameter.
+ * @param spec - The model's declaration.
+ * @param range - The range the experiment searches.
+ * @returns The narrowed declaration.
+ * @throws RangeError when the range is not within the declared one.
  */
-export function searchOptions(experiment: Experiment): SearchOptions {
+function narrowed(name: string, spec: ParameterSpec, range: RangeSpec): ParameterSpec {
+  if (spec.kind === "choice" && "choices" in range) {
+    const stray = range.choices.find((choice) => !spec.choices.includes(choice));
+    if (stray !== undefined) {
+      throw new RangeError(`The parameter ${name} has no choice ${String(stray)}.`);
+    }
+
+    return { choices: range.choices, kind: "choice" };
+  }
+  if (spec.kind !== "choice" && "min" in range) {
+    if (range.min < spec.min || range.max > spec.max) {
+      throw new RangeError(
+        `The parameter ${name} is searched from ${String(range.min)} to ${String(range.max)}, but the model declares it from ${String(spec.min)} to ${String(spec.max)}.`,
+      );
+    }
+
+    return { ...spec, max: range.max, min: range.min };
+  }
+  throw new RangeError(`The range of the parameter ${name} is not of the kind the model declares.`);
+}
+
+/**
+ * The parameters an experiment varies, each narrowed to the range searched, in the order the model declares them: the order the engine draws a candidate's values in, which an experiment read from a link no longer holds.
+ * @param experiment - The experiment.
+ * @param parameters - The parameters its model declares.
+ * @returns The space searched.
+ * @throws RangeError when the experiment names a parameter the model does not declare or a range outside its declared one.
+ */
+export function searchedSpace(
+  experiment: Pick<Experiment, "ranges" | "values">,
+  parameters: ParameterSpace,
+): ParameterSpace {
+  const stray = [...Object.keys(experiment.ranges), ...Object.keys(experiment.values)].find(
+    (name) => !Object.hasOwn(parameters, name),
+  );
+  if (stray !== undefined) {
+    throw new RangeError(`The model has no parameter ${stray}.`);
+  }
+
+  return Object.fromEntries(
+    Object.entries(parameters).flatMap(([name, spec]) => {
+      const range = experiment.ranges[name];
+
+      return range === undefined ? [] : [[name, narrowed(name, spec, range)]];
+    }),
+  );
+}
+
+/**
+ * What the engine searches for an experiment: a registered model it runs itself, or the space of a program's parameters, whose runs the page's workers perform.
+ * @param experiment - The experiment.
+ * @param model - Its model.
+ * @returns The subject.
+ * @throws RangeError as {@link searchedSpace}, for a program.
+ */
+function subjectOf(experiment: Experiment, model: Pick<SearchedModel, "parameters">): Subject {
+  return typeof experiment.model === "string"
+    ? {
+        model: experiment.model,
+        ranges: experiment.ranges,
+        ticks: experiment.ticks,
+        values: experiment.values,
+      }
+    : { space: searchedSpace(experiment, model.parameters) };
+}
+
+/**
+ * The search the engine runs for an experiment, in the shape `createSearch` and, for a registered model, `evaluateRun` take.
+ * @param experiment - The experiment.
+ * @param model - Its model.
+ * @returns Its search options.
+ * @throws RangeError for a program's experiment that does not fit the parameters it declares; the engine checks a registered model's.
+ */
+export function searchOptions(
+  experiment: Experiment,
+  model: Pick<SearchedModel, "parameters">,
+): SearchOptions {
   return {
+    ...subjectOf(experiment, model),
     batchSize: experiment.batchSize,
     budget: experiment.budget,
-    model: experiment.model,
     objectives: experiment.objectives,
-    ranges: experiment.ranges,
     replicates: experiment.replicates,
     searcher: experiment.searcher,
     seed: experiment.seed,
     shard: experiment.shard,
-    ticks: experiment.ticks,
-    values: experiment.values,
   };
 }
 
 /**
  * The sensitivity analysis the engine runs for an experiment, in the shape `createAnalysis` takes: over the experiment's varied parameters with its replicates, seed and ticks, and the experiment's shard of the design's runs.
  * @param experiment - The experiment.
+ * @param model - Its model.
  * @param shard - The shard of the design to keep; the experiment's own when absent.
  * @returns Its analysis options.
+ * @throws RangeError as {@link searchOptions}.
  */
 export function analysisOptions(
   experiment: Experiment,
+  model: Pick<SearchedModel, "parameters">,
   shard: ShardSpec = experiment.shard,
 ): AnalysisOptions {
   return {
+    ...subjectOf(experiment, model),
     method: experiment.sensitivity.method,
     metric: experiment.sensitivity.metric,
-    model: experiment.model,
-    ranges: experiment.ranges,
     replicates: experiment.replicates,
     seed: experiment.seed,
     shard,
-    ticks: experiment.ticks,
-    values: experiment.values,
   };
 }
 
@@ -129,12 +220,12 @@ export function fullRange(spec: ParameterSpec): RangeSpec {
 }
 
 /**
- * A new experiment on a model: its first numeric parameters varied over their declared ranges, the others held at their defaults, the first metric minimised by a random search.
+ * A new experiment on a model: its first numeric parameters varied over their declared ranges, the others held at their defaults, the first metric minimised by a random search over runs of its baseline ticks, or of the baseline the model API gives a model that names none.
  * @param model - The model.
  * @param metrics - The names of the metrics the model reports, in order.
  * @returns The experiment.
  */
-export function defaultExperiment(model: ModelDefinition, metrics: readonly string[]): Experiment {
+export function defaultExperiment(model: SearchedModel, metrics: readonly string[]): Experiment {
   const numeric = Object.entries(model.parameters)
     .filter(([, spec]) => spec.kind !== "choice")
     .slice(0, VARIED_BY_DEFAULT)
@@ -154,7 +245,7 @@ export function defaultExperiment(model: ModelDefinition, metrics: readonly stri
   return {
     batchSize: DEFAULT_BATCH_SIZE,
     budget: DEFAULT_BUDGET,
-    model: model.id,
+    model: model.reference,
     objectives: [{ direction: "minimise", name: metric }],
     ranges,
     replicates: 1,
@@ -165,7 +256,7 @@ export function defaultExperiment(model: ModelDefinition, metrics: readonly stri
       metric,
     },
     shard: WHOLE,
-    ticks: model.baselineTicks,
+    ticks: model.baselineTicks ?? DEFAULT_BASELINE_TICKS,
     values,
   };
 }
@@ -180,12 +271,16 @@ export function singleObjective(searcher: SearcherSpec): boolean {
 }
 
 /**
- * What is wrong with an experiment before the engine sees it, phrased for the form: the checks the command line makes on its flags.
+ * What is wrong with an experiment before the engine sees it, phrased for the form: the checks the command line makes on its flags, and that the model reports a metric at all.
  * @param experiment - The experiment.
+ * @param metrics - The metrics the model reports.
  * @returns Each problem, empty when there is none.
  */
-export function problems(experiment: Experiment): string[] {
+export function problems(experiment: Experiment, metrics: readonly string[]): string[] {
   const found: string[] = [];
+  if (metrics.length === 0) {
+    found.push("The model reports no metric, so there is nothing to search for: add one to it.");
+  }
   if (Object.keys(experiment.ranges).length === 0) {
     found.push("Vary at least one parameter.");
   }
@@ -238,9 +333,12 @@ const SEARCHER_FLAGS: Readonly<Record<string, string>> = {
 /**
  * The `motes search` command for an experiment, for a reader who wants it on the command line, with the settings that have no flag named rather than dropped.
  * @param experiment - The experiment.
- * @returns The command and the settings it cannot express.
+ * @returns The command and the settings it cannot express, or undefined for an experiment on a model of the user's own, which the command line, running registered models by their id, does not have.
  */
-export function commandLine(experiment: Experiment): CommandLine {
+export function commandLine(experiment: Experiment): CommandLine | undefined {
+  if (typeof experiment.model !== "string") {
+    return undefined;
+  }
   const words = [
     "motes",
     "search",

@@ -6,12 +6,14 @@ import type {
   LogSummary,
   RunRequest,
   Search,
+  SearchOptions,
 } from "@mearman/motes-wasm";
 import { analysisOptions, searchOptions, WHOLE } from "./experiment.ts";
 import type { Experiment } from "./experiment.ts";
 import { primeFromLog, runPool } from "./pool.ts";
 import type { Evaluator, Pool, PoolState } from "./pool.ts";
-import { startWorkers } from "./workers.ts";
+import type { Target } from "./target.ts";
+import { jobOf, startWorkers } from "./workers.ts";
 import type { WorkerPool } from "./workers.ts";
 
 /** What the page shows of a search: where it is, every record told so far, their statistics, and the finished log. */
@@ -59,9 +61,10 @@ interface Running {
 /**
  * Runs experiments on a pool of module workers: the main thread owns the step search and redraws at most once a frame however fast records arrive, so the page stays responsive.
  * @param initial - The search as its page last showed it, when the page is opened again, or `undefined` for none yet.
+ * @param target - The model of the page's experiments, which never changes while the page is open.
  * @returns The view of the current search and its controls.
  */
-export function useExperimentRun(initial: SearchView | undefined): SearchControls {
+export function useExperimentRun(initial: SearchView | undefined, target: Target): SearchControls {
   const [view, setView] = useState<SearchView>(initial ?? { records: [], status: "idle" });
   const running = useRef<Running | undefined>(undefined);
   const frame = useRef<number | undefined>(undefined);
@@ -85,12 +88,13 @@ export function useExperimentRun(initial: SearchView | undefined): SearchControl
   const start = useCallback(
     (experiment: Experiment, workers: number, prior?: PriorRuns): void => {
       stop();
-      const options = searchOptions(experiment);
+      let options: SearchOptions;
       let search: Search;
       let queued: readonly RunRequest[];
       let reused: readonly EvaluationRecord[];
       let notice: string | undefined;
       try {
+        options = searchOptions(experiment, target);
         search = createSearch(options);
         const primed = primeFromLog(search, prior?.records ?? []);
         ({ queued, reused } = primed);
@@ -126,7 +130,7 @@ export function useExperimentRun(initial: SearchView | undefined): SearchControl
         });
       };
       let state: PoolState = "running";
-      const workerPool = startWorkers(workers, options);
+      const workerPool = startWorkers(workers, jobOf(experiment, target));
       const pool = runPool({
         evaluators: workerPool.evaluators,
         events: {
@@ -149,7 +153,7 @@ export function useExperimentRun(initial: SearchView | undefined): SearchControl
       });
       running.current = { pool, search, workers: workerPool };
     },
-    [stop],
+    [stop, target],
   );
 
   return {
@@ -211,9 +215,13 @@ export async function performAll(
 /**
  * Runs an experiment's sensitivity analysis (Morris or Sobol) over its varied parameters on a pool of module workers.
  * @param initial - The analysis as its page last showed it, when the page is opened again, or `undefined` for none yet.
+ * @param target - The model of the page's experiments, which never changes while the page is open.
  * @returns The analysis's state, a function that runs it, and one that abandons it.
  */
-export function useSensitivity(initial: AnalysisView | undefined): {
+export function useSensitivity(
+  initial: AnalysisView | undefined,
+  target: Target,
+): {
   readonly view: AnalysisView;
   readonly analyse: (experiment: Experiment, workers: number) => void;
   /** Merges the logs of the shards of the experiment's analysis into its indices. */
@@ -234,62 +242,64 @@ export function useSensitivity(initial: AnalysisView | undefined): {
     [],
   );
 
-  const analyse = useCallback((experiment: Experiment, workers: number): void => {
-    pool.current?.terminate();
-    const { metric } = experiment.sensitivity;
-    const options = analysisOptions(experiment);
-    let analysis: ReturnType<typeof createAnalysis>;
-    try {
-      analysis = createAnalysis(options);
-    } catch (error) {
-      setView({ error: message(error), status: "failed" });
+  const analyse = useCallback(
+    (experiment: Experiment, workers: number): void => {
+      pool.current?.terminate();
+      const { metric } = experiment.sensitivity;
+      let analysis: ReturnType<typeof createAnalysis>;
+      try {
+        analysis = createAnalysis(analysisOptions(experiment, target));
+      } catch (error) {
+        setView({ error: message(error), status: "failed" });
 
-      return;
-    }
-    const started = startWorkers(workers, searchOptions(experiment));
-    pool.current = started;
-    const total = analysis.runs.length;
-    setView({ done: 0, experiment, status: "running", total });
-    performAll(started.evaluators, analysis.runs, (done) => {
-      if (pool.current === started) {
-        setView({ done, experiment, status: "running", total });
+        return;
       }
-    })
-      .then((records) => {
-        if (pool.current !== started) {
-          return;
-        }
-        const ordered = records.toSorted(
-          (a, b) => a.candidate.id - b.candidate.id || a.replicate - b.replicate,
-        );
-        if (experiment.shard.count > 1) {
-          setView({ experiment, records: ordered, status: "shard" });
-        } else {
-          setView({ metric, outcome: analysis.finish(ordered), status: "done" });
-        }
-      })
-      .catch((error: unknown) => {
+      const started = startWorkers(workers, jobOf(experiment, target));
+      pool.current = started;
+      const total = analysis.runs.length;
+      setView({ done: 0, experiment, status: "running", total });
+      performAll(started.evaluators, analysis.runs, (done) => {
         if (pool.current === started) {
-          setView({ error: message(error), status: "failed" });
+          setView({ done, experiment, status: "running", total });
         }
       })
-      .finally(() => {
-        started.terminate();
-      });
-  }, []);
+        .then((records) => {
+          if (pool.current !== started) {
+            return;
+          }
+          const ordered = records.toSorted(
+            (a, b) => a.candidate.id - b.candidate.id || a.replicate - b.replicate,
+          );
+          if (experiment.shard.count > 1) {
+            setView({ experiment, records: ordered, status: "shard" });
+          } else {
+            setView({ metric, outcome: analysis.finish(ordered), status: "done" });
+          }
+        })
+        .catch((error: unknown) => {
+          if (pool.current === started) {
+            setView({ error: message(error), status: "failed" });
+          }
+        })
+        .finally(() => {
+          started.terminate();
+        });
+    },
+    [target],
+  );
 
   const merge = useCallback(
     (experiment: Experiment, logs: readonly (readonly EvaluationRecord[])[]): void => {
       pool.current?.terminate();
       pool.current = undefined;
       try {
-        const outcome = mergeAnalysisLogs(analysisOptions(experiment, WHOLE), logs);
+        const outcome = mergeAnalysisLogs(analysisOptions(experiment, target, WHOLE), logs);
         setView({ metric: experiment.sensitivity.metric, outcome, status: "done" });
       } catch (error) {
         setView({ error: message(error), status: "failed" });
       }
     },
-    [],
+    [target],
   );
 
   return { analyse, cancel, merge, view };

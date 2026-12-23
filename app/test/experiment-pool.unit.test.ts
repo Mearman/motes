@@ -4,11 +4,13 @@ import { setImmediate } from "node:timers/promises";
 import { createRng, createSearch, evaluateRun, mergeLogs } from "@mearman/motes-wasm";
 import type { EvaluationRecord, RunRequest, Search, SearchOptions } from "@mearman/motes-wasm";
 import { describe, expect, it } from "vitest";
-import { searchOptions, WHOLE } from "../src/experiments/experiment.ts";
+import { WHOLE } from "../src/experiments/experiment.ts";
 import type { Experiment } from "../src/experiments/experiment.ts";
-import { csvText, jsonlText, logRows, readLog } from "../src/experiments/log-files.ts";
+import { csvText, jsonlText, readLog } from "../src/experiments/log-files.ts";
 import { LogMismatchError, primeFromLog, runPool } from "../src/experiments/pool.ts";
 import type { Evaluator, Pool, PoolState } from "../src/experiments/pool.ts";
+import { libraryRows, librarySearch } from "./support/library-experiments.ts";
+import type { LibraryExperiment } from "./support/library-experiments.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 
 /** The address the command line's fixtures were written with (`--base-url`). */
@@ -28,7 +30,7 @@ function fixture(name: string): string {
 }
 
 /** `motes search life --param size=8 --param-range density=0.1:0.6 --searcher random --objective density:max --budget 6 --replicates 2 --seed 3 --ticks 5 --batch-size 2`. */
-const LIFE: Experiment = {
+const LIFE: LibraryExperiment = {
   batchSize: 2,
   budget: 6,
   model: "life",
@@ -44,7 +46,7 @@ const LIFE: Experiment = {
 };
 
 /** `motes search sandpile --param-range size=4:8 --param-range drive=random,centre --searcher grid --objective topplings:max --budget 4 --seed 2 --ticks 20`. */
-const SANDPILE: Experiment = {
+const SANDPILE: LibraryExperiment = {
   ...LIFE,
   batchSize: 8,
   budget: 4,
@@ -59,7 +61,7 @@ const SANDPILE: Experiment = {
 };
 
 /** A genetic search, whose candidates depend on every result, so a wrong order of telling would change them. */
-const GENETIC: Experiment = {
+const GENETIC: LibraryExperiment = {
   ...LIFE,
   batchSize: 3,
   budget: 24,
@@ -76,7 +78,7 @@ const OTHER_SEARCHERS = [
   ["bayesian", { name: "bayesian" }],
 ] as const;
 
-function searcherExperiment(searcher: Experiment["searcher"]): Experiment {
+function searcherExperiment(searcher: Experiment["searcher"]): LibraryExperiment {
   return { ...LIFE, budget: 16, searcher };
 }
 
@@ -138,11 +140,11 @@ function sequentialLog(options: SearchOptions): string {
 }
 
 async function pooled(
-  experiment: Experiment,
+  experiment: LibraryExperiment,
   workers: number,
   prior: readonly EvaluationRecord[] = [],
 ): Promise<{ readonly search: Search; readonly state: PoolState; readonly told: number }> {
-  const options = searchOptions(experiment);
+  const options = librarySearch(experiment);
   const search = createSearch(options);
   const primed = primeFromLog(search, prior);
   const evaluators = shuffled(workers, options, SHUFFLE_SEED + workers);
@@ -166,7 +168,7 @@ describe("the experiment worker pool", () => {
   it.each([[LIFE], [GENETIC]])(
     "writes the sequential log byte for byte whatever the worker count and completion order (%#)",
     async (experiment) => {
-      const expected = sequentialLog(searchOptions(experiment));
+      const expected = sequentialLog(librarySearch(experiment));
       const runs = await Promise.all(
         WORKER_COUNTS.map(async (workers) => pooled(experiment, workers)),
       );
@@ -185,7 +187,7 @@ describe("the experiment worker pool", () => {
     "writes the JSON-lines log and CSV `motes search` writes for %s",
     async (name, experiment) => {
       const { search } = await pooled(experiment, FEW_WORKERS);
-      const rows = await logRows(experiment, search.outcome().log, BASE);
+      const rows = await libraryRows(experiment, search.outcome().log, BASE);
       expect(jsonlText(rows)).toBe(fixture(`${name}.jsonl`));
       expect(csvText(rows)).toBe(fixture(`${name}.csv`));
       search[Symbol.dispose]();
@@ -196,7 +198,7 @@ describe("the experiment worker pool", () => {
     "writes the %s search's sequential log and the JSON-lines log `motes search` writes, whatever the worker count and completion order, with a share link on every row",
     async (name, searcher) => {
       const experiment = searcherExperiment(searcher);
-      const expected = sequentialLog(searchOptions(experiment));
+      const expected = sequentialLog(librarySearch(experiment));
       const runs = await Promise.all(
         WORKER_COUNTS.map(async (workers) => pooled(experiment, workers)),
       );
@@ -205,7 +207,7 @@ describe("the experiment worker pool", () => {
           expect(state).toBe("done");
           expect(search.logJson()).toBe(expected);
           const { log } = search.outcome();
-          const rows = await logRows(experiment, log, BASE);
+          const rows = await libraryRows(experiment, log, BASE);
           search[Symbol.dispose]();
 
           return rows;
@@ -232,7 +234,7 @@ describe("the experiment worker pool", () => {
 
   it("refuses a log of another experiment", async () => {
     const other = await pooled({ ...LIFE, seed: LIFE.seed + 1 }, 1);
-    const search = createSearch(searchOptions(LIFE));
+    const search = createSearch(librarySearch(LIFE));
     expect(() => primeFromLog(search, other.search.outcome().log)).toThrow(LogMismatchError);
     search[Symbol.dispose]();
     other.search[Symbol.dispose]();
@@ -261,12 +263,12 @@ describe("the experiment worker pool", () => {
   it("reads back the log it writes", async () => {
     const { search } = await pooled(LIFE, 1);
     const { log } = search.outcome();
-    expect(readLog(jsonlText(await logRows(LIFE, log, BASE)))).toEqual(log);
+    expect(readLog(jsonlText(await libraryRows(LIFE, log, BASE)))).toEqual(log);
     search[Symbol.dispose]();
   });
 
   it("hands out nothing while paused, finishes after resuming, and stops for good when cancelled", async () => {
-    const options = searchOptions(LIFE);
+    const options = librarySearch(LIFE);
     const search = createSearch(options);
     const states: PoolState[] = [];
     const held: {
@@ -305,7 +307,7 @@ describe("the experiment worker pool", () => {
   });
 
   it("fails with the evaluator's error", async () => {
-    const search = createSearch(searchOptions(LIFE));
+    const search = createSearch(librarySearch(LIFE));
     const pool = runPool({
       evaluators: [{ evaluate: async () => Promise.reject(new RangeError("broken")) }],
       events: { onRecord: () => undefined, onState: () => undefined },
