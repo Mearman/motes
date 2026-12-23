@@ -130,6 +130,7 @@ export const BLOCK_CATALOGUE: Readonly<Record<BlockKind, BlockInfo>> = {
   tier: { category: "Model", row: 48 },
   coupling: { category: "Model", row: 49 },
   watermark: { category: "Model", row: 49 },
+  projection: { category: "Metrics", row: 55 },
   focus: { category: "Model", row: 50 },
   emit: { category: "Neighbours", row: 51 },
   received: { category: "Neighbours", row: 51 },

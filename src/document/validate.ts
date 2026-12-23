@@ -1,5 +1,5 @@
 import { categoricalClassCount } from "../web/palettes.ts";
-import { tiersOf } from "./schema.ts";
+import { isRingSystem, tiersOf } from "./schema.ts";
 import { MAX_DENSE_VISIT } from "./loop-bounds.ts";
 import { RESERVED_FIELD_NAMES, RESERVED_IDENTIFIERS } from "./identifiers.ts";
 import { asNumber, expression } from "./validate-expressions.ts";
@@ -18,6 +18,7 @@ import type {
   Metric,
   MotesDocument,
   Parameter,
+  Projection,
   Routine,
   Rule,
   TierView,
@@ -427,6 +428,132 @@ function checkCoupling(coupling: Coupling, path: DocumentPath, c: Context): void
   body(coupling.up, [...path, "up"], inside, new Scope(undefined));
 }
 
+/**
+ * Checks a reporter a projection names: that it exists, gives a number, takes only numbers and as many as the projection gives it, and neither draws nor writes.
+ * @param name - The reporter.
+ * @param takes - How many numbers it is given.
+ * @param path - Where it is named.
+ * @param c - The context.
+ */
+function checkProjectionReporter(
+  name: string,
+  takes: number,
+  path: DocumentPath,
+  c: Context,
+): void {
+  const info = c.model.routines.get(name);
+  if (info === undefined) {
+    c.report(path, "unknown-routine", `The reporter ${name} is not declared.`);
+
+    return;
+  }
+  const { draws, routine, writes } = info;
+  if (
+    routine.t !== "reporter" ||
+    routine.gives !== "number" ||
+    routine.params.length !== takes ||
+    routine.params.some((param) => param.t !== "number") ||
+    draws ||
+    writes
+  ) {
+    c.report(
+      path,
+      "projection-reporter",
+      `${name} is not a reporter that gives a number from ${takes === 1 ? "one number" : `${String(takes)} numbers`} without drawing or writing.`,
+    );
+  }
+}
+
+/** How many numbers a reporter of a field elsewhere is given: the segment, and the cell's axial, circumferential and radial place. */
+const CELL_NUMBERS = 4;
+
+function checkProjection(projection: Projection, path: DocumentPath, c: Context): void {
+  const { elsewhere = [], focus, ring, segment, window } = projection;
+  const topopolis = (name: string, at: DocumentPath): number | undefined => {
+    const tier = c.model.tierIds.get(name);
+    if (tier === undefined || c.model.tiers[tier]?.shape !== "topopolis") {
+      c.report(at, "projection-window", `${name} is not a tier whose space is a topopolis.`);
+    }
+
+    return tier;
+  };
+  topopolis(ring, [...path, "ring"]);
+  const windowTier = window === undefined ? undefined : topopolis(window, [...path, "window"]);
+  if ((window === undefined) !== (segment === undefined)) {
+    c.report(
+      [...path, window === undefined ? "segment" : "window"],
+      "projection-window",
+      "A window comes with the reporter of the ring's segment each of its segments is.",
+    );
+  }
+  if (window === undefined) {
+    for (const member of ["focus", "elsewhere"] as const) {
+      if (projection[member] !== undefined) {
+        c.report(
+          [...path, member],
+          "projection-window",
+          `A projection gives ${member} only with a window.`,
+        );
+      }
+    }
+  }
+  if (focus !== undefined) {
+    const parameter = c.model.params.get(focus);
+    if (parameter === undefined) {
+      c.report([...path, "focus"], "unknown-parameter", `The parameter ${focus} is not declared.`);
+    } else if (parameter.t !== "int") {
+      c.report([...path, "focus"], "projection-window", `${focus} is not a whole number.`);
+    }
+  }
+  const patchField = (
+    ref: Readonly<NonNullable<Projection["alert"]>>,
+    at: DocumentPath,
+    holds: (tier: number) => boolean,
+    what: string,
+  ): void => {
+    const kind = kindNamed(ref.kind, [...at, "kind"], c);
+    if (kind === undefined) {
+      return;
+    }
+    fieldNamed(kind, ref.field, [...at, "field"], c);
+    const tier = c.model.kindTiers.get(kind.id);
+    if (!kind.patch || tier === undefined || !holds(tier)) {
+      c.report([...at, "kind"], "projection-field", `${kind.id} is not a patch of ${what}.`);
+    }
+  };
+  for (const member of ["temperature", "alert", "population"] as const) {
+    const ref = projection[member];
+    if (ref !== undefined) {
+      patchField(
+        ref,
+        [...path, member],
+        (tier) => c.model.tiers[tier]?.ring === ring,
+        `the star system around ${ring}`,
+      );
+    }
+  }
+  for (const member of ["segment", "day", "climate", "template"] as const) {
+    const name = projection[member];
+    if (name !== undefined) {
+      checkProjectionReporter(name, 1, [...path, member], c);
+    }
+  }
+  elsewhere.forEach((entry, index) => {
+    const at = [...path, "elsewhere", index];
+    if (windowTier !== undefined) {
+      patchField(entry.field, [...at, "field"], (tier) => tier === windowTier, "the window");
+    }
+    const { field, kind } = entry.field;
+    if (
+      elsewhere.findIndex((other) => other.field.kind === kind && other.field.field === field) !==
+      index
+    ) {
+      c.report([...at, "field"], "projection-field", `${kind}.${field} is given twice.`);
+    }
+    checkProjectionReporter(entry.reporter, CELL_NUMBERS, [...at, "reporter"], c);
+  });
+}
+
 /** One check per kind of declaration; the mapped type makes this table exactly the kinds the schema defines, and the checks run in this order. */
 const declarationChecks: Record<DeclarationKind, DeclarationCheck> = {
   model: () => undefined,
@@ -552,6 +679,11 @@ const declarationChecks: Record<DeclarationKind, DeclarationCheck> = {
       checkAgentLayer(layer, ["agentLayers", index], c);
     });
   },
+  projection: (document, c) => {
+    if (document.projection !== undefined) {
+      checkProjection(document.projection, ["projection"], c);
+    }
+  },
 };
 
 function isDeclarationKind(key: string): key is DeclarationKind {
@@ -606,6 +738,7 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
         axes: spaceAxes(tier.space, base),
         dense: mostCells(tier.space, base) > MAX_DENSE_VISIT,
         patch: tier.kinds.find((kind) => kind.patch),
+        ring: isRingSystem(tier.space) ? tier.space.ring : undefined,
         shape: spaceShape(tier.space),
       })),
     },

@@ -90,6 +90,8 @@ export interface TierModel {
   /** Whether the tier can have more cells than an engine system visits at once, so its patches are visited only through a halo. */
   readonly dense: boolean;
   readonly patch: Kind | undefined;
+  /** The tier a star system is around, by name. */
+  readonly ring: string | undefined;
   readonly shape:
     "continuous" | "hex" | "lattice" | "ringSystem" | "smallWorld" | "sphere" | "topopolis";
 }

@@ -4,6 +4,7 @@ import {
   bodiesLiteral,
   fieldCall,
   parameterCall,
+  projectionMembers,
   renderValue,
   writeContinuous,
   writeEdge,
@@ -179,6 +180,10 @@ export const typescriptDeclarations: DeclarationTable = {
     p.writer.write(
       `const ${p.name(node.id)} = ${p.modelVariable}.${method}(${p.string(node.id)}, ${options(p, entries)});`,
     );
+  },
+  projection: (node, p) => {
+    const members = projectionMembers(p, node, RANGE).map(([key, text]) => `${key}: ${text}`);
+    p.writer.write(`${p.modelVariable}.projection({ ${members.join(", ")} });`);
   },
   routine: (node, p, path) => {
     const w = p.writer;

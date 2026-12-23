@@ -252,7 +252,7 @@ class Sequence {
       context.reject(
         item,
         `${kind} after ${this.#placed.what}`,
-        `a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers and agent layers; the ${kind} comes before ${this.#placed.what}`,
+        `a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the ${kind} comes before ${this.#placed.what}`,
       );
     }
     const key = `${kind}:${String(tier)}`;
@@ -405,6 +405,7 @@ export function readProgram(
     metrics: program.metrics,
     name: model.name,
     params: program.params,
+    ...(program.projection === undefined ? {} : { projection: program.projection }),
     routines: program.routines,
     rules: root.rules,
     setup: root.setup,

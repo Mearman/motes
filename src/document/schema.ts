@@ -266,6 +266,21 @@ const couplingSchema = z.strictObject({
   trivia,
   up: z.array(statement),
 });
+const elsewhereSchema = z.strictObject({ field: fieldRefSchema, reporter: identifier });
+const projectionSchema = z.strictObject({
+  alert: z.optional(fieldRefSchema),
+  climate: z.optional(identifier),
+  day: z.optional(identifier),
+  elsewhere: z.optional(z.array(elsewhereSchema).check(z.minLength(1))),
+  focus: z.optional(camelName),
+  population: z.optional(fieldRefSchema),
+  ring: identifier,
+  segment: z.optional(identifier),
+  temperature: z.optional(fieldRefSchema),
+  template: z.optional(identifier),
+  trivia,
+  window: z.optional(identifier),
+});
 
 /** The schema of each declaration of a document, by the kind of block that declares it. */
 export const declarationSchemas = {
@@ -277,6 +292,7 @@ export const declarationSchemas = {
   metric: metricSchema,
   model: modelSchema,
   parameter: parameterSchema,
+  projection: projectionSchema,
   routine: routineSchema,
   rule: ruleSchema,
   setup: setupSchema,
@@ -299,6 +315,8 @@ export const documentSchema = z.strictObject({
   metrics: z.array(metricSchema),
   name: modelSchema.shape.name,
   params: z.array(parameterSchema),
+  /** How the ring of a document of tiers and the star system around it are drawn. */
+  projection: z.optional(projectionSchema),
   routines: z.array(routineSchema),
   rules: z.array(ruleSchema),
   setup: setupSchema,
@@ -331,6 +349,8 @@ export type Body = z.infer<typeof bodySchema>;
 export type Tier = z.infer<typeof tierSchema>;
 /** A coupling between two tiers. */
 export type Coupling = z.infer<typeof couplingSchema>;
+/** How a topopolis ring and the star system around it are drawn: the ring's tier, the tier that simulates some of its segments in detail, the fields read of each body and the reporters of each segment. */
+export type Projection = z.infer<typeof projectionSchema>;
 /** A geodesic sphere space: the vertices of an icosahedron with each edge divided into `frequency` segments and projected onto the unit sphere. */
 export type SphereSpace = z.infer<typeof sphereSchema>;
 /** A hexagonal lattice space: `columns` pointy-top hexagons along q and `rows` along r in axial coordinates, both axes wrapped on a torus edge and open on a bounded one. */

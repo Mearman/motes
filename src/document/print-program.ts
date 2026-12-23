@@ -175,6 +175,12 @@ function printBody(p: Printer, document: MotesDocument, dialect: Dialect): void 
       table.agentLayer(layer, p, path);
     });
   });
+  const { projection } = document;
+  if (projection !== undefined) {
+    p.trivia(projection.trivia, ["projection"], () => {
+      table.projection(projection, p, ["projection"]);
+    });
+  }
   p.trivia(undefined, ROOT, () => {
     p.writer.write(dialect.footer(p.modelVariable));
   });

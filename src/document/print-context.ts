@@ -16,6 +16,7 @@ import type {
   Metric,
   MotesDocument,
   Parameter,
+  Projection,
   Routine,
   Rule,
   Setup,
@@ -42,6 +43,7 @@ export interface DeclarationNodes {
   readonly metric: Metric;
   readonly model: MotesDocument;
   readonly parameter: Parameter;
+  readonly projection: Projection;
   readonly routine: Routine;
   readonly rule: Rule;
   readonly setup: Setup;

@@ -879,6 +879,12 @@
       "id": "pens",
       "seed": 11,
       "ticks": 30
+    },
+    {
+      "document": "corpus/ring-view.json",
+      "id": "ring-view",
+      "seed": 5,
+      "ticks": 12
     }
   ]
 }
