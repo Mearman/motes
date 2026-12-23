@@ -54,15 +54,15 @@ export const WORLD_VIEW_VERSION = 2;
 export const CAMERA_STEPS_PER_UNIT = 1000;
 
 /**
- * Which model a link opens: one of the library by identifier, a library model's template document as the user edited it, or the text of a model written by the user.
+ * Which model a link opens: one of the library by identifier, a library model's template document as the user edited it, a document of the user's own, or the text of a model written by the user.
  */
 export type ModelReference =
   | { readonly kind: "id"; readonly id: string }
   | {
       readonly kind: "document";
-      /** The library model whose template was edited, which names the model the link opens. */
-      readonly id: string;
-      /** The edited document, which the reader validates and prints as the program it runs. */
+      /** The library model whose template was edited, which names the model the link opens; undefined for a document of the user's own, which is a model by itself whatever its name. */
+      readonly id?: string | undefined;
+      /** The document, which the reader validates and prints as the program it runs. */
       readonly document: MotesDocument;
     }
   | { readonly kind: "source"; readonly source: string };
@@ -420,7 +420,7 @@ async function thirdSegment(
   if (model.kind === "id") {
     return undefined;
   }
-  const template = await templates(model.id);
+  const template = model.id === undefined ? undefined : await templates(model.id);
   if (template === undefined) {
     return {
       keys: { d: DOCUMENT_SEGMENT },
@@ -440,7 +440,7 @@ async function thirdSegment(
 /**
  * Encodes a state as the text of a URL fragment.
  *
- * The text is `<engine>.<payload>` for a library model, `<engine>.<payload>.<edit>` for a library model whose template document was edited, `<engine>.<payload>.<document>` for an edited document of a model this app has no template for, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`b` the version of the template the edit is relative to, as `templateVersion` gives it, only when the third segment is an edit, `d` 2 when the third segment is an edit and 1 when it is a whole document, `m` the model id, absent for a model written by the user, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending, only when the system is drawn in three dimensions `g` the three-dimensional view: `c` the camera's yaw, pitch, distance and target x, y and z as integers per {@link CAMERA_STEPS_PER_UNIT}, `d` the three drawn axes, `k` the clip plane's drawn axis and last kept position when there is one, `m` the mode and `n` {@link WORLD_VIEW_VERSION}, only when they are not the window's default `o` the editor's views shown as letters in the fixed order `b`, `t`, `p`, and optionally `s` the viewed topopolis segment and `u` its cutaway mode), so equal states give equal strings. The edit is the segment `encodeTemplateEdit` writes: the runs of the template's canonical JSON the document keeps and the text it adds, uncompressed, so the same edit is spelled the same in every engine; a document equal to its template is linked as the library model alone. The document is the segment `encodeDocumentPayload` writes: the document's canonical JSON, compressed, as base64url. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same document or source differently; both spellings decode to the same state.
+ * The text is `<engine>.<payload>` for a library model, `<engine>.<payload>.<edit>` for a library model whose template document was edited, `<engine>.<payload>.<document>` for a document of the user's own or an edited document of a model this app has no template for, and `<engine>.<payload>.<source>` for a model written by the user. The payload is base64url of the UTF-8 of a JSON object whose keys are in a fixed order (`b` the version of the template the edit is relative to, as `templateVersion` gives it, only when the third segment is an edit, `d` 2 when the third segment is an edit and 1 when it is a whole document, `m` the library model's id, absent for a model of the user's own, a document or code, `p` the parameters sorted by name, `s` the seed, `t` the tick, `v` the view: `a` the axes, `f` the fixed coordinates, `l` the layer, only when something is not drawn `c` 0 for hidden cells and `h` the hidden agent layers, ascending, only when the system is drawn in three dimensions `g` the three-dimensional view: `c` the camera's yaw, pitch, distance and target x, y and z as integers per {@link CAMERA_STEPS_PER_UNIT}, `d` the three drawn axes, `k` the clip plane's drawn axis and last kept position when there is one, `m` the mode and `n` {@link WORLD_VIEW_VERSION}, only when they are not the window's default `o` the editor's views shown as letters in the fixed order `b`, `t`, `p`, and optionally `s` the viewed topopolis segment and `u` its cutaway mode), so equal states give equal strings. The edit is the segment `encodeTemplateEdit` writes: the runs of the template's canonical JSON the document keeps and the text it adds, uncompressed, so the same edit is spelled the same in every engine; a document equal to its template is linked as the library model alone. The document is the segment `encodeDocumentPayload` writes: the document's canonical JSON, compressed, as base64url. The source is base64url of the compressed UTF-8 of the model text. Compressed bytes depend on the compressor, so two engines may spell the same document or source differently; both spellings decode to the same state.
  * @param state - The state.
  * @param codec - Compresses a custom model's source or a whole document. Not called for a library model or an edit of its template.
  * @param templates - Finds the template of an edited document's model. Not called for any other model.
@@ -454,8 +454,9 @@ export async function encodeState(
   templates: TemplateSource,
 ): Promise<string> {
   checkCounts(state);
-  if (state.model.kind !== "source" && !ID_PATTERN.test(state.model.id)) {
-    throw new UrlStateError(`The model id ${state.model.id} is not valid.`);
+  const id = state.model.kind === "source" ? undefined : state.model.id;
+  if (id !== undefined && !ID_PATTERN.test(id)) {
+    throw new UrlStateError(`The model id ${id} is not valid.`);
   }
   const parameters: Record<string, Json> = {};
   for (const name of Object.keys(state.values).toSorted()) {
@@ -466,8 +467,8 @@ export async function encodeState(
   }
   const third = await thirdSegment(state.model, codec, templates);
   const payload: Record<string, Json> = { ...third?.keys };
-  if (state.model.kind !== "source") {
-    payload.m = state.model.id;
+  if (id !== undefined) {
+    payload.m = id;
   }
   payload.p = parameters;
   payload.s = state.seed;
@@ -568,7 +569,7 @@ async function editOf(
 }
 
 /**
- * The model a link opens: a library model alone, with its template document as edited, or a model's source.
+ * The model a link opens: a library model alone, with its template document as edited, a document of the user's own, or a model's source.
  * @param payload - The link's payload.
  * @param third - The link's third segment, or undefined for a library model alone.
  * @param codec - Decompresses the third segment.
@@ -585,11 +586,12 @@ async function modelOf(
     return { id: libraryId(payload), kind: "id" };
   }
   if (payload.d === DOCUMENT_SEGMENT || payload.d === TEMPLATE_EDIT_SEGMENT) {
-    const id = libraryId(payload);
+    // A whole document that names no library model is a model by itself; an edit is always of a library model's template.
+    const id = payload.d === DOCUMENT_SEGMENT && !("m" in payload) ? undefined : libraryId(payload);
     let checked: CheckResult;
     try {
       checked =
-        payload.d === DOCUMENT_SEGMENT
+        id === undefined || payload.d === DOCUMENT_SEGMENT
           ? await decodeDocumentPayload(third, codec)
           : await editOf(payload, id, third, templates);
     } catch (error) {
@@ -604,7 +606,9 @@ async function modelOf(
       );
     }
 
-    return { document: checked.document, id, kind: "document" };
+    return id === undefined
+      ? { document: checked.document, kind: "document" }
+      : { document: checked.document, id, kind: "document" };
   }
   try {
     return { kind: "source", source: utf8Decode(await codec.decompress(base64urlDecode(third))) };
