@@ -59,9 +59,10 @@ test("a worker that throws as it starts ends the wait for it at once with its ow
   page,
 }) => {
   const wire = await watchedPage(page);
+  // Chromium also reports a worker's uncaught error as the page's, over a channel of its own, so either report can come first, and either names the error.
   await expect(
     waitOnWorker(page, wire, 'throw new Error("the worker\'s own error");', "classic"),
-  ).rejects.toThrow(/^the worker blob:.* failed: .*the worker's own error/u);
+  ).rejects.toThrow(/^the (?:worker blob:.* failed|page threw): .*the worker's own error/u);
 });
 
 test("a module worker whose import is not found ends the wait for it at once", async ({ page }) => {
