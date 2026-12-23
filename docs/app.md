@@ -25,6 +25,20 @@ A link can also carry a model of the user's own, as a document or as TypeScript 
 
 The experiments page at `#/experiments` searches a model's parameters on a pool of workers in the browser. It shows live charts, offers downloads identical to `motes search` and writes links that rerun an experiment. See [`experiments.md`](experiments.md).
 
+## My models
+
+`#/mine` lists the models the user keeps, which stay in the browser they were made in. A model begins in any of these ways:
+
+- **Blank:** "New block model", at `#/new`, opens an empty model with the toolbox, and a hint on how to write its first rule until the hint is closed.
+- **From a template:** a copy of one of the library models listed under Templates ([`app/src/my-models/copies.ts`](../app/src/my-models/copies.ts)).
+- **From a library model's page:** "Open as blocks" copies the model as it stands, with its edits and at the state shown. The gallery marks the models that open this way "Blocks". A copy's title credits the library's model.
+- **From code:** TypeScript or Python pasted into the page or imported from a file. Code of the block dialect is kept as a model, and other code opens as code alone from its address. "Written as code" lists the programs of [`examples`](../examples), which open the same way.
+- **From a link:** a model a link carries opens unsaved, and "Save to My models" keeps it.
+
+A saved model opens at `#/mine/<id>`, and the address adds the state shown after it (`#/mine/<id>/3.<payload>`). Every edit is saved as it is made. That address opens in this browser alone, so every copy of the link gives the `#/run/` form, which carries the whole model.
+
+Each model is one entry in local storage, `motes-my-model:<id>`. The document in it is checked when it is read, and one written by an older version of the format is migrated. An entry that cannot be read is listed with the reason until it is deleted. Where the browser refuses to save, the page says why.
+
 ## The workbench
 
 The workbench has these parts:

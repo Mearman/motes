@@ -274,10 +274,13 @@ describe("opening a link to a model of the user's own", () => {
     };
     const opened = await openRoute(await run(state));
     expect(opened).toEqual({
+      blank: false,
       document,
       kind: "document",
+      saved: undefined,
       state,
       typed: undefined,
+      unviewed: false,
     });
   });
 });
