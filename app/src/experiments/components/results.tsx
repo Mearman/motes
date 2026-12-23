@@ -15,7 +15,7 @@ import IconDownload from "@tabler/icons-react/icons/IconDownload";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import type { CandidateSummary, EvaluationRecord, LogSummary } from "@mearman/motes-wasm";
-import { bestCandidate, formatNumber, metricValue } from "../chart-data.ts";
+import { bestCandidate, formatNumber, metricValue, resultName } from "../chart-data.ts";
 import type { Experiment } from "../experiment.ts";
 import type { Target } from "../target.ts";
 import { csvText, jsonlText, logRows, runLinker } from "../log-files.ts";
@@ -206,6 +206,8 @@ function CandidateRow(props: {
 }): ReactElement {
   const { candidate, experiment, links } = props;
   const link = candidateLink(links, candidate.candidate.id);
+  const parameters = Object.keys(candidate.candidate.values);
+  const metrics = experiment.objectives.map((objective) => objective.name);
 
   return (
     <Paper p="xs" radius="sm" withBorder>
@@ -213,7 +215,7 @@ function CandidateRow(props: {
         <Group align="center" gap={6} wrap="wrap">
           {Object.entries(candidate.candidate.values).map(([name, value]) => (
             <span className={resultChip} key={name}>
-              <span>{name}</span>{" "}
+              <span>{resultName(name, "chosen", metrics)}</span>{" "}
               <strong>{typeof value === "number" ? formatNumber(value) : value}</strong>
             </span>
           ))}
@@ -222,7 +224,7 @@ function CandidateRow(props: {
 
             return (
               <Badge color="moss" key={objective.name} size="sm" variant="light">
-                {objective.name}{" "}
+                {resultName(objective.name, "measured", parameters)}{" "}
                 {oriented === undefined ? "-" : formatNumber(metricValue(objective, oriented))}
               </Badge>
             );
@@ -398,6 +400,7 @@ export function RunTable(props: RunTableProps): ReactElement {
     first === undefined
       ? []
       : Object.keys(first.metrics).filter((name) => !objectiveNames.includes(name));
+  const metrics = [...objectiveNames, ...others];
   const standing = new Map(
     summary?.candidates.map((candidate) => [candidate.candidate.id, candidate]),
   );
@@ -440,17 +443,17 @@ export function RunTable(props: RunTableProps): ReactElement {
               </Table.Th>
               {parameters.map((name) => (
                 <Table.Th className={numericCell} key={name} scope="col">
-                  {name}
+                  {resultName(name, "chosen", metrics)}
                 </Table.Th>
               ))}
               {objectiveNames.map((name) => (
                 <Table.Th className={numericCell} key={name} scope="col">
-                  {name} *
+                  {resultName(name, "measured", parameters)} *
                 </Table.Th>
               ))}
               {others.map((name) => (
                 <Table.Th className={numericCell} key={name} scope="col">
-                  {name}
+                  {resultName(name, "measured", parameters)}
                 </Table.Th>
               ))}
               <Table.Th scope="col">Open</Table.Th>
@@ -488,7 +491,7 @@ export function RunTable(props: RunTableProps): ReactElement {
                       </Table.Td>
                     );
                   })}
-                  {[...objectiveNames, ...others].map((name) => {
+                  {metrics.map((name) => {
                     const value = record.metrics[name];
 
                     return (
