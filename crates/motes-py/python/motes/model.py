@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     _Palette = Literal["binary", "categorical", "diverging", "sequential", "terrain", "water"]
     _Neighbourhood = Literal["moore", "von-neumann"]
     from collections.abc import Iterable, Iterator, Mapping, Sequence
+    from contextlib import AbstractContextManager
 
     from typing_extensions import Required, Unpack
 
@@ -80,6 +81,7 @@ __all__ = [
     "RealOptions",
     "Simulation",
     "Tier",
+    "TierView",
     "absolute",
     "ascending",
     "attempts",
@@ -2409,8 +2411,49 @@ def _primary_tier(declaration: _Declaration) -> int:
     if not declaration.layers:
         return 0
     tier = _kind_of(declaration, declaration.layers[0].kind).tier
+    ring = _ring_of(declaration, tier)
+    return tier if ring is None else ring
+
+
+def _drawn_tier(declaration: _Declaration, kind: str) -> int:
+    """Return the tier a layer of a kind is drawn on.
+
+    It is the kind's own, except that the window of a ring is drawn as the segments of the ring it
+    simulates.
+    """
+    tier = _kind_of(declaration, kind).tier
+    projection = declaration.projection
+    window = None if projection is None else projection.window
+    if projection is None or window is None or window.tier != tier:
+        return tier
+    return projection.ring
+
+
+def _ring_of(declaration: _Declaration, tier: int) -> int | None:
+    """Return the ring a tier's orbital frame is about.
+
+    It is the tier itself when it is a topopolis, the ring a star system lies around, and None for
+    a tier of any other space.
+    """
     space = declaration.tiers[tier].space
-    return space.ring if isinstance(space, _RingSystem) else tier
+    if isinstance(space, _RingSystem):
+        return space.ring
+    return tier if isinstance(space, _Topopolis) else None
+
+
+def _system_tier(declaration: _Declaration, ring: int) -> int | None:
+    """Return the tier whose bodies a ring's orbital frame shows.
+
+    It is the star system around the ring, and None when the ring lies in no star system.
+    """
+    return next(
+        (
+            index
+            for index, tier in enumerate(declaration.tiers)
+            if isinstance(tier.space, _RingSystem) and tier.space.ring == ring
+        ),
+        None,
+    )
 
 
 class _RingView:
@@ -2422,13 +2465,20 @@ class _RingView:
         spaces: Sequence[_Lattice],
         stores: Sequence[_TierStore],
         index: int,
-        ring: _motes.TopopolisSpace,
+        system: int | None,
     ) -> None:
+        """View the ring of tier `index`, among the bodies of the star system of tier `system`."""
+        ring = spaces[index]
+        if not isinstance(ring, _motes.TopopolisSpace):
+            message = f"the ring of {declaration.id} is not a topopolis"
+            raise TypeError(message)
         self._declaration = declaration
         self._stores = stores
         self._index = index
         self._ring = ring
-        projection = declaration.projection
+        # A ring other than the one the projection names is drawn as if there were no projection.
+        declared = declaration.projection
+        projection = declared if declared is not None and declared.ring == index else None
         self._options: ProjectionOptions = {} if projection is None else projection.options
         self._declared = None if projection is None else projection.window
         self._window_index = index if self._declared is None else self._declared.tier
@@ -2437,21 +2487,11 @@ class _RingView:
             message = f"the window of {declaration.id} is not a topopolis"
             raise TypeError(message)
         self._window = window
-        # The star system around the ring, or for a model without a declared projection the only
-        # star system it has.
-        self._system = next(
-            (
-                (tier, space)
-                for tier, space in enumerate(spaces)
-                if isinstance(space, _motes.OrbitalSystemSpace)
-                and self._is_about_ring(declaration.tiers[tier].space)
-            ),
-            None,
-        )
-
-    def _is_about_ring(self, given: _DeclaredSpace | None) -> bool:
-        return isinstance(given, _RingSystem) and (
-            self._declaration.projection is None or given.ring == self._index
+        around = None if system is None else spaces[system]
+        self._system = (
+            (system, around)
+            if system is not None and isinstance(around, _motes.OrbitalSystemSpace)
+            else None
         )
 
     def orbital_frame(self) -> OrbitalFrame:
@@ -2680,10 +2720,134 @@ def _whole_place(value: float) -> int:
     return int(value)
 
 
+@dataclass(frozen=True)
+class _ViewSource:
+    """What the view of a tier reads of its world."""
+
+    declaration: _Declaration
+    spaces: Sequence[_Lattice]
+    # Each tier's store.
+    stores: Sequence[_TierStore]
+    # Describes a tier's space.
+    describe: Callable[[int], SpaceDescription]
+    # Runs a reader where metrics read the world, with a work budget of its own.
+    reading: Callable[[], AbstractContextManager[None]]
+    # Raises once the world is closed.
+    live: Callable[[], object]
+    # The view of a tier.
+    view: Callable[[int], TierView]
+
+
+class TierView:
+    """A tier of a model's world as a renderer draws it, which `Simulation.tier_view` gives.
+
+    Layers drawn on one tier share one object, so two are drawn on the same space exactly when
+    their views are the same object.
+    """
+
+    def __init__(self, source: _ViewSource, tier: int, layers: Sequence[LayerSpec]) -> None:
+        """View a tier, with the layers drawn on it."""
+        self._source = source
+        self._tier = tier
+        self._layers = layers
+        self._about = _ring_of(source.declaration, tier)
+        self._orbit = (
+            None
+            if self._about is None
+            else _RingView(
+                source.declaration,
+                source.spaces,
+                source.stores,
+                self._about,
+                _system_tier(source.declaration, tier) if self._about == tier else tier,
+            )
+        )
+        # Only a ring has segments: a star system's orbital frame is about the ring it holds.
+        self._segments = self._orbit if self._about == tier else None
+
+    @property
+    def layers(self) -> list[LayerSpec]:
+        """The layers drawn on the tier."""
+        return [layer.copy() for layer in self._layers]
+
+    @property
+    def ring(self) -> TierView | None:
+        """The tier of the topopolis ring the orbital frame is about.
+
+        It is the view itself for a ring, the ring it lies around for a star system, and None for
+        any other space.
+        """
+        return None if self._about is None else self._source.view(self._about)
+
+    def space(self) -> SpaceDescription:
+        """Describe the tier's space, as `Simulation.tier_space` does."""
+        return self._source.describe(self._tier)
+
+    def orbital_frame(self) -> OrbitalFrame | None:
+        """Return the ring and the bodies around it now, or None for a tier of another space."""
+        if self._orbit is None:
+            return None
+        with self._source.reading():
+            return self._orbit.orbital_frame()
+
+    def segment_frame(
+        self,
+        segment: int,
+        layer: str,
+        kind: str | None = None,
+    ) -> SegmentFrame | None:
+        """Return a segment of the ring drawn by a field, or None for a tier that is no ring.
+
+        The field is the one `layer` names, of `kind` or else of the finest patch kind with it.
+
+        Raises:
+            ValueError: For a segment outside the ring, or a field no such kind has.
+
+        """
+        if self._segments is None:
+            return None
+        with self._source.reading():
+            return self._segments.segment_frame(segment, layer, kind)
+
+    def inspect_segment_cell(
+        self,
+        segment: int,
+        layer: str,
+        cell: int,
+        kind: str | None = None,
+    ) -> float:
+        """Return the value `segment_frame` draws at one cell of a segment.
+
+        Raises:
+            ValueError: For a tier that is no ring, a segment outside it, a cell outside the
+                segment, or a field no such kind has.
+
+        """
+        if self._segments is None:
+            message = "model does not support segment inspection"
+            raise ValueError(message)
+        with self._source.reading():
+            return self._segments.inspect(segment, layer, cell, kind)
+
+    def cell_containing(self, point: Sequence[float]) -> int | None:
+        """Return the cell of the space containing a point, or None outside a bounded space."""
+        return self._source.spaces[self._tier].cell_containing(point)
+
+    def centre_of(self, cell: int) -> list[float]:
+        """Return the centre of a cell of the space."""
+        return self._source.spaces[self._tier].centre_of(cell)
+
+    def strokes(self) -> list[_motes.Stroke]:
+        """Return the drawing of the tier: every stroke drawn and not cleared, in that order."""
+        self._source.live()
+        return self._source.stores[self._tier].strokes()
+
+
 class Simulation:
     """A model's world, with the surface of a registered model's `motes.ModelWorld`.
 
     Layers and agent layers are plain data; `layer` and `agents` read the living motes they draw.
+    Its space is its primary tier's; `tier_view` gives the tier a layer is drawn on.
     """
 
     def __init__(
@@ -2698,7 +2862,6 @@ class Simulation:
         self._layers = _resolved_layers(declaration.layers, self._values)
         self._seed = seed & _UINT32_MASK
         self._spaces = _tier_spaces(declaration, self._values, self._seed)
-        self._primary = _primary_tier(declaration)
         rules = _RuleAccess()
         self._work = _Work()
         specs = [
@@ -2729,12 +2892,33 @@ class Simulation:
             ):
                 run()
         self._read = self._frame_of(0, _WorldAccess(declaration, stores, None, None))
-        ring = self._spaces[self._primary]
-        self._ring = (
-            _RingView(declaration, self._spaces, stores, self._primary, ring)
-            if isinstance(ring, _motes.TopopolisSpace)
-            else None
+        self._views: dict[int, TierView] = {}
+        self._primary = self._view(_primary_tier(declaration))
+
+    def _view(self, tier: int) -> TierView:
+        """Return the view of a tier, the same object each time."""
+        known = self._views.get(tier)
+        if known is not None:
+            return known
+        view = TierView(
+            _ViewSource(
+                declaration=self._declaration,
+                spaces=self._spaces,
+                stores=self._stores,
+                describe=self.tier_space,
+                reading=self._reading,
+                live=self._live,
+                view=self._view,
+            ),
+            tier,
+            [
+                layer
+                for layer in self._layers
+                if _drawn_tier(self._declaration, layer["kind"]) == tier
+            ],
         )
+        self._views[tier] = view
+        return view
 
     def _frame_of(self, tier: int, access: _Access) -> _Frame:
         return _Frame(
@@ -2904,7 +3088,7 @@ class Simulation:
         Without a projection it is the space of its first layer's kind, or of the ring about which
         that kind's star system lies, and the first tier's in a model of no layers.
         """
-        return self.tier_space(self._primary)
+        return self._primary.space()
 
     def tier_space(self, tier: int) -> SpaceDescription:
         """Describe tier `tier`'s space: dimensions, cell count, every cell's centre and more.
@@ -2928,6 +3112,18 @@ class Simulation:
             "spaceKind": space.kind.to_dict(),
         }
 
+    def tier_view(self, kind: str) -> TierView:
+        """Return the tier a layer or agent layer of a kind is drawn on, not always the primary one.
+
+        It is the tier the kind lives on, or the ring for a kind on the window that simulates some
+        of the ring's segments in detail. Every kind drawn on a tier is given the same object.
+
+        Raises:
+            ValueError: For a kind the world does not have.
+
+        """
+        return self._view(_drawn_tier(self._declaration, kind))
+
     @contextmanager
     def _reading(self) -> Iterator[None]:
         """Read the world as metrics do, with a work budget of its own."""
@@ -2938,10 +3134,7 @@ class Simulation:
 
     def orbital_frame(self) -> OrbitalFrame | None:
         """Return the ring and the bodies around it now, or None for a model without a ring."""
-        if self._ring is None:
-            return None
-        with self._reading():
-            return self._ring.orbital_frame()
+        return self._primary.orbital_frame()
 
     def segment_frame(
         self,
@@ -2957,10 +3150,7 @@ class Simulation:
             ValueError: For a segment outside the ring, or a field no such kind has.
 
         """
-        if self._ring is None:
-            return None
-        with self._reading():
-            return self._ring.segment_frame(segment, layer, kind)
+        return self._primary.segment_frame(segment, layer, kind)
 
     def inspect_segment_cell(
         self,
@@ -2976,19 +3166,15 @@ class Simulation:
                 segment, or a field no such kind has.
 
         """
-        if self._ring is None:
-            message = "model does not support segment inspection"
-            raise ValueError(message)
-        with self._reading():
-            return self._ring.inspect(segment, layer, cell, kind)
+        return self._primary.inspect_segment_cell(segment, layer, cell, kind)
 
     def cell_containing(self, point: Sequence[float]) -> int | None:
         """Return the cell of `space` containing a point, or None outside a bounded space."""
-        return self._spaces[self._primary].cell_containing(point)
+        return self._primary.cell_containing(point)
 
     def centre_of(self, cell: int) -> list[float]:
         """Return the centre of a cell of `space`."""
-        return self._spaces[self._primary].centre_of(cell)
+        return self._primary.centre_of(cell)
 
     def layer(self, kind: str, field_name: str) -> LayerData:
         """Read one field of every living mote of a kind."""
@@ -3040,8 +3226,7 @@ class Simulation:
 
     def strokes(self) -> list[_motes.Stroke]:
         """Return the drawing in `space`: every stroke drawn and not cleared, in the order drawn."""
-        self._live()
-        return self._stores[self._primary].strokes()
+        return self._primary.strokes()
 
     def close(self) -> None:
         """End use of the world: every later call raises."""

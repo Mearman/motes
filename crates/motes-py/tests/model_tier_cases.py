@@ -26,6 +26,10 @@ MONORAIL = 3
 # The focus region's centre segment and radius, which keep three segments woken.
 FOCUS_CENTRE = 3
 FOCUS_RADIUS = 1
+# The lattice of the tier views' probe, across and down, its last cell, and its window's heat.
+FLAT = [3, 2]
+LAST_FLAT = 5
+PATCH_HEAT = 8.0
 
 
 class Tiered:
@@ -378,6 +382,77 @@ def case_module_woken() -> None:
     expect.equal(probe.m.build(SEED).metrics()["woken"], 0.0)
 
 
+def _tier_views() -> api.Simulation:
+    """Return a world of a lattice, a star system and its ring with a window, a layer on each."""
+    probe = Tiered()
+    m = probe.m
+    flat = m.tier("flat")
+    flat.torus(FLAT)
+    cell = flat.patches("cell", mark=api.f64(0))
+    walker = flat.agents("walker")
+
+    @flat.setup(1)
+    def start() -> None:
+        api.spawn(walker, {}, api.centre_of(0))
+
+    @flat.rule("walk", walker, "sequential")
+    def walk(me: api.ModelMote) -> None:
+        me.pen_down()
+        me.move_to(api.centre_of(1))
+
+    window = m.tier("window")
+    window.topopolis(3, 4, 1, 1)
+    patch = window.patches("patch", heat=api.f64(PATCH_HEAT))
+    m.layer(cell.mark, "Mark", "sequential", (0, PATCH_HEAT))
+    m.layer(probe.body.heat, "Body", "sequential", (0, PATCH_HEAT))
+    m.layer(probe.segment.heat, "Segment", "sequential", (0, PATCH_HEAT))
+    m.layer(patch.heat, "Patch", "sequential", (0, PATCH_HEAT))
+    m.projection(ring=probe.ring, window=window, segment=lambda local: local)
+    world = m.build(SEED)
+    world.step()
+    _ = (start, walk)
+    return world
+
+
+def case_world_tier_view() -> None:
+    """Check that a kind's view is of the tier its layers are drawn on."""
+    world = _tier_views()
+
+    lattice = world.tier_view("cell")
+    expect.equal([layer["label"] for layer in lattice.layers], ["Mark"])
+    expect.equal(lattice.space()["axisSizes"], FLAT)
+    expect.equal(lattice.cell_containing([2.0, 1.0]), LAST_FLAT)
+    expect.equal(lattice.centre_of(LAST_FLAT), [2.0, 1.0])
+    expect.equal(len(lattice.strokes()), 1)
+    expect.true(world.tier_view("walker") is lattice, "a tier has one view")
+    expect.true(lattice.ring is None, "a lattice lies around no ring")
+    expect.true(lattice.orbital_frame() is None, "a lattice has no orbital frame")
+    expect.true(lattice.segment_frame(0, "mark", "cell") is None, "a lattice has no segments")
+    with pytest.raises(ValueError, match="does not support segment inspection"):
+        lattice.inspect_segment_cell(0, "mark", 0, "cell")
+
+    # The window is drawn as the ring's segments, and the star system about its ring.
+    strand = world.tier_view("segment")
+    expect.true(world.tier_view("patch") is strand, "the window is drawn as its ring")
+    expect.equal([layer["label"] for layer in strand.layers], ["Segment", "Patch"])
+    expect.equal(strand.space(), world.space())
+    expect.equal(strand.strokes(), [])
+    expect.true(strand.ring is strand, "a ring is its own")
+    expect.equal(strand.inspect_segment_cell(0, "heat", 0, "patch"), PATCH_HEAT)
+    expect.equal(
+        strand.segment_frame(0, "heat", "patch"),
+        world.segment_frame(0, "heat", "patch"),
+    )
+    system = world.tier_view("body")
+    expect.equal([layer["label"] for layer in system.layers], ["Body"])
+    expect.equal(system.space()["spaceKind"]["kind"], "orbitalSystem")
+    expect.true(system.ring is strand, "a star system is drawn about its ring")
+    expect.equal(system.orbital_frame(), world.orbital_frame())
+    expect.true(system.segment_frame(0, "heat", "body") is None, "a system has no segments")
+    with pytest.raises(ValueError, match="stranger"):
+        world.tier_view("stranger")
+
+
 TIER_CASES: dict[str, Callable[[], None]] = {
     "model.coupling": case_model_coupling,
     "model.down": case_model_down,
@@ -395,4 +470,5 @@ TIER_CASES: dict[str, Callable[[], None]] = {
     "module.received": case_module_received,
     "module.watermark": case_module_watermark,
     "module.woken": case_module_woken,
+    "world.tierView": case_world_tier_view,
 }

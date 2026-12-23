@@ -9,6 +9,7 @@ import type {
   ParameterSpec,
   ParameterValue,
   SpaceDescription,
+  TierView,
   Values,
 } from "../models.ts";
 import { spaceHandle } from "../space.ts";
@@ -32,7 +33,8 @@ import type {
   TierDeclaration,
 } from "./frame.ts";
 import { handleOf } from "./motes.ts";
-import { primaryTier, projectionOf } from "./projection.ts";
+import { drawnTier, primaryTier, projectionOf, ringOf } from "./projection.ts";
+import type { ProjectionSource } from "./projection.ts";
 import { sizeOf, tierSpacesOf } from "./spaces.ts";
 import type { FieldRef, Fields } from "./types.ts";
 import { Work, indicesBelow } from "./work.ts";
@@ -393,12 +395,6 @@ export function buildWorld(
       spaceKind: space.kind(),
     };
   };
-  const primary = primaryTier(declaration);
-  const shown = tierSpaces[primary];
-  if (shown === undefined) {
-    throw new Error(`${declaration.id} has no tiers`);
-  }
-
   const reading = <T>(read: () => T): T =>
     inFrame(readFrame, () => {
       live();
@@ -407,22 +403,58 @@ export function buildWorld(
       return read();
     });
 
+  const source: ProjectionSource = {
+    agentLayers,
+    declaration,
+    reading,
+    spaces: tierSpaces,
+    tick: () => live().tick(),
+    tiers: () => live().tiers,
+  };
+  const views = new Map<number, TierView>();
+  const viewOf = (tier: number): TierView => {
+    const known = views.get(tier);
+    if (known !== undefined) {
+      return known;
+    }
+    const space = tierSpaces[tier];
+    if (space === undefined) {
+      throw new RangeError(`${declaration.id} has no tier ${String(tier)}`);
+    }
+    const ring = ringOf(declaration, tier);
+    const view: TierView = {
+      ...projectionOf(source, tier),
+      cellContaining: (point) => space.cellContaining(point),
+      centreOf: (cell) => space.centreOf(cell),
+      layers: layers.filter((layer) => drawnTier(declaration, layer.kind) === tier),
+      get ring() {
+        return ring === undefined ? undefined : viewOf(ring);
+      },
+      space: () => describeSpace(tier),
+      strokes: () => {
+        const store = live().tiers[tier];
+        if (store === undefined) {
+          throw new RangeError(`${declaration.id} has no tier ${String(tier)}`);
+        }
+
+        return store.strokes();
+      },
+    };
+    views.set(tier, view);
+
+    return view;
+  };
+  const primary = viewOf(primaryTier(declaration));
+
   return {
-    ...projectionOf({
-      agentLayers,
-      declaration,
-      reading,
-      spaces: tierSpaces,
-      tick: () => live().tick(),
-      tiers: () => live().tiers,
-    }),
     agentData,
     agentLayers,
-    cellContaining: (point) => shown.cellContaining(point),
-    centreOf: (cell) => shown.centreOf(cell),
+    cellContaining: primary.cellContaining,
+    centreOf: primary.centreOf,
     get id() {
       return declaration.id;
     },
+    inspectSegmentCell: primary.inspectSegmentCell,
     layerBytes: (kind, field) => Uint8Array.from(layerData(kind, field).values),
     layerData,
     layers,
@@ -430,6 +462,7 @@ export function buildWorld(
       reading(() =>
         Object.fromEntries([...declaration.metrics].map(([name, report]) => [name, report()])),
       ),
+    orbitalFrame: primary.orbitalFrame,
     restore: (bytes) => {
       live().load(bytes);
     },
@@ -437,19 +470,13 @@ export function buildWorld(
     get seed() {
       return seed32;
     },
+    segmentFrame: primary.segmentFrame,
     serialise: () => live().serialise(),
-    space: () => describeSpace(primary),
+    space: primary.space,
     step: (ticks = ONE_TICK) => {
       advance(ticks);
     },
-    strokes: () => {
-      const store = live().tiers[primary];
-      if (store === undefined) {
-        throw new Error(`${declaration.id} has no tiers`);
-      }
-
-      return store.strokes();
-    },
+    strokes: primary.strokes,
     [Symbol.dispose]: () => {
       disposed = true;
     },
@@ -458,6 +485,7 @@ export function buildWorld(
     },
     tierCount: () => declaration.tiers.length,
     tierSpace: describeSpace,
+    tierView: (kind) => viewOf(drawnTier(declaration, kind)),
     values,
   };
 }

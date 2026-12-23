@@ -5,12 +5,13 @@ import type {
   OrbitalFrame,
   SegmentAgentData,
   SegmentFrame,
+  SpaceView,
 } from "../models.ts";
 import { spaceHandle } from "../space.ts";
 import type { Space, TopopolisCoord, TopopolisSpace } from "../space.ts";
 import type { TierStore } from "./access.ts";
 import { kindOf } from "./frame.ts";
-import type { Declaration, KindDeclaration } from "./frame.ts";
+import type { Declaration, KindDeclaration, ProjectionDeclaration } from "./frame.ts";
 import { isTopopolis } from "./spaces.ts";
 import type { FieldRef } from "./types.ts";
 import { indicesBelow } from "./work.ts";
@@ -32,21 +33,8 @@ export interface ProjectionSource {
   readonly reading: <T>(read: () => T) => T;
 }
 
-/** A world's views of its topopolis ring, as a registered model's world gives them. */
-export interface Projection {
-  readonly orbitalFrame: () => OrbitalFrame | undefined;
-  readonly segmentFrame: (
-    segment: number,
-    layer: string,
-    kind?: string,
-  ) => SegmentFrame | undefined;
-  readonly inspectSegmentCell: (
-    segment: number,
-    layer: string,
-    cell: number,
-    kind?: string,
-  ) => number;
-}
+/** A tier's views of its topopolis ring, as a registered model's world gives them. */
+export type Projection = Pick<SpaceView, "inspectSegmentCell" | "orbitalFrame" | "segmentFrame">;
 
 /** A tier whose space is a topopolis. */
 interface TopopolisTier {
@@ -65,9 +53,50 @@ export function primaryTier(declaration: Readonly<Declaration>): number {
   }
   const [first] = declaration.layers;
   const tier = first === undefined ? 0 : kindOf(declaration, first.kind).tier;
-  const space = declaration.tiers[tier]?.space;
 
-  return space?.shape === "ringSystem" ? space.ring : tier;
+  return ringOf(declaration, tier) ?? tier;
+}
+
+/**
+ * The tier a layer of a kind is drawn on: the kind's own, except that the window of a ring is drawn as the segments of the ring it simulates.
+ * @param declaration - The declaration.
+ * @param kind - The kind's name.
+ * @returns The tier's index.
+ * @throws RangeError when the model has no such kind.
+ */
+export function drawnTier(declaration: Readonly<Declaration>, kind: string): number {
+  const { tier } = kindOf(declaration, kind);
+  const { projection } = declaration;
+
+  return projection?.window?.tier === tier ? projection.ring : tier;
+}
+
+/**
+ * The ring a tier's orbital frame is about: the tier itself when it is a topopolis, and the ring a star system lies around.
+ * @param declaration - The declaration.
+ * @param tier - The tier's index.
+ * @returns The ring's index, `undefined` for a tier of any other space.
+ */
+export function ringOf(declaration: Readonly<Declaration>, tier: number): number | undefined {
+  const space = declaration.tiers[tier]?.space;
+  if (space?.shape === "ringSystem") {
+    return space.ring;
+  }
+
+  return space?.shape === "topopolis" ? tier : undefined;
+}
+
+/**
+ * The projection declared for a ring: none for a ring other than the one the model's projection is of, which is drawn as a ring without a projection is.
+ * @param declaration - The declaration.
+ * @param ring - The ring's index.
+ * @returns The projection.
+ */
+function projectionFor(
+  declaration: Readonly<Declaration>,
+  ring: number,
+): ProjectionDeclaration | undefined {
+  return declaration.projection?.ring === ring ? declaration.projection : undefined;
 }
 
 /**
@@ -87,51 +116,56 @@ function itemAt<T>(items: readonly T[], index: number): T {
 }
 
 /**
- * The views of a world whose primary tier is a topopolis, or the refusals of one whose is not.
+ * The ring views of a tier: of a topopolis its segments and its orbital frame, of a star system the orbital frame about its ring, and the refusals of any other space.
  * @param source - What to read.
+ * @param tier - The tier's index.
  * @returns The views.
  */
-export function projectionOf(source: Readonly<ProjectionSource>): Projection {
-  const index = primaryTier(source.declaration);
-  const space = source.spaces[index];
-  if (!isTopopolis(space)) {
-    return {
-      inspectSegmentCell: () => {
-        throw new RangeError("model does not support segment inspection");
-      },
-      orbitalFrame: () => undefined,
-      segmentFrame: () => undefined,
-    };
+export function projectionOf(source: Readonly<ProjectionSource>, tier: number): Projection {
+  const { declaration } = source;
+  const index = ringOf(declaration, tier);
+  const space = index === undefined ? undefined : source.spaces[index];
+  const undrawn: Projection = {
+    inspectSegmentCell: () => {
+      throw new RangeError("model does not support segment inspection");
+    },
+    orbitalFrame: () => undefined,
+    segmentFrame: () => undefined,
+  };
+  if (index === undefined || !isTopopolis(space)) {
+    return undrawn;
   }
   const ring = { index, space };
+  const system = index === tier ? systemTier(declaration, index) : tier;
 
   return {
-    ...segmentViews(source, ring),
-    orbitalFrame: () => source.reading(() => orbitalFrame(source, ring)),
+    ...(index === tier ? segmentViews(source, ring) : undrawn),
+    orbitalFrame: () => source.reading(() => orbitalFrame(source, ring, system)),
   };
 }
 
 /**
  * The ring's segment that a segment of the window simulates: the same one when the ring is its own window.
- * @param declaration - The declaration.
+ * @param projection - The ring's projection, if it has one.
  * @param local - The window's segment.
  * @returns The ring's segment.
  */
-function ringSegment(declaration: Readonly<Declaration>, local: number): number {
-  return declaration.projection?.window?.segment(local) ?? local;
+function ringSegment(
+  projection: Readonly<ProjectionDeclaration> | undefined,
+  local: number,
+): number {
+  return projection?.window?.segment(local) ?? local;
 }
 
 /**
- * The tier whose bodies an orbital frame shows: the star system around the ring, or for a model without a declared projection the only star system it has.
+ * The tier whose bodies a ring's orbital frame shows: the star system around the ring.
  * @param declaration - The declaration.
  * @param ring - The ring's tier.
  * @returns Its index, `undefined` when the ring lies in no star system.
  */
 function systemTier(declaration: Readonly<Declaration>, ring: number): number | undefined {
   const index = declaration.tiers.findIndex(
-    ({ space }) =>
-      space?.shape === "ringSystem" &&
-      (declaration.projection === undefined || space.ring === ring),
+    ({ space }) => space?.shape === "ringSystem" && space.ring === ring,
   );
 
   return index < 0 ? undefined : index;
@@ -140,15 +174,15 @@ function systemTier(declaration: Readonly<Declaration>, ring: number): number | 
 function orbitalFrame(
   source: Readonly<ProjectionSource>,
   ring: Readonly<TopopolisTier>,
+  system: number | undefined,
 ): OrbitalFrame {
   const { declaration, spaces } = source;
-  const { projection } = declaration;
+  const projection = projectionFor(declaration, ring.index);
   const tiers = source.tiers();
-  const system = systemTier(declaration, ring.index);
   const window = projection?.window;
   const windowSpace = window === undefined ? undefined : spaces[window.tier];
   const focusSegment = isTopopolis(windowSpace)
-    ? ringSegment(declaration, Math.floor(windowSpace.spec.segments / HALF))
+    ? ringSegment(projection, Math.floor(windowSpace.spec.segments / HALF))
     : undefined;
   const frame = spaceHandle(ring.space).orbitalFrame(
     spaceHandle(itemAt(spaces, system ?? ring.index)),
@@ -246,7 +280,7 @@ function segmentViews(
   ring: Readonly<TopopolisTier>,
 ): Pick<Projection, "inspectSegmentCell" | "segmentFrame"> {
   const { declaration, spaces } = source;
-  const { projection } = declaration;
+  const projection = projectionFor(declaration, ring.index);
   const declared = projection?.window;
   const windowIndex = declared?.tier ?? ring.index;
   const window = spaces[windowIndex];
