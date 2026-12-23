@@ -106,20 +106,6 @@ async function addressState(page: Page): Promise<ViewerState> {
 }
 
 /**
- * Opens a link and runs its code, which a link to a model written as code waits for.
- * @param page - The page.
- * @param dimensions - The number of axes.
- * @param world - The view, or `undefined` for the slice.
- */
-async function open(page: Page, dimensions: number, world: WorldView | undefined): Promise<void> {
-  await page.goto(await link(dimensions, world));
-  await page
-    .getByRole("region", { name: "Model source" })
-    .getByRole("button", { exact: true, name: "Run" })
-    .click({ timeout: OPEN_MS });
-}
-
-/**
  * A box view over the first three axes.
  * @param mode - The box's mode.
  * @returns The view.
@@ -133,7 +119,7 @@ test.describe("a continuous space in the viewer", () => {
     test(`in ${String(dimensions)} dimensions is a slice of bins with every mote drawn on it`, async ({
       page,
     }) => {
-      await open(page, dimensions, undefined);
+      await page.goto(await link(dimensions, undefined));
       const agents = page.getByTestId("agent-canvas");
       await expect(agents).toHaveAttribute("data-agent-count", String(MOTES), {
         timeout: OPEN_MS,
@@ -147,7 +133,7 @@ test.describe("a continuous space in the viewer", () => {
   test("in three dimensions opens as a box of bins whose camera and mode the link keeps", async ({
     page,
   }) => {
-    await open(page, THREE_DIMENSIONS, box("volume3d"));
+    await page.goto(await link(THREE_DIMENSIONS, box("volume3d")));
     const canvas = page.getByTestId("world-canvas");
     await expect(canvas).toHaveAttribute("data-agents", String(MOTES), { timeout: OPEN_MS });
     await expect(page.getByTestId("world-summary")).toContainText(
@@ -171,7 +157,7 @@ test.describe("a continuous space in the viewer", () => {
   test("in four dimensions offers the hypercube and picks the axes of its slice into the link", async ({
     page,
   }) => {
-    await open(page, FOUR_DIMENSIONS, undefined);
+    await page.goto(await link(FOUR_DIMENSIONS, undefined));
     const modes = page.getByRole("radiogroup", { name: "View mode" });
     await expect(modes.getByText("4D", { exact: true })).toBeVisible({ timeout: OPEN_MS });
     await expect(modes.getByText("3D", { exact: true })).toBeVisible();
@@ -190,7 +176,7 @@ test.describe("a continuous space in the viewer", () => {
         page,
       }) => {
         await page.emulateMedia({ colorScheme: scheme });
-        await open(page, THREE_DIMENSIONS, view);
+        await page.goto(await link(THREE_DIMENSIONS, view));
         await expect(
           view === undefined ? page.getByTestId("agent-canvas") : page.getByTestId("world-canvas"),
         ).toBeVisible({ timeout: OPEN_MS });
