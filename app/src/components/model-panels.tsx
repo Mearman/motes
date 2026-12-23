@@ -283,6 +283,9 @@ function Facts(props: FactsProps): ReactElement {
 export function InspectorPanel(props: InspectorPanelProps): ReactElement {
   const { agentLayers, frame, model, onClearReadout, readout, renderWork, seed, space, topopolis } =
     props;
+  const metrics = Object.entries(frame?.metrics ?? {}).map(
+    ([name, value]) => [name, formatMetric(value)] as const,
+  );
   const worldRows: (readonly [string, ReactNode])[] = [
     ["Model", model.title],
     ["Tick", frame === undefined ? "Building" : String(frame.tick)],
@@ -379,12 +382,7 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
         </Paper>
       )}
       <Facts caption="World" rows={worldRows} />
-      <Facts
-        caption="Metrics"
-        rows={Object.entries(frame?.metrics ?? {}).map(
-          ([name, value]) => [name, formatMetric(value)] as const,
-        )}
-      />
+      {metrics.length === 0 ? undefined : <Facts caption="Metrics" rows={metrics} />}
       {agentLayers.length === 0 ? undefined : (
         <Facts
           caption="Agents"
