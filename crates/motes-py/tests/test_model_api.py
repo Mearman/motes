@@ -315,7 +315,10 @@ def case_model_definition() -> None:
     expect.equal(
         definition,
         {
-            "agentLayers": [],
+            # No layer draws the walkers, so they have one of their own.
+            "agentLayers": [
+                {"kind": "walker", "label": "walker", "colour": {"by": "class", "class": 0}},
+            ],
             "baselineTicks": api.DEFAULT_BASELINE_TICKS,
             "category": "showcase",
             "defaults": {"rate": 0.5, "shape": "moore", "size": SIDE},

@@ -77,7 +77,7 @@ pub struct OrbitalView<'a> {
 }
 
 impl OrbitalView<'_> {
-    /// Draws the frame, reading each body with `read`.
+    /// Draws the frame, reading each body with `read`. Its `agents` are empty: whoever holds the star system's motes adds them.
     ///
     /// # Errors
     ///
@@ -105,6 +105,7 @@ impl OrbitalView<'_> {
             active_segments: self.focus_segment.into_iter().chain(woken).collect(),
             dock_segments: (0..DOCK_COUNT).map(|dock| self.ring.dock_segment(dock)).collect(),
             light_signals: self.light_signals()?,
+            agents: Vec::new(),
         })
     }
 

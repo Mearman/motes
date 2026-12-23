@@ -6,6 +6,7 @@ import {
   CUTAWAY_MODES,
   fnv1a64,
   orbitalScenePoint,
+  projectOrbitalAgents,
   parseRequest,
   parseResponse,
   pickOrbital,
@@ -24,6 +25,76 @@ const DISTANT_SEGMENT = 123_456;
 const PICK_HEIGHT = -0.2;
 const PICK_DISTANCE = -2;
 const PICK_RAY = { direction: [0, 0, 1], origin: [0, PICK_HEIGHT, PICK_DISTANCE] } as const;
+
+/** A step short enough that the scene is straight along it. */
+const STEP_AU = 1e-6;
+/** The digits a direction is compared to, which a mark's single precision and the step leave. */
+const DIRECTION_DIGITS = 5;
+const DIMENSIONS = 3;
+/** Places on either side of the radius the outer system is compressed beyond, in astronomical units. */
+const PLACES = {
+  "the inner system": { x: 0.1, y: 0.2, z: 0.05 },
+  "the outer system": { x: -30, y: 12, z: 4 },
+};
+const HEADING = { x: 0.3, y: -0.8, z: 0.5 };
+
+describe("a heading among the bodies of an orbital view", () => {
+  for (const [where, place] of Object.entries(PLACES)) {
+    it(`points where the mark is about to move in ${where}`, () => {
+      const layer = { colour: { by: "class", class: 1 }, kind: "probe", label: "Probes" } as const;
+      const frame = {
+        activeSegments: [],
+        agents: [
+          {
+            colour: [],
+            heading: Object.values(HEADING),
+            positions: Object.values(place),
+            size: [],
+            slots: [0],
+          },
+        ],
+        bodies: [],
+        dockSegments: [],
+        knotCenterline: [],
+        lightSignals: [],
+        tick: 0,
+      };
+      const [drawn] = projectOrbitalAgents(frame, [{ ...layer, heading: ["a", "b", "c"] }], []);
+      const { dx, dy, dz } = drawn?.marks ?? {};
+      const [from, to] = [-1, 1].map((sign) =>
+        orbitalScenePoint([
+          place.x + sign * STEP_AU * HEADING.x,
+          place.y + sign * STEP_AU * HEADING.y,
+          place.z + sign * STEP_AU * HEADING.z,
+        ]),
+      );
+      if (from === undefined || to === undefined) {
+        throw new Error("a step has two ends");
+      }
+      const moved = [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const;
+      const length = Math.hypot(...moved);
+      const shown = [dx?.[0] ?? 0, dy?.[0] ?? 0, dz?.[0] ?? 0] as const;
+      const reach = Math.hypot(...shown);
+      moved.forEach((step, axis) => {
+        expect((shown[axis] ?? 0) / reach).toBeCloseTo(step / length, DIRECTION_DIGITS);
+      });
+    });
+  }
+
+  it("refuses a frame without the layer", () => {
+    const layer = { colour: { by: "class", class: 1 }, kind: "probe", label: "Probes" } as const;
+    const frame = {
+      activeSegments: [],
+      agents: [],
+      bodies: [],
+      dockSegments: [],
+      knotCenterline: [],
+      lightSignals: [],
+      tick: 0,
+    };
+    expect(() => projectOrbitalAgents(frame, [layer], [])).toThrow(RangeError);
+  });
+});
 
 describe("Heaven's River deterministic web projection", () => {
   it(
@@ -56,6 +127,20 @@ describe("Heaven's River deterministic web projection", () => {
         SEGMENTS,
       );
       expect(knotHit).toBeDefined();
+
+      // Every layer has its marks, and those of a layer whose motes fly in the star system stand where they are.
+      const drawn = projectOrbitalAgents(orbital, world.agentLayers, []);
+      expect(drawn.map(({ index }) => index)).toEqual([...world.agentLayers.keys()]);
+      const [patrols] = drawn;
+      const { positions } = world.agentData(0);
+      const [x = 0, y = 0, z = 0] = positions;
+      expect(patrols?.marks.x).toHaveLength(positions.length / DIMENSIONS);
+      expect([patrols?.marks.x[0], patrols?.marks.y[0], patrols?.marks.z[0]]).toEqual(
+        orbitalScenePoint([x, y, z]).map(Math.fround),
+      );
+      expect(
+        projectOrbitalAgents(orbital, world.agentLayers, [0]).map(({ index }) => index),
+      ).toEqual([...world.agentLayers.keys()].slice(1));
       expect(fnv1a64(world.serialise())).toBe(digestBefore);
     },
   );

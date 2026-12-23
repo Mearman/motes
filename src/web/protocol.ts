@@ -622,7 +622,8 @@ function isOrbitalFrame(value: unknown): value is OrbitalFrame {
     Array.isArray(value.knotCenterline) &&
     isNumberList(value.activeSegments) &&
     isNumberList(value.dockSegments) &&
-    Array.isArray(value.lightSignals)
+    Array.isArray(value.lightSignals) &&
+    Array.isArray(value.agents)
   );
 }
 

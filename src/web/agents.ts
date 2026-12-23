@@ -1,5 +1,7 @@
 import { asin, atan2, cos, sin } from "@mearman/motes-wasm";
-import type { AgentData, AgentLayerSpec, SpaceView } from "@mearman/motes-wasm";
+import type { AgentData, AgentLayerSpec, OrbitalFrame, SpaceView } from "@mearman/motes-wasm";
+import type { Vector3 } from "./camera.ts";
+import { orbitalSceneDirection, orbitalScenePoint } from "./orbital.ts";
 import { categoricalClassCount, paletteColour } from "./palettes.ts";
 import { axisSizes } from "./slice.ts";
 import type { SliceChoice, SliceLayout } from "./slice.ts";
@@ -13,6 +15,7 @@ import type { SliceChoice, SliceLayout } from "./slice.ts";
  * - `cells`: any other space with a strip of cells (a network, a star system): a mote sits at the centre of its cell's pixel.
  * - `volume`: a box of a lattice of three or more axes over three drawn axes (`volumeLayout`); a mote sits within its cell by its offset along each drawn axis, in box coordinates where cell (x, y, z) spans [x, x + 1) along each axis.
  * - `globe`: a geodesic sphere drawn as a globe; a mote sits at its own point of the unit sphere.
+ * - `orbital`: a star system drawn as its bodies; a mote sits at its own place among them, wherever the bodies are, since each cell is a body that moves while the motes are placed in the space the bodies move through.
  * - `hex`: a hexagonal lattice drawn as its axial grid, `columns` by `rows`; a point of the plane lands at its axial coordinates (q, r) shifted by half a pixel, so the centre of cell (q, r) is the centre of its pixel, and a mote sits within its cell by its offset from the cell's centre in axial coordinates, taken the shorter way round a wrapped axis.
  *
  * On a continuous space `lattice`, `line` and `volume` carry the side of its bins, which are the cells drawn: a mote sits at its own coordinates in units of a bin, so pixel or box cell `i` along an axis spans the coordinates from `i` bins to `i + 1`.
@@ -20,6 +23,7 @@ import type { SliceChoice, SliceLayout } from "./slice.ts";
 export type AgentPlane =
   | { readonly kind: "cells" }
   | { readonly kind: "globe" }
+  | { readonly kind: "orbital" }
   | {
       readonly kind: "volume";
       readonly axes: readonly [number, number, number];
@@ -59,7 +63,7 @@ export interface AgentProjection {
 /**
  * The marks of one agent layer on a slice, as one typed array per quantity aligned by mark: what a renderer draws in a single pass.
  *
- * On a picture, coordinates are in pixels of the slice's layout, with (0, 0) the top left corner of the picture and the centre of pixel (x, y) at (x + 0.5, y + 0.5), and `z` and `dz` are empty. In a box (`volume`) x, y and z are box coordinates, and on a globe they are the point of the unit sphere; the heading is then a unit vector in the same space.
+ * On a picture, coordinates are in pixels of the slice's layout, with (0, 0) the top left corner of the picture and the centre of pixel (x, y) at (x + 0.5, y + 0.5), and `z` and `dz` are empty. In a box (`volume`) x, y and z are box coordinates, on a globe they are the point of the unit sphere, and in an orbital view or a segment of a ring they are the point of the scene; the heading is then a unit vector in the same space, and a segment shows none.
  */
 export interface AgentMarks {
   /** The horizontal position of each mark. */
@@ -74,9 +78,9 @@ export interface AgentMarks {
   readonly dx: Float32Array;
   /** The vertical component of each mark's unit heading on the picture, growing downwards. */
   readonly dy: Float32Array;
-  /** The depth of each mark in a box or on a globe; empty on a picture. */
+  /** The depth of each mark in a box, on a globe or in a scene; empty on a picture. */
   readonly z: Float32Array;
-  /** The depth component of each mark's unit heading in a box or on a globe; empty on a picture or for a layer without a heading. */
+  /** The depth component of each mark's unit heading in a box, on a globe or among the bodies of an orbital view; empty elsewhere or for a layer without a heading. */
   readonly dz: Float32Array;
   /** The number of living motes of the kind, shown or not. */
   readonly total: number;
@@ -301,12 +305,45 @@ function axialOffset(offset: number, size: number, wrap: boolean): number {
 }
 
 /**
+ * A point of a star system, or a direction in it, as its three coordinates.
+ * @param point - The point.
+ * @returns The coordinates.
+ */
+function spatial(point: readonly number[]): readonly [number, number, number] {
+  return [at(point, 0), at(point, 1), at(point, 2)];
+}
+
+/**
+ * Where a mote of a star system lands among the bodies of an orbital view.
+ * @param point - The mote's position in astronomical units.
+ * @returns The place in the scene.
+ */
+function placeAmongBodies(point: readonly number[]): Placed {
+  const position = spatial(point);
+  const [x, y, z] = orbitalScenePoint(position);
+  const direction = (heading: readonly number[]): Vector3 =>
+    orbitalSceneDirection(position, spatial(heading));
+
+  return {
+    across: (heading) => direction(heading)[0],
+    deep: (heading) => direction(heading)[2],
+    down: (heading) => direction(heading)[1],
+    x,
+    y,
+    z,
+  };
+}
+
+/**
  * Where a mote lands on the picture.
  * @param point - The mote's position.
  * @param frame - The frame.
  * @returns The place, or `undefined` when the cell the mote is in is not shown by the slice (on a lattice of three or more axes, a mote more than half a cell from the cut).
  */
 function place(point: readonly number[], frame: AgentProjection): Placed | undefined {
+  if (frame.plane.kind === "orbital") {
+    return placeAmongBodies(point);
+  }
   const cell = frame.cellContaining(point);
   if (cell === undefined) {
     return undefined;
@@ -491,7 +528,7 @@ export function projectAgents(
   const dys: number[] = [];
   const zs: number[] = [];
   const dzs: number[] = [];
-  const deep = frame.plane.kind === "volume" || frame.plane.kind === "globe";
+  const deep = ["globe", "orbital", "volume"].includes(frame.plane.kind);
   const headed = spec.heading !== undefined;
   for (let index = 0; index < total; index++) {
     const start = index * dimensions;
@@ -543,4 +580,48 @@ export function projectAgents(
     y: Float32Array.from(ys),
     z: Float32Array.from(zs),
   };
+}
+
+/** The dimensions of the space a star system's bodies move through. */
+const SYSTEM_DIMENSIONS = 3;
+
+/** How an orbital view lays out the motes of a star system: every mote at its own place, on no pixel grid. */
+const AMONG_BODIES: AgentProjection = {
+  cellContaining: () => undefined,
+  dimensions: SYSTEM_DIMENSIONS,
+  layout: { cells: new Int32Array(0), height: 0, width: 0 },
+  pixelOf: new Int32Array(0),
+  plane: { kind: "orbital" },
+};
+
+/**
+ * Projects the motes of a star system among the bodies of its orbital view, every one at its own place in scene coordinates.
+ * @param frame - The orbital frame.
+ * @param agentLayers - The model's agent layers.
+ * @param hiddenAgents - The indices of the layers left out.
+ * @returns The marks of every other layer, by its index: none for a layer whose motes live on another tier.
+ */
+export function projectOrbitalAgents(
+  frame: OrbitalFrame,
+  agentLayers: readonly AgentLayerSpec[],
+  hiddenAgents: readonly number[],
+): readonly { readonly index: number; readonly marks: AgentMarks }[] {
+  return agentLayers.flatMap((spec, index) => {
+    const motes = frame.agents[index];
+    if (motes === undefined) {
+      throw new RangeError(`the orbital frame has no agent layer ${String(index)}`);
+    }
+    if (hiddenAgents.includes(index)) {
+      return [];
+    }
+    const data: AgentData = {
+      colour: Float64Array.from(motes.colour),
+      heading: Float64Array.from(motes.heading),
+      positions: Float64Array.from(motes.positions),
+      size: Float64Array.from(motes.size),
+      slots: Uint32Array.from(motes.slots),
+    };
+
+    return [{ index, marks: projectAgents(data, spec, AMONG_BODIES) }];
+  });
 }

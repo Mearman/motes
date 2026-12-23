@@ -219,6 +219,8 @@ HALF = 0.5
 _TORUS_AXES = 2
 # The most cells whose centres a description of a space holds, as a registered model's has.
 _EAGER_CENTRES = 65_536
+# How far a cell of a ring reaches either side of its centre, which is at its index.
+_CELL_REACH = 0.5
 
 
 class IntegerOptions(TypedDict, total=False):
@@ -2418,6 +2420,30 @@ def _sparse_chunk_size(kind: _Kind) -> int | None:
     )
 
 
+def _resolved_agent_layers(declaration: _Declaration) -> list[AgentLayerSpec]:
+    """Return the agent layers a declaration describes.
+
+    They are those declared, then one for each free kind no layer of either sort draws, named for
+    the kind and in the first class no other agent layer has, so every mote of a world is seen.
+    """
+    declared = [layer.copy() for layer in declaration.agent_layers]
+    drawn = {layer["kind"] for layer in declared} | {layer.kind for layer in declaration.layers}
+    undrawn = [
+        kind.name
+        for kind in declaration.kinds.values()
+        if not kind.anchored and kind.name not in drawn
+    ]
+    colours = [layer["colour"] for layer in declared]
+    taken = {colour["class"] for colour in colours if colour["by"] == "class"}
+    # As many classes as there are layers always leave one for each undrawn kind.
+    free = [index for index in range(len(declared) + len(undrawn)) if index not in taken]
+    implied: list[AgentLayerSpec] = [
+        {"kind": name, "label": name, "colour": {"by": "class", "class": index}}
+        for name, index in zip(undrawn, free)
+    ]
+    return declared + implied
+
+
 def _primary_tier(declaration: _Declaration) -> int:
     """Return the tier a world's view is of.
 
@@ -2443,6 +2469,19 @@ def _drawn_tier(declaration: _Declaration, kind: str) -> int:
     if projection is None or window is None or window.tier != tier:
         return tier
     return projection.ring
+
+
+def _drawn_tiers(declaration: _Declaration) -> list[int]:
+    """Return every tier a world is drawn on: the primary one, then the others as declared.
+
+    They are the tiers that hold a kind, the window of a ring counted as the ring.
+    """
+    held = sorted({_drawn_tier(declaration, kind) for kind in declaration.kinds})
+    primary = _primary_tier(declaration)
+    return [
+        *(tier for tier in held if tier == primary),
+        *(tier for tier in held if tier != primary),
+    ]
 
 
 def _ring_of(declaration: _Declaration, tier: int) -> int | None:
@@ -2472,6 +2511,41 @@ def _system_tier(declaration: _Declaration, ring: int) -> int | None:
     )
 
 
+def _agents_of(
+    store: _TierStore,
+    layer: AgentLayerSpec,
+    slots: list[int],
+    place: Callable[[Sequence[float]], Sequence[float]] = lambda position: position,
+    turn: Callable[[Sequence[float]], Sequence[float]] = lambda heading: heading,
+) -> AgentData:
+    """Return the motes of an agent layer in some slots.
+
+    `place` and `turn` take a position and a heading into the grid the motes are drawn in.
+    """
+    kind = layer["kind"]
+    colour = layer["colour"]
+    size = layer.get("size")
+
+    def read(name: str) -> list[float]:
+        return [store.read(kind, slot, name) for slot in slots]
+
+    return {
+        "slots": slots,
+        "positions": [
+            coordinate for slot in slots for coordinate in place(store.position_of(kind, slot))
+        ],
+        "colour": read(colour["field"]) if colour["by"] == "field" else [],
+        "size": read(size["field"]) if size is not None else [],
+        "heading": [
+            component
+            for slot in slots
+            for component in turn(
+                [store.read(kind, slot, name) for name in layer.get("heading", [])],
+            )
+        ],
+    }
+
+
 class _RingView:
     """The views of a topopolis ring, read from its model's tiers inside a reading frame."""
 
@@ -2489,6 +2563,7 @@ class _RingView:
             message = f"the ring of {declaration.id} is not a topopolis"
             raise TypeError(message)
         self._declaration = declaration
+        self._agent_layers = _resolved_agent_layers(declaration)
         self._stores = stores
         self._index = index
         self._ring = ring
@@ -2525,7 +2600,9 @@ class _RingView:
         if focus is not None:
             request["focusParameter"] = focus.name
         if self._system is None:
-            return self._ring.orbital_frame(request)
+            alone = self._ring.orbital_frame(request)
+            alone["agents"] = [_agents_of(ring, layer, []) for layer in self._agent_layers]
+            return alone
         tier, space = self._system
         store = self._stores[tier]
         request["signals"] = [
@@ -2538,6 +2615,16 @@ class _RingView:
             for signal in store.pending_signals()
         ]
         frame = self._ring.orbital_frame(request, space)
+        frame["agents"] = [
+            _agents_of(
+                store,
+                layer,
+                store.slots(layer["kind"])
+                if _kind_of(self._declaration, layer["kind"]).tier == tier
+                else [],
+            )
+            for layer in self._agent_layers
+        ]
         for body in frame["bodies"]:
             self._read_body(store, body)
         return frame
@@ -2620,7 +2707,9 @@ class _RingView:
         if layer is None:
             return lambda _cell: math.nan
         kind = self._layer_kind(layer, named)
-        if kind.anchored and kind.tier == self._window_index:
+        if not kind.anchored:
+            return self._mean_over(kind, segment, local, layer)
+        if kind.tier == self._window_index:
             if local is not None:
                 store = self._stores[self._window_index]
                 first = local * self._window.segment_stride
@@ -2628,10 +2717,44 @@ class _RingView:
             report = self._elsewhere(FieldRef(kind.name, layer))
             if report is not None:
                 return self._reporting(segment, report)
-        elif kind.anchored and kind.tier == self._index:
+        elif kind.tier == self._index:
             ring = self._stores[self._index]
             return lambda cell: ring.read(kind.name, self._ring_cell(segment, cell), layer)
         return lambda _cell: math.nan
+
+    def _mean_over(
+        self,
+        kind: _Kind,
+        segment: int,
+        local: int | None,
+        field: str,
+    ) -> Callable[[int], float]:
+        """Return what reads a field of a free kind at a cell of a segment.
+
+        It is the mean over the motes whose own cells the cell shows, and nothing where there are
+        none, as on any other space.
+        """
+        store = self._stores[kind.tier]
+        inside = kind.tier == self._window_index
+        space = self._window if inside else self._ring
+        own = local if inside else segment if kind.tier == self._index else None
+        standing: list[tuple[_motes.TopopolisCoord, float]] = []
+        for slot in [] if own is None else _slots_in(store, kind.name, space, own):
+            cell = space.cell_containing(store.position_of(kind.name, slot))
+            if cell is not None:
+                standing.append((space.decode(cell), store.read(kind.name, slot, field)))
+
+        def read(cell: int) -> float:
+            shown = self._window.decode(cell)
+            total, count = 0.0, 0
+            # Added one by one, as TypeScript does, where `sum` would round otherwise.
+            for at, value in standing:
+                if _overlaps(shown, self._window, at, space):
+                    total += value
+                    count += 1
+            return total / count if count else math.nan
+
+        return read
 
     def _elsewhere(
         self,
@@ -2683,7 +2806,7 @@ class _RingView:
             "min": low if finite else 0.0,
             "max": high if finite else 1.0,
             "isFocused": local is not None,
-            "agents": [self._agents_of(layer, local) for layer in self._declaration.agent_layers],
+            "agents": [self._agents_in(layer, segment, local) for layer in self._agent_layers],
         }
         day = self._options.get("day")
         climate = self._options.get("climate")
@@ -2696,33 +2819,94 @@ class _RingView:
             frame["templateId"] = _whole_place(template(float(segment)))
         return frame
 
-    def _agents_of(self, layer: AgentLayerSpec, local: int | None) -> AgentData:
-        """Return the motes of an agent layer inside a segment the window simulates."""
-        kind = layer["kind"]
+    def _agents_in(self, layer: AgentLayerSpec, segment: int, local: int | None) -> AgentData:
+        """Return the motes of an agent layer inside a segment.
+
+        They are those of the window, in a segment it simulates, and those of the ring itself.
+        """
+        tier = _kind_of(self._declaration, layer["kind"]).tier
         store = self._stores[self._window_index]
-        slots: list[int] = []
-        if local is not None and _kind_of(self._declaration, kind).tier == self._window_index:
-            for slot in store.slots(kind):
-                cell = self._window.cell_containing(store.position_of(kind, slot))
-                if cell is not None and cell // self._window.segment_stride == local:
-                    slots.append(slot)
-        colour = layer["colour"]
-        size = layer.get("size")
+        if tier == self._window_index:
+            within = [] if local is None else _slots_in(store, layer["kind"], self._window, local)
+            return _agents_of(store, layer, within)
+        if tier != self._index:
+            return _agents_of(store, layer, [])
+        store = self._stores[self._index]
+        return _agents_of(
+            store,
+            layer,
+            _slots_in(store, layer["kind"], self._ring, segment),
+            self._regridded,
+            self._stretched,
+        )
 
-        def read(name: str) -> list[float]:
-            return [store.read(kind, slot, name) for slot in slots]
+    def _regridded(self, position: Sequence[float]) -> list[float]:
+        """Return where a mote of the ring is drawn in the window's grid of a segment.
 
-        return {
-            "slots": slots,
-            "positions": [
-                coordinate for slot in slots for coordinate in store.position_of(kind, slot)
-            ],
-            "colour": read(colour["field"]) if colour["by"] == "field" else [],
-            "size": read(size["field"]) if size is not None else [],
-            "heading": [
-                store.read(kind, slot, name) for slot in slots for name in layer.get("heading", [])
-            ],
-        }
+        It is at the same share of the way along and around the segment, on the lowest shell of the
+        window that its own shell covers, along the segment from its own start.
+        """
+        fine, coarse = self._window.spec, self._ring.spec
+        along, around, up = position
+
+        def scaled(value: float, cells: int, drawn: int) -> float:
+            place = math.fmod(math.fmod(value + _CELL_REACH, cells) + cells, cells)
+            return place * drawn / cells - _CELL_REACH
+
+        return [
+            scaled(along, coarse.axial_cells, fine.axial_cells),
+            scaled(around, coarse.circumferential_cells, fine.circumferential_cells),
+            float(math.floor(up + _CELL_REACH) * fine.radial_shells // coarse.radial_shells),
+        ]
+
+    def _stretched(self, heading: Sequence[float]) -> list[float]:
+        """Return a heading of a mote of the ring in cells of the window's grid of a segment."""
+        fine, coarse = self._window.spec, self._ring.spec
+        ratios = (
+            fine.axial_cells / coarse.axial_cells,
+            fine.circumferential_cells / coarse.circumferential_cells,
+            fine.radial_shells / coarse.radial_shells,
+        )
+        return [component * ratios[axis] for axis, component in enumerate(heading)]
+
+
+def _overlaps(
+    cell: _motes.TopopolisCoord,
+    grid: _motes.TopopolisSpace,
+    other: _motes.TopopolisCoord,
+    other_grid: _motes.TopopolisSpace,
+) -> bool:
+    """Return whether cells of two grids of a segment have any of the segment in common."""
+
+    def meets(first: int, cells: int, second: int, others: int) -> bool:
+        return first * others < (second + 1) * cells and second * cells < (first + 1) * others
+
+    fine, coarse = grid.spec, other_grid.spec
+    return (
+        meets(cell.axial, fine.axial_cells, other.axial, coarse.axial_cells)
+        and meets(
+            cell.circ,
+            fine.circumferential_cells,
+            other.circ,
+            coarse.circumferential_cells,
+        )
+        and meets(cell.shell, fine.radial_shells, other.shell, coarse.radial_shells)
+    )
+
+
+def _slots_in(
+    store: _TierStore,
+    kind: str,
+    space: _motes.TopopolisSpace,
+    segment: int,
+) -> list[int]:
+    """Return the motes of a kind in one segment of the ring its tier's space is."""
+    found: list[int] = []
+    for slot in store.slots(kind):
+        cell = space.cell_containing(store.position_of(kind, slot))
+        if cell is not None and cell // space.segment_stride == segment:
+            found.append(slot)
+    return found
 
 
 def _whole_place(value: float) -> int:
@@ -2787,6 +2971,11 @@ class TierView:
     def layers(self) -> list[LayerSpec]:
         """The layers drawn on the tier."""
         return [layer.copy() for layer in self._layers]
+
+    @property
+    def name(self) -> str | None:
+        """The tier's name in its model, or None for a model of one world."""
+        return self._source.declaration.tiers[self._tier].name
 
     @property
     def ring(self) -> TierView | None:
@@ -2879,6 +3068,7 @@ class Simulation:
         self._declaration = declaration
         self._values = _resolve_values(declaration, chosen)
         self._layers = _resolved_layers(declaration.layers, self._values)
+        self._agent_layers = _resolved_agent_layers(declaration)
         self._seed = seed & _UINT32_MASK
         self._spaces = _tier_spaces(declaration, self._values, self._seed)
         rules = _RuleAccess()
@@ -3061,7 +3251,7 @@ class Simulation:
     @property
     def agent_layers(self) -> list[AgentLayerSpec]:
         """The layers of free motes a renderer draws over the cell layer, in drawing order."""
-        return [layer.copy() for layer in self._declaration.agent_layers]
+        return [layer.copy() for layer in self._agent_layers]
 
     @property
     def tick(self) -> int:
@@ -3143,6 +3333,15 @@ class Simulation:
         """
         return self._view(_drawn_tier(self._declaration, kind))
 
+    def tier_views(self) -> list[TierView]:
+        """Return every tier that holds a kind, whether or not a layer draws it.
+
+        The primary one is first, then the others in the order declared, each the object
+        `tier_view` gives. The window that simulates some of a ring's segments in detail is drawn as
+        the ring, so the ring stands for it.
+        """
+        return [self._view(tier) for tier in _drawn_tiers(self._declaration)]
+
     @contextmanager
     def _reading(self) -> Iterator[None]:
         """Read the world as metrics do, with a work budget of its own."""
@@ -3218,31 +3417,13 @@ class Simulation:
 
     def agents(self, index: int) -> AgentData:
         """Read the living motes of an agent layer, in ascending slot order."""
-        layers = self._declaration.agent_layers
+        layers = self._agent_layers
         if not 0 <= index < len(layers):
             message = f"no agent layer {index} of {len(layers)}"
             raise ValueError(message)
         layer = layers[index]
-        kind = layer["kind"]
-        store = self._store_of(kind)
-        slots = store.slots(kind)
-
-        def read(name: str) -> list[float]:
-            return [store.read(kind, slot, name) for slot in slots]
-
-        colour = layer["colour"]
-        size = layer.get("size")
-        return {
-            "slots": slots,
-            "positions": [
-                coordinate for slot in slots for coordinate in store.position_of(kind, slot)
-            ],
-            "colour": read(colour["field"]) if colour["by"] == "field" else [],
-            "size": read(size["field"]) if size is not None else [],
-            "heading": [
-                store.read(kind, slot, name) for slot in slots for name in layer.get("heading", [])
-            ],
-        }
+        store = self._store_of(layer["kind"])
+        return _agents_of(store, layer, store.slots(layer["kind"]))
 
     def strokes(self) -> list[_motes.Stroke]:
         """Return the drawing in `space`: every stroke drawn and not cleared, in the order drawn."""
@@ -3996,7 +4177,7 @@ class Model(_TierMembers):
             "defaults": dict(declaration.defaults),
             "baselineTicks": declaration.baseline_ticks,
             "layers": _resolved_layers(declaration.layers, declaration.defaults),
-            "agentLayers": [layer.copy() for layer in declaration.agent_layers],
+            "agentLayers": _resolved_agent_layers(declaration),
         }
         if len(declaration.tiers) > 1:
             definition["multiTier"] = True

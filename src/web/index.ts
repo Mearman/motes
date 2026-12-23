@@ -5,6 +5,7 @@ export {
   MARK_COLOUR_LEVELS,
   pixelsOfCells,
   projectAgents,
+  projectOrbitalAgents,
 } from "./agents.ts";
 export type { AgentMarks, AgentPlane, AgentProjection } from "./agents.ts";
 export { projectStrokes } from "./strokes.ts";

@@ -159,6 +159,37 @@ export function orbitalScenePoint(posAu: readonly [number, number, number]): Vec
   return [x * scale, z * scale, y * scale];
 }
 
+/**
+ * The direction on the scene of a direction in the star system at a place: the derivative of {@link orbitalScenePoint} there, so a heading points where the mark is about to move even where the outer system is compressed.
+ * @param posAu - The place `[x, y, z]` in astronomical units.
+ * @param heading - The direction there.
+ * @returns The scene direction, not of unit length.
+ */
+export function orbitalSceneDirection(
+  posAu: readonly [number, number, number],
+  heading: readonly [number, number, number],
+): Vector3 {
+  const radius = Math.sqrt(dot(posAu, posAu));
+  if (radius <= INNER_RADIUS_AU) {
+    return [
+      heading[0] * INNER_SCENE_SCALE,
+      heading[2] * INNER_SCENE_SCALE,
+      heading[1] * INNER_SCENE_SCALE,
+    ];
+  }
+  // Across the radius a step is scaled as the radius is, and along it by the slope of the compression.
+  const reach = orbitalScenePoint([radius, 0, 0])[0];
+  const across = reach / radius;
+  const along = OUTER_COMPRESSION / (1 + radius - INNER_RADIUS_AU);
+  const outward = (dot(posAu, heading) / (radius * radius)) * (along - across);
+
+  return [
+    heading[0] * across + posAu[0] * outward,
+    heading[2] * across + posAu[2] * outward,
+    heading[1] * across + posAu[1] * outward,
+  ];
+}
+
 function appendSegment(sink: LineSink, a: Vector3, b: Vector3, colour: Rgba): void {
   sink.positions.push(a[0], a[1], a[2], b[0], b[1], b[2]);
   sink.colours.push(...colour, ...colour);

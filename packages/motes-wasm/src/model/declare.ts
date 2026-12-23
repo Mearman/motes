@@ -1,5 +1,5 @@
 import type { AgentLayerSpec, LayerSpec, ParameterSpec, ParameterValue } from "../models.ts";
-import { checkValue, buildWorld, layersOf } from "./build.ts";
+import { agentLayersOf, checkValue, buildWorld, layersOf } from "./build.ts";
 import { checkedCell, current, currentValues, kindOf, spaceOf, spendWork } from "./frame.ts";
 import type {
   CouplingDeclaration,
@@ -625,7 +625,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
       });
     },
     definition: () => ({
-      agentLayers: declaration.agentLayers.map((layer) => ({ ...layer })),
+      agentLayers: agentLayersOf(declaration),
       baselineTicks: options.baselineTicks ?? DEFAULT_BASELINE_TICKS,
       category: options.category ?? "showcase",
       defaults: Object.fromEntries(declaration.defaults),

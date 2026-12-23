@@ -132,7 +132,7 @@ export interface AgentData {
   readonly heading: Float64Array;
 }
 
-/** Agent telemetry inside a JSON-projected {@link SegmentFrame}. */
+/** The motes of one agent layer inside a JSON-projected {@link SegmentFrame} or {@link OrbitalFrame}. */
 export interface SegmentAgentData {
   readonly slots: readonly number[];
   readonly positions: readonly number[];
@@ -174,6 +174,8 @@ export interface OrbitalFrame {
   readonly activeSegments: readonly number[];
   readonly dockSegments: readonly number[];
   readonly lightSignals: readonly OrbitalSignalSnapshot[];
+  /** The motes of the star system for each of the model's agent layers, at positions in astronomical units: none for a layer whose motes live on another tier. */
+  readonly agents: readonly SegmentAgentData[];
 }
 
 /** Pure side-effect-free projection of one topopolis segment layer at a tick. A reading the model does not keep is absent. */
@@ -191,7 +193,7 @@ export interface SegmentFrame {
   readonly values: readonly number[];
   readonly min: number;
   readonly max: number;
-  /** The motes inside the segment for each of the model's agent layers: none unless the segment is simulated in detail and the layer's motes live there. */
+  /** The motes inside the segment for each of the model's agent layers: those of the tier that simulates the segment in detail, when one does, and those of the ring itself, at positions in the segment's own grid. */
   readonly agents: readonly SegmentAgentData[];
   readonly isFocused: boolean;
 }
@@ -298,6 +300,8 @@ export interface SpaceView {
 
 /** The tier the layers of a kind are drawn on. Layers drawn on one tier share one object, so two are drawn on the same space exactly when their views are the same object. */
 export interface TierView extends SpaceView {
+  /** The tier's name in its model, `undefined` for a model of one world and for a registered model. */
+  readonly name: string | undefined;
   /** The tier of the topopolis ring the orbital frame is about: the view itself for a ring, the ring it lies around for a star system, and `undefined` for any other space. */
   readonly ring: TierView | undefined;
 }
@@ -345,6 +349,11 @@ export interface ModelWorld extends Disposable, SpaceView {
    * @throws RangeError for a kind the world does not have.
    */
   tierView: (kind: string) => TierView;
+  /**
+   * Every tier that holds a kind, whether or not a layer draws it: the primary one first, then the others in the order declared. The window that simulates some of a ring's segments in detail is drawn as the ring, so the ring stands for it.
+   * @returns The tiers' views, the objects `tierView` gives.
+   */
+  tierViews: () => readonly TierView[];
   /**
    * One field of the living motes of a kind.
    * @param kind - The kind.
@@ -468,6 +477,7 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
   };
   const view: TierView = {
     ...primary,
+    name: undefined,
     get ring() {
       return handle.spaceKind().kind === "topopolis" ? view : undefined;
     },
@@ -513,6 +523,7 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
 
       return view;
     },
+    tierViews: () => [view],
     values,
   };
 }

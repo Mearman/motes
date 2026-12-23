@@ -6,6 +6,7 @@ import { QUANTUM_EXPONENT, SEED, THREE, TICKS } from "./model-probe.ts";
 /** The segments of the probe's ring, the sectors its star system places along it, and how far its bodies turn each tick. */
 const SEGMENTS = 12;
 const SECTORS = 4;
+const HALF = 0.5;
 const SPIN = 0.01;
 /** The engine's canonical topopolis, which a declared topopolis takes with its own counts. */
 const CANONICAL = {
@@ -475,5 +476,83 @@ export const TIER_CASES: Readonly<Record<string, () => void>> = {
     });
     loop.topopolis(WINDOW.segments, 1, 1, 1);
     expect(undrawn.build(SEED).space().spaceKind.kind).toBe("topopolis");
+  },
+  "world.tierViews": () => {
+    const { m, ring, sky } = tiered();
+    const flat = m.tier("flat");
+    flat.torus([...FLAT]);
+    flat.patches("cell", { mark: api.f64(0) });
+    const window = m.tier("window");
+    window.topopolis(WINDOW.segments, 2, WINDOW.axial, 1);
+    window.patches("patch", { heat: api.f64(WINDOW.heat) });
+    m.tier("empty").torus([...FLAT]);
+    const probe = sky.agents("probe", { heat: api.f64(WINDOW.heat) });
+    const rider = ring.agents("rider", { pace: api.f64(1) });
+    flat.agents("stray", {});
+    flat.agents("wisp", {});
+    sky.setup(1, () => {
+      api.spawn(probe, {}, [1, 0, 0]);
+    });
+    ring.setup(1, () => {
+      api.spawn(rider, {}, api.centreOf(NEAR));
+    });
+    m.projection({ ring, segment: (local) => local, window });
+    m.agentLayer(probe, "Probes", { colourBy: "heat", heading: ["heat", "heat", "heat"] });
+    m.agentLayer(rider, "Riders", { class: 1, heading: ["pace", "pace", "pace"] });
+    const world = m.build(SEED);
+
+    // The primary tier is first, no layer need draw a tier, the window is its ring and a tier with no kind is left out.
+    const views = world.tierViews();
+    expect(views.map(({ name }) => name)).toEqual(["ring", "sky", "flat"]);
+    expect(views.map((view) => view.space().spaceKind.kind)).toEqual([
+      "topopolis",
+      "orbitalSystem",
+      "cubic",
+    ]);
+    expect(views[0]).toBe(world.tierView("patch"));
+    expect(world.tierViews()[1]).toBe(views[1]);
+    expect(views[1]?.ring).toBe(views[0]);
+
+    // A free kind no layer draws has one of its own, after those declared and in a class none of them has.
+    expect(world.agentLayers.map(({ label }) => label)).toEqual([
+      "Probes",
+      "Riders",
+      "stray",
+      "wisp",
+    ]);
+    expect(world.agentLayers.slice(2)).toEqual([
+      { colour: { by: "class", class: 0 }, kind: "stray", label: "stray" },
+      { colour: { by: "class", class: 2 }, kind: "wisp", label: "wisp" },
+    ]);
+    expect(m.definition().agentLayers).toEqual(world.agentLayers);
+    const none = { colour: [], heading: [], positions: [], size: [], slots: [] };
+    // The star system's motes are in the orbital frame, the ring's in its own segment.
+    const { heat } = WINDOW;
+    expect(world.orbitalFrame()?.agents).toEqual([
+      { colour: [heat], heading: [heat, heat, heat], positions: [1, 0, 0], size: [], slots: [0] },
+      none,
+      none,
+      none,
+    ]);
+    // The middle of the ring's one cell is that of the window's two along and four around, which stretch a heading as much.
+    expect(world.segmentFrame(NEAR, undefined)?.agents).toEqual([
+      none,
+      {
+        colour: [],
+        heading: [2, WINDOW.axial, 1],
+        positions: [HALF, 1 + HALF, 0],
+        size: [],
+        slots: [0],
+      },
+      none,
+      none,
+    ]);
+    expect(world.segmentFrame(FAR, undefined)?.agents).toEqual([none, none, none, none]);
+    // A cell layer of the riders has their value in every cell their own covers, and none elsewhere.
+    const paced = world.segmentFrame(NEAR, "pace", "rider");
+    expect(paced?.values).toEqual(Array.from({ length: 2 * WINDOW.axial }, () => 1));
+    expect([paced?.min, paced?.max]).toEqual([1, 1]);
+    expect(world.inspectSegmentCell(NEAR, "pace", 0, "rider")).toBe(1);
+    expect(world.inspectSegmentCell(FAR, "pace", 0, "rider")).toBeNaN();
   },
 };
