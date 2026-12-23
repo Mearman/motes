@@ -770,11 +770,13 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      # The host can still answer a request with a 503 for a short time after a deployment, which the spec's strict fault check rightly counts as a fault. The site is served steadily, with the build the previous job found live, before the browser starts (`scripts/live-site-ready.ts` holds the bounds).
-      - name: Wait for the live site to serve every file steadily
-        run: node scripts/await-live-site.ts "$MOTES_DEPLOYED_URL" "$MOTES_LIVE_BUILD"
+      # The host can still answer a request with a 503 for a short time after a deployment, which the spec's strict fault check rightly counts as a fault. The site is served steadily, with the build the previous job found live or a later one that replaced it while this job was queued, before the browser starts (`scripts/live-site-ready.ts` holds the bounds).
+      # The same step runs the spec and, when a newer push's deployment replaced the site under a failing run, checks that deployment in its turn; a run that fails against an unchanged site fails the job.
       # Under a display, as the pull request's browser jobs run, so Firefox draws as it does there.
-      - run: xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts --project=${{ matrix.engine }}
+      - name: Check the live site offline once it serves every file steadily
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-live-site.ts "$MOTES_DEPLOYED_URL" "$MOTES_LIVE_BUILD" xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts --project=${{ matrix.engine }}
       # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
       - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
       # A failing check leaves its trace, the report and the service worker's install state, so a first visit that never became ready leaves evidence.
