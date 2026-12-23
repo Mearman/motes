@@ -5,6 +5,14 @@ export type Route =
   | { readonly kind: "gallery" }
   | { readonly kind: "model"; readonly id: string }
   | { readonly kind: "run"; readonly state: string }
+  | { readonly kind: "my-models" }
+  | {
+      readonly kind: "my-model";
+      readonly id: string;
+      /** The stored state to open it at, or undefined to open it at its defaults. */
+      readonly state: string | undefined;
+    }
+  | { readonly kind: "new-model" }
   | { readonly kind: "experiments" }
   | { readonly kind: "experiment"; readonly state: string }
   | { readonly kind: "new-experiment"; readonly model: string }
@@ -13,6 +21,9 @@ export type Route =
 
 const MODEL_PREFIX = "#/model/";
 const RUN_PREFIX = "#/run/";
+const MY_MODELS_HASH = "#/mine";
+const MY_MODEL_PREFIX = "#/mine/";
+const NEW_MODEL_HASH = "#/new";
 const EXPERIMENTS_HASH = "#/experiments";
 const EXPERIMENT_PREFIX = "#/experiment/";
 const NEW_EXPERIMENT_PREFIX = "#/experiments/model/";
@@ -22,7 +33,7 @@ const GALLERY_HASHES: readonly string[] = ["", "#", "#/"];
 /**
  * Reads the fragment of the address.
  * @param hash - `location.hash`: empty or starting with `#`.
- * @returns The gallery for an empty fragment; a model opened at its defaults for `#/model/<id>`; a stored state for `#/run/<state>`; the experiments for `#/experiments`, an experiment link for `#/experiment/<state>`, a new experiment on a model for `#/experiments/model/<id>` and a worked example for `#/experiments/example/<id>`; otherwise an unknown route.
+ * @returns The gallery for an empty fragment; a model opened at its defaults for `#/model/<id>`; a stored state for `#/run/<state>`; the models kept in this browser for `#/mine`, one of them for `#/mine/<id>` or at a stored state for `#/mine/<id>/<state>`, and a blank one for `#/new`; the experiments for `#/experiments`, an experiment link for `#/experiment/<state>`, a new experiment on a model for `#/experiments/model/<id>` and a worked example for `#/experiments/example/<id>`; otherwise an unknown route.
  */
 export function parseRoute(hash: string): Route {
   if (GALLERY_HASHES.includes(hash)) {
@@ -33,6 +44,19 @@ export function parseRoute(hash: string): Route {
   }
   if (hash.startsWith(RUN_PREFIX) && hash.length > RUN_PREFIX.length) {
     return { kind: "run", state: hash.slice(RUN_PREFIX.length) };
+  }
+  if (hash === MY_MODELS_HASH) {
+    return { kind: "my-models" };
+  }
+  if (hash.startsWith(MY_MODEL_PREFIX) && hash.length > MY_MODEL_PREFIX.length) {
+    const [id = "", ...state] = hash.slice(MY_MODEL_PREFIX.length).split("/");
+
+    return id === ""
+      ? { hash, kind: "unknown" }
+      : { id, kind: "my-model", state: state.length === 0 ? undefined : state.join("/") };
+  }
+  if (hash === NEW_MODEL_HASH) {
+    return { kind: "new-model" };
   }
   if (hash === EXPERIMENTS_HASH) {
     return { kind: "experiments" };
@@ -69,6 +93,32 @@ export function modelHash(id: string): string {
  */
 export function runHash(state: string): string {
   return `${RUN_PREFIX}${state}`;
+}
+
+/**
+ * The fragment of the models kept in this browser.
+ * @returns The fragment, with its leading `#`.
+ */
+export function myModelsHash(): string {
+  return MY_MODELS_HASH;
+}
+
+/**
+ * The fragment that opens a model kept in this browser.
+ * @param id - Its id.
+ * @param state - The text `encodeState` produced, to open it at that state; its defaults without one.
+ * @returns The fragment, with its leading `#`.
+ */
+export function myModelHash(id: string, state?: string): string {
+  return `${MY_MODEL_PREFIX}${id}${state === undefined ? "" : `/${state}`}`;
+}
+
+/**
+ * The fragment that opens a blank model.
+ * @returns The fragment, with its leading `#`.
+ */
+export function newModelHash(): string {
+  return NEW_MODEL_HASH;
 }
 
 /**

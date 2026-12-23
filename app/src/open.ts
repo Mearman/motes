@@ -15,7 +15,9 @@ import { templates } from "./templates.ts";
 import { parseRoute } from "./route.ts";
 import type { Route } from "./route.ts";
 import { documentModel, printedModel, shownModel, valuesFor } from "./runtime/printed.ts";
-import { completeState, defaultState } from "./viewer-state.ts";
+import { BLANK_DOCUMENT } from "./my-models/blank.ts";
+import type { MyModels } from "./my-models/store.ts";
+import { completeState, defaultState, unviewedState } from "./viewer-state.ts";
 
 /** What a route to a model resolves to: a model of the library, the state to open it at and the edited document the link carries; a document of the user's own, carried whole or read from code of the block dialect; a model written as code outside the dialect, with the link's state; or the reason it cannot be opened. */
 export type Opened =
@@ -41,10 +43,16 @@ export type Opened =
       readonly state: ViewerState;
       /** The code the document was read from, which the page's editor and address keep as written until an edit changes what it means; undefined for a document the link carries itself. */
       readonly typed: TypedCode | undefined;
+      /** Its id in My models, which keeps every edit of it; undefined for a model that is not saved. */
+      readonly saved: string | undefined;
+      /** Whether the state names no view, so the stage shows the one the model's space opens with. */
+      readonly unviewed: boolean;
+      /** Whether it is the blank model, whose page says how to begin. */
+      readonly blank: boolean;
     }
   | { readonly kind: "problem"; readonly title: string; readonly message: string };
 
-function problem(title: string, message: string): Opened {
+function problem(title: string, message: string): Extract<Opened, { kind: "problem" }> {
   return { kind: "problem", message, title };
 }
 
@@ -52,23 +60,32 @@ function findModel(id: string): ModelDefinition | Opened {
   return registered(id) ?? problem("No such model", `The library has no model called ${id}.`);
 }
 
+/** What sets a document apart from one a link carries itself, at the link's view. */
+type DocumentOrigin = Partial<
+  Pick<Extract<Opened, { kind: "document" }>, "blank" | "saved" | "typed" | "unviewed">
+>;
+
 /**
  * Opens a document as a model by itself, its values fitted to the parameters it declares.
  * @param document - The document.
- * @param state - The link's state.
- * @param typed - The code the document was read from, if any.
+ * @param state - The state to open it at.
+ * @param origin - Where it came from, if not from the link itself.
  * @returns The opened document.
  */
 function openDocument(
   document: MotesDocument,
   state: ViewerState,
-  typed: TypedCode | undefined,
+  origin: DocumentOrigin = {},
 ): Opened {
   return {
+    blank: false,
     document,
     kind: "document",
+    saved: undefined,
     state: { ...state, values: valuesFor(documentModel(document), state.values) },
-    typed,
+    typed: undefined,
+    unviewed: false,
+    ...origin,
   };
 }
 
@@ -92,7 +109,7 @@ export async function openCode(text: string, state: ViewerState): Promise<Opened
 
   return read.document === undefined
     ? { kind: "code", language, source: text, state }
-    : openDocument(read.document, state, { language, text });
+    : openDocument(read.document, state, { typed: { language, text } });
 }
 
 /**
@@ -139,20 +156,21 @@ function openLibrary(id: string, state: ViewerState): Opened {
   }
 }
 
-/**
- * Turns a route that names a model into something the viewer can open, never throwing, so a bad link shows a message and not a blank page.
- * @param route - A `model` or `run` route.
- * @returns The model with its state, or a title and a message.
- */
-export async function openRoute(route: Extract<Route, { kind: "model" | "run" }>): Promise<Opened> {
-  if (route.kind === "model") {
-    const model = findModel(route.id);
+/** A route to a model, which the model page opens. */
+export type ModelRoute = Extract<Route, { kind: "model" | "my-model" | "new-model" | "run" }>;
 
-    return "kind" in model ? model : { kind: "open", model, state: defaultState(model) };
-  }
-  let stored: ViewerState;
+/**
+ * Reads a stored state.
+ * @param text - The text `encodeState` produced.
+ * @returns The state, or the message that says why it cannot be read.
+ */
+async function readState(
+  text: string,
+): Promise<
+  Extract<Opened, { kind: "problem" }> | { readonly kind: "read"; readonly state: ViewerState }
+> {
   try {
-    stored = await decodeState(route.state, deflateCodec, templates);
+    return { kind: "read", state: await decodeState(text, deflateCodec, templates) };
   } catch (error) {
     if (error instanceof UrlStateVersionError || error instanceof UrlStateTemplateError) {
       return problem("This link is from another version", error.message);
@@ -162,6 +180,67 @@ export async function openRoute(route: Extract<Route, { kind: "model" | "run" }>
     }
     throw error;
   }
+}
+
+/**
+ * Opens a model kept in this browser: the document as last saved, at the state the address holds.
+ * @param route - The route.
+ * @param find - Finds an entry of My models.
+ * @returns The opened model, or why it cannot be opened.
+ */
+async function openMine(
+  route: Extract<Route, { kind: "my-model" }>,
+  find: MyModels["find"],
+): Promise<Opened> {
+  const entry = find(route.id);
+  if (entry === undefined) {
+    return problem(
+      "No such model in this browser",
+      "My models are kept only in the browser they were saved in, and this one has none at this address: it was deleted, or saved in another browser. A link copied from the model's page opens anywhere.",
+    );
+  }
+  if (entry.kind === "unreadable") {
+    return problem("This saved model cannot be read", entry.reason);
+  }
+  const { document, id } = entry;
+  if (route.state === undefined) {
+    return openDocument(document, unviewedState({ document, kind: "document" }), {
+      saved: id,
+      unviewed: true,
+    });
+  }
+  const read = await readState(route.state);
+
+  return read.kind === "problem" ? read : openDocument(document, read.state, { saved: id });
+}
+
+/**
+ * Turns a route that names a model into something the viewer can open, never throwing, so a bad link shows a message and not a blank page.
+ * @param route - The route.
+ * @param find - Finds an entry of My models.
+ * @returns The model with its state, or a title and a message.
+ */
+export async function openRoute(route: ModelRoute, find: MyModels["find"]): Promise<Opened> {
+  if (route.kind === "model") {
+    const model = findModel(route.id);
+
+    return "kind" in model ? model : { kind: "open", model, state: defaultState(model) };
+  }
+  if (route.kind === "new-model") {
+    return openDocument(
+      BLANK_DOCUMENT,
+      unviewedState({ document: BLANK_DOCUMENT, kind: "document" }),
+      { blank: true, unviewed: true },
+    );
+  }
+  if (route.kind === "my-model") {
+    return openMine(route, find);
+  }
+  const read = await readState(route.state);
+  if (read.kind === "problem") {
+    return read;
+  }
+  const { state: stored } = read;
   const { model } = stored;
   if (model.kind === "source") {
     return openCode(model.source, stored);
@@ -171,7 +250,7 @@ export async function openRoute(route: Extract<Route, { kind: "model" | "run" }>
   }
 
   return model.id === undefined
-    ? openDocument(model.document, stored, undefined)
+    ? openDocument(model.document, stored)
     : openEdited(model.id, model.document, stored);
 }
 

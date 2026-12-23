@@ -4,7 +4,7 @@ import {
   ENGINE_MAJOR_VERSION,
   spaceShape,
 } from "@mearman/motes/web";
-import type { ViewerState, ViewOptions } from "@mearman/motes/web";
+import type { ModelReference, ViewerState, ViewOptions } from "@mearman/motes/web";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { withModelWorld } from "./catalogue.ts";
 
@@ -36,6 +36,22 @@ export function defaultState(model: ModelDefinition): ViewerState {
       },
     };
   });
+}
+
+/**
+ * The state of a model with no link: tick 0 at the first seed, its own values and the first layer. Its space is known only once the worker has built it, so the viewer turns the view to the one that space opens with (`Viewer`'s `unviewed`).
+ * @param model - The model as a link carries it.
+ * @returns The state.
+ */
+export function unviewedState(model: ModelReference): ViewerState {
+  return {
+    engine: ENGINE_MAJOR_VERSION,
+    model,
+    seed: DEFAULT_SEED,
+    tick: 0,
+    values: {},
+    view: { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 },
+  };
 }
 
 /**

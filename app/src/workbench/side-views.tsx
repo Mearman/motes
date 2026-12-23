@@ -28,7 +28,16 @@ import type { ReactElement } from "react";
 import { CATEGORY_COLOURS, CATEGORY_TITLES } from "../components/categories.ts";
 import { models } from "../catalogue.ts";
 import { PRESETS } from "../experiments/presets.ts";
-import { experimentsHash, modelHash, presetHash } from "../route.ts";
+import { useMyModels } from "../my-models/my-models.ts";
+import {
+  experimentsHash,
+  modelHash,
+  myModelHash,
+  myModelsHash,
+  newModelHash,
+  presetHash,
+} from "../route.ts";
+import { headlineOf } from "../runtime/printed.ts";
 import type { Route } from "../route.ts";
 import { DOCK_PHRASES, PANEL_LABELS } from "./dock-labels.ts";
 import { DockTabs } from "./dock-tabs.tsx";
@@ -56,7 +65,7 @@ interface ModelsViewProps {
 }
 
 /**
- * The model explorer: every model by category, filtered as the user types, the open one marked.
+ * The model explorer: the user's own models, then every model of the library by category, filtered as the user types, the open one marked.
  * @param props - The route, to mark the open model.
  * @returns The view.
  */
@@ -68,6 +77,13 @@ function ModelsView(props: ModelsViewProps): ReactElement {
     `${model.title} ${model.summary} ${model.category}`.toLowerCase().includes(words),
   );
   const categories = [...new Set(shown.map((model) => model.category))];
+  const { route } = props;
+  const mine = useMyModels().flatMap((entry) =>
+    entry.kind === "model"
+      ? [{ href: myModelHash(entry.id), id: entry.id, title: headlineOf(entry.document).title }]
+      : [],
+  );
+  const mineShown = mine.filter(({ title }) => title.toLowerCase().includes(words));
 
   return (
     <Stack flex={1} gap="xs" mih={0} pt="xs">
@@ -99,14 +115,49 @@ function ModelsView(props: ModelsViewProps): ReactElement {
         size="xs"
         value={filter}
       />
-      {words !== "" && shown.length > 0 ? (
+      {words !== "" && shown.length + mineShown.length > 0 ? (
         <Text c="dimmed" px="sm" size="xs">
-          {shown.length} {shown.length === 1 ? "model" : "models"} shown
+          {shown.length + mineShown.length}{" "}
+          {shown.length + mineShown.length === 1 ? "model" : "models"} shown
         </Text>
       ) : undefined}
       <ScrollArea flex={1} type="auto">
         <nav aria-label="Models">
-          {categories.length === 0 ? (
+          <Group gap={6} pb={2} pt="xs" px="sm" wrap="nowrap">
+            <Text c="dimmed" fw={600} size="xs">
+              My models ({mineShown.length})
+            </Text>
+          </Group>
+          <NavLink
+            active={route.kind === "my-models"}
+            aria-current={route.kind === "my-models" ? "page" : undefined}
+            href={myModelsHash()}
+            label="All my models"
+            py={5}
+          />
+          <NavLink
+            active={route.kind === "new-model"}
+            aria-current={route.kind === "new-model" ? "page" : undefined}
+            href={newModelHash()}
+            label="New block model"
+            leftSection={<IconPlus aria-hidden size={16} stroke={1.5} />}
+            py={5}
+          />
+          {mineShown.map(({ href, id, title }) => {
+            const open = route.kind === "my-model" && route.id === id;
+
+            return (
+              <NavLink
+                active={open}
+                aria-current={open ? "page" : undefined}
+                href={href}
+                key={id}
+                label={title}
+                py={5}
+              />
+            );
+          })}
+          {categories.length === 0 && mineShown.length === 0 ? (
             <Text c="dimmed" px="sm" size="sm">
               No model matches “{filter}”.
             </Text>

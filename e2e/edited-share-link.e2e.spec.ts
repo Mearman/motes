@@ -4,6 +4,7 @@ import type { BrowserType, Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import { MAX_LINK_PAYLOAD_CHARACTERS } from "../src/document/index.ts";
 import { base64urlDecode, fnv1a64, utf8Decode } from "../src/web/index.ts";
+import { captureCopies, copiedLink } from "./support/copied-link.ts";
 import { isEngineName, launchOptionsFor } from "./engine-launch.ts";
 import { RUN_PREFIX } from "./support/code-links.ts";
 import { editSalt, NEW_SALT, PRINTED_SALT, shownDigest, stateOf } from "./support/life-editing.ts";
@@ -38,8 +39,6 @@ const FIRST_LETTER = 97;
 /** The browser engines the link is opened in, by Playwright's name for each, as `MOTES_BROWSERS` limits them. */
 const ENGINES: Readonly<Record<string, BrowserType>> = { chromium, firefox, webkit };
 const requested = (process.env.MOTES_BROWSERS ?? Object.keys(ENGINES).join(",")).split(",");
-/** Where the page's copy of the link is kept, in place of the clipboard, which Playwright can read in Chromium only. */
-const COPIED = "motesCopiedLink";
 
 /**
  * The digest of a registered model's world, which the stage shows until the document is edited.
@@ -52,29 +51,6 @@ function registeredDigest(model: string, ticks: number): string {
   world.run(ticks);
 
   return fnv1a64(world.serialise());
-}
-
-/**
- * Keeps what the page copies to the clipboard where the check can read it in every engine.
- * @param page - The page, before it navigates.
- */
-async function captureCopies(page: Page): Promise<void> {
-  await page.addInitScript({
-    content: `Object.defineProperty(navigator.clipboard, "writeText", {
-      value: async (text) => { globalThis.${COPIED} = text; },
-    });`,
-  });
-}
-
-/**
- * The last link the page copied.
- * @param page - The page.
- * @returns The link, or undefined while none has been copied.
- */
-async function copiedLink(page: Page): Promise<string | undefined> {
-  const copied: unknown = await page.evaluate(`globalThis.${COPIED}`);
-
-  return typeof copied === "string" ? copied : undefined;
 }
 
 /**

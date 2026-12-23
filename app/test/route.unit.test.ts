@@ -3,7 +3,10 @@ import {
   experimentHash,
   experimentsHash,
   modelHash,
+  myModelHash,
+  myModelsHash,
   newExperimentHash,
+  newModelHash,
   parseRoute,
   presetHash,
   runHash,
@@ -19,6 +22,21 @@ describe("routes", () => {
   it("reads a model and a stored state from the fragment", () => {
     expect(parseRoute(modelHash("fire-spread"))).toEqual({ id: "fire-spread", kind: "model" });
     expect(parseRoute(runHash("1.abc"))).toEqual({ kind: "run", state: "1.abc" });
+  });
+
+  it("reads the models kept in this browser, one of them with and without a state, and a new one", () => {
+    expect(parseRoute(myModelsHash())).toEqual({ kind: "my-models" });
+    expect(parseRoute(myModelHash("a-1"))).toEqual({
+      id: "a-1",
+      kind: "my-model",
+      state: undefined,
+    });
+    expect(parseRoute(myModelHash("a-1", "3.abc"))).toEqual({
+      id: "a-1",
+      kind: "my-model",
+      state: "3.abc",
+    });
+    expect(parseRoute(newModelHash())).toEqual({ kind: "new-model" });
   });
 
   it("reads the experiments, an experiment link, a new experiment on a model and a worked example", () => {
@@ -38,6 +56,8 @@ describe("routes", () => {
     for (const hash of [
       "#/model/",
       "#/run/",
+      "#/mine/",
+      "#/mine//3.abc",
       "#/experiment/",
       "#/experiments/model/",
       "#/elsewhere",

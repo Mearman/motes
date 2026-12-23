@@ -1,6 +1,8 @@
+import { Badge, Button } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
+import IconDeviceFloppy from "@tabler/icons-react/icons/IconDeviceFloppy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { defaultCamera, deflateCodec, encodeState, normaliseView } from "@mearman/motes/web";
 import type { ModelReference, ViewerState, ViewOptions } from "@mearman/motes/web";
 import { LinkPayloadError } from "@mearman/motes/document";
@@ -8,7 +10,7 @@ import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { useRunner } from "../hooks/use-runner.ts";
 import { templates } from "../templates.ts";
-import { runHash } from "../route.ts";
+import { myModelHash, runHash } from "../route.ts";
 import { useLinkPanes } from "../document-editor/pane-choice.ts";
 import { shownModel, valuesFor } from "../runtime/printed.ts";
 import type { PrintedModel, ViewedModel } from "../runtime/printed.ts";
@@ -25,6 +27,7 @@ import {
 } from "./model-panels.tsx";
 import { SEED_MAX } from "../number-entry.ts";
 import { SPEED, Stage } from "./stage.tsx";
+import { headerAction } from "./stage.css.ts";
 import { supportsWebGL2 } from "./world-view/renderer.ts";
 import type { RenderWork } from "./world-view/renderer.ts";
 import { COMPACT_QUERY, WorldControls } from "./world-view/world-controls.tsx";
@@ -42,7 +45,23 @@ interface ViewerProps {
   readonly printed?: PrintedModel | undefined;
   /** The model as the address and the links carry it: a library model by its id while its document means what its template does, else the edited document, the document of the user's own or the code. The same object while it carries the same model. */
   readonly link: ModelReference;
+  /** The model's id in My models, where the page saves it: the address then names it there with the state, and the link that is copied carries the whole model, since the address opens only in this browser. Undefined for a model that is not saved. */
+  readonly saved?: string | undefined;
+  /** Whether the state names no view, so the stage shows the view the model's space opens with once it is built. */
+  readonly unviewed?: boolean;
+  /** The button beside the model's name that keeps it in My models, or undefined for none. */
+  readonly keep?: Keep | undefined;
 }
+
+/** A button that keeps the model in My models. */
+export interface Keep {
+  readonly label: string;
+  /** Keeps the model at the state shown now. */
+  readonly onKeep: (state: ViewerState) => void;
+}
+
+/** The size of the keeping button's icon, in pixels. */
+const KEEP_ICON = 14;
 
 /** What the viewer says when it cannot draw in three dimensions. */
 const NO_WEBGL =
@@ -77,9 +96,21 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
 /**
  * Writes a state into the address, in place.
  * @param state - The state.
- * @returns Whether a link holds it: an edited document too large for one leaves the address as it was and gives the reason.
+ * @param saved - The model's id in My models, which the address then names in place of the model; undefined for a model that is not saved.
+ * @returns Whether the address holds it: an edited document too large for a link leaves the address as it was and gives the reason.
  */
-async function writeStateAddress(state: ViewerState): Promise<LinkReadiness> {
+async function writeStateAddress(
+  state: ViewerState,
+  saved: string | undefined,
+): Promise<LinkReadiness> {
+  if (saved !== undefined) {
+    const kept: ViewerState = { ...state, model: { id: saved, kind: "id" } };
+    await replaceAddress(async () =>
+      myModelHash(saved, await encodeState(kept, deflateCodec, templates)),
+    );
+
+    return { ok: true };
+  }
   try {
     await replaceAddress(async () => runHash(await encodeState(state, deflateCodec, templates)));
   } catch (error) {
@@ -96,12 +127,36 @@ async function writeStateAddress(state: ViewerState): Promise<LinkReadiness> {
 }
 
 /**
+ * The link that carries a saved model whole, which opens in any browser, unlike the page's own address.
+ * @param state - The state, with the model itself.
+ * @returns The link, or why no link can hold the model.
+ */
+async function wholeLink(state: ViewerState): Promise<LinkReadiness> {
+  try {
+    const { href } = new URL(
+      runHash(await encodeState(state, deflateCodec, templates)),
+      window.location.href,
+    );
+
+    return { link: href, ok: true };
+  } catch (error) {
+    if (error instanceof LinkPayloadError) {
+      return {
+        ok: false,
+        reason: `The model is too large to share as a link. ${error.message} It is kept in My models.`,
+      };
+    }
+    throw error;
+  }
+}
+
+/**
  * Runs a model and shows it across the workbench: the stage in place, and the parameters, layers, inspector, plots and run table in the workbench's slots, each drawn from this one state so every pane acts on the same running model. The address bar always holds the whole state, rewritten in place and never pushed, so copying it from the bar or with the button gives a link that reopens the system at the same tick.
  * @param props - The model and the state to open at.
  * @returns The viewer.
  */
 export function Viewer(props: ViewerProps): ReactElement {
-  const { initial, link, model, printed } = props;
+  const { initial, keep, link, model, printed, saved, unviewed = false } = props;
   const { clearInspection, send, snapshot } = useRunner();
   const [build, setBuild] = useState({ seed: initial.seed, values: initial.values });
   const [rawView, setRawView] = useState<ViewOptions>(initial.view);
@@ -115,11 +170,11 @@ export function Viewer(props: ViewerProps): ReactElement {
   const viewNow = useRef(initial.view);
   const cells = useRef<HTMLCanvasElement>(null);
   const { error, frame, inspection, ready } = snapshot;
-  // The number of lattice axes of the last system built. A rebuild on another number (a model's dimensions changed in its parameters, or restored by Reset defaults) shows the new space as a link to it opens, not the old space's axes and coordinates clamped into it; the first build keeps the view of the link.
+  // The number of lattice axes of the last system built. A rebuild on another number (a model's dimensions changed in its parameters, or restored by Reset defaults) shows the new space as a link to it opens, not the old space's axes and coordinates clamped into it; the first build keeps the view of the link, unless it named none.
   const [builtAxes, setBuiltAxes] = useState<number | undefined>();
   if (ready !== undefined && ready.axisSizes.length !== builtAxes) {
     setBuiltAxes(ready.axisSizes.length);
-    if (builtAxes !== undefined) {
+    if (builtAxes !== undefined || unviewed) {
       setRawView(openingView(rawView, ready));
     }
   }
@@ -272,13 +327,13 @@ export function Viewer(props: ViewerProps): ReactElement {
     if (addressState === undefined) {
       return;
     }
-    void writeStateAddress(addressState).then((readiness) => {
+    void writeStateAddress(addressState, saved).then((readiness) => {
       if (!readiness.ok && !tooLarge.current) {
         log("problem", readiness.reason);
       }
       tooLarge.current = !readiness.ok;
     });
-  }, [addressState]);
+  }, [addressState, saved]);
   // Every copy of the link (the stage's button, the status bar's, the palette's) writes the state shown now, not the address of a moment ago.
   const latestState = useRef(snapshotOfState);
   useEffect(() => {
@@ -289,9 +344,14 @@ export function Viewer(props: ViewerProps): ReactElement {
       provideLink(async () => {
         const state = latestState.current;
 
-        return state === undefined ? { ok: true } : writeStateAddress(state);
+        if (state === undefined) {
+          return { ok: true };
+        }
+        const written = await writeStateAddress(state, saved);
+
+        return saved === undefined ? written : wholeLink(state);
       }),
-    [],
+    [saved],
   );
 
   const togglePlay = useCallback(() => {
@@ -321,6 +381,32 @@ export function Viewer(props: ViewerProps): ReactElement {
     };
   }, [send, togglePlay]);
 
+  let beside: ReactNode;
+  if (keep !== undefined) {
+    beside = (
+      <Button
+        className={headerAction}
+        // The state to keep is read from the worker's first frame, so there is nothing to keep before it.
+        disabled={snapshotOfState === undefined}
+        leftSection={<IconDeviceFloppy aria-hidden size={KEEP_ICON} />}
+        onClick={() => {
+          if (snapshotOfState !== undefined) {
+            keep.onKeep(snapshotOfState);
+          }
+        }}
+        size="compact-xs"
+        variant="light"
+      >
+        {keep.label}
+      </Button>
+    );
+  } else if (saved !== undefined) {
+    beside = (
+      <Badge color="moss" size="sm" variant="light">
+        In My models
+      </Badge>
+    );
+  }
   const sizes = ready?.axisSizes;
   const compactControls = useMediaQuery(COMPACT_QUERY, false, { getInitialValueInEffect: false });
   const layers = ready?.layers ?? [];
@@ -367,6 +453,7 @@ export function Viewer(props: ViewerProps): ReactElement {
         cells={cells}
         state={{
           agentLayers,
+          beside,
           error,
           fallback:
             fallback === undefined || ready === undefined || ready.modes.length <= 1

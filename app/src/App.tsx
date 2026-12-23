@@ -25,13 +25,22 @@ const ExperimentsIndex = lazy(async () => {
   return { default: module.ExperimentsIndex };
 });
 
+const MyModelsPage = lazy(async () => {
+  const module = await import("./components/my-models-page.tsx");
+
+  return { default: module.MyModelsPage };
+});
+
 /** The title of the document on each kind of page, so history and tabs say where they lead. */
 const DOCUMENT_TITLES: Readonly<Record<Route["kind"], string>> = {
   experiment: "Experiment · motes",
   experiments: "Experiments · motes",
   gallery: "motes",
   model: "Model · motes",
+  "my-model": "Model · motes",
+  "my-models": "My models · motes",
   "new-experiment": "Experiment · motes",
+  "new-model": "New block model · motes",
   preset: "Experiment · motes",
   run: "Model · motes",
   unknown: "Page not found · motes",
@@ -44,8 +53,12 @@ function titleFor(route: Route, openModelTitle: string | undefined): string {
 
       return model === undefined ? DOCUMENT_TITLES.model : `${model.title} · motes`;
     }
+    case "my-model":
+    case "new-model":
     case "run":
-      return openModelTitle === undefined ? DOCUMENT_TITLES.run : `${openModelTitle} · motes`;
+      return openModelTitle === undefined
+        ? DOCUMENT_TITLES[route.kind]
+        : `${openModelTitle} · motes`;
     case "new-experiment": {
       const model = findModel(route.model);
 
@@ -61,6 +74,7 @@ function titleFor(route: Route, openModelTitle: string | undefined): string {
     case "experiment":
     case "experiments":
     case "gallery":
+    case "my-models":
     case "unknown":
       break;
   }
@@ -74,8 +88,16 @@ function Page(props: { readonly route: Route }): ReactElement {
     case "gallery":
       return <Gallery />;
     case "model":
+    case "my-model":
+    case "new-model":
     case "run":
       return <ModelPage route={route} />;
+    case "my-models":
+      return (
+        <Suspense fallback={<DocumentSkeleton label="Loading my models" />}>
+          <MyModelsPage />
+        </Suspense>
+      );
     case "experiments":
       return (
         <Suspense fallback={<DocumentSkeleton label="Loading the experiments" />}>

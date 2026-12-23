@@ -7,7 +7,17 @@ import { viewsFor } from "../document-editor/panes.ts";
 import type { ViewsAsked } from "../document-editor/panes.ts";
 import type { Pane } from "../document-editor/controller.ts";
 import { PRESETS } from "../experiments/presets.ts";
-import { experimentsHash, modelHash, newExperimentHash, presetHash } from "../route.ts";
+import { useMyModels } from "../my-models/my-models.ts";
+import {
+  experimentsHash,
+  modelHash,
+  myModelHash,
+  myModelsHash,
+  newExperimentHash,
+  newModelHash,
+  presetHash,
+} from "../route.ts";
+import { headlineOf } from "../runtime/printed.ts";
 import { useMediaQuery } from "@mantine/hooks";
 import { DOCK_PHRASES, PANEL_LABELS } from "./dock-labels.ts";
 import { movePanel } from "./panel-focus.ts";
@@ -127,7 +137,13 @@ export function togglePlaying(): void {
 }
 
 /** What the open page says of its address when a link is asked for: written whole, or the reason no link can hold the page's state. */
-export type LinkReadiness = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+export type LinkReadiness =
+  | {
+      readonly ok: true;
+      /** The address to copy where the page's own opens only in this browser, or undefined where the page's own is the link. */
+      readonly link?: string;
+    }
+  | { readonly ok: false; readonly reason: string };
 
 /** Brings the address up to date with the open page's state before it is copied, on a page whose state the address follows; undefined on a page whose address is always current. */
 let pageLink: (() => Promise<LinkReadiness>) | undefined;
@@ -148,7 +164,7 @@ export function provideLink(writer: () => Promise<LinkReadiness>): () => void {
 }
 
 /**
- * Copies the address, which holds the page's whole state, and says so; when the page's state cannot be held in a link, copies nothing and says why.
+ * Copies the address that holds the page's whole state, and says so; when the page's state cannot be held in a link, copies nothing and says why.
  */
 export async function copyLink(): Promise<void> {
   const readiness: LinkReadiness = pageLink === undefined ? { ok: true } : await pageLink();
@@ -158,7 +174,7 @@ export async function copyLink(): Promise<void> {
     return;
   }
   try {
-    await navigator.clipboard.writeText(window.location.href);
+    await navigator.clipboard.writeText(readiness.link ?? window.location.href);
     announce("success", "Link copied to the clipboard.");
   } catch (error) {
     announce(
@@ -215,6 +231,7 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
   const computed = useComputedColorScheme("dark");
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
   const [chosenViews] = usePaneChoice();
+  const mine = useMyModels();
 
   return useMemo(() => {
     const running = run !== undefined;
@@ -235,6 +252,39 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
           go(experimentsHash());
         },
       },
+      {
+        group: "Go to",
+        id: "go-my-models",
+        keywords: ["saved", "templates", "paste", "import"],
+        label: "My models",
+        run: () => {
+          go(myModelsHash());
+        },
+      },
+      {
+        group: "Go to",
+        id: "new-model",
+        keywords: ["blank", "create", "blocks"],
+        label: "New block model",
+        run: () => {
+          go(newModelHash());
+        },
+      },
+      ...mine.flatMap((entry): readonly Command[] =>
+        entry.kind === "unreadable"
+          ? []
+          : [
+              {
+                description: "In My models",
+                group: "Go to",
+                id: `go-my-model-${entry.id}`,
+                label: headlineOf(entry.document).title,
+                run: () => {
+                  go(myModelHash(entry.id));
+                },
+              },
+            ],
+      ),
       ...models.map((entry): Command => ({
         description: entry.summary,
         group: "Go to",
@@ -425,5 +475,5 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
     );
 
     return commands;
-  }, [chosenViews, computed, layout, model, narrow, openShortcuts, run, setColorScheme]);
+  }, [chosenViews, computed, layout, mine, model, narrow, openShortcuts, run, setColorScheme]);
 }

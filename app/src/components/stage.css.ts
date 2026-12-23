@@ -180,6 +180,11 @@ export const summaryRow = style({
 /** How far the summary's button reaches past its line above and below on a phone, so it is a touch target high and the line keeps its height. */
 const SUMMARY_TOGGLE_REACH = `calc((${rem(TOUCH_TARGET_PX)} - 1lh) / 2)`;
 
+/** The button beside the model's name. On a phone it is a touch target high and reaches past the name's line, which keeps its height. */
+export const headerAction = style({
+  "@media": { [PHONE_QUERY]: { marginBlock: `calc(-1 * ${SUMMARY_TOGGLE_REACH})` } },
+});
+
 /** The button that shows the summary whole or cuts it again, which keeps its words on one line beside it. */
 export const summaryToggle = style({
   flex: "none",

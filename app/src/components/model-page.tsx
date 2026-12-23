@@ -1,15 +1,18 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { LazyExoticComponent, ReactElement } from "react";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { usePaneChoice } from "../document-editor/pane-choice.ts";
 import { panesOfLetters } from "../document-editor/panes.ts";
+import { creditedCopy } from "../my-models/copies.ts";
+import { myModels } from "../my-models/my-models.ts";
+import { openMyModel } from "../my-models/open-my-model.ts";
 import { openRoute, openTyped } from "../open.ts";
-import { printedModel } from "../runtime/printed.ts";
+import { headlineOf, printedModel } from "../runtime/printed.ts";
 import type { PrintedModel } from "../runtime/printed.ts";
 import type { MotesDocument } from "@mearman/motes/document";
-import type { ModelReference } from "@mearman/motes/web";
-import type { Opened } from "../open.ts";
-import type { Route } from "../route.ts";
+import type { ModelReference, ViewerState } from "@mearman/motes/web";
+import type { ModelRoute, Opened } from "../open.ts";
+import { templateLoader } from "../templates.ts";
 import { useLayout } from "../workbench/layout.tsx";
 import { log } from "../workbench/output-log.ts";
 import { setOpenModel } from "../workbench/status-store.ts";
@@ -35,8 +38,8 @@ function lazySource(): LazyExoticComponent<typeof ModelSourceComponent> {
 
 /** The properties of the model page. */
 interface ModelPageProps {
-  /** A route that names a model or holds a stored state. */
-  readonly route: Extract<Route, { kind: "model" | "run" }>;
+  /** A route that names a model, holds a stored state or begins a new model. */
+  readonly route: ModelRoute;
 }
 
 /** The properties of {@link Source}. */
@@ -103,6 +106,20 @@ function openingOf(opened: Extract<Opened, { kind: "open" }>): Shown {
     : editOf(id, opened.document, true);
 }
 
+/**
+ * Keeps a credited copy of a library model in My models and opens it at the state shown.
+ * @param document - The model's document as the page shows it, or its template on the way.
+ * @param model - The library model.
+ * @param state - The state shown.
+ */
+async function openCopy(
+  document: MotesDocument | Promise<MotesDocument>,
+  model: ModelDefinition,
+  state: ViewerState,
+): Promise<void> {
+  await openMyModel(myModels, creditedCopy(await document, model), state);
+}
+
 /** The properties of {@link LibraryModel}. */
 interface LibraryModelProps {
   readonly opened: Extract<Opened, { kind: "open" }>;
@@ -117,6 +134,7 @@ function LibraryModel(props: LibraryModelProps): ReactElement {
   const { opened } = props;
   const { model } = opened;
   const [shown, setShown] = useState(() => openingOf(opened));
+  const load = useMemo(() => templateLoader(model.id), [model.id]);
 
   return (
     <ModelLayout
@@ -130,7 +148,26 @@ function LibraryModel(props: LibraryModelProps): ReactElement {
         />
       }
       stage={
-        <Viewer initial={opened.state} link={shown.link} model={model} printed={shown.printed} />
+        <Viewer
+          initial={opened.state}
+          keep={
+            load === undefined
+              ? undefined
+              : {
+                  label: "Open as blocks",
+                  onKeep: (state) => {
+                    void openCopy(
+                      shown.link.kind === "document" ? shown.link.document : load(),
+                      model,
+                      state,
+                    );
+                  },
+                }
+          }
+          link={shown.link}
+          model={model}
+          printed={shown.printed}
+        />
       }
     />
   );
@@ -158,7 +195,7 @@ export function ModelPage(props: ModelPageProps): ReactElement {
 
   useEffect(() => {
     let current = true;
-    void openRoute(route).then((result) => {
+    void openRoute(route, myModels.find).then((result) => {
       if (current) {
         show(result);
       }
@@ -168,6 +205,13 @@ export function ModelPage(props: ModelPageProps): ReactElement {
       current = false;
     };
   }, [route]);
+
+  // A blank model is made in its source, so the source is shown wherever it is docked.
+  const revealSource = useEffectEvent(() => {
+    if (!layout.shown.has("source")) {
+      layout.show("source");
+    }
+  });
 
   // Opening a model from the list of models turns the side panel to the model's own view, where its parameters are; a panel set to another view or collapsed is left as it is.
   const revealModel = useEffectEvent(() => {
@@ -193,7 +237,13 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     }
     if (opened.kind === "document") {
       // A model of the user's own is named by its document, which an edit may rename, so its page records it.
-      log("info", `Opened ${opened.document.title ?? opened.document.name} from its link.`);
+      if (opened.blank) {
+        log("info", "Opened a blank model.");
+        revealSource();
+      } else {
+        const from = opened.saved === undefined ? "its link" : "My models";
+        log("info", `Opened ${headlineOf(opened.document).title} from ${from}.`);
+      }
       revealModel();
 
       return undefined;
@@ -227,7 +277,7 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     );
   }
   if (opened.kind === "document") {
-    return <DocumentModel document={opened.document} state={opened.state} typed={opened.typed} />;
+    return <DocumentModel opened={opened} />;
   }
 
   return <LibraryModel opened={opened} />;

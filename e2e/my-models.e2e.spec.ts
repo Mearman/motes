@@ -1,0 +1,181 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { createModelWorld } from "@mearman/motes-wasm";
+import { printPython } from "../src/document/index.ts";
+import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
+import { diskTemplates } from "../test/support/documents.ts";
+import { CODE_HEADINGS } from "./support/code-links.ts";
+import { captureCopies, copiedLink } from "./support/copied-link.ts";
+import { editSalt, NEW_SALT, shownDigest } from "./support/life-editing.ts";
+import { settleColours } from "./support/settle.ts";
+import { diagnosedIn, observe, test } from "./support/stall-diagnostics.ts";
+import { showOnly, showView, viewFrame } from "./support/views.ts";
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+/** Opening a page and building its world on a loaded machine; this only guards against a hang. */
+const OPEN_MS = 60_000;
+/** The address of a model kept in the browser, at a state. */
+const SAVED_ADDRESS = /#\/mine\/[\da-f-]+\/\d+\.[\w.-]+$/u;
+/** The heading of a copy of the Game of Life. */
+const COPY_HEADING = "Game of Life, copied from the motes library";
+
+/**
+ * Checks a page is headed by a model's name.
+ * @param page - The page.
+ * @param name - The heading's text.
+ */
+async function headed(page: Page, name: string): Promise<void> {
+  await expect(page.getByRole("heading", { exact: true, level: 1, name })).toBeVisible({
+    timeout: OPEN_MS,
+  });
+}
+
+/**
+ * The setup's salt as the blocks show it.
+ * @param page - The model's page.
+ * @param salt - The salt expected.
+ */
+async function blocksHoldSalt(page: Page, salt: number): Promise<void> {
+  await showView(page, "Blocks");
+  await expect(
+    viewFrame(page, "Blocks").locator('[id^="b/setup_field"].blocklyEditableField'),
+  ).toContainText(String(salt), { timeout: OPEN_MS });
+}
+
+test("a template starts a model of the user's own that keeps its edits, is copied whole by its link and is deleted for good", async ({
+  browser,
+  page,
+}) => {
+  await captureCopies(page);
+  await page.goto("/#/mine");
+  await headed(page, "My models");
+  await expect(page.getByText("Nothing is saved yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Start from Game of Life" }).click();
+  await headed(page, COPY_HEADING);
+  await shownDigest(page);
+  await expect(page).toHaveURL(SAVED_ADDRESS);
+
+  await showOnly(page, "Blocks");
+  await editSalt(page, "Blocks");
+  await page.reload();
+  await headed(page, COPY_HEADING);
+  await blocksHoldSalt(page, NEW_SALT);
+  const edited = await shownDigest(page);
+
+  // The address opens only in this browser; the link that is copied opens in any.
+  await page
+    .getByRole("contentinfo")
+    .getByRole("button", { name: "Copy a link to this page" })
+    .click();
+  await expect.poll(async () => copiedLink(page)).toContain("#/run/");
+  const link = await copiedLink(page);
+  const elsewhere = await browser.newContext();
+  try {
+    const other = await elsewhere.newPage();
+    await diagnosedIn(await observe(other), async () => {
+      await other.goto(String(link));
+      await headed(other, COPY_HEADING);
+      expect(await shownDigest(other)).toBe(edited);
+    });
+  } finally {
+    await elsewhere.close();
+  }
+
+  const address = page.url();
+  await page.goto("/#/mine");
+  const saved = page.getByRole("region", { name: "Saved" });
+  await expect(saved.getByRole("link", { name: `Open ${COPY_HEADING}` })).toBeVisible();
+  await settleColours(page);
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  await saved.getByRole("button", { name: `Delete ${COPY_HEADING}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete the model" }).click();
+  await expect(page.getByText("Nothing is saved yet.")).toBeVisible();
+  await page.goto(address);
+  await headed(page, "No such model in this browser");
+});
+
+test("a new block model opens blank with a hint until it is closed, and saving it keeps the page and the edits after it", async ({
+  page,
+}) => {
+  await page.goto("/#/new");
+  await headed(page, "My model");
+  await shownDigest(page);
+  const hint = page.getByText("Start with a rule");
+  await expect(hint).toBeVisible();
+  await expect(viewFrame(page, "Blocks").getByText("Model", { exact: true }).first()).toBeVisible({
+    timeout: OPEN_MS,
+  });
+  await page.getByRole("button", { name: "Close the hint" }).click();
+  await expect(hint).toBeHidden();
+
+  await page.getByRole("button", { name: "Save to My models" }).click();
+  await expect(page.getByText("In My models", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(SAVED_ADDRESS);
+  await showOnly(page, "TypeScript");
+  const title = viewFrame(page, "TypeScript").locator(".cm-line").filter({ hasText: "My model" });
+  await title.click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(" of the wind");
+  await headed(page, "My model of the wind");
+  await page.goto("/#/mine");
+  await page.getByRole("link", { name: "Open My model of the wind" }).click();
+  await headed(page, "My model of the wind");
+  await page.goto("/#/new");
+  await headed(page, "My model");
+  await expect(hint).toBeHidden();
+});
+
+test("a library model opens as a credited copy at the state shown", async ({ page }) => {
+  await page.goto("/#/");
+  await expect(
+    page
+      .getByRole("main")
+      .getByRole("link", { name: /^Game of Life/u })
+      .getByText("Blocks"),
+  ).toBeVisible({ timeout: OPEN_MS });
+  await page.goto("/#/model/life");
+  await headed(page, "Game of Life");
+  await shownDigest(page);
+  await page
+    .getByRole("toolbar", { name: "Run controls" })
+    .getByRole("button", { name: "Step forward" })
+    .click();
+  await expect(page.getByTestId("metrics")).toContainText("Tick 1");
+  const digest = await shownDigest(page);
+  await page.getByRole("button", { name: "Open as blocks" }).click();
+  await headed(page, COPY_HEADING);
+  await expect(page.getByTestId("metrics")).toContainText("Tick 1");
+  expect(await shownDigest(page)).toBe(digest);
+});
+
+test("pasted Python of the block dialect is kept as blocks and code, an example outside it opens as code, and text that is no model says so", async ({
+  page,
+}) => {
+  const template = await diskTemplates("life");
+  if (template === undefined) {
+    throw new Error("there is no template of the Game of Life");
+  }
+  await page.goto("/#/mine");
+  const code = page.getByRole("textbox", { name: "A model’s code" });
+  await code.fill("print(1)");
+  await page.getByRole("button", { name: "Open the code" }).click();
+  await expect(page.getByText("This code is no model")).toBeVisible();
+  await code.fill(printPython({ ...template, title: "Pasted life" }).text);
+  await page.getByRole("button", { name: "Open the code" }).click();
+  await headed(page, "Pasted life");
+  using world = createModelWorld("life", {}, 1);
+  expect(await shownDigest(page)).toBe(fnv1a64(world.serialise()));
+  await expect(page).toHaveURL(SAVED_ADDRESS);
+
+  await page.goto("/#/mine");
+  await page.getByRole("button", { name: "Open Game of Life in Python" }).click();
+  await headed(page, CODE_HEADINGS.python);
+  const state = await decodeState(
+    new URL(page.url()).hash.slice("#/run/".length),
+    deflateCodec,
+    diskTemplates,
+  );
+  expect(state.model.kind).toBe("source");
+});
