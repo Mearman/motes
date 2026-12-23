@@ -562,6 +562,15 @@ describe("an edited document in a link", () => {
     expect({ ...decoded, model: undefined }).toEqual({ ...state, model: undefined });
   });
 
+  it("round trips a document of the user's own whole, naming no library model even when its name is one's", async () => {
+    const own: ViewerState = { ...state, model: { document: edited, kind: "document" } };
+    const text = await encodeState(own, deflateCodec, diskTemplates);
+    const payload: unknown = JSON.parse(utf8Decode(base64urlDecode(text.split(".")[1] ?? "")));
+    expect(payload).toMatchObject({ d: 1 });
+    expect(payload).not.toHaveProperty("m");
+    expect(await decodeState(text, deflateCodec, diskTemplates)).toEqual(own);
+  });
+
   it("leaves the link of a library model as it was, with no document segment", async () => {
     const text = await encodeState(
       { ...state, model: { id: "life", kind: "id" } },
