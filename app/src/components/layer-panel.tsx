@@ -19,7 +19,7 @@ const PENDING = "…";
 
 /** The properties of the panel that says what is drawn and switches each layer on and off. */
 interface LayerPanelProps {
-  /** The cell layer shown. */
+  /** The cell layer shown, or the bare cells of a tier without one, which have no card to switch. */
   readonly cells: LayerInfo;
   /** The model's agent layers. */
   readonly agentLayers: readonly AgentLayerSpec[];
@@ -130,46 +130,52 @@ export function LayerPanel(props: LayerPanelProps): ReactElement {
       <Text c="dimmed" fw={700} size="xs" tt="uppercase">
         Patches
       </Text>
-      <LayerCard
-        checked={view.cells}
-        detail={undefined}
-        extra={
-          cells.palette === "binary" ? (
-            <ValueSwatches
-              colours={paletteEnds(cells.palette)}
-              labels={[lowLabel, highLabel]}
-              layer={cells.label}
-            />
-          ) : (
-            <Stack gap={4} mt="xs">
-              <div className={colourBar} style={{ background: gradient }} />
-              <Group justify="space-between" wrap="nowrap">
-                <Text
-                  c="dimmed"
-                  ff="monospace"
-                  size="xs"
-                  style={{ fontVariantNumeric: "tabular-nums" }}
-                >
-                  {lowLabel}
-                </Text>
-                <Text
-                  c="dimmed"
-                  ff="monospace"
-                  size="xs"
-                  style={{ fontVariantNumeric: "tabular-nums" }}
-                >
-                  {highLabel}
-                </Text>
-              </Group>
-            </Stack>
-          )
-        }
-        label={cells.label}
-        onChange={(checked) => {
-          onChange({ ...view, cells: checked });
-        }}
-        swatch={<span className={cellsSwatch} style={{ background: gradient }} />}
-      />
+      {cells.bare === true ? (
+        <Text c="dimmed" size="sm">
+          No layer shows these patches, so the cells are drawn empty.
+        </Text>
+      ) : (
+        <LayerCard
+          checked={view.cells}
+          detail={undefined}
+          extra={
+            cells.palette === "binary" ? (
+              <ValueSwatches
+                colours={paletteEnds(cells.palette)}
+                labels={[lowLabel, highLabel]}
+                layer={cells.label}
+              />
+            ) : (
+              <Stack gap={4} mt="xs">
+                <div className={colourBar} style={{ background: gradient }} />
+                <Group justify="space-between" wrap="nowrap">
+                  <Text
+                    c="dimmed"
+                    ff="monospace"
+                    size="xs"
+                    style={{ fontVariantNumeric: "tabular-nums" }}
+                  >
+                    {lowLabel}
+                  </Text>
+                  <Text
+                    c="dimmed"
+                    ff="monospace"
+                    size="xs"
+                    style={{ fontVariantNumeric: "tabular-nums" }}
+                  >
+                    {highLabel}
+                  </Text>
+                </Group>
+              </Stack>
+            )
+          }
+          label={cells.label}
+          onChange={(checked) => {
+            onChange({ ...view, cells: checked });
+          }}
+          swatch={<span className={cellsSwatch} style={{ background: gradient }} />}
+        />
+      )}
       <Text c="dimmed" fw={700} mt="xs" size="xs" tt="uppercase">
         Agents
       </Text>

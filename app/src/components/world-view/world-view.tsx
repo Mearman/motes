@@ -555,7 +555,7 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
     axes: world.axes,
     camera,
     drawn: drawnCount,
-    layer: { high, label: layer.label, low },
+    layer: layer.bare === true ? undefined : { high, label: layer.label, low },
     mode: world.mode,
     ...(segment === undefined ? {} : { segment }),
     size: isBox ? boxSize(frame) : [drawnCount],

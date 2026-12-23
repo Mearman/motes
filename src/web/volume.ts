@@ -69,7 +69,7 @@ export interface SpaceShape {
   readonly dimensions: number;
   /** The topological kind when known (used to route hierarchical orbital/topopolis worlds). */
   readonly spaceKind?: SpaceKind["kind"] | undefined;
-  /** Whether the world draws the segments of its topopolis, which its `topopolis` and `slice` views show: a segment is drawn through a layer, so a world with no layer draws none, and a space that is not a topopolis has no segments. */
+  /** Whether segments of a topopolis can be drawn, which the `topopolis` and `slice` views show: a tier of a model's world draws them, with or without a layer, and a topopolis that is a space alone, or any other space, has none to draw. */
   readonly drawsSegments: boolean;
 }
 
@@ -138,7 +138,7 @@ export function spaceShape(source: Sliceable): SpaceShape {
   return {
     axisSizes: axisSizes(source),
     dimensions,
-    drawsSegments: spaceKind.kind === "topopolis" && source.layers.length > 0,
+    drawsSegments: spaceKind.kind === "topopolis",
     spaceKind: spaceKind.kind,
   };
 }

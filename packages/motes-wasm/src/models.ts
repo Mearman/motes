@@ -259,10 +259,14 @@ export interface SpaceView {
   /**
    * Pure windowed projection of one topopolis segment and layer, or `undefined` when unavailable.
    * @param segment - Segment index.
-   * @param layer - Layer field name.
+   * @param layer - Layer field name; when `undefined` the segment's shape and motes alone, with `NaN` for the value of every cell, which is how a model without a layer is drawn.
    * @param kind - The kind whose field it is; the finest kind with such a field when absent.
    */
-  segmentFrame: (segment: number, layer: string, kind?: string) => SegmentFrame | undefined;
+  segmentFrame: (
+    segment: number,
+    layer: string | undefined,
+    kind?: string,
+  ) => SegmentFrame | undefined;
   /**
    * Purely observes one cell inside a topopolis segment layer without altering simulation state.
    * @param segment - Segment index.
@@ -443,8 +447,22 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
       ),
     layers,
     orbitalFrame: () => handle.orbitalFrame() ?? undefined,
-    segmentFrame: (segment, layer, kind) =>
-      handle.segmentFrame(assertCellId(segment, "segment"), layer, kind) ?? undefined,
+    segmentFrame: (segment, layer, kind) => {
+      const index = assertCellId(segment, "segment");
+      if (layer !== undefined) {
+        return handle.segmentFrame(index, layer, kind) ?? undefined;
+      }
+      // The engine draws a segment through a field, so the shape is read with the first layer's.
+      const [first] = layers;
+      if (first === undefined) {
+        throw new RangeError(`${handle.id} has no layer to read the shape of a segment with`);
+      }
+      const frame = handle.segmentFrame(index, first.field, first.kind) ?? undefined;
+
+      return frame === undefined
+        ? undefined
+        : { ...frame, max: 1, min: 0, values: frame.values.map(() => Number.NaN) };
+    },
     space,
     strokes: () => unpackStrokes(handle.strokes(), handle.dimensions()),
   };

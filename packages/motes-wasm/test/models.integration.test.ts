@@ -483,6 +483,12 @@ describe("v3 manifest crossLanguageModels & Heaven's River ModelWorld", () => {
     expect(primaryLayer).toBeDefined();
     if (primaryLayer !== undefined) {
       const segFrame = inspected.segmentFrame(0, primaryLayer.field);
+      expect(inspected.segmentFrame(0, undefined)).toEqual({
+        ...segFrame,
+        max: 1,
+        min: 0,
+        values: segFrame?.values.map(() => Number.NaN),
+      });
       expect(segFrame).toBeDefined();
       expect(segFrame?.segment).toBe(0);
       expect(segFrame?.values.length).toBeGreaterThan(0);

@@ -125,7 +125,7 @@ describe("view modes", () => {
     expect(topopolisView.mode).toBe("orbital");
     expect(normaliseWorldView(topopolisView, topopolisShape)?.mode).toBe("orbital");
     expect(normaliseWorldView(undefined, topopolisShape)).toBeUndefined();
-    // A topopolis whose world draws no segment has no slice, so the slice and every mode it lacks open on its orbital view.
+    // A topopolis whose segments cannot be drawn has no slice, so the slice and every mode it lacks open on its orbital view.
     const undrawnShape = { ...topopolisShape, drawsSegments: false };
     expect(viewModes(undrawnShape)).toEqual(["orbital"]);
     expect(normaliseWorldView(undefined, undrawnShape)?.mode).toBe("orbital");

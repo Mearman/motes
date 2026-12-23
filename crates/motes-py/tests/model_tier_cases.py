@@ -414,6 +414,19 @@ def _tier_views() -> api.Simulation:
     return world
 
 
+def _without_a_layer(strand: api.TierView) -> None:
+    """Check that a segment with no layer is the same but for its values, of which it has none."""
+    layered = strand.segment_frame(0, "heat", "patch")
+    bare = strand.segment_frame(0)
+    if layered is None or bare is None:
+        pytest.fail("a ring has segments")
+    expect.true(all(math.isnan(value) for value in bare["values"]), "no cell has a value")
+    expect.equal(
+        {**bare, "values": len(bare["values"])},
+        {**layered, "max": 1.0, "min": 0.0, "values": len(layered["values"])},
+    )
+
+
 def case_world_tier_view() -> None:
     """Check that a kind's view is of the tier its layers are drawn on."""
     world = _tier_views()
@@ -443,6 +456,7 @@ def case_world_tier_view() -> None:
         strand.segment_frame(0, "heat", "patch"),
         world.segment_frame(0, "heat", "patch"),
     )
+    _without_a_layer(strand)
     system = world.tier_view("body")
     expect.equal([layer["label"] for layer in system.layers], ["Body"])
     expect.equal(system.space()["spaceKind"]["kind"], "orbitalSystem")
@@ -451,6 +465,11 @@ def case_world_tier_view() -> None:
     expect.true(system.segment_frame(0, "heat", "body") is None, "a system has no segments")
     with pytest.raises(ValueError, match="stranger"):
         world.tier_view("stranger")
+
+    # A model that draws nothing is seen as its first tier is, and a star system as its ring.
+    undrawn = Tiered().m.build(SEED)
+    expect.equal(undrawn.layers, [])
+    expect.equal(undrawn.space()["spaceKind"]["kind"], "topopolis")
 
 
 TIER_CASES: dict[str, Callable[[], None]] = {

@@ -153,13 +153,14 @@ describe("the world view's model", () => {
     });
   });
 
-  it("finds the space of a view's layer, the first for a layer past the last, and the one space of a system without layers", () => {
+  it("finds the space of a view's layer, the first for a layer past the last, and refuses a system that offers no layer", () => {
     const flat = cubic([SIDE, SIDE], ["slice"]);
     const ready = layeredOn(flat, SPHERE);
     expect(drawnSpace(ready, 0)).toBe(flat);
     expect(drawnSpace(ready, 1)).toBe(SPHERE);
     expect(drawnSpace(ready, 2)).toBe(flat);
-    expect(drawnSpace({ ...layeredOn(), spaces: [RING] }, 0)).toBe(RING);
+    // The worker offers a layer for every model, the bare cells of one that declares none.
+    expect(() => drawnSpace({ ...layeredOn(), spaces: [RING] }, 0)).toThrow(RangeError);
   });
 
   it("keeps the view for a layer of a like space and opens the space's own view for a layer of another", () => {
@@ -237,6 +238,15 @@ describe("the world view's model", () => {
       values: [{ kind: "cell", label: "Alive", value: 1 }],
     });
     expect(readoutText(cell)).toBe("Cell 12 at (1, 2, 0.250): Alive 1");
+    const bare = cellReadout({
+      cell: INSPECTED_CELL,
+      centre: [1, 2, FRACTION],
+      entry: 0,
+      space: 0,
+      type: "inspection",
+      values: [],
+    });
+    expect(readoutText(bare)).toBe("Cell 12 at (1, 2, 0.250)");
     const empty = cellReadout({
       cell: INSPECTED_CELL,
       centre: [1, 2, FRACTION],
@@ -300,5 +310,16 @@ describe("the world view's model", () => {
         size: [SEGMENT_CELLS],
       }),
     ).toContain("Topopolis segment 42, 384 cells drawn.");
+    expect(
+      worldSummary({
+        agents: [],
+        axes: [0, 1, 2],
+        camera: defaultCamera("globe"),
+        drawn: PLANET_CELLS,
+        layer: undefined,
+        mode: "globe",
+        size: [PLANET_CELLS],
+      }),
+    ).toContain("Globe of 362 cells, 362 drawn. No layer shows the cells.");
   });
 });

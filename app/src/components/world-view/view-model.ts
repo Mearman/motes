@@ -87,13 +87,13 @@ const SPHERE_DIMENSIONS = 3;
  * The space a layer is drawn on, which decides the modes, axes and coordinates a view of the layer has.
  * @param ready - What the worker said the system offers.
  * @param layer - The layer a view names; one past the last is the first, as `normaliseView` fits it.
- * @returns The space, or the system's one space when it has no layers.
+ * @returns The space.
  * @throws RangeError when the system lists no such space, which the worker never says.
  */
 export function drawnSpace(ready: ReadyResponse, layer: number): DrawnSpace {
   const { layers, spaces } = ready;
   const info = layers[fitLayer(layer, layers.length)];
-  const space = spaces[info === undefined ? 0 : info.space];
+  const space = info === undefined ? undefined : spaces[info.space];
   if (space === undefined) {
     throw new RangeError(`layer ${String(layer)} is drawn on no space the worker gave`);
   }
@@ -273,7 +273,10 @@ export function readoutText(readout: Readout): string {
       `${entry.label} ${entry.value === undefined ? absentValueText(entry.kind) : formatNumber(entry.value)}`,
   );
 
-  return `Cell ${String(readout.cell)} at (${readout.coordinates.map(formatNumber).join(", ")}): ${values.join(", ")}`;
+  const place = `Cell ${String(readout.cell)} at (${readout.coordinates.map(formatNumber).join(", ")})`;
+
+  // Bare cells have no layer to read.
+  return values.length === 0 ? place : `${place}: ${values.join(", ")}`;
 }
 
 /** The pointer in normalised device coordinates, with the picture's size in pixels. */
@@ -340,8 +343,9 @@ export interface SummaryInput {
   readonly axes: readonly number[];
   /** The cells drawn. */
   readonly drawn: number;
-  /** The layer's label and the range of its values in the frame. */
-  readonly layer: { readonly label: string; readonly low: number; readonly high: number };
+  /** The layer's label and the range of its values in the frame, or `undefined` for bare cells, which have no values. */
+  readonly layer:
+    { readonly label: string; readonly low: number; readonly high: number } | undefined;
   /** Each agent layer drawn, with its number of marks shown. */
   readonly agents: readonly { readonly spec: AgentLayerSpec; readonly shown: number }[];
   readonly camera: OrbitCamera;
@@ -375,7 +379,9 @@ export function worldSummary(input: SummaryInput): string {
   const layerSentence =
     input.mode === "orbital"
       ? ""
-      : `${input.layer.label} from ${formatNumber(input.layer.low)} to ${formatNumber(input.layer.high)}.`;
+      : input.layer === undefined
+        ? "No layer shows the cells."
+        : `${input.layer.label} from ${formatNumber(input.layer.low)} to ${formatNumber(input.layer.high)}.`;
   const parts = [
     shapeSentence,
     layerSentence,
