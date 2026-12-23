@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { createModelWorld } from "@mearman/motes-wasm";
 import { printPython, printTypeScript } from "../src/document/index.ts";
 import { decodeState, deflateCodec, fnv1a64 } from "../src/web/index.ts";
@@ -105,7 +105,33 @@ test("a template starts a model of the user's own that keeps its edits, is copie
   await headed(page, "No such model in this browser");
 });
 
+/**
+ * Checks that a blank model's hint is shown whole with the blocks on a phone, which shows the world or the source and not both, and that it can be closed there.
+ * @param browser - The browser to open the phone's page in, with a storage of its own, so the hint was never closed in it.
+ */
+async function expectHintOnPhone(browser: Browser): Promise<void> {
+  const context = await browser.newContext({ viewport: PHONE });
+  const page = await context.newPage();
+  await page.goto("/#/new");
+  await headed(page, "My model");
+  await page
+    .getByRole("radiogroup", { exact: true, name: "Show" })
+    .getByText("Source", { exact: true })
+    .click();
+  const hint = page.getByText("Start with a rule");
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  await expect(viewFrame(page, "Blocks").locator(".blocklyDraggable").first()).toBeVisible({
+    timeout: OPEN_MS,
+  });
+  const close = page.getByRole("button", { name: "Close the hint" });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await close.click();
+  await expect(hint).toBeHidden();
+  await context.close();
+}
+
 test("a new block model opens blank with a hint until it is closed, and saving it keeps the page and the edits after it", async ({
+  browser,
   page,
 }) => {
   await page.goto("/#/new");
@@ -117,25 +143,10 @@ test("a new block model opens blank with a hint until it is closed, and saving i
   await expect(viewFrame(page, "Blocks").locator(".blocklyToolbox")).toBeVisible({
     timeout: OPEN_MS,
   });
-  // A phone shows the world or the source, and the hint is over the source.
-  const desktop = page.viewportSize();
-  if (desktop === null) {
-    throw new Error("the page has no size of its own");
-  }
-  const close = page.getByRole("button", { name: "Close the hint" });
-  await expect(close).toBeInViewport({ ratio: 1 });
-  await page.setViewportSize(PHONE);
-  await page
-    .getByRole("radiogroup", { exact: true, name: "Show" })
-    .getByText("Source", { exact: true })
-    .click();
-  await expect(hint).toBeInViewport({ ratio: 1 });
-  await expect(viewFrame(page, "Blocks").locator(".blocklyDraggable").first()).toBeVisible({
-    timeout: OPEN_MS,
-  });
-  await close.click();
+  await expect(page.getByRole("button", { name: "Close the hint" })).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Close the hint" }).click();
   await expect(hint).toBeHidden();
-  await page.setViewportSize(desktop);
+  await expectHintOnPhone(browser);
 
   await page.getByRole("button", { name: "Save to My models" }).click();
   await expect(page.getByText("In My models", { exact: true })).toBeVisible();
