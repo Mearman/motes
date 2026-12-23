@@ -248,4 +248,7 @@ export const narrowTab = style({
 });
 
 /** A field that holds code, in the code views' face. */
-export const codeField = style({ fontFamily: vars.fontFamilyMonospace });
+export const codeField = style({
+  // The doubled class outranks the face Mantine gives a field.
+  selectors: { "&&": { fontFamily: vars.fontFamilyMonospace } },
+});
