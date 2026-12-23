@@ -6,7 +6,7 @@ import type { ViewerState } from "../../src/web/index.ts";
 
 /** The seed a link to a model written as code holds. */
 export const CODE_SEED = 7;
-/** The tick a link to a model written as code holds: the tick the TypeScript world opens at, and the ticks Python runs. */
+/** The tick a link to a model written as code holds: the tick the world opens at. */
 export const CODE_TICKS = 25;
 /** The fragment prefix of a link that holds a state. */
 export const RUN_PREFIX = "#/run/";

@@ -38,7 +38,7 @@ export interface InitRequest {
   readonly type: "init";
   /** The identifier of a model of the registry. */
   readonly model: string;
-  /** The printed TypeScript of the model's document, whose `build` makes the world in place of the registry's model, or `undefined` (or absent) to run the registry's. */
+  /** The program whose `build` makes the world in place of the registry's model, the TypeScript a document prints or a model written as code in the runner's language, or `undefined` (or absent) to run the registry's. */
   readonly source?: string | undefined;
   /** A value for every parameter. */
   readonly values: Readonly<Record<string, ParameterValue>>;

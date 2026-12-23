@@ -27,6 +27,11 @@ const WIDE = { height: 1080, width: 1920 };
 const OPEN_MS = 60_000;
 /** Starting Pyodide and installing the engine in a fresh browser downloads and compiles about fourteen megabytes. */
 const PYTHON_START_MS = 180_000;
+/** Values a link holds that are not the model's own. */
+const LINK_DENSITY = 0.1;
+const LINK_SIZE = 32;
+/** What the run form reports of a run that ends with a world. */
+const RAN = new RegExp(`^Tick ${String(CODE_TICKS)}, snapshot digest [0-9a-f]{16}$`, "u");
 /** What the source panel says in place of the blocks a model written as code does not have. */
 const NO_BLOCKS = /^No blocks: this code is outside the block dialect at line \d+/u;
 
@@ -76,15 +81,16 @@ function typescriptDigest(): string {
 }
 
 /**
- * Runs the TypeScript model on the stage from its source panel and reads the digest of the world it builds at the link's tick.
+ * Runs the model on the stage from its source panel and reads the digest of the world it builds at the link's tick.
  * @param page - The page, with the source panel open.
  * @param source - The source panel.
+ * @param start - How long the runner may take to start and draw the world.
  * @returns The digest the stage shows.
  */
-async function runOnStage(page: Page, source: Readonly<Locator>): Promise<string> {
+async function runOnStage(page: Page, source: Readonly<Locator>, start = OPEN_MS): Promise<string> {
   await source.getByRole("button", { exact: true, name: "Run" }).click();
   await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(CODE_TICKS)}`, {
-    timeout: OPEN_MS,
+    timeout: start,
   });
   const digest = page.getByRole("status", { name: "Snapshot digest" });
   await expect(digest).toHaveText(/^[0-9a-f]{16}$/u);
@@ -149,20 +155,15 @@ test("the TypeScript a link carries runs without the site's storage or the brows
   expect(await runOnStage(page, source)).toBe(typescriptDigest());
 });
 
-test("the Python a link carries runs in a Pyodide without the site's storage or the browser's network calls", async ({
+test("the Python a link carries runs without the site's storage or the browser's network calls, on the stage and while it is described", async ({
   page,
 }) => {
-  test.setTimeout(PYTHON_START_MS);
+  test.setTimeout(PYTHON_START_MS * 2);
   await page.setViewportSize(WIDE);
-  using reference = createModelWorld("life", {}, CODE_SEED);
-  reference.run(CODE_TICKS);
   await page.goto(`/${await codeLink("python", { source: probedSource("python") })}`);
-  const form = (await codeShown(page, "Python")).getByRole("form", { name: "Run in Python" });
-  await form.getByRole("button", { name: "Run in Python" }).click();
-  await expect(form.getByRole("status")).toHaveText(
-    `Tick ${String(CODE_TICKS)}, snapshot digest ${fnv1a64(reference.serialise())}`,
-    { timeout: PYTHON_START_MS },
-  );
+  const source = await codeShown(page, "Python");
+  // As for TypeScript, the probe throws wherever it reaches an outward capability, so the world builds only where neither Pyodide has one.
+  expect(await runOnStage(page, source, PYTHON_START_MS)).toBe(typescriptDigest());
 });
 
 test("TypeScript that builds a World with the engine alone opens as code, saying why the stage cannot run it", async ({
@@ -184,33 +185,74 @@ test("TypeScript that builds a World with the engine alone opens as code, saying
   await expect(page.getByText(/gives the stage no layers or metrics to draw/u)).toBeVisible();
 });
 
-test("a model written in Python outside the dialect runs in Pyodide from its link to the registered world, and its address reopens the same run", async ({
+test("a model written in Python outside the dialect runs on the stage from its link at the link's values, plays, and its address reopens the same world", async ({
   page,
 }) => {
   test.setTimeout(PYTHON_START_MS * 2);
   await page.setViewportSize(WIDE);
+  const values = { density: LINK_DENSITY, size: LINK_SIZE };
   // The Python model reproduces the registered Game of Life, which the WebAssembly engine runs here as the reference.
-  using reference = createModelWorld("life", {}, CODE_SEED);
+  using reference = createModelWorld("life", values, CODE_SEED);
   reference.run(CODE_TICKS);
-  const expected = `Tick ${String(CODE_TICKS)}, snapshot digest ${fnv1a64(reference.serialise())}`;
-  const runPython = async (source: Readonly<Locator>): Promise<void> => {
-    const form = source.getByRole("form", { name: "Run in Python" });
-    // The link's seed and tick are the run's seed and ticks.
-    await expect(form.getByLabel("Seed")).toHaveValue(String(CODE_SEED));
-    await expect(form.getByLabel("Ticks")).toHaveValue(String(CODE_TICKS));
-    await form.getByRole("button", { name: "Run in Python" }).click();
-    await expect(form.getByRole("status")).toHaveText(expected, { timeout: PYTHON_START_MS });
-  };
+  const expected = fnv1a64(reference.serialise());
 
-  await page.goto(`/${await codeLink("python")}`);
+  await page.goto(`/${await codeLink("python", { values })}`);
   const source = await codeShown(page, "Python");
-  // The stage draws models its engine runs; it says where this one runs instead of standing empty.
-  await expect(page.getByText(/This model runs in Python/u)).toBeVisible();
-  await runPython(source);
+  await expect(source.getByRole("form", { name: "Run in Python" })).toHaveCount(0);
+  expect(await runOnStage(page, source, PYTHON_START_MS)).toBe(expected);
+  await expect(
+    page.getByRole("heading", { exact: true, level: 1, name: "Game of Life" }),
+  ).toBeVisible();
   await expect
     .poll(async () => (await stateOf(page.url()))?.model, { timeout: OPEN_MS })
     .toEqual({ kind: "source", source: CODE_SOURCES.python });
+  expect((await stateOf(page.url()))?.values).toMatchObject(values);
 
   await page.reload();
-  await runPython(await codeShown(page, "Python"));
+  const reopened = await codeShown(page, "Python");
+  expect(await runOnStage(page, reopened, PYTHON_START_MS)).toBe(expected);
+  await page
+    .getByRole("toolbar", { name: "Run controls" })
+    .getByRole("button", { exact: true, name: "Step" })
+    .click();
+  await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(CODE_TICKS + 1)}`);
+  reference.run(1);
+  await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(
+    fnv1a64(reference.serialise()),
+  );
+});
+
+test("Python that builds a World with the engine alone opens as code, saying why the stage cannot run it, and runs from the source panel", async ({
+  page,
+}) => {
+  test.setTimeout(PYTHON_START_MS * 2);
+  await page.setViewportSize(WIDE);
+  const engineOnly = readFileSync(
+    join(import.meta.dirname, "..", "test", "fixtures", "code", "engine_only.py"),
+    "utf8",
+  );
+  /** Runs the form at the link's seed and tick and reads what it reports. */
+  const runForm = async (): Promise<string | null> => {
+    const form = page
+      .getByRole("region", { name: "Model source" })
+      .getByRole("form", { name: "Run in Python" });
+    await expect(form.getByLabel("Seed")).toHaveValue(String(CODE_SEED), { timeout: OPEN_MS });
+    await expect(form.getByLabel("Ticks")).toHaveValue(String(CODE_TICKS));
+    await form.getByRole("button", { name: "Run in Python" }).click();
+    const outcome = form.getByRole("status");
+    await expect(outcome).toHaveText(RAN, { timeout: PYTHON_START_MS });
+
+    return outcome.textContent();
+  };
+  await page.goto(`/${await codeLink("python", { source: engineOnly })}`);
+  await expect(page.getByText(/gives the stage no layers or metrics to draw/u)).toBeVisible({
+    timeout: OPEN_MS,
+  });
+  await expect(page.getByRole("button", { exact: true, name: "Run" })).toHaveCount(0);
+  const outcome = await runForm();
+  await expect
+    .poll(async () => (await stateOf(page.url()))?.model, { timeout: OPEN_MS })
+    .toEqual({ kind: "source", source: engineOnly });
+  await page.reload();
+  expect(await runForm()).toBe(outcome);
 });

@@ -6,6 +6,8 @@ export const TYPESCRIPT_MODEL_IMPORT =
 /** An import from the TypeScript engine or its model API at the start of a line. */
 const TYPESCRIPT_MOTES_IMPORT =
   /^import (?:type )?\{[^}]*\} from ["']@mearman\/motes-wasm(?:\/model)?["'];?/mu;
+/** An import of the Python model API at the start of a line. */
+const PYTHON_MODEL_IMPORT = /^from motes\.model import /mu;
 /** An import of the Python engine or its model API at the start of a line, which every model Pyodide runs makes. */
 const PYTHON_MOTES_IMPORT = /^(?:import motes\b|from motes(?:\.model)? import )/mu;
 
@@ -23,12 +25,12 @@ export function codeLanguageOf(source: string): CodeLanguage | undefined {
 }
 
 /**
- * Whether TypeScript code runs on the stage: code written with the model API, whose `build` gives a world with the layers and metrics the stage draws. Code that builds a `World` with the engine's `createWorld` gives none.
- * @param source - The code.
- * @returns Whether it imports the model API.
+ * Whether code runs on the stage: code written with the model API of its language, whose `build` gives a world with the layers and metrics the stage draws. Code that builds a `World` with the engine alone gives none.
+ * @param source - The code, in either language.
+ * @returns Whether it imports a model API.
  */
 export function runsOnStage(source: string): boolean {
-  return TYPESCRIPT_MODEL_IMPORT.test(source);
+  return TYPESCRIPT_MODEL_IMPORT.test(source) || PYTHON_MODEL_IMPORT.test(source);
 }
 
 /** Each language by the name the page gives it, which also names its code view. */

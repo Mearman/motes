@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { printPython } from "@mearman/motes/document";
@@ -8,11 +8,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createPythonRuntime } from "../src/runtime/python.ts";
 import type { PythonRuntime } from "../src/runtime/python.ts";
 import { diskTemplates } from "../../test/support/documents.ts";
+import { pyodideWheel } from "../../test/support/pyodide-wheel.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 import { msPerTick } from "../../test/support/model-costs.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
-const WHEELS = join(ROOT, "crates", "motes-py", "dist-pyodide");
 /** What starting Pyodide and installing the engine costs on an idle host in milliseconds, taken as the slowest of repeated runs there: it reads the wheel and the interpreter and compiles them. */
 const MS_TO_START = 5000;
 /** How many times the cost of a tick of the model in model-costs.ts a tick costs in Python, taken as the slowest of repeated runs on an idle host over every model. */
@@ -67,16 +67,6 @@ function readDigests(): ModelDigests {
   return crossLanguage;
 }
 
-/** The one motes wheel built for Pyodide, which `pnpm build:pyodide` makes. */
-function wheel(): string {
-  const [name, ...others] = readdirSync(WHEELS).filter((file) => file.endsWith(".whl"));
-  if (name === undefined || others.length > 0) {
-    throw new Error(`expected one wheel in ${WHEELS}: run pnpm build:pyodide`);
-  }
-
-  return join(WHEELS, name);
-}
-
 /**
  * The Python a library model's template prints.
  * @param id - The model's id.
@@ -97,7 +87,7 @@ let runtime: PythonRuntime;
 beforeAll(
   async () => {
     const indexURL = dirname(createRequire(import.meta.url).resolve("pyodide/package.json"));
-    runtime = await createPythonRuntime(await loadPyodide({ indexURL }), wheel());
+    runtime = await createPythonRuntime(await loadPyodide({ indexURL }), pyodideWheel());
   },
   budgetFor(1, MS_TO_START),
 );

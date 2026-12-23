@@ -10,8 +10,11 @@ import {
   RUNNER_FAILED_MESSAGE,
   TICK_STALLED_MESSAGE,
   createRunnerWatchdog,
+  tickWatchdogMs,
 } from "../runtime/runner-watchdog.ts";
 import type { RunnerWatchdog } from "../runtime/runner-watchdog.ts";
+import { RUNNER_STARTED } from "../runtime/runner-started.ts";
+import type { CodeLanguage } from "../document-editor/controller.ts";
 import { setRunState } from "../workbench/status-store.ts";
 
 /** What the worker last reported. */
@@ -34,10 +37,22 @@ const NOTHING: RunnerSnapshot = {
 };
 
 /**
+ * Starts the worker that runs models written in a language: TypeScript on the WebAssembly engine, as the registered models run, or Python in Pyodide.
+ * @param language - The language.
+ * @returns The worker.
+ */
+function startWorker(language: CodeLanguage): Worker {
+  return language === "python"
+    ? new Worker(new URL("../worker/python-runner.worker.ts", import.meta.url), { type: "module" })
+    : new Worker(new URL("../worker/runner.worker.ts", import.meta.url), { type: "module" });
+}
+
+/**
  * Runs the simulation in a module worker for as long as the component lives.
+ * @param language - The language of the programs it runs; a registered model runs in the TypeScript one.
  * @returns The latest state the worker reported, and a function that sends it a request.
  */
-export function useRunner(): {
+export function useRunner(language: CodeLanguage): {
   clearInspection: () => void;
   send: (request: WorkerRequest) => void;
   snapshot: RunnerSnapshot;
@@ -45,15 +60,26 @@ export function useRunner(): {
   const [snapshot, setSnapshot] = useState<RunnerSnapshot>(NOTHING);
   const worker = useRef<Worker | undefined>(undefined);
   const watchdog = useRef<RunnerWatchdog | undefined>(undefined);
+  // Pyodide may download as it starts, which is no tick, so the request that waits on the start is watched once the worker says it has started.
+  const starting = useRef(false);
+  const unwatched = useRef<WorkerRequest | undefined>(undefined);
 
   useEffect(() => {
     let created: Worker | undefined;
     // The worker is made again after the watchdog ends it, so each one is listened to by this one function.
     const start = (): Worker => {
-      const next = new Worker(new URL("../worker/runner.worker.ts", import.meta.url), {
-        type: "module",
-      });
+      const next = startWorker(language);
+      starting.current = language === "python";
+      unwatched.current = undefined;
       next.addEventListener("message", (event: MessageEvent<unknown>) => {
+        if (event.data === RUNNER_STARTED) {
+          starting.current = false;
+          if (unwatched.current !== undefined) {
+            watchdog.current?.sent(unwatched.current);
+          }
+
+          return;
+        }
         const response = parseResponse(event.data);
         watchdog.current?.received(response);
         switch (response.type) {
@@ -95,7 +121,7 @@ export function useRunner(): {
         error: TICK_STALLED_MESSAGE,
         frame: previous.frame === undefined ? undefined : { ...previous.frame, playing: false },
       }));
-    });
+    }, tickWatchdogMs(language));
     created = start();
     worker.current = created;
     watchdog.current = watching;
@@ -106,7 +132,7 @@ export function useRunner(): {
       worker.current = undefined;
       watchdog.current = undefined;
     };
-  }, []);
+  }, [language]);
 
   const [seed, setSeed] = useState<number>();
   const send = useCallback((request: WorkerRequest) => {
@@ -116,7 +142,11 @@ export function useRunner(): {
     if (watchdog.current?.accepts(request) === false) {
       return;
     }
-    watchdog.current?.sent(request);
+    if (starting.current) {
+      unwatched.current = request;
+    } else {
+      watchdog.current?.sent(request);
+    }
     worker.current?.postMessage(request);
   }, []);
   const clearInspection = useCallback(() => {

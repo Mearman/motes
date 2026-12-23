@@ -1,20 +1,21 @@
+import type { DescribeResult } from "./describe-protocol.ts";
 import type { PythonRunRequest, PythonRunResult } from "./python.ts";
 
-/** A request to the Python worker: a run, numbered so its answer can be matched. */
-export interface PythonRequest extends PythonRunRequest {
-  readonly id: number;
-}
+/** A request to the Python worker, numbered so its answer can be matched: to run a model, or to read the definition of one written with the model API. */
+export type PythonRequest =
+  | (PythonRunRequest & { readonly id: number; readonly type: "run" })
+  | { readonly id: number; readonly source: string; readonly type: "describe" };
 
-/** The worker's answer to a request. */
+/** The worker's answer to a request: a run's to a run, a description's to a description, or a failure to either. */
 export interface PythonResponse {
   readonly id: number;
-  readonly result: PythonRunResult;
+  readonly result: DescribeResult | PythonRunResult;
 }
 
 /**
  * Whether a message is a request to the Python worker.
  * @param value - The message.
- * @returns Whether it has a number id, a source, a seed and ticks.
+ * @returns Whether it has a number id and a source, and for a run a seed and ticks.
  */
 export function isPythonRequest(value: unknown): value is PythonRequest {
   return (
@@ -24,10 +25,13 @@ export function isPythonRequest(value: unknown): value is PythonRequest {
     typeof value.id === "number" &&
     "source" in value &&
     typeof value.source === "string" &&
-    "seed" in value &&
-    typeof value.seed === "number" &&
-    "ticks" in value &&
-    typeof value.ticks === "number"
+    "type" in value &&
+    (value.type === "describe" ||
+      (value.type === "run" &&
+        "seed" in value &&
+        typeof value.seed === "number" &&
+        "ticks" in value &&
+        typeof value.ticks === "number"))
   );
 }
 

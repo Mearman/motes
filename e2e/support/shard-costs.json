@@ -444,15 +444,20 @@
     "firefox": 2.7,
     "webkit": 4
   },
+  "code-only.e2e.spec.ts › Python that builds a World with the engine alone opens as code, saying why the stage cannot run it, and runs from the source panel": {
+    "chromium": 12,
+    "firefox": 22.6,
+    "webkit": 21.1
+  },
   "code-only.e2e.spec.ts › TypeScript that builds a World with the engine alone opens as code, saying why the stage cannot run it": {
     "chromium": 1.5,
     "firefox": 2.2,
     "webkit": 2.4
   },
-  "code-only.e2e.spec.ts › a model written in Python outside the dialect runs in Pyodide from its link to the registered world, and its address reopens the same run": {
-    "chromium": 15.9,
-    "firefox": 20,
-    "webkit": 19.7
+  "code-only.e2e.spec.ts › a model written in Python outside the dialect runs on the stage from its link at the link's values, plays, and its address reopens the same world": {
+    "chromium": 20.8,
+    "firefox": 17,
+    "webkit": 34.2
   },
   "code-only.e2e.spec.ts › a model written in TypeScript outside the dialect runs on the stage from its link to the world its source builds, and its address reopens the same world": {
     "chromium": 4.9,
@@ -479,10 +484,10 @@
     "firefox": 5.7,
     "webkit": 4.4
   },
-  "code-only.e2e.spec.ts › the Python a link carries runs in a Pyodide without the site's storage or the browser's network calls": {
-    "chromium": 9.4,
-    "firefox": 11.9,
-    "webkit": 11.7
+  "code-only.e2e.spec.ts › the Python a link carries runs without the site's storage or the browser's network calls, on the stage and while it is described": {
+    "chromium": 11.7,
+    "firefox": 14.4,
+    "webkit": 12.2
   },
   "code-only.e2e.spec.ts › the TypeScript a link carries runs without the site's storage or the browser's network calls, on the stage and while it is described": {
     "chromium": 2.9,

@@ -39,7 +39,7 @@ function lazyCodeSource(): LazyExoticComponent<typeof CodeModelSourceComponent> 
   });
 }
 
-/** A TypeScript model's code as the stage runs it: the definition the code gives and the program built from it. */
+/** A model's code as the stage runs it: the definition the code gives and the program built from it. */
 interface Built {
   readonly definition: ModelDefinition;
   /** The code as the address carries it. */
@@ -110,18 +110,18 @@ const STAND_INS = {
   },
   python: {
     message:
-      "This model runs in Python, in Pyodide, from its code in the source panel, which gives the tick and the digest of its world; the stage draws models written in TypeScript.",
-    panels: "Nothing to show: this model runs in Python, from its code in the source panel.",
+      "This code builds its world with the engine's World, which gives the stage no layers or metrics to draw. Run in Python in the source panel gives its tick and digest; a model written with the model API (motes.model) runs here.",
+    panels: "Nothing to show: the stage runs models written with the model API.",
   },
   stage: {
     message:
-      "This model's code came with the link. Run in the source panel builds its world here, on the engine the stage runs every model on, in a worker given none of this site's storage and none of the browser's network calls.",
+      "This model's code came with the link. Run in the source panel builds its world here, on the engine the stage runs every model on, in a worker given none of this site's storage and none of the browser's network calls; Python runs there in Pyodide.",
     panels: "Nothing to show until Run in the source panel has built the world from the code.",
   },
 } as const;
 
 /**
- * A model written as code outside the block dialect, opened from the link that carries it: its code alone in the source panel, editable, and run on the engine the document models run on. TypeScript runs on the stage once Run is pressed, never before, since the code came from the link; Python runs in Pyodide from the source panel. The address carries the code as it is edited, with the seed and the tick, so it reopens the same world.
+ * A model written as code outside the block dialect, opened from the link that carries it: its code alone in the source panel, editable, and run on the engine the document models run on. Code written with the model API of either language runs on the stage once Run is pressed, never before, since the code came from the link; Python that builds a `World` with the engine alone runs from the source panel. The address carries the code as it is edited, with the seed and the tick, so it reopens the same world.
  * @param props - The language, the code and the link's state.
  * @returns The page.
  */
@@ -131,7 +131,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
   const [text, setText] = useState(props.source);
   const settled = useDebounced(text, SETTLE_MS);
   const [CodeModelSource, setCodeModelSource] = useState(lazyCodeSource);
-  // TypeScript: whether Run has been pressed, the world's program from the code that last built, and the code last tried with why it did not build.
+  // On the stage: whether Run has been pressed, the world's program from the code that last built, and the code last tried with why it did not build.
   const [running, setRunning] = useState(false);
   const [built, setBuilt] = useState<Built>();
   const [attempt, setAttempt] = useState<{
@@ -140,18 +140,19 @@ export function CodeModel(props: CodeModelProps): ReactElement {
   }>();
   const building = running && attempt?.source !== settled;
   const failure = attempt?.failure;
-  // Python: the seed and the ticks of the run the address records, the link's until the first run, and a Pyodide of the page's own, so the link's code shares no Python state with the editor's models.
+  // Python off the stage: the seed and the ticks of the run the address records, the link's until the first run, and a Pyodide of the page's own, so the link's code shares no Python state with the editor's models; it also reads the definition of a model the stage runs.
   const [ran, setRan] = useState({ seed: state.seed, ticks: state.tick });
   const [python] = useState(createPythonClient);
   useEffect(() => python.stop, [python]);
-  const runnable = language === "typescript" && runsOnStage(text);
+  const runnable = runsOnStage(text);
 
   useEffect(() => {
     if (!running) {
       return undefined;
     }
     let live = true;
-    void describeInWorker(settled).then((result) => {
+    const describe = language === "python" ? python.describe : describeInWorker;
+    void describe(settled).then((result) => {
       if (!live) {
         return;
       }
@@ -160,7 +161,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
         setBuilt({
           definition: result.definition,
           link: { kind: "source", source: settled },
-          printed: codeModel(settled, result.definition),
+          printed: codeModel(language, settled, result.definition),
         });
       }
       setAttempt({
@@ -172,7 +173,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
     return () => {
       live = false;
     };
-  }, [running, settled]);
+  }, [language, python, running, settled]);
 
   const title = built?.definition.title ?? `Model written in ${name}`;
   useEffect(() => {
@@ -184,7 +185,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
   }, [state.engine, title]);
 
   // Once the stage holds the world, the viewer writes the address; until then the page does, so an edit and a Python run are in the link.
-  const onStage = language === "typescript" && built !== undefined;
+  const onStage = built !== undefined;
   useEffect(() => {
     if (onStage) {
       return;
@@ -198,9 +199,9 @@ export function CodeModel(props: CodeModelProps): ReactElement {
     void replaceAddress(async () => runHash(await encodeState(next, deflateCodec, templates)));
   }, [onStage, ran, settled, state]);
 
-  let standIn: (typeof STAND_INS)[keyof typeof STAND_INS] = STAND_INS.python;
-  if (language === "typescript") {
-    standIn = runnable ? STAND_INS.stage : STAND_INS.engine;
+  let standIn: (typeof STAND_INS)[keyof typeof STAND_INS] = STAND_INS.stage;
+  if (!runnable) {
+    standIn = language === "python" ? STAND_INS.python : STAND_INS.engine;
   }
 
   return (
@@ -213,38 +214,40 @@ export function CodeModel(props: CodeModelProps): ReactElement {
           }}
         >
           <Suspense fallback={<EditorSkeleton />}>
-            {language === "python" ? (
-              <CodeModelSource
-                initial={ran}
-                language="python"
-                onDialect={onDialect}
-                onEdit={setText}
-                onRan={(seed, ticks) => {
-                  setRan({ seed, ticks });
-                }}
-                run={python.run}
-                text={text}
-              />
-            ) : (
-              <CodeModelSource
-                building={building}
-                built={built !== undefined}
-                failure={failure}
-                language="typescript"
-                onDialect={onDialect}
-                onEdit={setText}
-                onRun={() => {
-                  setRunning(true);
-                }}
-                runnable={runnable}
-                text={text}
-              />
-            )}
+            <CodeModelSource
+              language={language}
+              onDialect={onDialect}
+              onEdit={setText}
+              python={
+                language === "python" && !runnable && !onStage
+                  ? {
+                      initial: ran,
+                      onRan: (seed, ticks) => {
+                        setRan({ seed, ticks });
+                      },
+                      run: python.run,
+                    }
+                  : undefined
+              }
+              stage={
+                runnable || onStage
+                  ? {
+                      building,
+                      built: onStage,
+                      failure,
+                      onRun: () => {
+                        setRunning(true);
+                      },
+                    }
+                  : undefined
+              }
+              text={text}
+            />
           </Suspense>
         </Contained>
       }
       stage={
-        language === "typescript" && built !== undefined ? (
+        built !== undefined ? (
           <Viewer
             initial={state}
             link={built.link}

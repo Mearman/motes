@@ -1,5 +1,7 @@
+import type { DescribeResult } from "./describe-protocol.ts";
 import type { PythonRunRequest, PythonRunResult } from "./python.ts";
 import { isPythonResponse } from "./python-protocol.ts";
+import type { PythonRequest, PythonResponse } from "./python-protocol.ts";
 
 /** Runs Python models in a worker of its own. */
 export interface PythonClient {
@@ -9,9 +11,20 @@ export interface PythonClient {
    * @returns The world's tick and snapshot, the exception the model raised, or why Python did not run.
    */
   readonly run: (request: PythonRunRequest) => Promise<PythonRunResult>;
+  /**
+   * Reads the definition of a model written with the model API, starting Pyodide on first use as a run does.
+   * @param source - The model's source.
+   * @returns The definition, or why the model gave none.
+   */
+  readonly describe: (source: string) => Promise<DescribeResult>;
   /** Ends the worker; a later run starts another. */
   readonly stop: () => void;
 }
+
+/** A request as the client's callers give it, before it is numbered. */
+type Asked =
+  | (PythonRunRequest & { readonly type: "run" })
+  | { readonly source: string; readonly type: "describe" };
 
 /**
  * A runner of Python models in a worker of its own, so the models it runs share no Python state (an imported module, a patched function) with those of another.
@@ -20,7 +33,7 @@ export interface PythonClient {
 export function createPythonClient(): PythonClient {
   let worker: Worker | undefined;
   let next = 0;
-  const pending = new Map<number, (result: PythonRunResult) => void>();
+  const pending = new Map<number, (result: PythonResponse["result"]) => void>();
 
   function started(): Worker {
     if (worker === undefined) {
@@ -56,15 +69,33 @@ export function createPythonClient(): PythonClient {
     return worker;
   }
 
-  return {
-    run: async (request) => {
-      next += 1;
-      const id = next;
+  async function ask(request: Asked): Promise<PythonResponse["result"]> {
+    next += 1;
+    const id = next;
 
-      return new Promise((resolve) => {
-        pending.set(id, resolve);
-        started().postMessage({ ...request, id });
-      });
+    return new Promise((resolve) => {
+      pending.set(id, resolve);
+      const message: PythonRequest = { ...request, id };
+      started().postMessage(message);
+    });
+  }
+
+  return {
+    describe: async (source) => {
+      const result = await ask({ source, type: "describe" });
+      if (result.type === "ran") {
+        throw new TypeError("the Python worker answered a description with a run");
+      }
+
+      return result;
+    },
+    run: async (request) => {
+      const result = await ask({ ...request, type: "run" });
+      if (result.type === "described") {
+        throw new TypeError("the Python worker answered a run with a description");
+      }
+
+      return result;
     },
     stop: () => {
       worker?.terminate();

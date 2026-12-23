@@ -7,6 +7,7 @@ import type {
   ParameterValue,
   Values,
 } from "@mearman/motes-wasm";
+import type { CodeLanguage } from "../document-editor/controller.ts";
 
 /** What the viewer shows of a model: the parts of a library model's definition it reads, which a document of the user's own has as well. */
 export type ViewedModel = Pick<
@@ -14,8 +15,9 @@ export type ViewedModel = Pick<
   "defaults" | "id" | "parameters" | "summary" | "title"
 >;
 
-/** A program as the stage runs it in place of the registered model: a block model's printed TypeScript or a model written as TypeScript, and the parameters it declares, which the stage's values and the parameter panel follow. */
+/** A program as the stage runs it in place of the registered model: a block model's printed TypeScript or a model written as code, its language and the parameters it declares, which the stage's values and the parameter panel follow. */
 export interface PrintedModel {
+  readonly language: CodeLanguage;
   readonly source: string;
   /** The document's parameters, in the order it declares them. */
   readonly parameters: ParameterSpace;
@@ -66,7 +68,11 @@ function declaredBy(document: MotesDocument): Pick<PrintedModel, "defaults" | "p
  * @returns Its printed TypeScript and its parameters.
  */
 export function printedModel(document: MotesDocument): PrintedModel {
-  return { ...declaredBy(document), source: printTypeScript(document).text };
+  return {
+    ...declaredBy(document),
+    language: "typescript",
+    source: printTypeScript(document).text,
+  };
 }
 
 /** A document's title as a page shows it. */
@@ -108,14 +114,20 @@ export function documentModel(document: MotesDocument): ViewedModel {
 }
 
 /**
- * The program the stage runs for a model written as TypeScript.
+ * The program the stage runs for a model written as code.
+ * @param language - The code's language.
  * @param source - The code.
- * @param definition - The definition its code gives (`describeProgram`).
+ * @param definition - The definition its code gives (`definitionOf`).
  * @returns The code and its parameters.
  */
-export function codeModel(source: string, definition: ModelDefinition): PrintedModel {
+export function codeModel(
+  language: CodeLanguage,
+  source: string,
+  definition: ModelDefinition,
+): PrintedModel {
   return {
     defaults: definition.defaults,
+    language,
     parameters: definition.parameters,
     source,
   };
