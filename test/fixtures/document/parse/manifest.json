@@ -172,7 +172,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers and agent layers; the routine comes before a rule"
+      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the routine comes before a rule"
     },
     {
       "base": "life",
@@ -2092,7 +2092,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers and agent layers; the setup comes before a rule"
+      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the setup comes before a rule"
     },
     {
       "base": "life",
@@ -2140,7 +2140,7 @@
       "language": "typescript",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers and agent layers; the parameter comes before a space"
+      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the parameter comes before a space"
     },
     {
       "base": "life",
@@ -2156,7 +2156,7 @@
       "language": "python",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers and agent layers; the parameter comes before a space"
+      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the parameter comes before a space"
     },
     {
       "base": "life",
@@ -4897,6 +4897,214 @@
       "line": 38,
       "origin": "dialect",
       "reason": "set_pen_width takes one argument"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 1,
+      "construct": "a second projection",
+      "edits": [
+        [
+          "export const build = ring_view.build;",
+          "ring_view.projection({ ring: ring });\nexport const build = ring_view.build;"
+        ]
+      ],
+      "id": "projection-second (typescript)",
+      "language": "typescript",
+      "line": 73,
+      "origin": "dialect",
+      "reason": "a program has at most one projection"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 1,
+      "construct": "a projection of this form",
+      "edits": [
+        [
+          "{ ring: ring, window: window,",
+          "{ window: window,"
+        ]
+      ],
+      "id": "projection-no-ring (typescript)",
+      "language": "typescript",
+      "line": 72,
+      "origin": "dialect",
+      "reason": "a projection takes its ring and what else it draws as one object"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 44,
+      "construct": "the member colour of a projection",
+      "edits": [
+        [
+          "{ ring: ring, window: window,",
+          "{ ring: ring, colour: window,"
+        ]
+      ],
+      "id": "projection-unknown-member (typescript)",
+      "language": "typescript",
+      "line": 72,
+      "origin": "dialect",
+      "reason": "a projection takes each of its members at most once: ring, window, segment, focus, temperature, alert, population, day, climate, template, elsewhere"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 42,
+      "construct": "the member ring of a projection",
+      "edits": [
+        [
+          "{ ring: ring, window: window,",
+          "{ ring: ring, ring: ring,"
+        ]
+      ],
+      "id": "projection-member-twice (typescript)",
+      "language": "typescript",
+      "line": 72,
+      "origin": "dialect",
+      "reason": "a projection takes each of its members at most once: ring, window, segment, focus, temperature, alert, population, day, climate, template, elsewhere"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 30,
+      "construct": "a tier of this form",
+      "edits": [
+        [
+          "{ ring: ring, window: window,",
+          "{ ring: body, window: window,"
+        ]
+      ],
+      "id": "projection-ring-not-a-tier (typescript)",
+      "language": "typescript",
+      "line": 72,
+      "origin": "dialect",
+      "reason": "the ring and the window of a projection are the variables of tiers"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 80,
+      "construct": "a focus of this form",
+      "edits": [
+        [
+          "focus: chosen, temperature",
+          "focus: 7, temperature"
+        ]
+      ],
+      "id": "projection-focus-not-a-parameter (typescript)",
+      "language": "typescript",
+      "line": 72,
+      "origin": "dialect",
+      "reason": "the focus of a projection is a parameter"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 160,
+      "construct": "a reporter of this form",
+      "edits": [
+        [
+          "day: day_of, climate",
+          "day: (seg) => 1, climate"
+        ]
+      ],
+      "id": "projection-reporter-not-named (typescript)",
+      "language": "typescript",
+      "line": 72,
+      "origin": "dialect",
+      "reason": "a projection names the functions it draws with; declare the function above and give its name"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 215,
+      "construct": "a pair of this form",
+      "edits": [
+        [
+          "[[plot.water, water_far]]",
+          "[[plot.water]]"
+        ]
+      ],
+      "id": "projection-elsewhere-not-a-pair (typescript)",
+      "language": "typescript",
+      "line": 72,
+      "origin": "dialect",
+      "reason": "what a field is elsewhere is a pair of the field and the reporter that gives it"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 1,
+      "construct": "a second projection",
+      "edits": [
+        [
+          "build = ring_view.build",
+          "ring_view.projection(ring=ring)\nbuild = ring_view.build"
+        ]
+      ],
+      "id": "projection-second (python)",
+      "language": "python",
+      "line": 70,
+      "origin": "dialect",
+      "reason": "a program has at most one projection"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 22,
+      "construct": "a member of this form",
+      "edits": [
+        [
+          "projection(ring=ring, window=window,",
+          "projection(ring, window=window,"
+        ]
+      ],
+      "id": "projection-positional-ring (python)",
+      "language": "python",
+      "line": 69,
+      "origin": "dialect",
+      "reason": "a projection takes each of its members at most once: ring, window, segment, focus, temperature, alert, population, day, climate, template, elsewhere"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 1,
+      "construct": "a projection of this form",
+      "edits": [
+        [
+          "projection(ring=ring, window=window,",
+          "projection(window=window,"
+        ]
+      ],
+      "id": "projection-no-ring (python)",
+      "language": "python",
+      "line": 69,
+      "origin": "dialect",
+      "reason": "a projection takes its ring and what else it draws as keyword arguments"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 150,
+      "construct": "a reporter of this form",
+      "edits": [
+        [
+          "day=day_of, climate",
+          "day=lambda seg: 1, climate"
+        ]
+      ],
+      "id": "projection-reporter-not-named (python)",
+      "language": "python",
+      "line": 69,
+      "origin": "dialect",
+      "reason": "a projection names the functions it draws with; declare the function above and give its name"
+    },
+    {
+      "base": "corpus/ring-view",
+      "column": 202,
+      "construct": "a pair of this form",
+      "edits": [
+        [
+          "[(plot.water, water_far)]",
+          "[(plot.water, water_far, water_far)]"
+        ]
+      ],
+      "id": "projection-elsewhere-not-a-pair (python)",
+      "language": "python",
+      "line": 69,
+      "origin": "dialect",
+      "reason": "what a field is elsewhere is a pair of the field and the reporter that gives it"
     }
   ],
   "variations": [

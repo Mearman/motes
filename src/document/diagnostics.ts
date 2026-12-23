@@ -54,6 +54,12 @@ export const VALIDATION_RULES = {
     "A rule changes the pen of the mote it visits only; the setup changes any mote's, and a metric or reporter none.",
   "position-arity":
     "A position and an agent layer's heading have one component per axis of the space, a number of components the dimensions of a continuous space can have when a parameter chooses them.",
+  "projection-field":
+    "A reading of a projection is a field of a patch of the star system around its ring, and what is elsewhere a field of a patch of its window, each once.",
+  "projection-reporter":
+    "A projection names reporters that give a number and never draw or write: of one number for a segment, and of four for a cell of a segment elsewhere.",
+  "projection-window":
+    "The ring and the window of a projection are tiers whose spaces are topopolises, a window comes with the reporter of its segments, and a focus, a whole-number parameter, and what is elsewhere come only with a window.",
   "redeclared-local":
     "A local is declared once, never again while it is in scope, and never under the name of a parameter or kind.",
   "repeat-count":

@@ -316,6 +316,9 @@ export function printedPaths(document: MotesDocument): DocumentPath[] {
       ...statementPaths(coupling.down, ["couplings", index, "down"]),
       ...statementPaths(coupling.up, ["couplings", index, "up"]),
     ]),
+    ...(document.projection === undefined
+      ? []
+      : [["projection"], ...triviaPaths(["projection"], document.projection)]),
     ...document.metrics.flatMap((metric, index) => [
       ["metrics", index],
       ...triviaPaths(["metrics", index], metric),

@@ -38,6 +38,39 @@ const COUPLING = (down: readonly unknown[], ledgers: readonly unknown[] = []): E
   path: ["couplings"],
   value: [{ child: "sea", down, every: 1, ledgers, name: "tide", parent: "land", up: [] }],
 });
+/** A ring of segments and a window of three of them after the Game of Life's own tier, with the reporter of the segment each of the window's is and a projection of the given members beside them. */
+const RING_TIERS = (projection: Readonly<Record<string, unknown>>): readonly Edit[] => [
+  { path: ["tier"], value: "land" },
+  {
+    path: ["tiers"],
+    value: ["ring", "window"].map((id) => ({
+      id,
+      kinds: [
+        {
+          fields: [{ id: `${id}_heat`, init: 0, t: "f64" }],
+          id: `${id}_patch`,
+          patch: true,
+        },
+      ],
+      rules: [],
+      space: { axial: 1, circ: 1, segments: 12, shape: "topopolis", shells: 1 },
+    })),
+  },
+  {
+    path: ["routines"],
+    value: [
+      {
+        body: [],
+        e: { k: "local", name: "seg" },
+        gives: "number",
+        id: "same",
+        params: [{ name: "seg", t: "number" }],
+        t: "reporter",
+      },
+    ],
+  },
+  { path: ["projection"], value: { ring: "ring", ...projection } },
+];
 /** A side of the Game of Life's grid past which it has more cells than a tick may visit. */
 const VAST_SIDE = 1001;
 
@@ -50,6 +83,9 @@ export const TIER_REJECTIONS: Readonly<
       | "dense-visit"
       | "focus-place"
       | "ledger-field"
+      | "projection-field"
+      | "projection-reporter"
+      | "projection-window"
       | "signal-place"
       | "space-block"
       | "tier-kind"
@@ -81,6 +117,22 @@ export const TIER_REJECTIONS: Readonly<
       ),
     ],
     path: ["couplings", 0, "ledgers", 0],
+  },
+  "projection-field": {
+    edits: RING_TIERS({ temperature: { field: "ring_heat", kind: "ring_patch" } }),
+    path: ["projection", "temperature", "kind"],
+  },
+  "projection-reporter": {
+    edits: RING_TIERS({
+      elsewhere: [{ field: { field: "window_heat", kind: "window_patch" }, reporter: "same" }],
+      segment: "same",
+      window: "window",
+    }),
+    path: ["projection", "elsewhere", 0, "reporter"],
+  },
+  "projection-window": {
+    edits: RING_TIERS({ window: "window" }),
+    path: ["projection", "window"],
   },
   "signal-place": {
     edits: [{ path: ["metrics", 0, "e"], value: { channel: 5, k: "received" } }],

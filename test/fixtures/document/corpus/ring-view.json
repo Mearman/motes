@@ -1,0 +1,477 @@
+{
+  "agentLayers": [],
+  "couplings": [
+    {
+      "child": "ring",
+      "down": [
+        {
+          "field": "alert",
+          "k": "set",
+          "mote": {
+            "k": "moteAt",
+            "kind": "body",
+            "slot": 0
+          },
+          "value": {
+            "field": "alert",
+            "k": "of",
+            "mote": {
+              "k": "moteAt",
+              "kind": "segment",
+              "slot": 0
+            }
+          }
+        },
+        {
+          "cell": 0,
+          "k": "watermark",
+          "kind": "segment",
+          "tick": {
+            "k": "tick"
+          }
+        }
+      ],
+      "every": 1,
+      "ledgers": [
+        {
+          "from": {
+            "field": "heat",
+            "kind": "body"
+          },
+          "to": {
+            "field": "heat",
+            "kind": "segment"
+          }
+        }
+      ],
+      "name": "sky-ring",
+      "parent": "sky",
+      "up": []
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "exp": -4,
+          "id": "heat",
+          "init": 8,
+          "t": "conserved"
+        },
+        {
+          "id": "alert",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "body",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "state",
+          "init": 0,
+          "t": "u8"
+        }
+      ],
+      "id": "craft",
+      "patch": false
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "length",
+        "list": {
+          "k": "woken",
+          "kind": "segment"
+        }
+      },
+      "id": "awake"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "heat",
+        "k": "total",
+        "kind": "body"
+      },
+      "id": "heat"
+    }
+  ],
+  "name": "ring-view",
+  "params": [
+    {
+      "def": 360,
+      "id": "size",
+      "max": 720,
+      "min": 360,
+      "t": "int"
+    },
+    {
+      "def": 5,
+      "id": "chosen",
+      "max": 300,
+      "min": 0,
+      "t": "int"
+    }
+  ],
+  "projection": {
+    "alert": {
+      "field": "alert",
+      "kind": "body"
+    },
+    "climate": "day_of",
+    "day": "day_of",
+    "elsewhere": [
+      {
+        "field": {
+          "field": "water",
+          "kind": "plot"
+        },
+        "reporter": "water_far"
+      }
+    ],
+    "focus": "chosen",
+    "population": {
+      "field": "alert",
+      "kind": "body"
+    },
+    "ring": "ring",
+    "segment": "segment_of",
+    "temperature": {
+      "field": "heat",
+      "kind": "body"
+    },
+    "template": "day_of",
+    "window": "window"
+  },
+  "routines": [
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "k": "param",
+          "name": "chosen"
+        },
+        "b": {
+          "k": "local",
+          "name": "local_segment"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "gives": "number",
+      "id": "segment_of",
+      "params": [
+        {
+          "name": "local_segment",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "k": "local",
+          "name": "seg"
+        },
+        "b": 2,
+        "k": "rem"
+      },
+      "gives": "number",
+      "id": "day_of",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "k": "local",
+          "name": "seg"
+        },
+        "b": {
+          "k": "local",
+          "name": "axial"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "gives": "number",
+      "id": "water_far",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        },
+        {
+          "name": "axial",
+          "t": "number"
+        },
+        {
+          "name": "circ",
+          "t": "number"
+        },
+        {
+          "name": "shell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "total_received",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "total_received",
+              "value": {
+                "k": "local",
+                "name": "value"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "channel": 5,
+            "k": "received"
+          },
+          "var": "value"
+        },
+        {
+          "field": "alert",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "k": "local",
+              "name": "total_received"
+            },
+            "b": {
+              "k": "length",
+              "list": {
+                "channel": 5,
+                "k": "linkTargets"
+              }
+            },
+            "k": "arith",
+            "op": "+"
+          }
+        },
+        {
+          "arrives": {
+            "a": {
+              "a": {
+                "k": "tick"
+              },
+              "b": {
+                "from": {
+                  "k": "cellIndex",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "k": "lightDelay",
+                "to": 0
+              },
+              "k": "arith",
+              "op": "+"
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "+"
+          },
+          "channel": 5,
+          "k": "emit",
+          "kind": 1,
+          "source": {
+            "k": "cellIndex",
+            "mote": {
+              "k": "me"
+            }
+          },
+          "target": 0,
+          "value": {
+            "k": "local",
+            "name": "total_received"
+          }
+        }
+      ],
+      "mode": "sync",
+      "name": "glow",
+      "on": "body"
+    },
+    {
+      "body": [
+        {
+          "field": "state",
+          "k": "set",
+          "mote": {
+            "k": "me"
+          },
+          "value": {
+            "a": {
+              "k": "slot",
+              "mote": {
+                "k": "me"
+              }
+            },
+            "b": 2,
+            "k": "rem"
+          }
+        }
+      ],
+      "mode": "seq",
+      "name": "fly",
+      "on": "craft"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "at": {
+          "cell": 1,
+          "k": "orbitPosition"
+        },
+        "fields": [],
+        "k": "spawn",
+        "kind": "craft"
+      }
+    ],
+    "salt": 1
+  },
+  "space": {
+    "bodies": [
+      {
+        "angle": 0,
+        "au": 0,
+        "kind": "star",
+        "name": "Sun",
+        "speed": 0
+      }
+    ],
+    "ring": "ring",
+    "sectors": 4,
+    "shape": "ringSystem",
+    "spin": 0.001,
+    "star": "Sun"
+  },
+  "tier": "sky",
+  "tiers": [
+    {
+      "id": "ring",
+      "kinds": [
+        {
+          "fields": [
+            {
+              "chunk": 64,
+              "e": 8,
+              "exp": -4,
+              "id": "heat",
+              "t": "generated"
+            },
+            {
+              "chunk": 64,
+              "e": 0,
+              "id": "alert",
+              "t": "generated"
+            }
+          ],
+          "id": "segment",
+          "patch": true
+        }
+      ],
+      "rules": [
+        {
+          "body": [
+            {
+              "field": "alert",
+              "k": "set",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "length",
+                "list": {
+                  "channel": 3,
+                  "k": "linkDelays"
+                }
+              }
+            }
+          ],
+          "halo": 1,
+          "mode": "sync",
+          "name": "spread",
+          "on": "segment"
+        }
+      ],
+      "setup": {
+        "body": [
+          {
+            "at": 0,
+            "id": 0,
+            "k": "focus",
+            "radius": 1
+          }
+        ],
+        "salt": 2
+      },
+      "space": {
+        "axial": 1,
+        "circ": 1,
+        "segments": {
+          "k": "param",
+          "name": "size"
+        },
+        "shape": "topopolis",
+        "shells": 1
+      }
+    },
+    {
+      "id": "window",
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "water",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "plot",
+          "patch": true
+        }
+      ],
+      "rules": [],
+      "space": {
+        "axial": 4,
+        "circ": 1,
+        "segments": 3,
+        "shape": "topopolis",
+        "shells": 1
+      }
+    }
+  ],
+  "v": 2
+}

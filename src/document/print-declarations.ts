@@ -9,6 +9,7 @@ import type {
   HexSpace,
   Lattice,
   Parameter,
+  Projection,
   RingSystemSpace,
   SmallWorldSpace,
   SphereSpace,
@@ -119,6 +120,45 @@ export function agentLayerOptions(layer: AgentLayer): Options {
       ],
     ]),
   ];
+}
+
+/**
+ * The members of a projection, each as the text of its value.
+ * @param p - The printer.
+ * @param projection - The projection.
+ * @param brackets - How a pair prints: `[a, b]` in TypeScript, `(a, b)` in Python.
+ * @returns The members in the order they print, by their names, which both languages share.
+ */
+export function projectionMembers(
+  p: Printer,
+  projection: Projection,
+  brackets: readonly [string, string],
+): readonly (readonly [string, string])[] {
+  const name = (id: string | undefined): string | undefined =>
+    id === undefined ? undefined : p.name(id);
+  const field = (ref: Projection["alert"]): string | undefined =>
+    ref === undefined ? undefined : p.fieldRef(ref.kind, ref.field);
+  const elsewhere = projection.elsewhere?.map(
+    (entry) =>
+      `${brackets[0]}${p.fieldRef(entry.field.kind, entry.field.field)}, ${p.name(entry.reporter)}${brackets[1]}`,
+  );
+  const members: readonly (readonly [string, string | undefined])[] = [
+    ["ring", p.name(projection.ring)],
+    ["window", name(projection.window)],
+    ["segment", name(projection.segment)],
+    ["focus", name(projection.focus)],
+    ["temperature", field(projection.temperature)],
+    ["alert", field(projection.alert)],
+    ["population", field(projection.population)],
+    ["day", name(projection.day)],
+    ["climate", name(projection.climate)],
+    ["template", name(projection.template)],
+    ["elsewhere", elsewhere === undefined ? undefined : `[${elsewhere.join(", ")}]`],
+  ];
+
+  return members.flatMap(([key, printed]) =>
+    printed === undefined ? [] : [[key, printed] as const],
+  );
 }
 
 /**

@@ -60,7 +60,7 @@ const BODY_KEYS = ["name", "kind", "au", "angle", "speed"] as const;
  * @param what - What it is, for the message.
  * @returns Its keys and values in order.
  */
-function recordOf(
+export function recordOf(
   context: ParseContext,
   node: Expr,
   what: string,

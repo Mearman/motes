@@ -73,6 +73,7 @@ export type {
   Metric,
   MotesDocument,
   Parameter,
+  Projection,
   Routine,
   RoutineParameter,
   Rule,

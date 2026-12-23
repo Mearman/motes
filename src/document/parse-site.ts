@@ -10,6 +10,7 @@ import type {
   Layer,
   Metric,
   Parameter,
+  Projection,
   Routine,
   Rule,
   Setup,
@@ -87,6 +88,9 @@ export class Program {
 
   /** The parameters, in order. */
   public readonly params: Parameter[] = [];
+
+  /** How the ring is drawn, once read. */
+  public projection: Projection | undefined;
 
   /** The reporters and procedures, in order. */
   public readonly routines: Routine[] = [];

@@ -1,5 +1,6 @@
 import { metric, rule, setup } from "./parse-callbacks.ts";
 import { agentLayer, kind, layer, parameter } from "./parse-declarations.ts";
+import { projection } from "./parse-projection.ts";
 import { space } from "./parse-spaces.ts";
 import { routine } from "./parse-routines.ts";
 import { coupling, ringSystem, tierDeclaration, topopolis } from "./parse-tiers.ts";
@@ -17,6 +18,7 @@ const SECTIONS = {
   metric: 9,
   model: 0,
   parameter: 1,
+  projection: 12,
   routine: 5,
   rule: 7,
   setup: 6,
@@ -43,6 +45,7 @@ export const DECLARATION_RECOGNISERS: Readonly<
     read: parameter,
     section: SECTIONS.parameter,
   },
+  projection: { methods: ["projection"], read: projection, section: SECTIONS.projection },
   routine: { methods: [], read: routine, section: SECTIONS.routine },
   rule: { methods: ["rule"], read: rule, section: SECTIONS.rule },
   setup: { methods: ["setup"], read: setup, section: SECTIONS.setup },
