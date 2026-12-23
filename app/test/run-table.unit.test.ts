@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -11,6 +10,8 @@ import { themed } from "./themed.ts";
 /** A name a model may give both a parameter and a metric, as the Game of Life does its density. */
 const SHARED = "density";
 const [PRESET] = PRESETS;
+/** A column heading in the markup, whose text is all it holds. */
+const HEADING = /<th[^>]*>([^<]*)<\/th>/gu;
 
 /**
  * The text of every column heading of the table of runs.
@@ -19,8 +20,7 @@ const [PRESET] = PRESETS;
  * @returns The headings, in order.
  */
 function headings(experiment: Experiment, record: EvaluationRecord): string[] {
-  const holder = document.createElement("div");
-  holder.innerHTML = renderToStaticMarkup(
+  const markup = renderToStaticMarkup(
     themed(
       createElement(RunTable, {
         experiment,
@@ -31,7 +31,13 @@ function headings(experiment: Experiment, record: EvaluationRecord): string[] {
     ),
   );
 
-  return [...holder.querySelectorAll("th")].map((heading) => heading.textContent);
+  return [...markup.matchAll(HEADING)].map(([, heading]) => {
+    if (heading === undefined) {
+      throw new Error("a heading has no text");
+    }
+
+    return heading;
+  });
 }
 
 describe("the table of an experiment's runs", () => {
