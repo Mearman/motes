@@ -39,7 +39,8 @@ import { useExperimentRun, useSensitivity } from "../use-experiment-run.ts";
 import type { AnalysisView, SearchView } from "../use-experiment-run.ts";
 import { defaultWorkerCount, workerBound } from "../workers.ts";
 import { AskToRun } from "./ask-to-run.tsx";
-import { ConvergenceChart, ParallelChart, ParetoChart, SensitivityCharts } from "./charts.tsx";
+import { ConvergenceChart, ParallelChart, ParetoChart } from "./charts.tsx";
+import { SensitivityCharts } from "./sensitivity-charts.tsx";
 import { ExperimentForm } from "./experiment-form.tsx";
 import {
   breadcrumb,

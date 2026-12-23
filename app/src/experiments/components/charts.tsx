@@ -1,32 +1,7 @@
-import { Accordion, Group, NativeSelect, Paper, Table, Text, Title } from "@mantine/core";
-import { useElementSize } from "@mantine/hooks";
-import { useId, useState } from "react";
-import type { ReactElement, ReactNode } from "react";
-import {
-  axisLine,
-  bar as barStyle,
-  chart as chartStyle,
-  chartCard,
-  chartGrid,
-  chartGridLine,
-  chartLegend,
-  chartSvg,
-  chartText,
-  convergenceArea,
-  dominatedMark,
-  legendItem,
-  mark as markStyle,
-  parallelLine,
-  plotFrame,
-  seriesLine,
-  whisker,
-} from "./experiments.css.ts";
-import type {
-  AnalysisOutcome,
-  CandidateSummary,
-  ObjectiveSpec,
-  ParameterSpec,
-} from "@mearman/motes-wasm";
+import { Group, NativeSelect, Table, Text } from "@mantine/core";
+import { useState } from "react";
+import type { ReactElement } from "react";
+import type { CandidateSummary, ObjectiveSpec, ParameterSpec } from "@mearman/motes-wasm";
 import {
   convergence,
   formatNumber,
@@ -34,140 +9,42 @@ import {
   parallelView,
   paretoPlane,
   placeLabels,
-  sensitivityBars,
 } from "../chart-data.ts";
-import type { BarGroup, ParallelAxis, PlacedLabel, Point } from "../chart-data.ts";
-import { scrollRegion } from "../../components/scroll-region.ts";
+import type { ParallelAxis, PlacedLabel, Point } from "../chart-data.ts";
+import { Axes, Figure, HorizontalGrid } from "./chart-frame.tsx";
+import type { Drawing } from "./chart-frame.tsx";
+import {
+  AXIS_TITLE_GAP,
+  BOTTOM,
+  CHARACTER_WIDTH,
+  LABEL_GAP,
+  LINE_HEIGHT,
+  PLOT_HEIGHT,
+  standardPlot,
+  TICK_LABEL_DROP,
+  TOP,
+} from "./chart-layout.ts";
+import {
+  axisLine,
+  chartLegend,
+  chartText,
+  convergenceArea,
+  dominatedMark,
+  legendItem,
+  mark as markStyle,
+  parallelLine,
+  seriesLine,
+} from "./experiments.css.ts";
 
-/** The width a chart is drawn at until its card is measured. */
-const UNMEASURED_WIDTH = 640;
-/** The height of a plot, in pixels, unless its rows need more. */
-const PLOT_HEIGHT = 240;
-/** Room for the axis labels left, right, above and below the plot. */
-const LEFT = 64;
-const RIGHT = 16;
-const TOP = 16;
-const BOTTOM = 44;
 /** Room a chart of parallel axes keeps left of the first axis and right of the last for their labels. */
 const PARALLEL_INSET = 40;
-/** The width to allow for a character of a label and the height for a line of them, in pixels: wider and taller than the label's type draws in any engine's font. */
-const CHARACTER_WIDTH = 8;
-const LINE_HEIGHT = 18;
-/** Room a bar chart keeps right for the value written after a bar. */
-const VALUE_ROOM = 56;
-/** The least height of a bar's own part of its row. */
-const MIN_BAR_ROW = 20;
-/** Cap bar thickness so a 1-parameter sensitivity chart never draws an oversized block. */
-const MAX_BAR_HEIGHT = 36;
-const BAR_FILL_RATIO = 0.52;
-const BAR_RADIUS = 3;
 /** The radius of a candidate's mark. */
 const MARK = 5;
-/** Gridline fractions across the plot interior. */
-const QUARTER = 0.25;
-const HALF = 0.5;
-const THREE_QUARTERS = 0.75;
-const GRID_FRACTIONS: readonly number[] = [QUARTER, HALF, THREE_QUARTERS];
-/** The lowest a label sits below the plot, and the gap between a label and its mark. */
-const LABEL_GAP = 6;
-const AXIS_TITLE_GAP = 32;
-/** How far below the plot the end labels of an axis sit. */
-const TICK_LABEL_DROP = 18;
 /** How far a parallel-coordinates axis label sits above the plot. */
 const AXIS_LABEL_RISE = 4;
 const LEGEND_SVG = 14;
 const LEGEND_HALF = LEGEND_SVG / 2;
 const LEGEND_SWATCH_W = 20;
-
-/** Where a chart's plot lies in its drawing, in pixels. */
-interface Plot {
-  readonly left: number;
-  readonly right: number;
-  readonly top: number;
-  readonly bottom: number;
-}
-
-/** The plot of a chart whose vertical axis is labelled on its left, in a drawing of a width. */
-function standardPlot(width: number): Plot {
-  return { bottom: TOP + PLOT_HEIGHT, left: LEFT, right: width - RIGHT, top: TOP };
-}
-
-/** What a chart draws in its card: its plot, the drawing's height, and the marks over the plot. */
-interface Drawing {
-  readonly plot: Plot;
-  /** The height of the whole drawing; the plot and the labels of one row under it when absent. */
-  readonly height?: number;
-  readonly drawn: ReactNode;
-}
-
-/** A chart wrapped in a crisp bordered card, with optional controls/legend and an accessible data table behind a disclosure. */
-function Figure(props: {
-  readonly title: string;
-  readonly description: string;
-  /** What the drawing's marks are: a picture, read as one image, or marks that link to runs, which an image cannot hold, so the drawing is a group whose links are reached in turn. */
-  readonly marks: "picture" | "links";
-  readonly controls?: ReactNode;
-  readonly legend?: ReactNode;
-  readonly table: ReactNode;
-  /** Draws the chart at a width in pixels, that of its card, so its text is the same size on every page. */
-  readonly children: (width: number) => Drawing;
-}): ReactElement {
-  const { children, controls, description, legend, marks, table, title } = props;
-  const titleId = useId();
-  const descriptionId = useId();
-  const { ref, width: measured } = useElementSize<HTMLDivElement>();
-  const width = measured === 0 ? UNMEASURED_WIDTH : measured;
-  const { drawn, plot, height = plot.bottom + BOTTOM } = children(width);
-
-  return (
-    <Paper className={chartCard} radius="md" withBorder>
-      <figure className={chartStyle}>
-        <figcaption>
-          <Title id={titleId} order={3} size="h6">
-            {title}
-          </Title>
-          <Text c="dimmed" id={descriptionId} size="xs">
-            {description}
-          </Text>
-        </figcaption>
-        {controls}
-        <div ref={ref}>
-          <svg
-            aria-describedby={descriptionId}
-            aria-labelledby={titleId}
-            className={chartSvg}
-            height={height}
-            role={marks === "links" ? "group" : "img"}
-            viewBox={`0 0 ${String(width)} ${String(height)}`}
-          >
-            <rect
-              className={plotFrame}
-              height={plot.bottom - plot.top}
-              width={plot.right - plot.left}
-              x={plot.left}
-              y={plot.top}
-            />
-            {drawn}
-          </svg>
-        </div>
-        {legend}
-        <Accordion chevronPosition="left" variant="default">
-          <Accordion.Item value="table">
-            <Accordion.Control>The numbers as a table</Accordion.Control>
-            <Accordion.Panel>
-              <Table.ScrollContainer
-                minWidth={0}
-                scrollAreaProps={{ viewportProps: scrollRegion(`${title} as a table`) }}
-              >
-                {table}
-              </Table.ScrollContainer>
-            </Accordion.Panel>
-          </Accordion.Item>
-        </Accordion>
-      </figure>
-    </Paper>
-  );
-}
 
 /**
  * A candidate's averaged metric for a table cell.
@@ -179,66 +56,6 @@ export function metricText(candidate: CandidateSummary, name: string): string {
   const value = candidate.metrics[name];
 
   return value === undefined ? "-" : formatNumber(value);
-}
-
-/** The labels of a chart's axes: the two ends of each and the titles. */
-function Axes(props: {
-  readonly plot: Plot;
-  readonly x: { readonly low: number; readonly high: number; readonly title: string };
-  /** Absent for a chart whose rows are labelled instead, such as a bar chart. */
-  readonly y?: { readonly low: number; readonly high: number; readonly title: string };
-  /** Where the horizontal axis ends, when not the plot's right edge. */
-  readonly right?: number;
-}): ReactElement {
-  const { plot, right = plot.right, x, y } = props;
-  const { bottom, left, top } = plot;
-
-  return (
-    <g className={chartText}>
-      <text textAnchor="start" x={left} y={bottom + TICK_LABEL_DROP}>
-        {formatNumber(x.low)}
-      </text>
-      <text textAnchor="end" x={right} y={bottom + TICK_LABEL_DROP}>
-        {formatNumber(x.high)}
-      </text>
-      <text textAnchor="middle" x={(left + right) / 2} y={bottom + AXIS_TITLE_GAP + LABEL_GAP}>
-        {x.title}
-      </text>
-      {y === undefined ? undefined : (
-        <>
-          <text textAnchor="end" x={left - LABEL_GAP} y={bottom}>
-            {formatNumber(y.low)}
-          </text>
-          <text dominantBaseline="hanging" textAnchor="end" x={left - LABEL_GAP} y={top}>
-            {formatNumber(y.high)}
-          </text>
-          <text
-            textAnchor="middle"
-            transform={`rotate(-90 ${String(LABEL_GAP * 2)} ${String((top + bottom) / 2)})`}
-            x={LABEL_GAP * 2}
-            y={(top + bottom) / 2}
-          >
-            {y.title}
-          </text>
-        </>
-      )}
-    </g>
-  );
-}
-
-/** Subtle dashed horizontal gridlines inside an x/y plot area. */
-function HorizontalGrid(props: { readonly plot: Plot }): ReactElement {
-  const { bottom, left, right, top } = props.plot;
-
-  return (
-    <g aria-hidden>
-      {GRID_FRACTIONS.map((fraction) => {
-        const y = top + (bottom - top) * fraction;
-
-        return <line className={chartGridLine} key={fraction} x1={left} x2={right} y1={y} y2={y} />;
-      })}
-    </g>
-  );
 }
 
 /** The height the rows of labels after the first take. */
@@ -398,10 +215,9 @@ export function ParallelChart(
   ];
 
   const draw = (width: number): Drawing => {
-    const left = PARALLEL_INSET;
     const right = width - PARALLEL_INSET;
-    const gap = (right - left) / Math.max(1, chart.axes.length - 1);
-    const xOf = (index: number): number => left + index * gap;
+    const gap = (right - PARALLEL_INSET) / Math.max(1, chart.axes.length - 1);
+    const xOf = (index: number): number => PARALLEL_INSET + index * gap;
     const place = (textOf: (axis: ParallelAxis) => string): PlacedLabel[] =>
       placeLabels(
         chart.axes.map((axis, index) => ({ at: xOf(index), text: textOf(axis) })),
@@ -464,7 +280,7 @@ export function ParallelChart(
         </>
       ),
       height: bottom + BOTTOM + extraHeight(lows) + extraHeight(names),
-      plot: { bottom, left, right, top },
+      plot: { bottom, left: PARALLEL_INSET, right, top },
     };
   };
 
@@ -746,155 +562,5 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
     >
       {draw}
     </Figure>
-  );
-}
-
-function BarChart(props: { readonly group: BarGroup }): ReactElement {
-  const { group } = props;
-  const values = group.bars.flatMap((bar) =>
-    bar.interval === undefined ? [0, bar.value] : [0, bar.value, ...bar.interval],
-  );
-  const nameRoom =
-    Math.max(...group.bars.map((bar) => bar.label.length)) * CHARACTER_WIDTH + LABEL_GAP * 2;
-  const draw = (width: number): Drawing => {
-    // Names beside the bars would leave them too short to compare in a narrow card, so there each name goes above its bar.
-    const above = nameRoom > width / 2;
-    const left = above ? RIGHT : nameRoom;
-    const nameHeight = above ? LINE_HEIGHT : 0;
-    const rowHeight = Math.max(PLOT_HEIGHT / group.bars.length, nameHeight + MIN_BAR_ROW);
-    const plot: Plot = {
-      bottom: TOP + rowHeight * group.bars.length,
-      left,
-      right: width - RIGHT,
-      top: TOP,
-    };
-    const barRight = plot.right - VALUE_ROOM;
-    const barHeight = Math.min(MAX_BAR_HEIGHT, (rowHeight - nameHeight) * BAR_FILL_RATIO);
-    const x = linearScale(values, [left, barRight]);
-
-    return {
-      drawn: (
-        <>
-          <g aria-hidden>
-            {GRID_FRACTIONS.map((fraction) => {
-              const lineX = left + (barRight - left) * fraction;
-
-              return (
-                <line
-                  className={chartGridLine}
-                  key={fraction}
-                  x1={lineX}
-                  x2={lineX}
-                  y1={plot.top}
-                  y2={plot.bottom}
-                />
-              );
-            })}
-          </g>
-          <Axes plot={plot} right={barRight} x={{ high: x.high, low: x.low, title: group.title }} />
-          {group.bars.map((bar, index) => {
-            const top = plot.top + index * rowHeight;
-            const middle = top + (nameHeight + rowHeight) / 2;
-
-            return (
-              <g key={bar.label}>
-                <rect
-                  className={barStyle}
-                  height={barHeight}
-                  rx={BAR_RADIUS}
-                  width={Math.abs(x.at(bar.value) - x.at(0))}
-                  x={Math.min(x.at(0), x.at(bar.value))}
-                  y={middle - barHeight / 2}
-                />
-                {bar.interval === undefined ? undefined : (
-                  <line
-                    className={whisker}
-                    x1={x.at(bar.interval[0])}
-                    x2={x.at(bar.interval[1])}
-                    y1={middle}
-                    y2={middle}
-                  />
-                )}
-                <text
-                  className={chartText}
-                  dominantBaseline="middle"
-                  textAnchor={above ? "start" : "end"}
-                  x={above ? left + LABEL_GAP : left - LABEL_GAP}
-                  y={above ? top + nameHeight / 2 + BAR_RADIUS : middle}
-                >
-                  {bar.label}
-                </text>
-                <text
-                  className={chartText}
-                  dominantBaseline="middle"
-                  x={Math.max(x.at(0), x.at(bar.value)) + LABEL_GAP}
-                  y={middle}
-                >
-                  {formatNumber(bar.value)}
-                </text>
-              </g>
-            );
-          })}
-        </>
-      ),
-      plot,
-    };
-  };
-
-  return (
-    <Figure
-      marks="picture"
-      description={`${group.title} of each varied parameter${group.bars.some((bar) => bar.interval !== undefined) ? ", with a whisker for its bootstrap interval" : ""}; the value is also written at the end of each bar.`}
-      table={
-        <Table highlightOnHover striped>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th scope="col">Parameter</Table.Th>
-              <Table.Th scope="col">{group.title}</Table.Th>
-              <Table.Th scope="col">Interval</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {group.bars.map((bar) => (
-              <Table.Tr key={bar.label}>
-                <Table.Td>{bar.label}</Table.Td>
-                <Table.Td>{formatNumber(bar.value)}</Table.Td>
-                <Table.Td>
-                  {bar.interval === undefined
-                    ? "-"
-                    : `${formatNumber(bar.interval[0])} to ${formatNumber(bar.interval[1])}`}
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      }
-      title={group.title}
-    >
-      {draw}
-    </Figure>
-  );
-}
-
-/** The properties of the sensitivity charts. */
-interface SensitivityChartsProps {
-  /** The analysis's outcome. */
-  readonly outcome: AnalysisOutcome;
-}
-
-/**
- * The indices of a sensitivity analysis as bar charts: mu* and sigma for Morris, first-order and total-effect indices with intervals for Sobol.
- * @param props - The analysis's outcome.
- * @returns The charts.
- */
-export function SensitivityCharts(props: SensitivityChartsProps): ReactElement {
-  const { outcome } = props;
-
-  return (
-    <div className={chartGrid}>
-      {sensitivityBars(outcome).map((group) => (
-        <BarChart group={group} key={group.title} />
-      ))}
-    </div>
   );
 }
