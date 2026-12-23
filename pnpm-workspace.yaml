@@ -6,3 +6,7 @@ packages:
 # esbuild installs its platform binary through optional dependencies; its install script only verifies it, so it needs no build permission.
 allowBuilds:
   esbuild: false
+
+# ExaDev packages are first-party, so the release-age delay does not apply to them. CI reads no global pnpm configuration, so the exemption has to be declared here.
+minimumReleaseAgeExclude:
+  - "@exadev/*"
