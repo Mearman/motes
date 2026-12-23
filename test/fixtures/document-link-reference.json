@@ -54,18 +54,18 @@
     "tick": 0
   },
   {
-    "document": "035ce866c2d71d65",
+    "document": "c9a3fd2c446e5000",
     "form": "edit",
-    "fragment": "3.eyJiIjoiNjE3MzQzNTczNThhZTc0YyIsImQiOjIsIm0iOiJoZWF2ZW5zLXJpdmVyIiwicCI6e30sInMiOjEsInQiOjMsInYiOnsiYSI6WzAsMV0sImYiOlswLDBdLCJsIjowfX0.W1swLDI2MDc4XSwiLFwiQW4gZWRpdCBvZiB0aGUgdGVtcGxhdGUsIHdoaWNoIHRoZSBsaW5rIG11c3QgY2FycnkiLFsyNjA3NiwzNTU1OF1d",
+    "fragment": "3.eyJiIjoiMTRiZjk3ZGE4MTNmN2U5MSIsImQiOjIsIm0iOiJoZWF2ZW5zLXJpdmVyIiwicCI6e30sInMiOjEsInQiOjMsInYiOnsiYSI6WzAsMV0sImYiOlswLDBdLCJsIjowfX0.W1swLDMwOTgwXSwiLFwiQW4gZWRpdCBvZiB0aGUgdGVtcGxhdGUsIHdoaWNoIHRoZSBsaW5rIG11c3QgY2FycnkiLFszMDk3OCwzNTU1OF1d",
     "model": "heavens-river",
     "name": "heavens-river with a comment, relative to its template",
     "seed": 1,
     "tick": 3
   },
   {
-    "document": "4df93dc00e3d50cc",
+    "document": "3997a1b45baa8d51",
     "form": "edit",
-    "fragment": "3.eyJiIjoiNjE3MzQzNTczNThhZTc0YyIsImQiOjIsIm0iOiJoZWF2ZW5zLXJpdmVyIiwicCI6e30sInMiOjcsInQiOjIwLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MH19.W1swLDg0MzJdLCJpbnNlcnRlZF9tZXRyaWMiLFs4NDQ3LDQxXSxbODM3OSwxOTAyXSxbMTAzNDUsODE2NV0sWzIxMzUyLDMxODNdLFs4NTgsMzBdLFsxODUxMSwyODEyXSxbMjQ1MzUsODRdLCJfcmVuYW1lZCIsWzI0NjE5LDEzN10sIl9yZW5hbWVkIixbMjQ3NTYsMTgwXSwiX3JlbmFtZWQiLFsyNDkzNiwxMDRdLCJfcmVuYW1lZCIsWzI1MDQwLDkyXSwiX3JlbmFtZWQiLFsyNTEzMiwxMTFdLCJfcmVuYW1lZCIsWzI1MjQzLDcwOV0sIjYiLFsyNTk1MywxMjVdLCIsXCJBbiBlZGl0IG9mIHRoZSB0ZW1wbGF0ZSwgd2hpY2ggdGhlIGxpbmsgbXVzdCBjYXJyeSIsWzI2MDc2LDM1NTU4XV0",
+    "fragment": "3.eyJiIjoiMTRiZjk3ZGE4MTNmN2U5MSIsImQiOjIsIm0iOiJoZWF2ZW5zLXJpdmVyIiwicCI6e30sInMiOjcsInQiOjIwLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMCwwXSwibCI6MH19.W1swLDg0MzJdLCJpbnNlcnRlZF9tZXRyaWMiLFs4NDQ3LDQxXSxbODM3OSwxOTAyXSxbMTAzNDUsMTMwNjddLFsyNjI1NCwzMTgzXSxbODU4LDMwXSxbMjM0MTMsMjgxMl0sWzI5NDM3LDg0XSwiX3JlbmFtZWQiLFsyOTUyMSwxMzddLCJfcmVuYW1lZCIsWzI5NjU4LDE4MF0sIl9yZW5hbWVkIixbMjk4MzgsMTA0XSwiX3JlbmFtZWQiLFsyOTk0Miw5Ml0sIl9yZW5hbWVkIixbMzAwMzQsMTExXSwiX3JlbmFtZWQiLFszMDE0NSw3MDldLCI2IixbMzA4NTUsMTI1XSwiLFwiQW4gZWRpdCBvZiB0aGUgdGVtcGxhdGUsIHdoaWNoIHRoZSBsaW5rIG11c3QgY2FycnkiLFszMDk3OCwzNTU1OF1d",
     "model": "heavens-river",
     "name": "heavens-river with every edit at once, relative to its template",
     "seed": 7,

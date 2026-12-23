@@ -1264,6 +1264,98 @@
       "t": "real"
     }
   ],
+  "projection": {
+    "alert": {
+      "field": "alert",
+      "kind": "body"
+    },
+    "climate": "climate_of",
+    "day": "day_now",
+    "elsewhere": [
+      {
+        "field": {
+          "field": "water",
+          "kind": "patch"
+        },
+        "reporter": "water_elsewhere"
+      },
+      {
+        "field": {
+          "field": "heat",
+          "kind": "patch"
+        },
+        "reporter": "heat_elsewhere"
+      },
+      {
+        "field": {
+          "field": "elevation",
+          "kind": "patch"
+        },
+        "reporter": "elevation_elsewhere"
+      },
+      {
+        "field": {
+          "field": "baffle_light",
+          "kind": "patch"
+        },
+        "reporter": "light_elsewhere"
+      },
+      {
+        "field": {
+          "field": "wind",
+          "kind": "patch"
+        },
+        "reporter": "wind_elsewhere"
+      },
+      {
+        "field": {
+          "field": "surveillance",
+          "kind": "patch"
+        },
+        "reporter": "surveillance_elsewhere"
+      },
+      {
+        "field": {
+          "field": "tech",
+          "kind": "patch"
+        },
+        "reporter": "tech_elsewhere"
+      },
+      {
+        "field": {
+          "field": "diaphragm",
+          "kind": "patch"
+        },
+        "reporter": "diaphragm_elsewhere"
+      },
+      {
+        "field": {
+          "field": "erosion",
+          "kind": "patch"
+        },
+        "reporter": "erosion_elsewhere"
+      }
+    ],
+    "focus": "focusSegment",
+    "population": {
+      "field": "population",
+      "kind": "body"
+    },
+    "ring": "macro",
+    "segment": "global_segment",
+    "temperature": {
+      "field": "heat",
+      "kind": "body"
+    },
+    "template": "template_of",
+    "trivia": {
+      "b": 1,
+      "c": [
+        "The ring is drawn with the three segments about the focus as the cylinder simulates them, and every other as the ring stands."
+      ]
+    },
+    "window": "interior"
+  },
   "routines": [
     {
       "body": [
@@ -2269,6 +2361,465 @@
         },
         {
           "name": "incoming",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          {
+            "k": "local",
+            "name": "seg"
+          },
+          {
+            "k": "tick"
+          }
+        ],
+        "k": "call",
+        "name": "day_phase"
+      },
+      "gives": "number",
+      "id": "day_now",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        }
+      ],
+      "t": "reporter",
+      "trivia": {
+        "b": 1,
+        "c": [
+          "What is drawn of a segment outside the simulated three: its patches as they are laid out, lit by its day and moved by the ring's own alert, technology and erosion."
+        ]
+      }
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          {
+            "k": "local",
+            "name": "axial"
+          },
+          {
+            "k": "local",
+            "name": "circ"
+          },
+          {
+            "k": "local",
+            "name": "shell"
+          }
+        ],
+        "k": "call",
+        "name": "water_at"
+      },
+      "gives": "number",
+      "id": "water_elsewhere",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        },
+        {
+          "name": "axial",
+          "t": "number"
+        },
+        {
+          "name": "circ",
+          "t": "number"
+        },
+        {
+          "name": "shell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          {
+            "k": "local",
+            "name": "shell"
+          },
+          {
+            "k": "local",
+            "name": "seg"
+          },
+          {
+            "k": "tick"
+          }
+        ],
+        "k": "call",
+        "name": "heat_at"
+      },
+      "gives": "number",
+      "id": "heat_elsewhere",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        },
+        {
+          "name": "axial",
+          "t": "number"
+        },
+        {
+          "name": "circ",
+          "t": "number"
+        },
+        {
+          "name": "shell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          {
+            "k": "local",
+            "name": "axial"
+          },
+          {
+            "k": "local",
+            "name": "circ"
+          },
+          {
+            "k": "local",
+            "name": "shell"
+          }
+        ],
+        "k": "call",
+        "name": "elevation_at"
+      },
+      "gives": "number",
+      "id": "elevation_elsewhere",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        },
+        {
+          "name": "axial",
+          "t": "number"
+        },
+        {
+          "name": "circ",
+          "t": "number"
+        },
+        {
+          "name": "shell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "args": [
+          {
+            "k": "local",
+            "name": "seg"
+          }
+        ],
+        "k": "call",
+        "name": "day_now"
+      },
+      "gives": "number",
+      "id": "light_elsewhere",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        },
+        {
+          "name": "axial",
+          "t": "number"
+        },
+        {
+          "name": "circ",
+          "t": "number"
+        },
+        {
+          "name": "shell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "a": {
+            "k": "cond",
+            "otherwise": -1,
+            "then": 1,
+            "when": {
+              "a": {
+                "args": [
+                  {
+                    "k": "local",
+                    "name": "seg"
+                  }
+                ],
+                "k": "call",
+                "name": "day_now"
+              },
+              "b": 0.5,
+              "k": "cmp",
+              "op": ">"
+            }
+          },
+          "b": {
+            "k": "param",
+            "name": "stormIntensity"
+          },
+          "k": "arith",
+          "op": "*"
+        },
+        "b": {
+          "k": "cond",
+          "otherwise": 0.35,
+          "then": 1,
+          "when": {
+            "a": {
+              "k": "local",
+              "name": "shell"
+            },
+            "b": 0,
+            "k": "cmp",
+            "op": "=="
+          }
+        },
+        "k": "arith",
+        "op": "*"
+      },
+      "gives": "number",
+      "id": "wind_elsewhere",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        },
+        {
+          "name": "axial",
+          "t": "number"
+        },
+        {
+          "name": "circ",
+          "t": "number"
+        },
+        {
+          "name": "shell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "min",
+        "k": "math",
+        "x": 1,
+        "y": {
+          "a": {
+            "a": {
+              "field": "alert",
+              "k": "of",
+              "mote": {
+                "k": "moteAt",
+                "kind": "segment",
+                "slot": {
+                  "k": "local",
+                  "name": "seg"
+                }
+              }
+            },
+            "b": 2.5,
+            "k": "arith",
+            "op": "*"
+          },
+          "b": {
+            "a": {
+              "a": {
+                "k": "local",
+                "name": "circ"
+              },
+              "b": 4,
+              "k": "rem"
+            },
+            "b": 0.04,
+            "k": "arith",
+            "op": "*"
+          },
+          "k": "arith",
+          "op": "+"
+        }
+      },
+      "gives": "number",
+      "id": "surveillance_elsewhere",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        },
+        {
+          "name": "axial",
+          "t": "number"
+        },
+        {
+          "name": "circ",
+          "t": "number"
+        },
+        {
+          "name": "shell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "fn": "min",
+        "k": "math",
+        "x": 1,
+        "y": {
+          "a": {
+            "field": "tech",
+            "k": "of",
+            "mote": {
+              "k": "moteAt",
+              "kind": "segment",
+              "slot": {
+                "k": "local",
+                "name": "seg"
+              }
+            }
+          },
+          "b": {
+            "a": {
+              "k": "local",
+              "name": "axial"
+            },
+            "b": 0.015,
+            "k": "arith",
+            "op": "*"
+          },
+          "k": "arith",
+          "op": "+"
+        }
+      },
+      "gives": "number",
+      "id": "tech_elsewhere",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        },
+        {
+          "name": "axial",
+          "t": "number"
+        },
+        {
+          "name": "circ",
+          "t": "number"
+        },
+        {
+          "name": "shell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "cond",
+        "otherwise": 1,
+        "then": 0.25,
+        "when": {
+          "a": {
+            "field": "alert",
+            "k": "of",
+            "mote": {
+              "k": "moteAt",
+              "kind": "segment",
+              "slot": {
+                "k": "local",
+                "name": "seg"
+              }
+            }
+          },
+          "b": 0.72,
+          "k": "cmp",
+          "op": ">"
+        }
+      },
+      "gives": "number",
+      "id": "diaphragm_elsewhere",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        },
+        {
+          "name": "axial",
+          "t": "number"
+        },
+        {
+          "name": "circ",
+          "t": "number"
+        },
+        {
+          "name": "shell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "erosion",
+        "k": "of",
+        "mote": {
+          "k": "moteAt",
+          "kind": "segment",
+          "slot": {
+            "k": "local",
+            "name": "seg"
+          }
+        }
+      },
+      "gives": "number",
+      "id": "erosion_elsewhere",
+      "params": [
+        {
+          "name": "seg",
+          "t": "number"
+        },
+        {
+          "name": "axial",
+          "t": "number"
+        },
+        {
+          "name": "circ",
+          "t": "number"
+        },
+        {
+          "name": "shell",
           "t": "number"
         }
       ],
