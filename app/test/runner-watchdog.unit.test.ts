@@ -21,6 +21,24 @@ const INIT: WorkerRequest = {
 const STEP: WorkerRequest = { type: "step" };
 const PLAY: WorkerRequest = { ticksPerSecond: 10, type: "play" };
 const ERROR: WorkerResponse = { message: "no", type: "error" };
+const INSPECTION: WorkerResponse = {
+  cell: 0,
+  centre: [],
+  entry: 0,
+  space: 0,
+  type: "inspection",
+  values: [],
+};
+const READY: WorkerResponse = {
+  agentLayers: [],
+  layers: [],
+  spaces: [{ axisSizes: [], globe: undefined, modes: [], space: { axes: [], kind: "cubic" } }],
+  type: "ready",
+};
+/** The numbers of the requests a test sends, in order. */
+const FIRST = 1;
+const SECOND = 2;
+const THIRD = 3;
 const MILLISECONDS_PER_SECOND = 1000;
 const MICROSECONDS_PER_MILLISECOND = 1000;
 /** How many times slower than an idle machine the watchdog lets a tick run. */
@@ -34,6 +52,30 @@ const FAST_FRAME_TICKS = 3;
 /** The frames the runner draws in a second. */
 const FRAMES_PER_SECOND = 60;
 const JUST_UNDER = TICK_WATCHDOG_MS - 1;
+/** A build that opens later than tick 0, so its wait is longer than any one tick's. */
+const BUILD: WorkerRequest = { ...INIT, tick: BUILD_TICK };
+/** A request of every type. Keyed by the types of `WorkerRequest`, so a type added to it fails to compile until the watchdog is checked with it. */
+const REQUESTS: {
+  readonly [Type in WorkerRequest["type"]]: Extract<WorkerRequest, { type: Type }>;
+} = {
+  back: { type: "back" },
+  init: { model: "life", seed: 1, tick: 0, type: "init", values: {}, view: VIEW },
+  inspect: { entry: 0, type: "inspect" },
+  pause: { type: "pause" },
+  play: { ticksPerSecond: 10, type: "play" },
+  seek: { tick: SEEK_TICK, type: "seek" },
+  step: { type: "step" },
+  view: { type: "view", view: VIEW },
+};
+
+/**
+ * The runner's word that it has finished with a request.
+ * @param id - The request's number.
+ * @returns The response.
+ */
+function answered(id: number): WorkerResponse {
+  return { id, type: "answered" };
+}
 
 /**
  * A frame the runner sent.
@@ -94,21 +136,21 @@ describe("the runner's watchdog", () => {
     () => {
       const stalled = vi.fn<() => void>();
       const watchdog = createRunnerWatchdog(stalled);
-      watchdog.sent({ ...INIT, tick: BUILD_TICK });
+      watchdog.sent(FIRST, { ...INIT, tick: BUILD_TICK });
       vi.advanceTimersByTime(TICK_WATCHDOG_MS * (BUILD_TICK + 1) - 1);
       expect(stalled).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(stalled).toHaveBeenCalledTimes(1);
       const seeking = vi.fn<() => void>();
       const other = createRunnerWatchdog(seeking);
-      other.sent({ tick: SEEK_TICK, type: "seek" });
+      other.sent(FIRST, { tick: SEEK_TICK, type: "seek" });
       vi.advanceTimersByTime(TICK_WATCHDOG_MS * (SEEK_TICK + 1) - 1);
       expect(seeking).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(seeking).toHaveBeenCalledTimes(1);
       const playing = vi.fn<() => void>();
       const fast = createRunnerWatchdog(playing);
-      fast.sent({ ticksPerSecond: FAST_FRAME_TICKS * FRAMES_PER_SECOND, type: "play" });
+      fast.sent(FIRST, { ticksPerSecond: FAST_FRAME_TICKS * FRAMES_PER_SECOND, type: "play" });
       vi.advanceTimersByTime(TICK_WATCHDOG_MS * FAST_FRAME_TICKS - 1);
       expect(playing).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
@@ -123,7 +165,7 @@ describe("the runner's watchdog", () => {
   it("stops the runner when a request is not answered in time, once", () => {
     const stalled = vi.fn<() => void>();
     const watchdog = createRunnerWatchdog(stalled);
-    watchdog.sent(STEP);
+    watchdog.sent(FIRST, STEP);
     vi.advanceTimersByTime(JUST_UNDER);
     expect(stalled).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
@@ -135,8 +177,9 @@ describe("the runner's watchdog", () => {
   it("is satisfied by an answer to the request", () => {
     const stalled = vi.fn<() => void>();
     const watchdog = createRunnerWatchdog(stalled);
-    watchdog.sent(STEP);
+    watchdog.sent(FIRST, STEP);
     watchdog.received(frame(false));
+    watchdog.received(answered(FIRST));
     vi.advanceTimersByTime(TICK_WATCHDOG_MS * 2);
     expect(stalled).not.toHaveBeenCalled();
   });
@@ -144,13 +187,8 @@ describe("the runner's watchdog", () => {
   it("keeps waiting through `ready`, since the ticks to the starting tick come after it", () => {
     const stalled = vi.fn<() => void>();
     const watchdog = createRunnerWatchdog(stalled);
-    watchdog.sent(INIT);
-    watchdog.received({
-      agentLayers: [],
-      layers: [],
-      spaces: [{ axisSizes: [], globe: undefined, modes: [], space: { axes: [], kind: "cubic" } }],
-      type: "ready",
-    });
+    watchdog.sent(FIRST, INIT);
+    watchdog.received(READY);
     vi.advanceTimersByTime(TICK_WATCHDOG_MS);
     expect(stalled).toHaveBeenCalledTimes(1);
   });
@@ -158,25 +196,43 @@ describe("the runner's watchdog", () => {
   it("expects the next frame while playing, and stops expecting one after a pause is answered", () => {
     const stalled = vi.fn<() => void>();
     const watchdog = createRunnerWatchdog(stalled);
-    watchdog.sent(PLAY);
+    watchdog.sent(FIRST, PLAY);
     watchdog.received(frame(true));
+    watchdog.received(answered(FIRST));
     vi.advanceTimersByTime(JUST_UNDER);
     watchdog.received(frame(true));
     vi.advanceTimersByTime(JUST_UNDER);
     expect(stalled).not.toHaveBeenCalled();
-    watchdog.sent({ type: "pause" });
+    watchdog.sent(SECOND, { type: "pause" });
     watchdog.received(frame(false));
+    watchdog.received(answered(SECOND));
     vi.advanceTimersByTime(TICK_WATCHDOG_MS * 2);
     expect(stalled).not.toHaveBeenCalled();
+  });
+
+  it("gives a request sent while playing its whole time, though the next frame was due", () => {
+    const stalled = vi.fn<() => void>();
+    const watchdog = createRunnerWatchdog(stalled);
+    watchdog.sent(FIRST, PLAY);
+    watchdog.received(frame(true));
+    watchdog.received(answered(FIRST));
+    vi.advanceTimersByTime(JUST_UNDER);
+    watchdog.sent(SECOND, STEP);
+    vi.advanceTimersByTime(JUST_UNDER);
+    expect(stalled).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(stalled).toHaveBeenCalledTimes(1);
   });
 
   it("still expects a frame after an answer that is not one while playing", () => {
     const stalled = vi.fn<() => void>();
     const watchdog = createRunnerWatchdog(stalled);
-    watchdog.sent(PLAY);
+    watchdog.sent(FIRST, PLAY);
     watchdog.received(frame(true));
-    watchdog.sent({ entry: 0, type: "inspect" });
-    watchdog.received({ cell: 0, centre: [], entry: 0, space: 0, type: "inspection", values: [] });
+    watchdog.received(answered(FIRST));
+    watchdog.sent(SECOND, { entry: 0, type: "inspect" });
+    watchdog.received(INSPECTION);
+    watchdog.received(answered(SECOND));
     vi.advanceTimersByTime(TICK_WATCHDOG_MS);
     expect(stalled).toHaveBeenCalledTimes(1);
   });
@@ -184,8 +240,9 @@ describe("the runner's watchdog", () => {
   it("stops expecting frames after an error", () => {
     const stalled = vi.fn<() => void>();
     const watchdog = createRunnerWatchdog(stalled);
-    watchdog.sent(PLAY);
+    watchdog.sent(FIRST, PLAY);
     watchdog.received(frame(true));
+    watchdog.received(answered(FIRST));
     watchdog.received(ERROR);
     vi.advanceTimersByTime(TICK_WATCHDOG_MS * 2);
     expect(stalled).not.toHaveBeenCalled();
@@ -195,14 +252,15 @@ describe("the runner's watchdog", () => {
     const stalled = vi.fn<() => void>();
     const watchdog = createRunnerWatchdog(stalled);
     expect(watchdog.accepts(STEP)).toBe(true);
-    watchdog.sent(STEP);
+    watchdog.sent(FIRST, STEP);
     vi.advanceTimersByTime(TICK_WATCHDOG_MS);
     expect(watchdog.accepts(STEP)).toBe(false);
     expect(watchdog.accepts(PLAY)).toBe(false);
     expect(watchdog.accepts(INIT)).toBe(true);
-    watchdog.sent(INIT);
+    watchdog.sent(SECOND, INIT);
     expect(watchdog.accepts(STEP)).toBe(true);
     watchdog.received(frame(false));
+    watchdog.received(answered(SECOND));
     vi.advanceTimersByTime(TICK_WATCHDOG_MS * 2);
     expect(stalled).toHaveBeenCalledTimes(1);
   });
@@ -210,10 +268,109 @@ describe("the runner's watchdog", () => {
   it("stops watching when disposed", () => {
     const stalled = vi.fn<() => void>();
     const watchdog = createRunnerWatchdog(stalled);
-    watchdog.sent(STEP);
+    watchdog.sent(FIRST, STEP);
     watchdog.dispose();
     vi.advanceTimersByTime(TICK_WATCHDOG_MS * 2);
     expect(stalled).not.toHaveBeenCalled();
+  });
+
+  for (const [type, earlier] of Object.entries(REQUESTS)) {
+    it(`keeps waiting for a build whatever answers a ${type} request sent before it`, () => {
+      for (const late of [frame(false), frame(true), READY, ERROR, INSPECTION]) {
+        const stalled = vi.fn<() => void>();
+        const watchdog = createRunnerWatchdog(stalled);
+        watchdog.sent(FIRST, earlier);
+        watchdog.sent(SECOND, BUILD);
+        watchdog.received(late);
+        watchdog.received(answered(FIRST));
+        vi.advanceTimersByTime(TICK_WATCHDOG_MS * (BUILD_TICK + 1) - 1);
+        expect(stalled, late.type).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(stalled, late.type).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    if (type !== "init") {
+      it(`keeps waiting for a build whose program loads while a ${type} request sent after it is answered`, () => {
+        for (const overtaking of [frame(false), ERROR, INSPECTION]) {
+          const stalled = vi.fn<() => void>();
+          const watchdog = createRunnerWatchdog(stalled);
+          watchdog.sent(FIRST, BUILD);
+          watchdog.sent(SECOND, earlier);
+          watchdog.received(overtaking);
+          watchdog.received(answered(SECOND));
+          vi.advanceTimersByTime(TICK_WATCHDOG_MS * (BUILD_TICK + 1) - 1);
+          expect(stalled, overtaking.type).not.toHaveBeenCalled();
+          vi.advanceTimersByTime(1);
+          expect(stalled, overtaking.type).toHaveBeenCalledTimes(1);
+        }
+      });
+    }
+
+    it(`waits for nothing once a ${type} request is answered with nothing drawn`, () => {
+      const stalled = vi.fn<() => void>();
+      const watchdog = createRunnerWatchdog(stalled);
+      watchdog.sent(FIRST, earlier);
+      watchdog.received(answered(FIRST));
+      vi.advanceTimersByTime(TICK_WATCHDOG_MS * (SEEK_TICK + 1));
+      expect(stalled).not.toHaveBeenCalled();
+    });
+  }
+
+  it("does not put off the end of a hung runner's wait when it is asked for more", () => {
+    const stalled = vi.fn<() => void>();
+    const watchdog = createRunnerWatchdog(stalled);
+    watchdog.sent(FIRST, STEP);
+    vi.advanceTimersByTime(JUST_UNDER);
+    watchdog.sent(SECOND, STEP);
+    vi.advanceTimersByTime(1);
+    expect(stalled).toHaveBeenCalledTimes(1);
+  });
+
+  for (const [name, first, second] of [
+    ["a seek that overtakes a build whose program loads", INIT, REQUESTS.seek],
+    ["a build still computing when a later one is sent", { ...INIT, tick: SEEK_TICK }, INIT],
+    ["a seek still computing when a step is sent", REQUESTS.seek, STEP],
+  ] as const) {
+    it(`gives the runner the time of the longest request it may be computing: ${name}`, () => {
+      const stalled = vi.fn<() => void>();
+      const watchdog = createRunnerWatchdog(stalled);
+      watchdog.sent(FIRST, first);
+      watchdog.sent(SECOND, second);
+      vi.advanceTimersByTime(TICK_WATCHDOG_MS * (SEEK_TICK + 1) - 1);
+      expect(stalled).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(stalled).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it("stops waiting for a build once a later one is answered, though its program never loads", () => {
+    const stalled = vi.fn<() => void>();
+    const watchdog = createRunnerWatchdog(stalled);
+    watchdog.sent(FIRST, INIT);
+    watchdog.sent(SECOND, BUILD);
+    vi.advanceTimersByTime(TICK_WATCHDOG_MS * (BUILD_TICK + 1) - 1);
+    expect(stalled).not.toHaveBeenCalled();
+    watchdog.received(answered(SECOND));
+    vi.advanceTimersByTime(TICK_WATCHDOG_MS * 2);
+    expect(stalled).not.toHaveBeenCalled();
+  });
+
+  it("while held waits for nothing, and once released for every request sent meanwhile and not answered", () => {
+    const stalled = vi.fn<() => void>();
+    const watchdog = createRunnerWatchdog(stalled);
+    watchdog.hold();
+    watchdog.sent(FIRST, STEP);
+    watchdog.received(answered(FIRST));
+    watchdog.sent(SECOND, BUILD);
+    watchdog.sent(THIRD, STEP);
+    vi.advanceTimersByTime(TICK_WATCHDOG_MS * SEEK_TICK);
+    expect(stalled).not.toHaveBeenCalled();
+    watchdog.release();
+    vi.advanceTimersByTime(TICK_WATCHDOG_MS * (BUILD_TICK + 1) - 1);
+    expect(stalled).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(stalled).toHaveBeenCalledTimes(1);
   });
 
   it("waits longer for a tick of a model written in Python than of one written in TypeScript", () => {

@@ -192,6 +192,7 @@ function responses(): readonly WorkerResponse[] {
       values: [{ kind: "cell", label: "Alive", value: 1 }],
     },
     { message: "boom", type: "error" },
+    { id: INSPECTED, type: "answered" },
   ];
 }
 
@@ -296,6 +297,7 @@ describe("worker protocol", () => {
       { ...frame(), strokes: { x0: [1] } },
       { ...frame(), strokes: undefined },
       { type: "error" },
+      { type: "answered" },
     ]) {
       expect(() => parseResponse(data)).toThrow(TypeError);
     }

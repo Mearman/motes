@@ -56,6 +56,7 @@ export type { TimeTravel, TimeTravelOptions, TravelInstance, TravelWorld } from 
 export { parseRequest, parseResponse, transferablesOf } from "./protocol.ts";
 export type {
   AgentLayerMarks,
+  AnsweredResponse,
   DrawnSpace,
   ErrorResponse,
   FrameResponse,
@@ -69,6 +70,7 @@ export type {
   PlayRequest,
   ReadyResponse,
   SeekRequest,
+  SentRequest,
   StepRequest,
   TopopolisInfo,
   ViewRequest,

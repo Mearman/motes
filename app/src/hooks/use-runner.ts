@@ -4,6 +4,7 @@ import type {
   FrameResponse,
   InspectionResponse,
   ReadyResponse,
+  SentRequest,
   WorkerRequest,
 } from "@mearman/motes/web";
 import {
@@ -60,29 +61,29 @@ export function useRunner(language: CodeLanguage): {
   const [snapshot, setSnapshot] = useState<RunnerSnapshot>(NOTHING);
   const worker = useRef<Worker | undefined>(undefined);
   const watchdog = useRef<RunnerWatchdog | undefined>(undefined);
-  // Pyodide may download as it starts, which is no tick, so the request that waits on the start is watched once the worker says it has started.
-  const starting = useRef(false);
-  const unwatched = useRef<WorkerRequest | undefined>(undefined);
+  /** The requests numbered so far. It goes on counting over the workers of the page, so an answer never names a request sent to another worker. */
+  const numbered = useRef(0);
 
   useEffect(() => {
     let created: Worker | undefined;
     // The worker is made again after the watchdog ends it, so each one is listened to by this one function.
     const start = (): Worker => {
       const next = startWorker(language);
-      starting.current = language === "python";
-      unwatched.current = undefined;
+      // Pyodide may download as it starts, which is no tick, so the requests that wait on the start are waited for once the worker says it has started.
+      if (language === "python") {
+        watchdog.current?.hold();
+      }
       next.addEventListener("message", (event: MessageEvent<unknown>) => {
         if (event.data === RUNNER_STARTED) {
-          starting.current = false;
-          if (unwatched.current !== undefined) {
-            watchdog.current?.sent(unwatched.current);
-          }
+          watchdog.current?.release();
 
           return;
         }
         const response = parseResponse(event.data);
         watchdog.current?.received(response);
         switch (response.type) {
+          case "answered":
+            break;
           case "ready":
             setSnapshot((previous) => ({
               ...previous,
@@ -122,9 +123,10 @@ export function useRunner(language: CodeLanguage): {
         frame: previous.frame === undefined ? undefined : { ...previous.frame, playing: false },
       }));
     }, tickWatchdogMs(language));
+    // The first worker is started once its watchdog is in place, which a Python worker's start holds.
+    watchdog.current = watching;
     created = start();
     worker.current = created;
-    watchdog.current = watching;
 
     return () => {
       watching.dispose();
@@ -142,12 +144,10 @@ export function useRunner(language: CodeLanguage): {
     if (watchdog.current?.accepts(request) === false) {
       return;
     }
-    if (starting.current) {
-      unwatched.current = request;
-    } else {
-      watchdog.current?.sent(request);
-    }
-    worker.current?.postMessage(request);
+    numbered.current += 1;
+    const sent: SentRequest = { ...request, id: numbered.current };
+    watchdog.current?.sent(sent.id, request);
+    worker.current?.postMessage(sent);
   }, []);
   const clearInspection = useCallback(() => {
     setSnapshot((previous) => ({ ...previous, inspection: undefined }));
