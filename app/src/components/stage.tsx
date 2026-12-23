@@ -137,7 +137,7 @@ export interface StageState {
   readonly seed: number;
   /** Why the world is shown as a slice although its space offers a 3D view, or undefined when it is not. */
   readonly fallback: string | undefined;
-  /** What the last pick on the slice found, read out under the picture; the 3D view reads out its own. */
+  /** What the last pick found, read out under the world, or undefined where nothing is picked or the 3D view reads it out over its drawing. */
   readonly readout: Readout | undefined;
   /** The world drawn in three dimensions (a box or a globe), drawn in place of the slice when the view asks for one. */
   readonly worldView: ReactNode;
@@ -441,7 +441,7 @@ function StagePlot(props: StagePlotProps): ReactElement {
 }
 
 /**
- * The stage: the world drawn as large as the area allows keeping its shape (as a slice, or as a box or a globe in three dimensions), and the metrics of the tick shown. Clicking a cell of the slice reads it out under the picture and in the inspector.
+ * The stage: the world drawn as large as the area allows keeping its shape (as a slice, or as a box or a globe in three dimensions), and the metrics of the tick shown. Clicking a cell of the slice reads it out under the picture and in the inspector, as clicking one of a box or a globe does on a narrow page.
  * @param props - The stage's state, its actions and the cell canvas's ref.
  * @returns The stage. The model's name and run controls are drawn into the page's head slot, above the main area's tabs, so they stay in view whichever pane the main area shows.
  */
@@ -549,7 +549,7 @@ export function Stage(props: StageProps): ReactElement {
           </div>
           {state.worldControls}
           <div className={state.worldView === undefined ? stageSide : worldSide}>
-            {state.worldView !== undefined || state.readout === undefined ? undefined : (
+            {state.readout === undefined ? undefined : (
               <div className={readoutBar}>
                 <Text
                   aria-live="polite"

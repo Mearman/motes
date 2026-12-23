@@ -18,6 +18,7 @@ import type { PrintedModel, ViewedModel } from "../runtime/printed.ts";
 import { copyLink, provideLink } from "../workbench/commands.tsx";
 import type { LinkReadiness } from "../workbench/commands.tsx";
 import { log } from "../workbench/output-log.ts";
+import { NARROW_QUERY } from "../workbench/layout.tsx";
 import { InSlot } from "../workbench/slots.tsx";
 import {
   InspectorPanel,
@@ -450,6 +451,7 @@ export function Viewer(props: ViewerProps): ReactElement {
   }
   const sizes = shownSpace?.axisSizes;
   const compactControls = useMediaQuery(COMPACT_QUERY, false, { getInitialValueInEffect: false });
+  const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
   const layers = ready?.layers ?? [];
   const agentLayers = ready?.agentLayers ?? [];
   const layer = layers[view.layer];
@@ -465,6 +467,8 @@ export function Viewer(props: ViewerProps): ReactElement {
     frame.mode !== "slice"
       ? { frame, layer: pictured, world: view.world }
       : undefined;
+  // A narrow page scrolls, so a readout has room under the world there, where over a small drawing it would hide what was picked.
+  const readoutBelow = world === undefined || narrow;
 
   return (
     <>
@@ -512,7 +516,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           layer: pictured,
           model,
           playing,
-          readout: world === undefined ? readout : undefined,
+          readout: readoutBelow ? readout : undefined,
           seed,
           speed,
           view,
@@ -544,7 +548,7 @@ export function Viewer(props: ViewerProps): ReactElement {
                 onPickCell={pickCell}
                 onSelectSegment={selectSegment}
                 onWork={setRenderWork}
-                readout={readout}
+                readout={readoutBelow ? undefined : readout}
                 topopolis={ring}
                 world={world.world}
               />
