@@ -198,6 +198,12 @@ describe("the runner's three-dimensional drawings", () => {
     }
     expect(orbitalFrame.mode).toBe("orbital");
     expect(orbitalFrame.orbital.bodies.length).toBeGreaterThan(0);
+    // The patrols fly among the bodies; the other agents are in the ring's segments, and are counted there.
+    const [patrols, ...inside] = orbitalFrame.agents.map(({ marks }) => marks);
+    expect(patrols?.x.length).toBeGreaterThan(0);
+    expect(patrols?.x.length).toBe(patrols?.total);
+    expect(inside.length).toBeGreaterThan(0);
+    expect(inside.every(({ total, x }) => x.length === 0 && total > 0)).toBe(true);
     const baselineDigest = orbitalFrame.digest;
 
     handle({

@@ -1,189 +1,52 @@
 import { describe, expect, it } from "vitest";
 import * as api from "@mearman/motes-wasm/model";
 import { listModels } from "@mearman/motes-wasm";
-import type { ModelWorld, SpaceKind } from "@mearman/motes-wasm";
+import type { ModelWorld } from "@mearman/motes-wasm";
 import { parseTypeScript, printTypeScript } from "@mearman/motes/document";
-import { defaultCamera, parseResponse, sliceModel } from "@mearman/motes/web";
-import type {
-  FrameResponse,
-  InspectionResponse,
-  ViewMode,
-  ViewSelection,
-  WorkerRequest,
-  WorkerResponse,
-} from "@mearman/motes/web";
+import { sliceModel } from "@mearman/motes/web";
+import type { FrameResponse, WorkerRequest } from "@mearman/motes/web";
 import { withModelWorld } from "../src/catalogue.ts";
 import { loadPrintedModel } from "../src/runtime/printed-model.ts";
-import { createRunner } from "../src/runner.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
+import {
+  framed,
+  inspected,
+  readyIn,
+  SEED,
+  staged,
+  VIEWED_SEGMENT,
+  viewOf,
+} from "./support/runner-stage.ts";
+import type { Ready, Stage } from "./support/runner-stage.ts";
+import {
+  CASES,
+  LARGE,
+  MEDIUM,
+  MS_PER_WORLD,
+  RANGE,
+  SEGMENT,
+  SMALL,
+  RING_CASES,
+  STAR,
+  SYSTEM_CASES,
+} from "./support/tier-spaces.ts";
+import type { Drawing, SpaceCase } from "./support/tier-spaces.ts";
 
 // Every layer of a model is drawn on the space of its own tier, whatever the other tiers are, in whichever order they are declared and whichever is the larger.
 
-const SEED = 5;
-/** What building a model of two tiers and drawing its layers in every mode costs on an idle host in milliseconds, taken as the slowest of repeated runs there: two spheres. */
-const MS_PER_WORLD = 400;
 /** What the marks of each tier's cells start from, so a value says which tier it was read from: a tier has fewer cells than this. */
 const TIER_BASE = 1000;
-/** The range of every layer; a picture's values are the marks themselves whatever it is. */
-const RANGE = [0, 1] as const;
 const TICKS = 3;
-/** The axes of the continuous box, and the nodes of a network for each unit of its size. */
-const BOX_AXES = 3;
-const NODES_PER_SIDE = 4;
-/** The segments and the shape of a segment of the models' rings. */
-const SEGMENT = { axial: 2, circ: 4, shells: 2 };
 const SEGMENT_CELLS = SEGMENT.axial * SEGMENT.circ * SEGMENT.shells;
-const VIEWED_SEGMENT = 1;
-const STAR = { angle: 0, au: 0, kind: "star", speed: 0 } as const;
 
 type Mark = api.PatchKind<{ readonly mark: api.FieldSpec }>;
 
-/** A mode a space is drawn in, and whether its picture shows every cell of the space. */
-interface Drawing {
-  readonly mode: ViewMode;
-  readonly whole: boolean;
-}
-
-/** A way to declare the space of a tier. */
-interface SpaceCase {
-  readonly name: string;
-  readonly drawings: readonly Drawing[];
-  /** Declares the space, larger or smaller. */
-  readonly declare: (tier: api.Tier, size: number, m: api.Model) => void;
-}
-
-const PICTURE: readonly Drawing[] = [{ mode: "slice", whole: true }];
-
-/** For every kind of space a document can declare, the ways a tier can have it that are drawn differently. Keyed by the `kind` of `SpaceKind`, so a kind added to the engine's union fails to compile here until it has a case. */
-const SPACES: Readonly<Record<SpaceKind["kind"], readonly SpaceCase[]>> = {
-  continuous: [
-    {
-      declare: (tier, size) => {
-        tier.continuous(2, size, 1);
-      },
-      drawings: PICTURE,
-      name: "a continuous plane",
-    },
-    {
-      declare: (tier, size) => {
-        tier.continuous(BOX_AXES, size, 1);
-      },
-      drawings: [
-        { mode: "volume3d", whole: true },
-        { mode: "slice", whole: false },
-      ],
-      name: "a continuous box",
-    },
-  ],
-  cubic: [
-    {
-      declare: (tier, size) => {
-        tier.torus([size]);
-      },
-      drawings: PICTURE,
-      name: "a line",
-    },
-    {
-      declare: (tier, size) => {
-        tier.torus([size, size]);
-      },
-      drawings: PICTURE,
-      name: "a square lattice",
-    },
-    {
-      declare: (tier, size) => {
-        tier.bounded([size, size, size]);
-      },
-      drawings: [
-        { mode: "volume3d", whole: true },
-        { mode: "slice", whole: false },
-      ],
-      name: "a cube",
-    },
-    {
-      declare: (tier, size) => {
-        tier.torus([size, size, size, 2]);
-      },
-      drawings: [
-        { mode: "volume4d", whole: false },
-        { mode: "volume3d", whole: false },
-        { mode: "slice", whole: false },
-      ],
-      name: "a hypercube",
-    },
-  ],
-  geodesic: [
-    {
-      declare: (tier, size) => {
-        tier.sphere(size);
-      },
-      drawings: [
-        { mode: "globe", whole: true },
-        { mode: "slice", whole: false },
-      ],
-      name: "a sphere",
-    },
-  ],
-  hex: [
-    {
-      declare: (tier, size) => {
-        tier.hex(size, size + 1);
-      },
-      drawings: PICTURE,
-      name: "a hexagonal lattice",
-    },
-  ],
-  network: [
-    {
-      declare: (tier, size) => {
-        tier.smallWorld(size * NODES_PER_SIDE, 1, 0, 1);
-      },
-      drawings: PICTURE,
-      name: "a network",
-    },
-  ],
-  orbitalSystem: [
-    {
-      declare: (tier, size, m) => {
-        const ring = m.tier(`${tier.name}ring`);
-        tier.ringSystem({
-          bodies: [{ ...STAR, name: `${tier.name}Star` }],
-          ring,
-          sectors: size,
-          spin: 0,
-          star: `${tier.name}Star`,
-        });
-        ring.topopolis(size + 1, SEGMENT.axial, SEGMENT.circ, SEGMENT.shells);
-      },
-      drawings: [{ mode: "slice", whole: true }],
-      name: "a star system",
-    },
-  ],
-  topopolis: [
-    {
-      declare: (tier, size) => {
-        tier.topopolis(size + 1, SEGMENT.axial, SEGMENT.circ, SEGMENT.shells);
-      },
-      drawings: [
-        { mode: "topopolis", whole: false },
-        { mode: "slice", whole: false },
-      ],
-      name: "a ring",
-    },
-  ],
-};
-
-const CASES: readonly SpaceCase[] = Object.values(SPACES).flat();
-const SMALL = 2;
-const MEDIUM = 3;
-const LARGE = 4;
 /** The sizes of the first and the second tier. */
 const SIZES = [
   { how: "the second larger", sizes: [SMALL, LARGE] },
   { how: "the first larger", sizes: [LARGE, SMALL] },
   { how: "both of a size", sizes: [MEDIUM, MEDIUM] },
 ] as const;
-const RING_CASES: ReadonlySet<SpaceCase> = new Set(SPACES.topopolis);
 
 /**
  * Fills the patches of a tier with marks that say which tier and which cell each is of.
@@ -218,103 +81,6 @@ function tieredModel(cases: readonly (readonly [SpaceCase, number])[]): api.Mode
   });
 
   return m;
-}
-
-/** A runner and what it said, as the page reads it. */
-interface Stage {
-  readonly ask: (request: WorkerRequest) => WorkerResponse;
-}
-
-/**
- * The view of a layer in a mode, as a link with no more than that carries it.
- * @param layer - The layer.
- * @param mode - The mode.
- * @returns The view.
- */
-function viewOf(layer: number, mode: ViewMode): ViewSelection {
-  return {
-    axes: [0, 1],
-    cells: true,
-    fixed: [],
-    hiddenAgents: [],
-    layer,
-    segment: VIEWED_SEGMENT,
-    ...(mode === "slice"
-      ? {}
-      : { world: { axes: [0, 1, 2], camera: defaultCamera(mode), clip: undefined, mode } }),
-  };
-}
-
-/**
- * Opens a world in the runner.
- * @param build - Builds the world.
- * @param tick - The tick it opens at.
- * @returns The runner, whose answers to a request are read as the page reads them.
- */
-async function staged(
-  build: (seed: number) => ModelWorld,
-  tick = 0,
-): Promise<Stage & { readonly opened: readonly WorkerResponse[] }> {
-  const received: WorkerResponse[] = [];
-  let answered: () => void = () => undefined;
-  const drawn = new Promise<void>((resolve) => {
-    answered = resolve;
-  });
-  const handle = createRunner(
-    (response) => {
-      received.push(parseResponse(structuredClone(response)));
-      if (response.type !== "ready") {
-        answered();
-      }
-    },
-    () => build,
-  );
-  handle({
-    model: "tiers",
-    seed: SEED,
-    source: "",
-    tick,
-    type: "init",
-    values: {},
-    view: viewOf(0, "slice"),
-  });
-  await drawn;
-  const failure = received.find((response) => response.type === "error");
-  if (failure !== undefined) {
-    throw new Error(JSON.stringify(failure));
-  }
-
-  return {
-    ask: (request) => {
-      received.length = 0;
-      handle(request);
-      const last = received.at(-1);
-      if (last === undefined) {
-        throw new Error(`the runner did not answer ${request.type}`);
-      }
-
-      return last;
-    },
-    opened: [...received],
-  };
-}
-
-function framed({ ask }: Stage, view: ViewSelection): FrameResponse {
-  const answer = ask({ type: "view", view });
-  if (answer.type !== "frame") {
-    throw new Error(`the runner answered ${JSON.stringify(answer)}`);
-  }
-
-  return answer;
-}
-
-function inspected({ ask }: Stage, entry: number): InspectionResponse {
-  const answer = ask({ entry, type: "inspect" });
-  if (answer.type !== "inspection") {
-    throw new Error(`the runner answered ${JSON.stringify(answer)}`);
-  }
-
-  return answer;
 }
 
 /** The marks of cells, in cell order. */
@@ -384,7 +150,7 @@ function spaceOf(
   cases: readonly SpaceCase[],
   index: number,
 ): ReturnType<ModelWorld["space"]> {
-  const rings = cases.slice(0, index).filter((one) => SPACES.orbitalSystem.includes(one)).length;
+  const rings = cases.slice(0, index).filter((one) => SYSTEM_CASES.includes(one)).length;
 
   return world.tierSpace(index + rings);
 }
@@ -413,7 +179,7 @@ describe(
                 throw new Error("the model has a layer for each tier");
               }
               const space = spaceOf(world, cases, index);
-              const ring = RING_CASES.has(spaceCase);
+              const ring = RING_CASES.includes(spaceCase);
               for (const drawing of spaceCase.drawings) {
                 const frame = framed(stage, viewOf(index, drawing.mode));
                 expectOwnTier(stage, frame, { drawing, index, ring, space });
@@ -441,7 +207,7 @@ describe(
 );
 
 /** The spaces whose tiers hold free motes that walk from cell to cell, each with the modes it is drawn in. */
-const WALKED: readonly SpaceCase[] = CASES.filter((one) => !SPACES.orbitalSystem.includes(one));
+const WALKED: readonly SpaceCase[] = CASES.filter((one) => !SYSTEM_CASES.includes(one));
 
 /**
  * Adds to a tier a walker that draws as it steps to a neighbouring cell each tick, with an agent layer of it.
@@ -481,15 +247,18 @@ function walked(m: api.Model, tier: api.Tier, walkers: number): void {
 const SIZE = 3;
 
 /**
- * How many motes the agent layers of frames show, leaving out a layer that shows none.
+ * How many motes the agent layers of frames show or, in a picture cut through its space, hold, leaving out a layer that shows none. A segment shows some of a ring's motes, which are counted over all of them.
  * @param frames - The frames.
  * @returns The motes counted for each layer, by its index.
  */
 function walkersIn(frames: readonly FrameResponse[]): ReadonlyMap<number, number> {
   const counts = new Map<number, number>();
-  for (const { index, marks } of frames.flatMap(({ agents }) => agents)) {
-    if (marks.total > 0) {
-      counts.set(index, (counts.get(index) ?? 0) + marks.total);
+  for (const { agents, segmentFrame } of frames) {
+    for (const { index, marks } of agents) {
+      const count = segmentFrame === undefined ? marks.total : marks.x.length;
+      if (count > 0) {
+        counts.set(index, (counts.get(index) ?? 0) + count);
+      }
     }
   }
 
@@ -513,7 +282,7 @@ describe(
           const stage = await staged(m.build, TICKS);
           [first, second, first].forEach((spaceCase, turn) => {
             const layer = turn % 2;
-            const ring = RING_CASES.has(spaceCase);
+            const ring = RING_CASES.includes(spaceCase);
             for (const { mode, whole } of spaceCase.drawings) {
               const frame = framed(stage, viewOf(layer, mode));
               expect(frame.mode).toBe(mode);
@@ -542,18 +311,6 @@ describe(
     }
   },
 );
-
-/** What the runner says it offers. */
-type Ready = Extract<WorkerResponse, { type: "ready" }>;
-
-function readyIn({ opened }: { readonly opened: readonly WorkerResponse[] }): Ready {
-  const ready = opened.find((response) => response.type === "ready");
-  if (ready === undefined) {
-    throw new Error("the runner offered nothing");
-  }
-
-  return ready;
-}
 
 /**
  * Checks that bare cells are drawn in every mode their space offers, hold no value, and can be inspected.
@@ -631,7 +388,7 @@ describe("a tier no cell layer is drawn on", { timeout: budgetFor(1, MS_PER_WORL
   }
 
   for (const { declare, drawings, name } of WALKED) {
-    const ring = SPACES.topopolis.some((one) => one.name === name);
+    const ring = RING_CASES.some((one) => one.name === name);
 
     it(`shows the agents and strokes of ${name} over its bare cells`, async () => {
       const m = api.model("bare-walks");
@@ -681,7 +438,7 @@ describe("a tier no cell layer is drawn on", { timeout: budgetFor(1, MS_PER_WORL
   it("shows the agents of a star system over its bodies", async () => {
     const m = api.model("bare-system");
     const sky = m.tier("sky");
-    for (const { declare } of SPACES.orbitalSystem) {
+    for (const { declare } of SYSTEM_CASES) {
       declare(sky, SIZE, m);
     }
     const probe = sky.agents("probe", {});
@@ -911,6 +668,17 @@ describe(
 
 describe("a registered model", { timeout: budgetFor(1, MS_PER_WORLD) }, () => {
   for (const model of listModels()) {
+    it(`gives the one tier ${model.id} is drawn on`, () => {
+      withModelWorld(model, { seed: SEED, values: {} }, (world) => {
+        const [view, ...others] = world.tierViews();
+        expect(others).toEqual([]);
+        expect(view?.space()).toEqual(world.space());
+        for (const { kind } of world.agentLayers) {
+          expect(world.tierView(kind)).toBe(view);
+        }
+      });
+    });
+
     it(`draws every layer and free kind of ${model.id} on the space its world describes`, () => {
       withModelWorld(model, { seed: SEED, values: {} }, (world) => {
         const kinds = [...world.layers, ...world.agentLayers].map(({ kind }) => kind);

@@ -1,6 +1,8 @@
 import { createGeodesicSphere, createModelWorld } from "@mearman/motes-wasm";
 import { loadPrintedModel } from "./runtime/printed-model.ts";
 import type { BuildWorld } from "./runtime/printed-model.ts";
+import { describedLayer, pictureAt, picturesOf } from "./pictures.ts";
+import type { Drawn, Picture, Pictures } from "./pictures.ts";
 import type {
   AgentLayerSpec,
   LayerSpec,
@@ -26,12 +28,12 @@ import {
   normaliseWorldView,
   paletteColour,
   projectAgents,
+  projectOrbitalAgents,
   projectStrokes,
   projectTopopolisAgents,
   readSlice,
   sampleHistory,
   sliceLayout,
-  spaceShape,
   topopolisCellCoords,
   viewModes,
   volumeLayout,
@@ -44,9 +46,7 @@ import type {
   DrawnSpace,
   GlobeMesh,
   InspectedValue,
-  LayerInfo,
   SliceLayout,
-  SpaceShape,
   TimeTravel,
   TopopolisInfo,
   ViewMode,
@@ -73,42 +73,12 @@ const RED_SHIFT = BITS_PER_BYTE * 2;
 const INSPECT_COORD_PARTS = 4;
 /** The kind of a layer that reads the cells themselves. */
 const CELL_KIND = "cell";
-/** What the picture of a tier with no cell layer is called, which shows its cells and none of their fields. */
-const BARE_LABEL = "Cells";
 
 /** Loads a program the stage runs in place of a registered model and gives the function that builds its world. */
 export type LoadBuild = (source: string) => BuildWorld | Promise<BuildWorld>;
 
-/** A tier that is drawn, with what is read of it once. */
-interface Drawn {
-  readonly view: SpaceView;
-  /** The ring the tier is or lies around, as `TierView` gives it. */
-  readonly ring: SpaceView | undefined;
-  /** The agent layers of other tiers, which are not drawn with the layers of this one. The star system around a ring counts as the ring's own, so a segment shows none of its motes instead of leaving them out. */
-  readonly absentAgents: readonly number[];
-  /** The space, read once: its cells never change. */
-  readonly space: SpaceDescription;
-  /** The space's lattice axes, coordinates per point and kind, read once: reading them reads the space again, every cell's centre included. */
-  readonly shape: SpaceShape;
-  /** What the page knows of the ring, for a topopolis. */
-  readonly topopolis: TopopolisInfo | undefined;
-}
-
-interface Running {
-  readonly world: ModelWorld;
+interface Running extends Pictures {
   readonly run: TimeTravel;
-  /** The tiers the pictures are of, each once, in the order of their first pictures. */
-  readonly spaces: readonly Drawn[];
-  /** What a view's layer chooses between: at least one, whatever the world declares. */
-  readonly pictures: readonly Picture[];
-}
-
-/** A picture of a tier: of a cell layer, or of the tier's bare cells under its agents and strokes where no cell layer is drawn on it. */
-interface Picture {
-  /** The cell layer, `undefined` for bare cells. */
-  readonly layer: LayerSpec | undefined;
-  /** The tier it is drawn on. */
-  readonly drawn: Drawn;
 }
 
 /** What a frame's values are laid out as, and how free motes land on it. */
@@ -119,133 +89,6 @@ interface Drawing {
   readonly width: number;
   readonly height: number;
   readonly depth: number;
-}
-
-function topopolisInfoOf(view: SpaceView, space: SpaceDescription): TopopolisInfo | undefined {
-  if (space.spaceKind.kind !== "topopolis") {
-    return undefined;
-  }
-  const { segments } = space.spaceKind;
-  const orbital = view.orbitalFrame();
-  if (orbital === undefined) {
-    throw new Error("a tier on a topopolis gives no orbital frame");
-  }
-  const { dockSegments, focusParameter, focusSegment } = orbital;
-
-  return {
-    dockSegments,
-    segments,
-    ...(focusParameter === undefined ? {} : { focusParameter }),
-    ...(focusSegment === undefined ? {} : { focusSegment }),
-  };
-}
-
-/**
- * What is read once of a tier that is drawn.
- * @param world - The model's world.
- * @param view - The tier.
- * @param ring - The ring the tier is or lies around, if any.
- * @returns The tier, described.
- */
-function drawnTier(world: ModelWorld, view: SpaceView, ring: SpaceView | undefined): Drawn {
-  const space = view.space();
-
-  return {
-    absentAgents: world.agentLayers.flatMap(({ kind }, index) => {
-      const tier = world.tierView(kind);
-
-      return tier === view || tier.ring === view ? [] : [index];
-    }),
-    ring,
-    shape: spaceShape(view),
-    space,
-    topopolis: topopolisInfoOf(view, space),
-    view,
-  };
-}
-
-/**
- * The pictures a world has: one of each cell layer, then one of the bare cells of each tier that holds an agent layer and no cell layer, so its agents are seen too. A star system belongs to the picture of the ring it lies around, whose orbital view shows it, so it has one of its own only where that ring has none. A world that declares neither is drawn as the bare cells of its primary tier, so every model that builds has a picture. The bare ones come last, so a layer keeps the index a link names it by.
- * @param world - The model's world.
- * @returns The tiers drawn, each once, and the pictures.
- */
-function picturesOf(world: ModelWorld): Pick<Running, "pictures" | "spaces"> {
-  const layered = world.layers.map(({ kind }) => world.tierView(kind));
-  const held = [...layered, ...world.agentLayers.map(({ kind }) => world.tierView(kind))];
-  const bare = [...new Set(held)].filter(
-    (view) =>
-      !layered.includes(view) &&
-      (view.ring === undefined || view.ring === view || !held.includes(view.ring)),
-  );
-  if (layered.length + bare.length === 0) {
-    const drawn = drawnTier(world, world, undefined);
-
-    return { pictures: [{ drawn, layer: undefined }], spaces: [drawn] };
-  }
-  const spaces = [...new Set([...layered, ...bare])].map((view) =>
-    drawnTier(world, view, view.ring),
-  );
-  const pictureOf = (view: SpaceView, layer?: LayerSpec): Picture => {
-    const drawn = spaces.find((space) => space.view === view);
-    if (drawn === undefined) {
-      throw new RangeError(`a tier of ${world.id} is drawn on no space`);
-    }
-
-    return { drawn, layer };
-  };
-
-  return {
-    pictures: [
-      ...world.layers.map((layer) => pictureOf(world.tierView(layer.kind), layer)),
-      ...bare.map((view) => pictureOf(view)),
-    ],
-    spaces,
-  };
-}
-
-/**
- * The picture a view's layer chooses.
- * @param state - The system.
- * @param layer - The index a view names.
- * @returns The picture.
- * @throws RangeError when the world has none of the index.
- */
-function pictureAt(state: Readonly<Running>, layer: number): Picture {
-  const picture = state.pictures[layer];
-  if (picture === undefined) {
-    throw new RangeError(`there is no layer ${String(layer)}`);
-  }
-
-  return picture;
-}
-
-/**
- * What the page is told of a picture. Bare cells hold no values, so their palette and range colour nothing.
- * @param state - The system.
- * @param picture - The picture.
- * @returns The layer the page offers for it, bare cells named by the agents that stand on them.
- */
-function describedLayer(state: Readonly<Running>, picture: Picture): LayerInfo {
-  const { drawn, layer } = picture;
-  const space = state.spaces.indexOf(drawn);
-  if (layer !== undefined) {
-    const { label, palette, range } = layer;
-
-    return { label, palette, range, space };
-  }
-  const { agentLayers } = state.world;
-  const standing = agentLayers.filter(({ kind }) => state.world.tierView(kind) === drawn.view);
-
-  return {
-    bare: true,
-    label:
-      standing.length === 0
-        ? BARE_LABEL
-        : `${BARE_LABEL} under ${standing.map(({ label }) => label).join(", ")}`,
-    palette: "sequential",
-    range: [0, 1],
-    space,
-  };
 }
 
 /**
@@ -486,6 +329,22 @@ function drawingOf(drawn: Drawn, view: ViewSelection): Drawing {
 }
 
 /**
+ * The marks of a frame that shows part of a tier's motes, a segment's or a star system's, each counted against every living mote of its layer, as the marks of any other picture are.
+ * @param world - The model's world.
+ * @param layers - The marks.
+ * @returns The marks, counted.
+ */
+function countedAgents(
+  world: ModelWorld,
+  layers: readonly AgentLayerMarks[],
+): readonly AgentLayerMarks[] {
+  return layers.map(({ index, marks }) => ({
+    index,
+    marks: { ...marks, total: world.agentData(index).slots.length },
+  }));
+}
+
+/**
  * The strokes of an orbital view or of a view of a topopolis segment: none. An orbital view draws bodies rather than positions of a space, and a segment is drawn from its own grid of cells.
  * @returns An empty drawing.
  */
@@ -569,8 +428,12 @@ export function createRunner(
     const { series, ticks } = sampleHistory(run.history, PLOT_POINTS);
     const orbital = drawn.view.orbitalFrame();
     lastSegmentFrame = undefined;
+    const hiddenAgents = [...view.hiddenAgents, ...drawn.absentAgents];
     emit({
-      agents: [],
+      agents:
+        orbital === undefined
+          ? []
+          : countedAgents(world, projectOrbitalAgents(orbital, world.agentLayers, hiddenAgents)),
       depth: 1,
       digest: fnv1a64(world.serialise()),
       height: 0,
@@ -614,9 +477,11 @@ export function createRunner(
     lastSegment = viewedSegment;
 
     if (mode === "topopolis") {
-      const agents = projectTopopolisAgents(segmentFrame, world.agentLayers, hiddenAgents, cutaway);
       emit({
-        agents,
+        agents: countedAgents(
+          world,
+          projectTopopolisAgents(segmentFrame, world.agentLayers, hiddenAgents, cutaway),
+        ),
         depth: segmentFrame.radialShells,
         strokes: noStrokes(),
         digest,
@@ -651,7 +516,10 @@ export function createRunner(
       layoutKey = key;
     }
     emit({
-      agents: projectSliceTopopolisAgents(segmentFrame, world.agentLayers, hiddenAgents),
+      agents: countedAgents(
+        world,
+        projectSliceTopopolisAgents(segmentFrame, world.agentLayers, hiddenAgents),
+      ),
       depth: 1,
       strokes: noStrokes(),
       digest,
