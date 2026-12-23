@@ -139,6 +139,33 @@ async function drawnOften(page: Page): Promise<readonly string[]> {
   return found.map(String);
 }
 
+/**
+ * The pairs of stacks whose hats' outlines lie over each other.
+ * @param page - A page showing a model's framed blocks.
+ * @returns Each such pair, by their types.
+ */
+async function overlappingStacks(page: Page): Promise<readonly string[]> {
+  const found: unknown = await page.evaluate(`(() => {
+    const canvas = document.querySelector('[data-ready="true"] .blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas');
+    const stacks = [...canvas.querySelectorAll(":scope > .blocklyBlock")].map((block) => ({
+      box: block.querySelector(":scope > .blocklyPath").getBoundingClientRect(),
+      type: [...block.classList].find((name) => name.startsWith("motes_")) ?? "block",
+    }));
+    return stacks.flatMap((one, index) =>
+      stacks.slice(index + 1).flatMap((other) => {
+        const across = Math.min(one.box.right, other.box.right) - Math.max(one.box.left, other.box.left);
+        const down = Math.min(one.box.bottom, other.box.bottom) - Math.max(one.box.top, other.box.top);
+        return across > ${String(EDGE_PX)} && down > ${String(EDGE_PX)} ? [one.type + " is over " + other.type] : [];
+      }),
+    );
+  })()`);
+  if (!Array.isArray(found)) {
+    throw new TypeError("the block view did not draw a program to measure");
+  }
+
+  return found.map(String);
+}
+
 for (const window of WINDOWS) {
   test(`every model's first screen of blocks fits the Source panel's width at ${window.name} at the readable first-frame scale, each block drawn no more than its fitting needs`, async ({
     page,
@@ -165,9 +192,11 @@ for (const window of WINDOWS) {
 
       return [
         ...found,
-        ...[...(await pastRight(page)), ...(await drawnOften(page))].map(
-          (problem) => `${href}: ${problem}`,
-        ),
+        ...[
+          ...(await pastRight(page)),
+          ...(await drawnOften(page)),
+          ...(await overlappingStacks(page)),
+        ].map((problem) => `${href}: ${problem}`),
       ];
     }, Promise.resolve([]));
     expect(problems).toEqual([]);
