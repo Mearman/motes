@@ -26,6 +26,8 @@ export interface DocumentEditorProps {
    * @param lacking - How many pixels the views' area must grow by.
    */
   readonly onEnlarge?: (lacking: number) => void;
+  /** Whether an editor that opens too short for the blocks is enlarged for them at once; it offers a button otherwise. */
+  readonly opensForBlocks?: boolean;
 }
 
 /** The props of a code view of the document that is type checked while it is shown. */
@@ -64,7 +66,7 @@ function CheckedTypeScript(props: CheckedTypeScriptProps): ReactElement {
  * @returns The editor.
  */
 export function DocumentEditor(props: DocumentEditorProps): ReactElement {
-  const { onDocument, onEnlarge, pythonTools, renderBar } = props;
+  const { onDocument, onEnlarge, opensForBlocks = false, pythonTools, renderBar } = props;
   const [state, setState] = useState<EditorState>(() => editorState(props.document, props.typed));
   const dark = useComputedColorScheme("light") === "dark";
   const update = (next: EditorState): void => {
@@ -119,6 +121,7 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
   return (
     <PaneEditor
       blocksNeedHeight
+      opensForBlocks={opensForBlocks}
       renderPane={renderPane}
       {...(onEnlarge === undefined ? {} : { onEnlarge })}
       {...(renderBar === undefined ? {} : { renderBar })}

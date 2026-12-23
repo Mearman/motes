@@ -80,6 +80,7 @@ export function DocumentModel(props: DocumentModelProps): ReactElement {
           <Suspense fallback={<EditorSkeleton />}>
             <DocumentSource
               document={opened}
+              opensForBlocks={blank}
               onDocument={(next) => {
                 if (saved !== undefined) {
                   const result = myModels.replace(saved, next);

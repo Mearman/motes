@@ -56,8 +56,10 @@ test("a template starts a model of the user's own that keeps its edits, is copie
   await shownDigest(page);
   await expect(page).toHaveURL(SAVED_ADDRESS);
 
+  const copied = await shownDigest(page);
   await showOnly(page, "Blocks");
   await editSalt(page, "Blocks");
+  await expect(page.getByRole("status", { name: "Snapshot digest" })).not.toHaveText(copied);
   await page.reload();
   await headed(page, COPY_HEADING);
   await blocksHoldSalt(page, NEW_SALT);
@@ -104,7 +106,8 @@ test("a new block model opens blank with a hint until it is closed, and saving i
   await shownDigest(page);
   const hint = page.getByText("Start with a rule");
   await expect(hint).toBeVisible();
-  await expect(viewFrame(page, "Blocks").getByText("Model", { exact: true }).first()).toBeVisible({
+  // The hint speaks of blocks, so a panel too short for them opens enlarged.
+  await expect(viewFrame(page, "Blocks").locator(".blocklyToolbox")).toBeVisible({
     timeout: OPEN_MS,
   });
   await page.getByRole("button", { name: "Close the hint" }).click();
@@ -140,7 +143,7 @@ test("a library model opens as a credited copy at the state shown", async ({ pag
   await shownDigest(page);
   await page
     .getByRole("toolbar", { name: "Run controls" })
-    .getByRole("button", { name: "Step forward" })
+    .getByRole("button", { exact: true, name: "Step" })
     .click();
   await expect(page.getByTestId("metrics")).toContainText("Tick 1");
   const digest = await shownDigest(page);
