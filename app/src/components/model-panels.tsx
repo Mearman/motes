@@ -291,10 +291,10 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
     ["Space", space === undefined ? "Building" : spaceName(space)],
     ...(topopolis === undefined
       ? []
-      : ([
-          ["Segments", topopolis.segments.toLocaleString("en-GB")],
-          ["Focus", `Segment ${topopolis.focusSegment.toLocaleString("en-GB")}`],
-        ] as const)),
+      : ([["Segments", topopolis.segments.toLocaleString("en-GB")]] as const)),
+    ...(topopolis?.focusSegment === undefined
+      ? []
+      : ([["Focus", `Segment ${topopolis.focusSegment.toLocaleString("en-GB")}`]] as const)),
     [
       "Digest",
       frame === undefined ? (
@@ -341,9 +341,15 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
         : readout.kind === "body"
           ? [
               ["Kind", readout.bodyKind],
-              ["Temp (K)", formatMetric(readout.tempK)],
-              ["Population", formatMetric(readout.population)],
-              ["Alert", formatMetric(readout.alert)],
+              ...(readout.tempK === undefined
+                ? []
+                : [["Temp (K)", formatMetric(readout.tempK)] as const]),
+              ...(readout.population === undefined
+                ? []
+                : [["Population", formatMetric(readout.population)] as const]),
+              ...(readout.alert === undefined
+                ? []
+                : [["Alert", formatMetric(readout.alert)] as const]),
               ["Position", readout.position.map(formatMetric).join(", ")],
             ]
           : [["Position", readout.position.map(formatMetric).join(", ")]];

@@ -14,6 +14,7 @@ import {
   categoricalClassCount,
   cellMesh,
   cellOrderLayout,
+  cellPlace,
   cellPolygons,
   createTimeTravel,
   fnv1a64,
@@ -89,29 +90,23 @@ interface Drawing {
   readonly depth: number;
 }
 
-function isTopopolisSpace(space: SpaceDescription): boolean {
-  return space.spaceKind.kind === "topopolis" || space.spaceKind.kind === "orbitalSystem";
-}
-
 function topopolisInfoOf(world: ModelWorld, space: SpaceDescription): TopopolisInfo | undefined {
-  if (!isTopopolisSpace(space)) {
+  if (space.spaceKind.kind !== "topopolis") {
     return undefined;
   }
-  let segments = Math.max(1, Math.trunc(Number(world.values.segments ?? space.axisSizes[0] ?? 1)));
-  if (space.spaceKind.kind === "topopolis") {
-    segments = space.spaceKind.segments;
-  } else if (world.tierCount() > 1) {
-    const tierOne = world.tierSpace(1);
-    if (tierOne.spaceKind.kind === "topopolis") {
-      segments = tierOne.spaceKind.segments;
-    }
-  }
+  const { segments } = space.spaceKind;
   const orbital = world.orbitalFrame();
-  const dockSegments = orbital?.dockSegments ?? [];
-  const rawFocus = Number(world.values.focusSegment ?? 0);
-  const focusSegment = Math.min(segments - 1, Math.max(0, Math.trunc(rawFocus)));
+  if (orbital === undefined) {
+    throw new Error(`${world.id} is a topopolis and gives no orbital frame`);
+  }
+  const { dockSegments, focusParameter, focusSegment } = orbital;
 
-  return { dockSegments, focusSegment, segments };
+  return {
+    dockSegments,
+    segments,
+    ...(focusParameter === undefined ? {} : { focusParameter }),
+    ...(focusSegment === undefined ? {} : { focusSegment }),
+  };
 }
 
 /**
@@ -164,12 +159,10 @@ function projectSliceTopopolisAgents(
   agentLayers: readonly AgentLayerSpec[],
   hiddenAgents: readonly number[],
 ): readonly AgentLayerMarks[] {
-  const layerOffset = Math.max(0, agentLayers.length - segmentFrame.agents.length);
   const classes = categoricalClassCount();
   const projected: AgentLayerMarks[] = [];
 
-  for (const [localIndex, data] of segmentFrame.agents.entries()) {
-    const specIndex = localIndex + layerOffset;
+  for (const [specIndex, data] of segmentFrame.agents.entries()) {
     const spec = agentLayers[specIndex];
     if (spec === undefined || hiddenAgents.includes(specIndex)) {
       continue;
@@ -189,12 +182,8 @@ function projectSliceTopopolisAgents(
       const base = slot * XYZ;
       const rawAxial = data.positions[base] ?? 0;
       const rawCirc = data.positions[base + 1] ?? 0;
-      const axial =
-        ((rawAxial % segmentFrame.axialCells) + segmentFrame.axialCells) % segmentFrame.axialCells;
-      const circ =
-        ((rawCirc % segmentFrame.circCells) + segmentFrame.circCells) % segmentFrame.circCells;
-      xs[slot] = circ + HALF;
-      ys[slot] = axial + HALF;
+      xs[slot] = cellPlace(rawCirc, segmentFrame.circCells);
+      ys[slot] = cellPlace(rawAxial, segmentFrame.axialCells);
       if (spec.colour.by === "class") {
         colours[slot] = packRgb(
           paletteColour("categorical", ((spec.colour.class % classes) + HALF) / classes),
@@ -229,29 +218,33 @@ function projectSliceTopopolisAgents(
 
 /**
  * The triangles of a geodesic sphere's cells, built from the engine's own sphere of the same frequency: its centres must equal the world's bit for bit, so the polygons are the world's cells.
- * @param space - The world's space, a geodesic sphere.
+ * @param world - The world.
+ * @param space - Its space, a geodesic sphere.
  * @returns The mesh, with the centres for picking.
  * @throws RangeError when the engine's sphere of that frequency is not the world's space.
  */
-function globeMesh(space: SpaceDescription): GlobeMesh {
+function globeMesh(world: ModelWorld, space: SpaceDescription): GlobeMesh {
   const sphere = createGeodesicSphere({ frequency: frequencyOf(space.cellCount) });
   const centres: number[] = [];
   for (let cell = 0; cell < sphere.cellCount; cell++) {
     centres.push(...sphere.centreOf(cell));
   }
-  if (centres.some((value, index) => !Object.is(value, space.centres[index]))) {
+  const own = Array.from({ length: space.cellCount }, (_unused, cell) =>
+    world.centreOf(cell),
+  ).flat();
+  if (centres.some((value, index) => !Object.is(value, own[index]))) {
     throw new RangeError("the world's sphere is not the engine's geodesic sphere of its size");
   }
   const cells = {
     cellCount: sphere.cellCount,
-    centres: space.centres,
+    centres: Float64Array.from(centres),
     neighbours: (cell: number) => sphere.neighbours(cell),
   };
   const mesh = cellMesh(cells, cellPolygons(cells));
 
   return {
     cells: mesh.cells,
-    centres: Float64Array.from(space.centres),
+    centres: cells.centres,
     positions: mesh.positions,
   };
 }
@@ -390,7 +383,10 @@ export function createRunner(
     topopolis: TopopolisInfo,
   ): void {
     const { run, world } = state;
-    const viewedSegment = clampSegment(view.segment ?? topopolis.focusSegment, topopolis.segments);
+    const viewedSegment = clampSegment(
+      view.segment ?? topopolis.focusSegment ?? 0,
+      topopolis.segments,
+    );
     const cutaway = view.cutaway ?? "cutaway";
     const mode = view.world?.mode ?? "slice";
     const { series, ticks } = sampleHistory(run.history, PLOT_POINTS);
@@ -422,7 +418,7 @@ export function createRunner(
       return;
     }
 
-    const segmentFrame = world.segmentFrame(viewedSegment, layer.field);
+    const segmentFrame = world.segmentFrame(viewedSegment, layer.field, layer.kind);
     if (segmentFrame === undefined) {
       throw new RangeError(`no segment frame for segment ${String(viewedSegment)}`);
     }
@@ -531,7 +527,7 @@ export function createRunner(
   }
 
   function inspect(entry: number): void {
-    const { space, topopolis, world } = running();
+    const { topopolis, world } = running();
     if (topopolis !== undefined) {
       if (lastSegmentFrame === undefined) {
         throw new RangeError("no topopolis segment is active to inspect");
@@ -556,7 +552,10 @@ export function createRunner(
         entry,
         type: "inspection",
         values: world.layers.map((layer) =>
-          inspectedValue(layer, world.inspectSegmentCell(lastSegment, layer.field, cell)),
+          inspectedValue(
+            layer,
+            world.inspectSegmentCell(lastSegment, layer.field, cell, layer.kind),
+          ),
         ),
       });
 
@@ -569,9 +568,7 @@ export function createRunner(
     const one = { cells: Int32Array.of(cell), height: 1, width: 1 };
     emit({
       cell,
-      centre: Array.from(
-        space.centres.subarray(cell * space.dimensions, (cell + 1) * space.dimensions),
-      ),
+      centre: world.centreOf(cell),
       entry,
       type: "inspection",
       values: world.layers.map((layer) =>
@@ -693,7 +690,7 @@ export function createRunner(
     emit({
       agentLayers: world.agentLayers,
       axisSizes: shape.axisSizes,
-      globe: modes.includes("globe") ? globeMesh(space) : undefined,
+      globe: modes.includes("globe") ? globeMesh(world, space) : undefined,
       layers: world.layers.map(({ label, palette, range }) => ({ label, palette, range })),
       modes,
       space: space.spaceKind,

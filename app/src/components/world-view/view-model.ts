@@ -53,7 +53,7 @@ export function modeLabel(mode: ViewMode, sphere: boolean): string {
 }
 
 /**
- * What the inspector calls a space: its kind, with the sizes that tell two of the kind apart. The segments of a topopolis, and of an orbital system that holds one, have a row of their own. A kind added to the engine's union fails to compile until it has a name.
+ * What the inspector calls a space: its kind, with the sizes that tell two of the kind apart. The segments of a topopolis have a row of their own. A kind added to the engine's union fails to compile until it has a name.
  * @param space - The space.
  * @returns The name.
  * @throws Error for a kind outside the union, which the type check rules out.
@@ -169,9 +169,10 @@ export type Readout =
       readonly kind: "body";
       readonly name: string;
       readonly bodyKind: string;
-      readonly tempK: number;
-      readonly population: number;
-      readonly alert: number;
+      /** What the model keeps of the body; a reading it does not keep is absent. */
+      readonly tempK: number | undefined;
+      readonly population: number | undefined;
+      readonly alert: number | undefined;
       readonly position: Vector3;
     };
 
@@ -214,7 +215,15 @@ export function readoutText(readout: Readout): string {
     return `${readout.layer} ${String(readout.index + 1)} at (${readout.position.map(formatNumber).join(", ")})`;
   }
   if (readout.kind === "body") {
-    return `${readout.name} (${readout.bodyKind}) at (${readout.position.map(formatNumber).join(", ")}): ${formatNumber(readout.tempK)} K, pop ${formatNumber(readout.population)}, alert ${formatNumber(readout.alert)}`;
+    const { alert, population, tempK } = readout;
+    const readings = [
+      ...(tempK === undefined ? [] : [`${formatNumber(tempK)} K`]),
+      ...(population === undefined ? [] : [`pop ${formatNumber(population)}`]),
+      ...(alert === undefined ? [] : [`alert ${formatNumber(alert)}`]),
+    ];
+    const place = `${readout.name} (${readout.bodyKind}) at (${readout.position.map(formatNumber).join(", ")})`;
+
+    return readings.length === 0 ? place : `${place}: ${readings.join(", ")}`;
   }
   const values = readout.values.map(
     (entry) =>

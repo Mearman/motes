@@ -199,7 +199,9 @@ function appendStructure(
   cutaway: CutawayMode,
   palette: TopopolisPalette,
 ): void {
-  const baffleColour = frame.dayPhase > DAY_THRESHOLD ? palette.baffleDay : palette.baffleNight;
+  // The baffle lights a segment by day, and a model without days is lit throughout.
+  const night = frame.dayPhase !== undefined && frame.dayPhase <= DAY_THRESHOLD;
+  const baffleColour = night ? palette.baffleNight : palette.baffleDay;
   appendLine(sink, topopolisCylinderPoint(0, 0, 0), topopolisCylinderPoint(1, 0, 0), baffleColour);
   // Four structural axial stays running along quadrants.
   for (let quad = 0; quad < RIVER_COUNT; quad++) {
@@ -351,6 +353,16 @@ function rangeOf(
 }
 
 /**
+ * Where a coordinate of a segment lies among its cells, each one wide from its own index: a cell's centre is its index in the engine, so the cell reaches half a unit either side of it and the last one's far half is not the next segment's.
+ * @param coordinate - The coordinate, possibly in another segment of the window.
+ * @param cells - How many cells the segment has along it.
+ * @returns The place, from 0 up to `cells`, whose whole part is the cell.
+ */
+export function cellPlace(coordinate: number, cells: number): number {
+  return (((coordinate + HALF) % cells) + cells) % cells;
+}
+
+/**
  * Projects interior free agents (Quinlans, wildlife, monorail pods, Crew) onto the curved 3D topopolis cylinder.
  * @param frame - The segment frame carrying agent coordinates in `[s_global, circ, shell]`.
  * @param agentLayers - Model's agent layer specs.
@@ -364,11 +376,9 @@ export function projectTopopolisAgents(
   hiddenAgents: readonly number[],
   cutaway: CutawayMode,
 ): readonly { readonly index: number; readonly marks: AgentMarks }[] {
-  const layerOffset = Math.max(0, agentLayers.length - frame.agents.length);
   const projected: { readonly index: number; readonly marks: AgentMarks }[] = [];
 
-  for (const [localIndex, data] of frame.agents.entries()) {
-    const specIndex = localIndex + layerOffset;
+  for (const [specIndex, data] of frame.agents.entries()) {
     const spec = agentLayers[specIndex];
     if (spec === undefined || hiddenAgents.includes(specIndex)) {
       continue;
@@ -389,9 +399,9 @@ export function projectTopopolisAgents(
       const rawAxial = data.positions[base] ?? 0;
       const rawCirc = data.positions[base + 1] ?? 0;
       const rawShell = data.positions[base + 2] ?? 0;
-      const axial = ((rawAxial % frame.axialCells) + frame.axialCells) % frame.axialCells;
-      const circWrapped = ((rawCirc % frame.circCells) + frame.circCells) % frame.circCells;
-      const circIndex = Math.floor(circWrapped) % frame.circCells;
+      const axial = cellPlace(rawAxial, frame.axialCells);
+      const circ = cellPlace(rawCirc, frame.circCells);
+      const circIndex = Math.floor(circ);
       if (!visibleCircumferenceSector(circIndex, frame.circCells, cutaway)) {
         continue;
       }
@@ -401,8 +411,8 @@ export function projectTopopolisAgents(
           : rawShell >= SHELL_MIDDLE
             ? STAY_RADIUS
             : TUBE_RADIUS - MARK_INSET;
-      const u = (axial + HALF) / frame.axialCells;
-      const theta = ((circWrapped + HALF) * FULL_TURN) / frame.circCells;
+      const u = axial / frame.axialCells;
+      const theta = (circ * FULL_TURN) / frame.circCells;
       const point = topopolisCylinderPoint(u, theta, radius);
       xs.push(point[0]);
       ys.push(point[1]);

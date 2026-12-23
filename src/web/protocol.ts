@@ -110,11 +110,14 @@ export interface LayerInfo {
   readonly range: LayerSpec["range"];
 }
 
-/** Hierarchical metadata published for multi-scale topopolis / orbital models. */
+/** What a page knows of the topopolis ring a model is drawn as. */
 export interface TopopolisInfo {
   readonly segments: number;
   readonly dockSegments: readonly number[];
-  readonly focusSegment: number;
+  /** The segment simulated in more detail than the rest, absent when every segment is simulated alike. */
+  readonly focusSegment?: number;
+  /** The parameter that chooses the focus segment, absent when none does. */
+  readonly focusParameter?: string;
 }
 
 /** The system is built: what can be shown of it. */
@@ -508,7 +511,8 @@ function isTopopolisInfo(value: unknown): value is TopopolisInfo {
   return (
     isRecord(value) &&
     typeof value.segments === "number" &&
-    typeof value.focusSegment === "number" &&
+    (value.focusSegment === undefined || typeof value.focusSegment === "number") &&
+    (value.focusParameter === undefined || typeof value.focusParameter === "string") &&
     isNumberList(value.dockSegments)
   );
 }

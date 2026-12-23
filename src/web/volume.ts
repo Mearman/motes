@@ -69,7 +69,7 @@ export interface SpaceShape {
   readonly dimensions: number;
   /** The topological kind when known (used to route hierarchical orbital/topopolis worlds). */
   readonly spaceKind?: SpaceKind["kind"] | undefined;
-  /** Whether the world gives a frame of each segment of its topopolis, which its `topopolis` and `slice` views draw: a registered model's world projects its segments, a world built from a document projects none, and a space that is not a topopolis has no segments. */
+  /** Whether the world draws the segments of its topopolis, which its `topopolis` and `slice` views show: a segment is drawn through a layer, so a world with no layer draws none, and a space that is not a topopolis has no segments. */
   readonly drawsSegments: boolean;
 }
 
@@ -117,17 +117,6 @@ export function viewModes(shape: SpaceShape): readonly ViewMode[] {
 }
 
 /**
- * Whether a world gives frames of the segments of its topopolis. A segment is drawn through a layer, so a world with no layer draws none; a registered model's world projects every segment alike, so segment 0 stands for them all; a world built from a document gives no frame of any.
- * @param world - A model's world whose space is a topopolis or an orbital system.
- * @returns Whether its segments can be drawn.
- */
-function drawsSegments(world: ModelWorld): boolean {
-  const [layer] = world.layers;
-
-  return layer !== undefined && world.segmentFrame(0, layer.field) !== undefined;
-}
-
-/**
  * The shape of a space or a model's world.
  * @param source - The space, or a registered model's world.
  * @returns Its axis sizes, coordinates per point, space kind, and whether it draws the segments of a topopolis.
@@ -147,7 +136,7 @@ export function spaceShape(source: Sliceable): SpaceShape {
   return {
     axisSizes: axisSizes(source),
     dimensions,
-    drawsSegments: hierarchical && drawsSegments(source),
+    drawsSegments: hierarchical && source.layers.length > 0,
     spaceKind: spaceKind.kind,
   };
 }

@@ -200,12 +200,18 @@ export function Viewer(props: ViewerProps): ReactElement {
     },
     [updateView],
   );
-  const simulateSegment = useCallback((segment: number) => {
-    setBuild((previous) => ({
-      ...previous,
-      values: { ...previous.values, focusSegment: segment },
-    }));
-  }, []);
+  const focusParameter = ready?.topopolis?.focusParameter;
+  const simulateSegment = useCallback(
+    (segment: number) => {
+      if (focusParameter !== undefined) {
+        setBuild((previous) => ({
+          ...previous,
+          values: { ...previous.values, [focusParameter]: segment },
+        }));
+      }
+    },
+    [focusParameter],
+  );
   // The camera is the page's alone: the worker is sent a view only when what it draws changes, so turning the camera never recomputes or re-uploads a frame.
   const drawnKey = JSON.stringify({ ...view, world: view.world && { ...view.world, camera: 0 } });
   useEffect(() => {

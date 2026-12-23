@@ -40,7 +40,7 @@ const CUTAWAY_LABELS: Readonly<Record<CutawayMode, string>> = {
 export function SegmentNavigator(props: SegmentNavigatorProps): ReactElement {
   const { onChange, onSimulateSegment, segmentFrame, topopolis, view } = props;
   const maxSegment = Math.max(0, topopolis.segments - 1);
-  const rawViewed = view.segment ?? topopolis.focusSegment;
+  const rawViewed = view.segment ?? topopolis.focusSegment ?? 0;
   const viewedSegment = Math.min(maxSegment, Math.max(0, Math.trunc(rawViewed)));
   const cutaway: CutawayMode = view.cutaway ?? "cutaway";
   const strandLength = Math.max(1, Math.floor(topopolis.segments / STRAND_COUNT));
@@ -55,13 +55,19 @@ export function SegmentNavigator(props: SegmentNavigatorProps): ReactElement {
     });
   };
 
-  const landmarkOptions: { label: string; value: string }[] = [
-    {
-      label: `Focus (seg ${topopolis.focusSegment.toLocaleString("en-GB")})`,
-      value: String(topopolis.focusSegment),
-    },
-  ];
-  const seenValues = new Set<string>([String(topopolis.focusSegment)]);
+  const { focusSegment } = topopolis;
+  // Every segment is simulated alike when none is the focus.
+  const simulated = focusSegment === undefined || viewedSegment === focusSegment;
+  const landmarkOptions: { label: string; value: string }[] =
+    focusSegment === undefined
+      ? []
+      : [
+          {
+            label: `Focus (seg ${focusSegment.toLocaleString("en-GB")})`,
+            value: String(focusSegment),
+          },
+        ];
+  const seenValues = new Set<string>(landmarkOptions.map(({ value }) => value));
   for (const [index, dockSegment] of topopolis.dockSegments.entries()) {
     const value = String(dockSegment);
     if (!seenValues.has(value)) {
@@ -73,14 +79,18 @@ export function SegmentNavigator(props: SegmentNavigatorProps): ReactElement {
     }
   }
 
+  const zone = segmentFrame?.climateZone;
+  const climate =
+    zone === undefined ? undefined : (TOPOPOLIS_CLIMATE_NAMES[zone] ?? `Zone ${String(zone + 1)}`);
+
   return (
     <Stack aria-label="Topopolis segment" className={classes.panel} component="section" gap="xs">
       <Group justify="space-between">
         <Text fw={600} size="xs">
           Segment navigator
         </Text>
-        <Badge size="xs" variant={viewedSegment === topopolis.focusSegment ? "filled" : "light"}>
-          {viewedSegment === topopolis.focusSegment ? "Simulated" : "Viewed"}
+        <Badge size="xs" variant={simulated ? "filled" : "light"}>
+          {simulated ? "Simulated" : "Viewed"}
         </Badge>
       </Group>
       <NumberInput
@@ -131,42 +141,50 @@ export function SegmentNavigator(props: SegmentNavigatorProps): ReactElement {
         size="xs"
         value={cutaway}
       />
-      <Select
-        allowDeselect={false}
-        aria-label="Landmark"
-        data={landmarkOptions}
-        label="Landmark"
-        onChange={(value) => {
-          if (value !== null) {
-            setSegment(Number(value));
-          }
-        }}
-        size="xs"
-        value={seenValues.has(String(viewedSegment)) ? String(viewedSegment) : null}
-      />
+      {landmarkOptions.length === 0 ? undefined : (
+        <Select
+          allowDeselect={false}
+          aria-label="Landmark"
+          data={landmarkOptions}
+          label="Landmark"
+          onChange={(value) => {
+            if (value !== null) {
+              setSegment(Number(value));
+            }
+          }}
+          size="xs"
+          value={seenValues.has(String(viewedSegment)) ? String(viewedSegment) : null}
+        />
+      )}
       {segmentFrame === undefined ? undefined : (
         <Group gap={4} wrap="wrap">
           <Badge size="xs" variant="outline">
             Strand {segmentFrame.strand + 1}
           </Badge>
-          <Badge size="xs" variant="outline">
-            {TOPOPOLIS_CLIMATE_NAMES[segmentFrame.climateZone] ?? "Temperate"}
-          </Badge>
-          <Badge size="xs" variant="outline">
-            {segmentFrame.dayPhase > DAY_THRESHOLD ? "Day" : "Night"}
-          </Badge>
+          {climate === undefined ? undefined : (
+            <Badge size="xs" variant="outline">
+              {climate}
+            </Badge>
+          )}
+          {segmentFrame.dayPhase === undefined ? undefined : (
+            <Badge size="xs" variant="outline">
+              {segmentFrame.dayPhase > DAY_THRESHOLD ? "Day" : "Night"}
+            </Badge>
+          )}
         </Group>
       )}
-      <Button
-        disabled={viewedSegment === topopolis.focusSegment}
-        onClick={() => {
-          onSimulateSegment(viewedSegment);
-        }}
-        size="compact-xs"
-        variant="light"
-      >
-        Simulate this segment
-      </Button>
+      {topopolis.focusParameter === undefined ? undefined : (
+        <Button
+          disabled={simulated}
+          onClick={() => {
+            onSimulateSegment(viewedSegment);
+          }}
+          size="compact-xs"
+          variant="light"
+        >
+          Simulate this segment
+        </Button>
+      )}
     </Stack>
   );
 }

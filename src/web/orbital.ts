@@ -194,7 +194,10 @@ function bodyAppearance(
     return { rgba: palette.dock, size: DOCK_SIZE };
   }
   if (body.kind === "topopolisSector") {
-    const rgba = body.alert > HIGH_ALERT ? palette.sectorAlert : palette.sectorCalm;
+    const rgba =
+      body.alert !== undefined && body.alert > HIGH_ALERT
+        ? palette.sectorAlert
+        : palette.sectorCalm;
     const size =
       body.radiusVis > ACTIVE_SECTOR_RADIUS_THRESHOLD ? FOCUS_SECTOR_SIZE : DORMANT_SECTOR_SIZE;
 
