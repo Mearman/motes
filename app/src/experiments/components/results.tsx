@@ -15,7 +15,13 @@ import IconDownload from "@tabler/icons-react/icons/IconDownload";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import type { CandidateSummary, EvaluationRecord, LogSummary } from "@mearman/motes-wasm";
-import { bestCandidate, formatNumber, metricValue, resultName } from "../chart-data.ts";
+import {
+  bestCandidate,
+  formatNumber,
+  formatValue,
+  metricValue,
+  resultName,
+} from "../chart-data.ts";
 import type { Experiment } from "../experiment.ts";
 import type { Target } from "../target.ts";
 import { csvText, jsonlText, logRows, runLinker } from "../log-files.ts";
@@ -216,7 +222,7 @@ function CandidateRow(props: {
           {Object.entries(candidate.candidate.values).map(([name, value]) => (
             <span className={resultChip} key={name}>
               <span>{resultName(name, "chosen", metrics)}</span>{" "}
-              <strong>{typeof value === "number" ? formatNumber(value) : value}</strong>
+              <strong>{formatValue(value)}</strong>
             </span>
           ))}
           {experiment.objectives.map((objective, index) => {
@@ -482,15 +488,11 @@ export function RunTable(props: RunTableProps): ReactElement {
                   </Table.Td>
                   <Table.Td className={numericCell}>{record.replicate}</Table.Td>
                   <Table.Td className={numericCell}>{record.seed}</Table.Td>
-                  {parameters.map((name) => {
-                    const value = record.candidate.values[name];
-
-                    return (
-                      <Table.Td className={numericCell} key={name}>
-                        {typeof value === "number" ? formatNumber(value) : String(value)}
-                      </Table.Td>
-                    );
-                  })}
+                  {parameters.map((name) => (
+                    <Table.Td className={numericCell} key={name}>
+                      {formatValue(record.candidate.values[name])}
+                    </Table.Td>
+                  ))}
                   {metrics.map((name) => {
                     const value = record.metrics[name];
 

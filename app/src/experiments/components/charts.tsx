@@ -5,6 +5,7 @@ import type { CandidateSummary, ObjectiveSpec, ParameterSpec } from "@mearman/mo
 import {
   convergence,
   formatNumber,
+  formatValue,
   linearScale,
   parallelView,
   paretoPlane,
@@ -363,7 +364,7 @@ export function ParallelChart(
               <Table.Tr key={candidate.candidate.id}>
                 <Table.Td>{candidate.candidate.id}</Table.Td>
                 {Object.keys(space).map((name) => (
-                  <Table.Td key={name}>{String(candidate.candidate.values[name])}</Table.Td>
+                  <Table.Td key={name}>{formatValue(candidate.candidate.values[name])}</Table.Td>
                 ))}
                 {objectives.map((objective) => (
                   <Table.Td key={objective.name}>
