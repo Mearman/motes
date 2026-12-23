@@ -2,15 +2,21 @@ import type { Locator, Page } from "@playwright/test";
 
 /** How many animation frames in a row the colours must hold still for before the page counts as settled. */
 const STABLE_FRAMES = 2;
-/** Gives up on a page whose colours never hold still, which would be a defect worth failing on; it only guards against a hang. */
-const SETTLE_HANG_GUARD_MS = 30_000;
+/** The frames a second a browser draws at, which turns the length of motion the guard allows into frames. */
+const FRAMES_PER_SECOND = 60;
+/** The longest a page may keep moving, as seconds of frames at {@link FRAMES_PER_SECOND}: far longer than any fade or placement, so only a page that is never going to hold still reaches it. */
+const MOTION_LIMIT_SECONDS = 30;
+/**
+ * The frames a wait looks at before it gives up on a page that never holds still, which is a defect worth failing on. It is counted in frames and not in time, so that a renderer taking seconds over each frame is given as many looks at the page as a fast one. A page that stops drawing frames altogether is left to the test's own timeout.
+ */
+export const HANG_GUARD_FRAMES = FRAMES_PER_SECOND * MOTION_LIMIT_SECONDS;
 
 /**
  * Run in the page: resolves once no tooltip is open, no finite animation or transition is running and the colours of everything that transitions have held still for {@link STABLE_FRAMES} frames.
  * It is page script, so it is written as text, outside this file's types.
  */
 const WAIT_FOR_SETTLE = `
-(async (stableFrames, hangGuardMs) => {
+(async (stableFrames, frameLimit) => {
   const signature = () => {
     const parts = [];
     for (const element of document.querySelectorAll("[style*='transition'], [role='tooltip']")) {
@@ -22,18 +28,23 @@ const WAIT_FOR_SETTLE = `
     return parts.join(";");
   };
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-  const started = performance.now();
   let previous;
+  let changed = "nothing";
   let stable = 0;
+  let frames = 0;
   while (stable < stableFrames) {
-    if (performance.now() - started > hangGuardMs) {
-      throw new Error("the colours never held still: " + signature());
+    if (frames === frameLimit) {
+      throw new Error("the colours never held still in " + frames + " frames: " + previous + " (last change from " + changed + ")");
     }
     await frame();
+    frames += 1;
     const current = signature();
     const hasTooltip = document.querySelector("[role='tooltip']") !== null;
     const running = document.getAnimations().some((animation) => animation.effect.getComputedTiming().iterations !== Infinity);
     stable = current === previous && !hasTooltip && !running ? stable + 1 : 0;
+    if (previous !== undefined && current !== previous) {
+      changed = previous;
+    }
     previous = current;
   }
 })
@@ -53,37 +64,72 @@ export async function settleColours(page: Page): Promise<void> {
  * @param page - The page.
  */
 export async function settleColoursInPlace(page: Page): Promise<void> {
-  await page.evaluate(
-    `${WAIT_FOR_SETTLE}(${String(STABLE_FRAMES)}, ${String(SETTLE_HANG_GUARD_MS)})`,
-  );
+  await page.evaluate(`${WAIT_FOR_SETTLE}(${String(STABLE_FRAMES)}, ${String(HANG_GUARD_FRAMES)})`);
+}
+
+/** The page's own function, declared here because the checks are compiled without the DOM's types. */
+declare function requestAnimationFrame(callback: () => void): number;
+
+/** An element of the page, as far as {@link waitForBox} reads it. */
+interface Boxed {
+  readonly getBoundingClientRect: () => {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+}
+
+/** When a wait for a box stops looking. */
+interface BoxLimits {
+  /** The frames in a row the box must hold still for. */
+  readonly stableFrames: number;
+  /** The frames looked at before giving up. */
+  readonly frameLimit: number;
 }
 
 /**
- * Run in the page with an element: resolves once the element's box has held still for the given number of animation frames. A box read before then can be one a floating panel (a popover, a menu) is about to leave, since such a panel is placed a frame after its content changes.
+ * Run in the page with an element: resolves once the element's box has held still for the given number of animation frames. A box read before then can be one a floating panel (a popover, a menu) is about to leave, since such a panel is placed a frame after its content changes. It is a function and not text, since a locator calls a function with its element and only evaluates text, which for a function's text makes the function and never calls it. The page is sent its source alone, so it uses nothing outside itself.
+ * @param element - The element.
+ * @param limits - When to stop looking.
+ * @returns When the box has held still.
+ * @throws Error when the box has not held still within the frames looked at.
  */
-const WAIT_FOR_BOX = `
-(async (element, [stableFrames, hangGuardMs]) => {
-  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-  const started = performance.now();
-  const read = () => { const box = element.getBoundingClientRect(); return [box.x, box.y, box.width, box.height].join(","); };
-  let previous = read();
-  let stable = 0;
-  while (stable < stableFrames) {
-    if (performance.now() - started > hangGuardMs) {
-      throw new Error("the element never held still: " + previous);
-    }
-    await frame();
-    const current = read();
-    stable = current === previous ? stable + 1 : 0;
-    previous = current;
-  }
-})
-`;
+async function waitForBox(element: Boxed, limits: BoxLimits): Promise<void> {
+  const read = () => {
+    const box = element.getBoundingClientRect();
+
+    return [box.x, box.y, box.width, box.height].join(",");
+  };
+
+  return new Promise((resolve, reject) => {
+    let previous = read();
+    let stable = 0;
+    let frames = 0;
+    const look = () => {
+      frames += 1;
+      const current = read();
+      stable = current === previous ? stable + 1 : 0;
+      previous = current;
+      if (stable === limits.stableFrames) {
+        resolve();
+      } else if (frames === limits.frameLimit) {
+        reject(new Error(`the element never held still in ${String(frames)} frames: ${current}`));
+      } else {
+        requestAnimationFrame(look);
+      }
+    };
+    requestAnimationFrame(look);
+  });
+}
 
 /**
  * Waits for an element's box to hold still, so a check that reads where it is (its centre, what is drawn over it) reads where it ends up and not where it was a frame before a floating panel placed it.
  * @param control - The element's locator, resolved to one visible element.
  */
 export async function settleBox(control: Readonly<Locator>): Promise<void> {
-  await control.evaluate(WAIT_FOR_BOX, [STABLE_FRAMES, SETTLE_HANG_GUARD_MS]);
+  await control.evaluate(waitForBox, {
+    frameLimit: HANG_GUARD_FRAMES,
+    stableFrames: STABLE_FRAMES,
+  });
 }
