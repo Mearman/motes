@@ -135,6 +135,11 @@ describe("a model written in Python on the stage", () => {
           requestsFor(model, printPython(document).text, model.defaults),
         );
         expect(typescript.map(({ type }) => type)).not.toContain("error");
+        // A registered model draws every tier it shows by a layer, so it offers its layers and no bare cells.
+        const [ready] = typescript;
+        expect(ready?.type === "ready" ? ready.layers.map(({ label }) => label) : ready).toEqual(
+          model.layers.map(({ label }) => label),
+        );
         expect(python).toEqual(typescript);
       },
     );
@@ -204,6 +209,51 @@ describe("a model written in Python on the stage", () => {
       );
     },
   );
+
+  for (const { dropped, how } of [
+    { dropped: /^m\.layer\(.*$/gmu, how: "no cell layer" },
+    { dropped: /^m\.(?:agentLayer|layer)\(.*$/gmu, how: "no layer of any kind" },
+  ]) {
+    it(
+      `draws a model of tiers with ${how} as its TypeScript does`,
+      { timeout: budgetFor(1, MS_TO_BUILD) },
+      async () => {
+        const parsed = parseTypeScript(TIERED_SOURCE.replace(dropped, ""));
+        if (!parsed.ok) {
+          throw new Error(JSON.stringify(parsed.diagnostics));
+        }
+        const { document } = parsed;
+        const view: ViewSelection = {
+          axes: [0, 1],
+          cells: true,
+          fixed: [],
+          hiddenAgents: [],
+          layer: 0,
+          segment: 0,
+        };
+        const requests = (source: string): readonly WorkerRequest[] => [
+          { model: "tiers", seed: SEED, source, tick: TICKS, type: "init", values: {}, view },
+          { entry: 0, type: "inspect" },
+          { type: "step" },
+        ];
+        const typescript = await answers(
+          loadPrintedModel,
+          requests(printTypeScript(document).text),
+        );
+        const python = await answers(
+          (source) => load(source).build,
+          requests(printPython(document).text),
+        );
+        expect(typescript.map(({ type }) => type)).toEqual([
+          "ready",
+          "frame",
+          "inspection",
+          "frame",
+        ]);
+        expect(python).toEqual(typescript);
+      },
+    );
+  }
 
   it("builds its world at the values it is given", async () => {
     const life = listModels().find(({ id }) => id === "life");

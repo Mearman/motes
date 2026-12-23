@@ -109,8 +109,10 @@ export type SentRequest = WorkerRequest & {
   readonly id: number;
 };
 
-/** What a renderer needs to know about a layer, as plain data. */
+/** What a renderer needs to know about a layer, as plain data: a cell layer of the model, or the bare cells of a tier that has none. */
 export interface LayerInfo {
+  /** Present for the bare cells of a tier no cell layer is drawn on, which are drawn under its agents and strokes: every value of its picture is `NaN`, so its palette and range colour nothing. */
+  readonly bare?: true | undefined;
   readonly label: string;
   readonly palette: PaletteName;
   readonly range: LayerSpec["range"];
@@ -140,16 +142,16 @@ export interface DrawnSpace {
   readonly globe: GlobeMesh | undefined;
   /** What a page knows of the ring, for a topopolis, or `undefined` for any other space. */
   readonly topopolis?: TopopolisInfo | undefined;
-  /** For a star system, the first layer drawn on the ring it lies around, whose segments its orbital view opens; `undefined` where no layer is, and for any other space. */
+  /** For a star system, the first layer on offer of the ring it lies around, whose segments its orbital view opens; `undefined` where none is, and for any other space. */
   readonly ringLayer?: number | undefined;
 }
 
 /** The system is built: what can be shown of it. */
 export interface ReadyResponse {
   readonly type: "ready";
-  /** The layers on offer, first the default. */
+  /** The layers on offer, first the default: the model's cell layers in its order, then the bare cells of each tier with agent layers and no cell layer. A system that declares neither offers the bare cells of its primary tier, so there is always one. */
   readonly layers: readonly LayerInfo[];
-  /** The spaces the layers are drawn on, one for each tier that holds a layer; of a system without layers, the space of its primary tier alone. */
+  /** The spaces the layers are drawn on, one for each tier that is drawn. */
   readonly spaces: readonly DrawnSpace[];
   /** The layers of free motes drawn over the cells, in drawing order. */
   readonly agentLayers: readonly AgentLayerSpec[];
@@ -641,6 +643,7 @@ function isSegmentFrame(value: unknown): value is SegmentFrame {
 function isLayerInfo(value: unknown): value is LayerInfo {
   return (
     isRecord(value) &&
+    (value.bare === undefined || value.bare === true) &&
     typeof value.label === "string" &&
     PALETTE_NAMES.includes(value.palette) &&
     (value.range === "auto" || isRange(value.range)) &&

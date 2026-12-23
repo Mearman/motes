@@ -446,6 +446,14 @@ export const TIER_CASES: Readonly<Record<string, () => void>> = {
     expect(strand.ring).toBe(strand);
     expect(strand.inspectSegmentCell(0, "heat", 0, "patch")).toBe(WINDOW.heat);
     expect(strand.segmentFrame(0, "heat", "patch")).toEqual(world.segmentFrame(0, "heat", "patch"));
+    // With no layer a segment is the same but for its values, of which it has none.
+    const layered = strand.segmentFrame(0, "heat", "patch");
+    expect(strand.segmentFrame(0, undefined)).toEqual({
+      ...layered,
+      max: 1,
+      min: 0,
+      values: layered?.values.map(() => Number.NaN),
+    });
     const system = world.tierView("body");
     expect(labels("body")).toEqual(["Body"]);
     expect(system.space().spaceKind.kind).toBe("orbitalSystem");
@@ -453,5 +461,19 @@ export const TIER_CASES: Readonly<Record<string, () => void>> = {
     expect(system.orbitalFrame()).toEqual(world.orbitalFrame());
     expect(system.segmentFrame(0, "heat", "body")).toBeUndefined();
     expect(() => world.tierView("stranger")).toThrow(RangeError);
+
+    // A model that draws nothing is seen as its first tier is, and a star system as its ring.
+    const undrawn = api.model("undrawn");
+    const sky = undrawn.tier("sky");
+    const loop = undrawn.tier("loop");
+    sky.ringSystem({
+      bodies: [{ angle: 0, au: 0, kind: "star", name: "Sun", speed: 0 }],
+      ring: loop,
+      sectors: 1,
+      spin: 0,
+      star: "Sun",
+    });
+    loop.topopolis(WINDOW.segments, 1, 1, 1);
+    expect(undrawn.build(SEED).space().spaceKind.kind).toBe("topopolis");
   },
 };

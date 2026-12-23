@@ -299,13 +299,16 @@ function segmentViews(
     declared === undefined
       ? segment
       : indicesBelow(window.spec.segments).find((local) => declared.segment(local) === segment);
-  // Reads a field at a cell of the segment. A layer of a kind neither the window nor the ring holds has no value there, nor has a window field that says nothing of a segment outside the window.
+  // Reads a field at a cell of the segment; with no layer no cell has a value. A layer of a kind neither the window nor the ring holds has no value there, nor has a window field that says nothing of a segment outside the window.
   const reader = (
     segment: number,
     local: number | undefined,
-    layer: string,
+    layer: string | undefined,
     named: string | undefined,
   ): ((cell: number) => number) => {
+    if (layer === undefined) {
+      return () => Number.NaN;
+    }
     const kind = layerKind(declaration, [windowIndex, ring.index], layer, named);
     const at = (cell: number): TopopolisCoord => window.decode(cell);
     if (kind.anchored && kind.tier === windowIndex) {

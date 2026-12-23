@@ -444,12 +444,13 @@ describe(
 const WALKED: readonly SpaceCase[] = CASES.filter((one) => !SPACES.orbitalSystem.includes(one));
 
 /**
- * Adds to a tier a walker that draws as it steps to a neighbouring cell each tick, with an agent layer and a cell layer of it.
+ * Adds to a tier a walker that draws as it steps to a neighbouring cell each tick, with an agent layer of it.
  * @param m - The model.
  * @param tier - The tier.
  * @param walkers - How many walkers start on the tier.
+ * @returns The walkers' field that counts their steps.
  */
-function walked(m: api.Model, tier: api.Tier, walkers: number): void {
+function walking(m: api.Model, tier: api.Tier, walkers: number): api.FieldRef {
   const walker = tier.agents(`walker${tier.name}`, { steps: api.f64(0) });
   tier.setup(walkers, () => {
     for (let each = 0; each < walkers; each++) {
@@ -462,7 +463,18 @@ function walked(m: api.Model, tier: api.Tier, walkers: number): void {
     me.set(walker.steps, api.tick() + 1);
   });
   m.agentLayer(walker, `Walkers of ${tier.name}`, { class: walkers });
-  m.layer(walker.steps, `Steps of ${tier.name}`, "sequential", RANGE);
+
+  return walker.steps;
+}
+
+/**
+ * Adds to a tier walkers as `walking` does, and a cell layer of them.
+ * @param m - The model.
+ * @param tier - The tier.
+ * @param walkers - How many walkers start on the tier.
+ */
+function walked(m: api.Model, tier: api.Tier, walkers: number): void {
+  m.layer(walking(m, tier, walkers), `Steps of ${tier.name}`, "sequential", RANGE);
 }
 
 /** The size of each space the walkers walk. */
@@ -530,6 +542,187 @@ describe(
     }
   },
 );
+
+/** What the runner says it offers. */
+type Ready = Extract<WorkerResponse, { type: "ready" }>;
+
+function readyIn({ opened }: { readonly opened: readonly WorkerResponse[] }): Ready {
+  const ready = opened.find((response) => response.type === "ready");
+  if (ready === undefined) {
+    throw new Error("the runner offered nothing");
+  }
+
+  return ready;
+}
+
+/**
+ * Checks that bare cells are drawn in every mode their space offers, hold no value, and can be inspected.
+ * @param stage - The runner.
+ * @param ready - What it offers.
+ * @param layer - The index of the bare cells.
+ * @returns The frames of the modes that show cells, a ring's once for each segment.
+ */
+function bareFrames(stage: Stage, ready: Ready, layer: number): readonly FrameResponse[] {
+  const info = ready.layers[layer];
+  const space = info === undefined ? undefined : ready.spaces[info.space];
+  if (info?.bare !== true || space === undefined) {
+    throw new Error(`layer ${String(layer)} is not the bare cells of a space`);
+  }
+  const segments = Array.from({ length: space.topopolis?.segments ?? 1 }, (_, index) => index);
+
+  return space.modes.flatMap((mode) => {
+    if (mode === "orbital") {
+      const frame = framed(stage, viewOf(layer, mode));
+      expect(frame.mode).toBe(mode);
+      // A ring in no star system has no bodies about it, and is drawn all the same.
+      expect(frame.orbital?.knotCenterline.length).toBeGreaterThan(0);
+
+      return [];
+    }
+
+    return segments.map((segment) => {
+      const frame = framed(stage, { ...viewOf(layer, mode), segment });
+      expect(frame.mode).toBe(mode);
+      expect(frame.values.length).toBeGreaterThan(0);
+      expect(frame.values).toHaveLength(frame.width * frame.height * frame.depth);
+      expect(frame.values.every((value) => Number.isNaN(value))).toBe(true);
+      for (const entry of new Set([0, frame.values.length - 1])) {
+        const found = inspected(stage, entry);
+        expect(found.space).toBe(info.space);
+        expect(found.values).toEqual([]);
+      }
+
+      return frame;
+    });
+  });
+}
+
+/** Asks for something that is answered with a frame. */
+function answeredFrame({ ask }: Stage, request: WorkerRequest): FrameResponse {
+  const answer = ask(request);
+  if (answer.type !== "frame") {
+    throw new Error(`the runner answered ${JSON.stringify(answer)}`);
+  }
+
+  return answer;
+}
+
+describe("a tier no cell layer is drawn on", { timeout: budgetFor(1, MS_PER_WORLD) }, () => {
+  for (const { declare, name } of CASES) {
+    it(`is drawn as bare cells of ${name} where the model declares no layer at all, and runs`, async () => {
+      const m = api.model("bare");
+      const tier = m.tier("tier");
+      declare(tier, SIZE, m);
+      tier.patches("patch", { mark: api.f64(1) });
+      const stage = await staged(m.build);
+      expect(stage.opened.map(({ type }) => type)).toEqual(["ready", "frame"]);
+      const ready = readyIn(stage);
+      expect(ready.layers.map(({ bare, label }) => ({ bare, label }))).toEqual([
+        { bare: true, label: "Cells" },
+      ]);
+      const frames = bareFrames(stage, ready, 0);
+      expect(frames.length).toBeGreaterThan(0);
+      expect(frames.flatMap(({ agents }) => agents)).toEqual([]);
+      expect(answeredFrame(stage, { type: "step" }).tick).toBe(1);
+      expect(answeredFrame(stage, { ticksPerSecond: 1, type: "play" }).playing).toBe(true);
+      expect(answeredFrame(stage, { type: "pause" }).playing).toBe(false);
+      expect(answeredFrame(stage, { type: "back" }).tick).toBe(0);
+    });
+  }
+
+  for (const { declare, drawings, name } of WALKED) {
+    const ring = SPACES.topopolis.some((one) => one.name === name);
+
+    it(`shows the agents and strokes of ${name} over its bare cells`, async () => {
+      const m = api.model("bare-walks");
+      const tier = m.tier("tier");
+      declare(tier, SIZE, m);
+      walking(m, tier, 2);
+      const stage = await staged(m.build, TICKS);
+      const ready = readyIn(stage);
+      expect(ready.layers.map(({ label }) => label)).toEqual(["Cells under Walkers of tier"]);
+      const frames = bareFrames(stage, ready, 0);
+      for (const { mode } of drawings) {
+        const own = frames.filter((frame) => frame.mode === mode);
+        expect(walkersIn(own), mode).toEqual(new Map([[0, 2]]));
+        if (!ring) {
+          expect(own.every(({ strokes }) => strokes.total > 0)).toBe(true);
+        }
+      }
+    });
+
+    for (const place of [0, 1]) {
+      it(`offers the walkers of ${name} after the layer of another tier, declared ${place === 0 ? "before" : "after"} it`, async () => {
+        const m = api.model("one-layer");
+        const tiers = [m.tier("a"), m.tier("b")];
+        const [walkers, field] = place === 0 ? tiers : tiers.toReversed();
+        if (walkers === undefined || field === undefined) {
+          throw new Error("the model has two tiers");
+        }
+        declare(walkers, SIZE, m);
+        field.torus([MEDIUM, MEDIUM]);
+        m.layer(marked(field, 0, "patch").mark, "Field", "sequential", RANGE);
+        walking(m, walkers, 2);
+        const stage = await staged(m.build, TICKS);
+        const ready = readyIn(stage);
+        expect(ready.layers.map(({ bare, label }) => ({ bare, label }))).toEqual([
+          { bare: undefined, label: "Field" },
+          { bare: true, label: `Cells under Walkers of ${walkers.name}` },
+        ]);
+        const slice = bareFrames(stage, ready, 1).filter(({ mode }) => mode === "slice");
+        expect(walkersIn(slice)).toEqual(new Map([[0, 2]]));
+        const drawn = framed(stage, viewOf(0, "slice"));
+        expect(drawn.agents).toEqual([]);
+        expect([...drawn.values]).toEqual(marksOf(0, 0, MEDIUM * MEDIUM));
+      });
+    }
+  }
+
+  it("shows the agents of a star system over its bodies", async () => {
+    const m = api.model("bare-system");
+    const sky = m.tier("sky");
+    for (const { declare } of SPACES.orbitalSystem) {
+      declare(sky, SIZE, m);
+    }
+    const probe = sky.agents("probe", {});
+    sky.setup(1, () => {
+      api.spawn(probe, {}, api.centreOf(0));
+    });
+    m.agentLayer(probe, "Probes", { class: 1 });
+    const stage = await staged(m.build);
+    const ready = readyIn(stage);
+    expect(ready.spaces.map(({ space }) => space.kind)).toEqual(["orbitalSystem"]);
+    expect(walkersIn(bareFrames(stage, ready, 0))).toEqual(new Map([[0, 1]]));
+  });
+
+  for (const layered of [true, false]) {
+    it(`leaves a star system to the picture of its ring, where the ring has ${layered ? "a cell layer" : "an agent layer alone"}`, async () => {
+      const m = api.model("shown-by-ring");
+      const sky = m.tier("sky");
+      const ring = m.tier("ring");
+      sky.ringSystem({
+        bodies: [{ ...STAR, name: "Sun" }],
+        ring,
+        sectors: 2,
+        spin: 0,
+        star: "Sun",
+      });
+      ring.topopolis(SIZE, SEGMENT.axial, SEGMENT.circ, SEGMENT.shells);
+      const probe = sky.agents("probe", {});
+      m.agentLayer(probe, "Probes", { class: 1 });
+      if (layered) {
+        m.layer(marked(ring, 0, "patch").mark, "Ground", "sequential", RANGE);
+      } else {
+        walking(m, ring, 1);
+      }
+      const ready = readyIn(await staged(m.build));
+      expect(ready.layers.map(({ label }) => label)).toEqual([
+        layered ? "Ground" : "Cells under Walkers of ring",
+      ]);
+      expect(ready.spaces.map(({ space }) => space.kind)).toEqual(["topopolis"]);
+    });
+  }
+});
 
 /** The lattice of the projected model, across and down, and the cells of its star system. */
 const FLAT = [MEDIUM, SMALL] as const;

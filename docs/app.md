@@ -6,7 +6,7 @@ The app is at <https://mearman.uk/motes/>. It is laid out like a code editor and
 
 ## What the viewer shows
 
-The viewer draws a model's patches as a cell layer through a palette. Free agents sit over the patches as dots, or as arrows where a model declares `heading` fields. The `colour` and `size` fields the model declares set how each agent looks.
+The viewer draws a model's patches as a cell layer through a palette. Free agents sit over the patches as dots, or as arrows where a model declares `heading` fields. The `colour` and `size` fields the model declares set how each agent looks. A model that gives its patches no layer is drawn as [empty cells](viewer.md) under its agents.
 
 Each kind of space has its own view:
 

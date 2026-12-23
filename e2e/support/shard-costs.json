@@ -1384,6 +1384,16 @@
     "firefox": 7.6,
     "webkit": 10.6
   },
+  "no-layers.e2e.spec.ts › models with no cell layer are drawn, stepped and inspected, in the dark scheme": {
+    "chromium": 7.3,
+    "firefox": 9.1,
+    "webkit": 16.2
+  },
+  "no-layers.e2e.spec.ts › models with no cell layer are drawn, stepped and inspected, in the light scheme": {
+    "chromium": 8.1,
+    "firefox": 12.8,
+    "webkit": 17.9
+  },
   "number-entry.e2e.spec.ts › a seed the field takes reaches the address": {
     "chromium": 4.1,
     "firefox": 5.8,

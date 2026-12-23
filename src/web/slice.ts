@@ -457,9 +457,7 @@ function fitSegment(segment: number, segments: number | undefined): number {
 function topopolisLayout(view: SpaceView, segments: number, choice: SliceChoice): SliceLayout {
   const requested = choice.segment ?? choice.fixed[0] ?? 0;
   const segment = Math.min(Math.max(0, Math.trunc(requested)), Math.max(0, segments - 1));
-  const [layer] = view.layers;
-  const frame =
-    layer === undefined ? undefined : view.segmentFrame(segment, layer.field, layer.kind);
+  const frame = view.segmentFrame(segment, undefined);
   if (frame === undefined) {
     throw noSlice();
   }

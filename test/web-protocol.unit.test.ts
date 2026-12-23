@@ -225,6 +225,19 @@ describe("worker protocol", () => {
     });
   }
 
+  it("carries whether a layer is bare cells, and refuses anything else said of it", () => {
+    const [space] = Object.values(SPACES);
+    if (space === undefined) {
+      throw new Error("the engine has a kind of space");
+    }
+    const layer = { label: "Cells", palette: "sequential", range: [0, 1], space: 0 } as const;
+    const offering = (layers: readonly unknown[]): unknown => ({ ...readyOn(space), layers });
+    for (const layers of [[layer], [{ ...layer, bare: true }]]) {
+      expect(parseResponse(structuredClone(offering(layers)))).toEqual(offering(layers));
+    }
+    expect(() => parseResponse(offering([{ ...layer, bare: "yes" }]))).toThrow(TypeError);
+  });
+
   it("round trips every request through structured clone", () => {
     for (const request of REQUESTS) {
       expect(parseRequest(structuredClone(request))).toEqual(request);

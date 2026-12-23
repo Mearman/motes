@@ -2426,9 +2426,7 @@ def _primary_tier(declaration: _Declaration) -> int:
     """
     if declaration.projection is not None:
         return declaration.projection.ring
-    if not declaration.layers:
-        return 0
-    tier = _kind_of(declaration, declaration.layers[0].kind).tier
+    tier = _kind_of(declaration, declaration.layers[0].kind).tier if declaration.layers else 0
     ring = _ring_of(declaration, tier)
     return tier if ring is None else ring
 
@@ -2611,14 +2609,16 @@ class _RingView:
         self,
         segment: int,
         local: int | None,
-        layer: str,
+        layer: str | None,
         named: str | None,
     ) -> Callable[[int], float]:
-        """Return what reads a field at a cell of a segment.
+        """Return what reads a field at a cell of a segment; with no layer no cell has a value.
 
         A layer of a kind neither the window nor the ring holds has no value there, nor has a window
         field that says nothing of a segment outside the window.
         """
+        if layer is None:
+            return lambda _cell: math.nan
         kind = self._layer_kind(layer, named)
         if kind.anchored and kind.tier == self._window_index:
             if local is not None:
@@ -2660,8 +2660,8 @@ class _RingView:
             raise ValueError(message)
         return float(self._reader(segment, local, layer, named)(cell))
 
-    def segment_frame(self, segment: int, layer: str, named: str | None) -> SegmentFrame:
-        """Return a segment drawn by a field: the value at each cell and the motes inside it."""
+    def segment_frame(self, segment: int, layer: str | None, named: str | None) -> SegmentFrame:
+        """Return a segment: the value of a field at each cell, if one is named, and its motes."""
         local = self._local_of(segment)
         read = self._reader(segment, local, layer, named)
         values = [float(read(cell)) for cell in range(self._window.segment_stride)]
@@ -2811,12 +2811,13 @@ class TierView:
     def segment_frame(
         self,
         segment: int,
-        layer: str,
+        layer: str | None = None,
         kind: str | None = None,
     ) -> SegmentFrame | None:
         """Return a segment of the ring drawn by a field, or None for a tier that is no ring.
 
         The field is the one `layer` names, of `kind` or else of the finest patch kind with it.
+        With no layer every cell's value is NaN, which is how a model without a layer is drawn.
 
         Raises:
             ValueError: For a segment outside the ring, or a field no such kind has.
@@ -3157,12 +3158,13 @@ class Simulation:
     def segment_frame(
         self,
         segment: int,
-        layer: str,
+        layer: str | None = None,
         kind: str | None = None,
     ) -> SegmentFrame | None:
         """Return a segment of the ring drawn by a field, or None for a model without a ring.
 
         The field is the one `layer` names, of `kind` or else of the finest patch kind with it.
+        With no layer every cell's value is NaN, which is how a model without a layer is drawn.
 
         Raises:
             ValueError: For a segment outside the ring, or a field no such kind has.
