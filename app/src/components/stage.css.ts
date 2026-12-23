@@ -180,9 +180,34 @@ export const summaryRow = style({
 /** How far the summary's button reaches past its line above and below on a phone, so it is a touch target high and the line keeps its height. */
 const SUMMARY_TOGGLE_REACH = `calc((${rem(TOUCH_TARGET_PX)} - 1lh) / 2)`;
 
-/** The button beside the model's name. On a phone it is a touch target high and reaches past the name's line, which keeps its height. */
+/** How far the button beside the model's name reaches past its own height above and below on a phone, so it is a touch target high. */
+const HEADER_ACTION_REACH = `calc((${rem(TOUCH_TARGET_PX)} - var(--button-height)) / 2)`;
+
+/** The button beside the model's name, centred on the name's line so the line keeps its height. On a phone it is a touch target high and reaches past the line, and its fill, drawn behind its content, stays as high as the button is elsewhere, so it covers neither the summary nor the page's header. */
 export const headerAction = style({
-  "@media": { [PHONE_QUERY]: { marginBlock: `calc(-1 * ${SUMMARY_TOGGLE_REACH})` } },
+  alignSelf: "center",
+  "@media": {
+    [PHONE_QUERY]: {
+      isolation: "isolate",
+      marginBlock: `calc(-1 * ${HEADER_ACTION_REACH})`,
+      selectors: {
+        // The class three times over outranks the fill Mantine gives a button that is hovered or pressed.
+        "&&&": { backgroundColor: "transparent" },
+        "&&::after": {
+          backgroundColor: "var(--button-bg)",
+          borderRadius: "inherit",
+          content: '""',
+          // Measured inside the button's border.
+          insetBlock: `calc(${HEADER_ACTION_REACH} - ${rem(1)})`,
+          insetInline: 0,
+          position: "absolute",
+          zIndex: -1,
+        },
+        "&&:is(:hover, :active)::after": { backgroundColor: "var(--button-hover)" },
+        "&&:disabled::after": { backgroundColor: "var(--mantine-color-disabled)" },
+      },
+    },
+  },
 });
 
 /** The button that shows the summary whole or cuts it again, which keeps its words on one line beside it. */
@@ -355,6 +380,9 @@ export const readoutLine = style({
   minWidth: 0,
   overflowWrap: "anywhere",
 });
+
+/** The mark beside the readout, which keeps its size however many lines the readout takes. */
+export const readoutMark = style({ flex: "none" });
 
 /** The metrics of the tick shown with the world's digest under them. The digest has its own line whatever the metrics are, so the strip is as tall before the first frame, when only the tick is listed, as after it, when every metric is, and nothing below it moves as the frame arrives. */
 export const metricsStrip = style({
