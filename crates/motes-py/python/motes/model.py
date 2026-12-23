@@ -50,6 +50,7 @@ if TYPE_CHECKING:
         LayerSpec,
         Metrics,
         ModelDefinition,
+        OrbitalBodySnapshot,
         OrbitalFrame,
         ParameterSpec,
         ParameterValue,
@@ -75,6 +76,7 @@ __all__ = [
     "NumberParameter",
     "Parameter",
     "PatchKind",
+    "ProjectionOptions",
     "RealOptions",
     "Simulation",
     "Tier",
@@ -213,6 +215,8 @@ _Lattice = Union[
 ]
 HALF = 0.5
 _TORUS_AXES = 2
+# The most cells whose centres a description of a space holds, as a registered model's has.
+_EAGER_CENTRES = 65_536
 
 
 class IntegerOptions(TypedDict, total=False):
@@ -268,6 +272,40 @@ class FieldRef:
 
     kind: str
     field: str
+
+
+class ProjectionOptions(TypedDict, total=False):
+    """What a projection shows beyond its ring; what is left out is not shown.
+
+    `window` is the tier, also a topopolis, that simulates some of the ring's segments in detail.
+    Without one the ring's own cells are drawn.
+
+    `segment` gives the ring's segment that a segment of the window is, and is given exactly when
+    `window` is. The window's middle segment is the focus.
+
+    `focus` is the integer parameter that chooses the focus.
+
+    `temperature` (in kelvin), `alert` (from 0 to 1) and `population` are the fields holding each
+    body's readings, of patch kinds of the star system around the ring.
+
+    `day` gives how light it is in a segment, from 0 to 1, and `climate` and `template` its climate
+    zone and its template, each a whole number from 0.
+
+    `elsewhere` pairs a field of the window with what gives it at a cell of a segment outside the
+    window: from the ring's segment and the cell's axial, circumferential and radial place in it.
+    A field not listed has no value there.
+    """
+
+    window: Tier
+    segment: Callable[[float], float]
+    focus: Parameter
+    temperature: FieldRef
+    alert: FieldRef
+    population: FieldRef
+    day: Callable[[float], float]
+    climate: Callable[[float], float]
+    template: Callable[[float], float]
+    elsewhere: Sequence[tuple[FieldRef, Callable[[float, float, float, float], float]]]
 
 
 class Parameter:
@@ -434,6 +472,24 @@ class _Coupling:
 
 
 @dataclass
+class _Window:
+    """The tier that simulates some of the ring's segments in detail, as declared."""
+
+    tier: int
+    segment: Callable[[float], float]
+    elsewhere: list[tuple[FieldRef, Callable[[float, float, float, float], float]]]
+
+
+@dataclass
+class _Projection:
+    """How a topopolis ring and its star system are drawn, as declared."""
+
+    ring: int
+    window: _Window | None
+    options: ProjectionOptions
+
+
+@dataclass
 class _DeclaredLayer:
     """A layer as declared, its range's ends not yet evaluated as they may read parameters."""
 
@@ -459,6 +515,7 @@ class _Declaration:
     agent_layers: list[AgentLayerSpec] = field(default_factory=list)
     tiers: list[_Tier] = field(default_factory=lambda: [_Tier(None)])
     couplings: list[_Coupling] = field(default_factory=list)
+    projection: _Projection | None = None
 
 
 def _kind_of(declaration: _Declaration, name: str) -> _Kind:
@@ -2115,25 +2172,20 @@ _BODY_KINDS = {
 }
 
 
-def _tier_spaces(
-    declaration: _Declaration,
-    values: Values,
-    seed: int,
-) -> list[tuple[_Lattice, list[int]]]:
-    """Return the space and axis sizes of every tier, a ring system's after its ring's."""
-    built: dict[int, tuple[_Lattice, list[int]]] = {}
+def _tier_spaces(declaration: _Declaration, values: Values, seed: int) -> list[_Lattice]:
+    """Return the space of every tier, a ring system's built after its ring's."""
+    built: dict[int, _Lattice] = {}
     order = sorted(
         range(len(declaration.tiers)),
         key=lambda index: isinstance(declaration.tiers[index].space, _RingSystem),
     )
     for index in order:
-        spaces = {tier: space for tier, (space, _) in built.items()}
         built[index] = _lattice_of(
             declaration,
             declaration.tiers[index].space,
             values,
             seed,
-            spaces,
+            built,
         )
     return [built[index] for index in range(len(declaration.tiers))]
 
@@ -2240,8 +2292,8 @@ def _small_world_of(given: _SmallWorld, values: Values, seed: int) -> _motes.Sma
     )
 
 
-def _cubic_of(given: _Space, values: Values) -> tuple[_Lattice, list[int]]:
-    """Return the cubic lattice a declaration gives for some values, and its axis sizes.
+def _cubic_of(given: _Space, values: Values) -> _motes.CubicLattice:
+    """Return the cubic lattice a declaration gives for some values.
 
     Raises:
         ValueError: When the neighbourhood is neither moore nor von-neumann.
@@ -2258,7 +2310,7 @@ def _cubic_of(given: _Space, values: Values) -> tuple[_Lattice, list[int]]:
         raise ValueError(message)
     wrap = _wrap_for(values, wrap=given.wrap)
     axes = [_motes.Axis(size, wrap=wrap) for size in sizes]
-    return _motes.CubicLattice(axes, str(neighbourhood)), sizes
+    return _motes.CubicLattice(axes, str(neighbourhood))
 
 
 def _lattice_of(
@@ -2267,14 +2319,13 @@ def _lattice_of(
     values: Values,
     seed: int,
     built: Mapping[int, _Lattice],
-) -> tuple[_Lattice, list[int]]:
+) -> _Lattice:
     if given is None:
         message = f"{declaration.id} has no space: declare one with torus, bounded or space"
         raise RuntimeError(message)
     if isinstance(given, _Space):
-        return _cubic_of(given, values)
-    space: _Lattice
-    if isinstance(given, _Topopolis):
+        space: _Lattice = _cubic_of(given, values)
+    elif isinstance(given, _Topopolis):
         space = _topopolis_of(given, values)
     elif isinstance(given, _RingSystem):
         space = _ring_system_of(given, built)
@@ -2287,7 +2338,7 @@ def _lattice_of(
         space = _motes.GeodesicSphere(frequency)
     else:
         space = _small_world_of(given, values, seed)
-    return space, []
+    return space
 
 
 def _generated_fields(kind: _Kind, frame: _Frame, seed: int) -> dict[str, _motes.Field]:
@@ -2347,6 +2398,288 @@ def _sparse_chunk_size(kind: _Kind) -> int | None:
     )
 
 
+def _primary_tier(declaration: _Declaration) -> int:
+    """Return the tier a world's view is of.
+
+    It is the ring its projection declares, else the tier of the kind its first layer draws, else
+    the first tier. A star system is drawn about its ring, so its ring stands for it.
+    """
+    if declaration.projection is not None:
+        return declaration.projection.ring
+    if not declaration.layers:
+        return 0
+    tier = _kind_of(declaration, declaration.layers[0].kind).tier
+    space = declaration.tiers[tier].space
+    return space.ring if isinstance(space, _RingSystem) else tier
+
+
+class _RingView:
+    """The views of a topopolis ring, read from its model's tiers inside a reading frame."""
+
+    def __init__(
+        self,
+        declaration: _Declaration,
+        spaces: Sequence[_Lattice],
+        stores: Sequence[_TierStore],
+        index: int,
+        ring: _motes.TopopolisSpace,
+    ) -> None:
+        self._declaration = declaration
+        self._stores = stores
+        self._index = index
+        self._ring = ring
+        projection = declaration.projection
+        self._options: ProjectionOptions = {} if projection is None else projection.options
+        self._declared = None if projection is None else projection.window
+        self._window_index = index if self._declared is None else self._declared.tier
+        window = spaces[self._window_index]
+        if not isinstance(window, _motes.TopopolisSpace):
+            message = f"the window of {declaration.id} is not a topopolis"
+            raise TypeError(message)
+        self._window = window
+        # The star system around the ring, or for a model without a declared projection the only
+        # star system it has.
+        self._system = next(
+            (
+                (tier, space)
+                for tier, space in enumerate(spaces)
+                if isinstance(space, _motes.OrbitalSystemSpace)
+                and self._is_about_ring(declaration.tiers[tier].space)
+            ),
+            None,
+        )
+
+    def _is_about_ring(self, given: _DeclaredSpace | None) -> bool:
+        return isinstance(given, _RingSystem) and (
+            self._declaration.projection is None or given.ring == self._index
+        )
+
+    def orbital_frame(self) -> OrbitalFrame:
+        """Return the ring and the bodies around it, with the readings the projection declares."""
+        ring = self._stores[self._index]
+        request: dict[str, object] = {
+            "tick": ring.tick,
+            "woken": ring.woken_cells(),
+            "signals": [],
+        }
+        if self._declared is not None:
+            middle = self._window.spec.segments // 2
+            request["focusSegment"] = _whole_place(self._declared.segment(float(middle)))
+        focus = self._options.get("focus")
+        if focus is not None:
+            request["focusParameter"] = focus.name
+        if self._system is None:
+            return self._ring.orbital_frame(request)
+        tier, space = self._system
+        store = self._stores[tier]
+        request["signals"] = [
+            {
+                "channel": signal.channel,
+                "intensity": signal.payload[0],
+                "source": signal.source,
+                "target": signal.target,
+            }
+            for signal in store.pending_signals()
+        ]
+        frame = self._ring.orbital_frame(request, space)
+        for body in frame["bodies"]:
+            self._read_body(store, body)
+        return frame
+
+    def _read_body(self, store: _TierStore, body: OrbitalBodySnapshot) -> None:
+        temperature = self._options.get("temperature")
+        alert = self._options.get("alert")
+        population = self._options.get("population")
+        cell = body["id"]
+        if temperature is not None:
+            body["tempK"] = store.read(temperature.kind, cell, temperature.field)
+        if alert is not None:
+            body["alert"] = store.read(alert.kind, cell, alert.field)
+        if population is not None:
+            body["population"] = store.read(population.kind, cell, population.field)
+
+    def _local_of(self, segment: int) -> int | None:
+        """Return the window's segment that simulates a segment of the ring, if one does."""
+        segments = self._ring.spec.segments
+        if not 0 <= segment < segments:
+            message = f"segment {segment} out of range 0..{segments}"
+            raise ValueError(message)
+        declared = self._declared
+        if declared is None:
+            return segment
+        return next(
+            (
+                local
+                for local in range(self._window.spec.segments)
+                if declared.segment(float(local)) == segment
+            ),
+            None,
+        )
+
+    def _layer_kind(self, layer: str, named: str | None) -> _Kind:
+        """Return the kind named, else the first patch kind with the field, the window's first."""
+        kinds = self._declaration.kinds.values()
+        candidates = (
+            [
+                kind
+                for tier in dict.fromkeys((self._window_index, self._index))
+                for kind in kinds
+                if kind.anchored and kind.tier == tier
+            ]
+            if named is None
+            else [_kind_of(self._declaration, named)]
+        )
+        found = next((kind for kind in candidates if layer in kind.fields), None)
+        if found is None:
+            message = f"{' and '.join(kind.name for kind in candidates)} has no field {layer}"
+            raise ValueError(message)
+        return found
+
+    def _ring_cell(self, segment: int, cell: int) -> int:
+        """Return the ring's cell that a cell of the window's grid lies in, in a segment."""
+        at = self._window.decode(cell)
+        fine = self._window.spec
+        coarse = self._ring.spec
+        return self._ring.cell_id(
+            _motes.TopopolisCoord(
+                segment,
+                at.axial * coarse.axial_cells // fine.axial_cells,
+                at.circ * coarse.circumferential_cells // fine.circumferential_cells,
+                at.shell * coarse.radial_shells // fine.radial_shells,
+            ),
+        )
+
+    def _reader(
+        self,
+        segment: int,
+        local: int | None,
+        layer: str,
+        named: str | None,
+    ) -> Callable[[int], float]:
+        """Return what reads a field at a cell of a segment.
+
+        A layer of a kind neither the window nor the ring holds has no value there, nor has a window
+        field that says nothing of a segment outside the window.
+        """
+        kind = self._layer_kind(layer, named)
+        if kind.anchored and kind.tier == self._window_index:
+            if local is not None:
+                store = self._stores[self._window_index]
+                first = local * self._window.segment_stride
+                return lambda cell: store.read(kind.name, first + cell, layer)
+            report = self._elsewhere(FieldRef(kind.name, layer))
+            if report is not None:
+                return self._reporting(segment, report)
+        elif kind.anchored and kind.tier == self._index:
+            ring = self._stores[self._index]
+            return lambda cell: ring.read(kind.name, self._ring_cell(segment, cell), layer)
+        return lambda _cell: math.nan
+
+    def _elsewhere(
+        self,
+        wanted: FieldRef,
+    ) -> Callable[[float, float, float, float], float] | None:
+        """Return what gives a field of the window at a cell outside it, when something does."""
+        listed = [] if self._declared is None else self._declared.elsewhere
+        return next((report for given, report in listed if given == wanted), None)
+
+    def _reporting(
+        self,
+        segment: int,
+        report: Callable[[float, float, float, float], float],
+    ) -> Callable[[int], float]:
+        def read(cell: int) -> float:
+            at = self._window.decode(cell)
+            return report(float(segment), float(at.axial), float(at.circ), float(at.shell))
+
+        return read
+
+    def inspect(self, segment: int, layer: str, cell: int, named: str | None) -> float:
+        """Return the value of a field at a cell of a segment."""
+        local = self._local_of(segment)
+        if not 0 <= cell < self._window.segment_stride:
+            message = f"local interior cell {cell} out of range"
+            raise ValueError(message)
+        return float(self._reader(segment, local, layer, named)(cell))
+
+    def segment_frame(self, segment: int, layer: str, named: str | None) -> SegmentFrame:
+        """Return a segment drawn by a field: the value at each cell and the motes inside it."""
+        local = self._local_of(segment)
+        read = self._reader(segment, local, layer, named)
+        values = [float(read(cell)) for cell in range(self._window.segment_stride)]
+        shown = [value for value in values if not math.isnan(value)]
+        low = min(shown, default=math.inf)
+        high = max(shown, default=-math.inf)
+        finite = len(shown) == len(values) and math.isfinite(low) and math.isfinite(high)
+        spec = self._ring.spec
+        strand_segments = max(1, spec.segments // spec.strands)
+        window = self._window.spec
+        frame: SegmentFrame = {
+            "tick": self._stores[self._index].tick,
+            "segment": segment,
+            "strand": min(spec.strands - 1, segment // strand_segments),
+            "axialCells": window.axial_cells,
+            "circCells": window.circumferential_cells,
+            "radialShells": window.radial_shells,
+            "values": values,
+            "min": low if finite else 0.0,
+            "max": high if finite else 1.0,
+            "isFocused": local is not None,
+            "agents": [self._agents_of(layer, local) for layer in self._declaration.agent_layers],
+        }
+        day = self._options.get("day")
+        climate = self._options.get("climate")
+        template = self._options.get("template")
+        if day is not None:
+            frame["dayPhase"] = float(day(float(segment)))
+        if climate is not None:
+            frame["climateZone"] = _whole_place(climate(float(segment)))
+        if template is not None:
+            frame["templateId"] = _whole_place(template(float(segment)))
+        return frame
+
+    def _agents_of(self, layer: AgentLayerSpec, local: int | None) -> AgentData:
+        """Return the motes of an agent layer inside a segment the window simulates."""
+        kind = layer["kind"]
+        store = self._stores[self._window_index]
+        slots: list[int] = []
+        if local is not None and _kind_of(self._declaration, kind).tier == self._window_index:
+            for slot in store.slots(kind):
+                cell = self._window.cell_containing(store.position_of(kind, slot))
+                if cell is not None and cell // self._window.segment_stride == local:
+                    slots.append(slot)
+        colour = layer["colour"]
+        size = layer.get("size")
+
+        def read(name: str) -> list[float]:
+            return [store.read(kind, slot, name) for slot in slots]
+
+        return {
+            "slots": slots,
+            "positions": [
+                coordinate for slot in slots for coordinate in store.position_of(kind, slot)
+            ],
+            "colour": read(colour["field"]) if colour["by"] == "field" else [],
+            "size": read(size["field"]) if size is not None else [],
+            "heading": [
+                store.read(kind, slot, name) for slot in slots for name in layer.get("heading", [])
+            ],
+        }
+
+
+def _whole_place(value: float) -> int:
+    """Return what a projection's reporter gives as the whole number it stands for.
+
+    Raises:
+        ValueError: When it is not a whole number from 0.
+
+    """
+    if not (math.isfinite(value) and value == math.floor(value) and value >= 0):
+        message = f"a projection's segment, climate or template is a whole number, not {value}"
+        raise ValueError(message)
+    return int(value)
+
+
 class Simulation:
     """A model's world, with the surface of a registered model's `motes.ModelWorld`.
 
@@ -2364,9 +2697,8 @@ class Simulation:
         self._values = _resolve_values(declaration, chosen)
         self._layers = _resolved_layers(declaration.layers, self._values)
         self._seed = seed & _UINT32_MASK
-        described = _tier_spaces(declaration, self._values, self._seed)
-        self._spaces = [space for space, _ in described]
-        self._sizes = [sizes for _, sizes in described]
+        self._spaces = _tier_spaces(declaration, self._values, self._seed)
+        self._primary = _primary_tier(declaration)
         rules = _RuleAccess()
         self._work = _Work()
         specs = [
@@ -2397,6 +2729,12 @@ class Simulation:
             ):
                 run()
         self._read = self._frame_of(0, _WorldAccess(declaration, stores, None, None))
+        ring = self._spaces[self._primary]
+        self._ring = (
+            _RingView(declaration, self._spaces, stores, self._primary, ring)
+            if isinstance(ring, _motes.TopopolisSpace)
+            else None
+        )
 
     def _frame_of(self, tier: int, access: _Access) -> _Frame:
         return _Frame(
@@ -2561,11 +2899,19 @@ class Simulation:
         return len(self._spaces)
 
     def space(self) -> SpaceDescription:
-        """Describe the first tier's space: dimensions, cell count, every cell's centre and more."""
-        return self.tier_space(0)
+        """Describe the space the world is drawn in: the ring its projection declares.
+
+        Without a projection it is the space of its first layer's kind, or of the ring about which
+        that kind's star system lies, and the first tier's in a model of no layers.
+        """
+        return self.tier_space(self._primary)
 
     def tier_space(self, tier: int) -> SpaceDescription:
-        """Describe tier `tier`'s space."""
+        """Describe tier `tier`'s space: dimensions, cell count, every cell's centre and more.
+
+        The centres are absent, an empty list, for a space of more than 65,536 cells: `centre_of`
+        gives a cell's.
+        """
         if not 0 <= tier < len(self._spaces):
             message = f"tier {tier} is out of range"
             raise ValueError(message)
@@ -2575,31 +2921,74 @@ class Simulation:
             "cellCount": space.cell_count,
             "centres": [
                 coordinate
-                for cell in range(space.cell_count)
+                for cell in range(space.cell_count if space.cell_count <= _EAGER_CENTRES else 0)
                 for coordinate in space.centre_of(cell)
             ],
-            "axisSizes": list(self._sizes[tier]),
+            "axisSizes": space.axis_sizes,
             "spaceKind": space.kind.to_dict(),
         }
 
+    @contextmanager
+    def _reading(self) -> Iterator[None]:
+        """Read the world as metrics do, with a work budget of its own."""
+        self._live()
+        self._work.reset()
+        with _in_frame(self._read):
+            yield
+
     def orbital_frame(self) -> OrbitalFrame | None:
-        """Return None; single-tier models have no orbital megastructure frame."""
-        return None
+        """Return the ring and the bodies around it now, or None for a model without a ring."""
+        if self._ring is None:
+            return None
+        with self._reading():
+            return self._ring.orbital_frame()
 
-    def segment_frame(self, segment: int, layer: str) -> SegmentFrame | None:
-        """Return None; single-tier models have no topopolis segment frame."""
-        _ = (segment, layer)
-        return None
+    def segment_frame(
+        self,
+        segment: int,
+        layer: str,
+        kind: str | None = None,
+    ) -> SegmentFrame | None:
+        """Return a segment of the ring drawn by a field, or None for a model without a ring.
 
-    def inspect_segment_cell(self, segment: int, layer: str, cell: int) -> float:
-        """Raise ValueError; segment cell inspection is only for multi-tier models."""
-        _ = (segment, layer, cell)
-        message = "segment cell inspection is only available for multi-tier models"
-        raise ValueError(message)
+        The field is the one `layer` names, of `kind` or else of the finest patch kind with it.
+
+        Raises:
+            ValueError: For a segment outside the ring, or a field no such kind has.
+
+        """
+        if self._ring is None:
+            return None
+        with self._reading():
+            return self._ring.segment_frame(segment, layer, kind)
+
+    def inspect_segment_cell(
+        self,
+        segment: int,
+        layer: str,
+        cell: int,
+        kind: str | None = None,
+    ) -> float:
+        """Return the value `segment_frame` draws at one cell of a segment.
+
+        Raises:
+            ValueError: For a model without a ring, a segment outside it, a cell outside the
+                segment, or a field no such kind has.
+
+        """
+        if self._ring is None:
+            message = "model does not support segment inspection"
+            raise ValueError(message)
+        with self._reading():
+            return self._ring.inspect(segment, layer, cell, kind)
 
     def cell_containing(self, point: Sequence[float]) -> int | None:
-        """Return the cell of the space containing a point, or None outside a bounded space."""
-        return self._spaces[0].cell_containing(point)
+        """Return the cell of `space` containing a point, or None outside a bounded space."""
+        return self._spaces[self._primary].cell_containing(point)
+
+    def centre_of(self, cell: int) -> list[float]:
+        """Return the centre of a cell of `space`."""
+        return self._spaces[self._primary].centre_of(cell)
 
     def layer(self, kind: str, field_name: str) -> LayerData:
         """Read one field of every living mote of a kind."""
@@ -2650,9 +3039,9 @@ class Simulation:
         }
 
     def strokes(self) -> list[_motes.Stroke]:
-        """Return the drawing of tier 0: every stroke drawn and not cleared, in the order drawn."""
+        """Return the drawing in `space`: every stroke drawn and not cleared, in the order drawn."""
         self._live()
-        return self._stores[0].strokes()
+        return self._stores[self._primary].strokes()
 
     def close(self) -> None:
         """End use of the world: every later call raises."""
@@ -2993,6 +3382,90 @@ class Tier(_TierMembers):
         return name
 
 
+def _topopolis_tier(declaration: _Declaration, what: str, tier: Tier) -> int:
+    """Return the index of a tier a projection names, which is a topopolis."""
+    index = next(
+        (
+            index
+            for index, found in enumerate(declaration.tiers)
+            if found.name == tier.name and isinstance(found.space, _Topopolis)
+        ),
+        None,
+    )
+    if index is None:
+        message = f"the {what} of a projection is a topopolis of {declaration.id}, not {tier.name}"
+        raise ValueError(message)
+    return index
+
+
+def _check_patch_of(
+    declaration: _Declaration,
+    what: str,
+    ref: FieldRef,
+    tier: int | None,
+) -> None:
+    """Check that a field a projection names is of a patch kind of a tier."""
+    kind = _kind_of(declaration, ref.kind)
+    if ref.field not in kind.fields:
+        message = f"{kind.name} has no field {ref.field}"
+        raise ValueError(message)
+    if not kind.anchored or kind.tier != tier:
+        message = f"{ref.kind}.{ref.field} is not a field of a patch of {what}"
+        raise ValueError(message)
+
+
+def _window_declared(declaration: _Declaration, options: ProjectionOptions) -> _Window | None:
+    """Check the window a projection names and what depends on it, and return it as declared."""
+    window = options.get("window")
+    segment = options.get("segment")
+    elsewhere = options.get("elsewhere", [])
+    focus = options.get("focus")
+    if (window is None) != (segment is None):
+        message = "a projection has a window and the segments it is of, or neither"
+        raise ValueError(message)
+    if window is None or segment is None:
+        if elsewhere or focus is not None:
+            message = "a projection without a window has no focus and nothing elsewhere"
+            raise ValueError(message)
+        return None
+    if focus is not None:
+        chosen = declaration.parameters.get(focus.name)
+        if chosen is None or chosen["kind"] != "integer":
+            message = f"{declaration.id} has no whole-number parameter {focus.name}"
+            raise ValueError(message)
+    tier = _topopolis_tier(declaration, "window", window)
+    seen: set[FieldRef] = set()
+    for ref, _ in elsewhere:
+        _check_patch_of(declaration, "the window", ref, tier)
+        if ref in seen:
+            message = f"{ref.kind}.{ref.field} is given twice"
+            raise ValueError(message)
+        seen.add(ref)
+    return _Window(tier, segment, list(elsewhere))
+
+
+def _projection_declared(
+    declaration: _Declaration,
+    ring: Tier,
+    options: ProjectionOptions,
+) -> _Projection:
+    """Check what a projection names and return it as declared."""
+    index = _topopolis_tier(declaration, "ring", ring)
+    window = _window_declared(declaration, options)
+    system = next(
+        (
+            tier
+            for tier, found in enumerate(declaration.tiers)
+            if isinstance(found.space, _RingSystem) and found.space.ring == index
+        ),
+        None,
+    )
+    for ref in (options.get("temperature"), options.get("alert"), options.get("population")):
+        if ref is not None:
+            _check_patch_of(declaration, "the star system around the ring", ref, system)
+    return _Projection(index, window, options)
+
+
 class Model(_TierMembers):
     """A model's declaration: parameters, a space, kinds, a setup, rules, metrics and layers.
 
@@ -3091,6 +3564,28 @@ class Model(_TierMembers):
                 )
                 raise ValueError(message)
         declaration.couplings.append(_Coupling(name, high, low, period, list(ledgers)))
+
+    def projection(self, *, ring: Tier, **options: Unpack[ProjectionOptions]) -> None:
+        """Declare how the model's topopolis ring and the star system around it are drawn.
+
+        Its reporters read the world as metrics do, change nothing and are evaluated only when
+        something is drawn.
+
+        A model with a topopolis that declares none is drawn with the ring of its first layer's
+        kind, every segment from its own cells.
+
+        Raises:
+            RuntimeError: When the model already has a projection.
+            ValueError: For a tier, a kind or a parameter of another model, a tier that is not a
+                topopolis, a window without `segment`, or a field that is not of a patch kind of
+                the tier it is read from.
+
+        """
+        declaration = self._declaration
+        if declaration.projection is not None:
+            message = f"{declaration.id} already has a projection"
+            raise RuntimeError(message)
+        declaration.projection = _projection_declared(declaration, ring, options)
 
     def _hook(self, name: str, hook: Literal["down", "up"]) -> Callable[[SetupT], SetupT]:
         def decorate(function: SetupT) -> SetupT:

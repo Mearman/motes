@@ -14,7 +14,7 @@ import pytest
 from motes import model as api
 
 from . import expect
-from .model_tier_cases import TIER_CASES
+from .model_tier_cases import TIER_CASES, Tiered, check_projection_refusals
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -1370,6 +1370,12 @@ def case_world_cell_containing() -> None:
     expect.equal(Probe().m.build(SEED).cell_containing([1, 2]), 1 + 2 * SIDE)
 
 
+def case_world_centre_of() -> None:
+    """Check that a world gives the centre of a cell."""
+    world = Probe().m.build(SEED)
+    expect.equal(world.centre_of(1 + 2 * SIDE), [1.0, 2.0])
+
+
 def case_world_dispose() -> None:
     """Check that a closed world refuses further use."""
     world = Probe().m.build(SEED)
@@ -1506,7 +1512,7 @@ def case_world_segment_frame() -> None:
 
 def case_world_inspect_segment_cell() -> None:
     """Check that inspect_segment_cell raises ValueError for single-tier models."""
-    with pytest.raises(ValueError, match="multi-tier"):
+    with pytest.raises(ValueError, match="does not support segment inspection"):
         Probe().m.build(SEED).inspect_segment_cell(0, "heat", 0)
 
 
@@ -1765,6 +1771,7 @@ CASES: dict[str, Callable[[], None]] = {
     "world.agentData": case_world_agent_data,
     "world.agentLayers": case_world_agent_layers,
     "world.cellContaining": case_world_cell_containing,
+    "world.centreOf": case_world_centre_of,
     "world.dispose": case_world_dispose,
     "world.id": case_world_id,
     "world.inspectSegmentCell": case_world_inspect_segment_cell,
@@ -1909,6 +1916,24 @@ def test_a_member(row: dict[str, str]) -> None:
                 expect.equal(normal(result), each["result"])
         return
     CASES[key]()
+
+
+def test_a_projection_refuses_what_is_not_of_the_tier_it_is_read_from() -> None:
+    """A projection names topopolis tiers, patches of the right ones and an integer parameter."""
+    check_projection_refusals()
+
+
+def test_a_star_system_drawn_first_is_shown_about_its_ring() -> None:
+    """A model with no projection whose first layer is of a star system's kind shows its ring."""
+    probe = Tiered()
+    probe.m.layer(probe.body.heat, "Heat", "sequential")
+    world = probe.m.build(SEED)
+    expect.equal(world.space(), world.tier_space(1))
+    frame = world.orbital_frame()
+    if frame is None:
+        pytest.fail("a model with a ring draws an orbital frame")
+    expect.true("focusSegment" not in frame, "no segment is simulated in more detail")
+    expect.equal(world.inspect_segment_cell(2, "heat", 0), 1.0)
 
 
 def test_a_size_may_be_a_function_of_the_parameters() -> None:

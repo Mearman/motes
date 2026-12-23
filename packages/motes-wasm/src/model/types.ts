@@ -328,6 +328,40 @@ export interface Coupling {
   readonly ledgers: readonly (readonly [FieldRef, FieldRef])[];
 }
 
+/** A reporter of what a field is at a cell of a segment nothing simulates in detail: of the ring's segment, and the cell's axial, circumferential and radial place in it. */
+export type SegmentReporter = (
+  segment: number,
+  axial: number,
+  circ: number,
+  shell: number,
+) => number;
+
+/** How a topopolis ring and the star system around it are drawn: which tiers they are, and what the model knows of any segment and any body. Everything but the ring may be left out, and what is left out is not shown. */
+export interface Projection {
+  /** The tier whose space is the ring. */
+  readonly ring: Tier;
+  /** The tier, also a topopolis, that simulates some of the ring's segments in detail; without one the ring's own cells are drawn. */
+  readonly window?: Tier;
+  /** The ring's segment that a segment of the window is; given exactly when `window` is. The window's middle segment is the focus. */
+  readonly segment?: (local: number) => number;
+  /** The parameter that chooses the focus, so an interface can offer to simulate another segment. */
+  readonly focus?: Parameter<number>;
+  /** The field holding each body's temperature in kelvin, of a patch kind of the star system around the ring. */
+  readonly temperature?: FieldRef;
+  /** The field holding each body's alert, from 0 to 1. */
+  readonly alert?: FieldRef;
+  /** The field holding each body's population. */
+  readonly population?: FieldRef;
+  /** How light it is in a segment, from 0 at night to 1 by day. */
+  readonly day?: (segment: number) => number;
+  /** The climate zone of a segment, a whole number from 0. */
+  readonly climate?: (segment: number) => number;
+  /** The template of a segment, a whole number from 0. */
+  readonly template?: (segment: number) => number;
+  /** What a field of the window is at a cell of a segment outside it; a field not listed has no value there. */
+  readonly elsewhere?: readonly (readonly [FieldRef, SegmentReporter])[];
+}
+
 /** A signal to queue: the channel it travels on, a whole number saying what it means, the cell it leaves (`source`) and the cell it arrives at (`target`), the tick it arrives on and the number it carries. */
 export interface Emission {
   readonly channel: number;
@@ -518,6 +552,12 @@ export interface Model extends TierMembers {
    * @throws Error for a coupling not declared, or one that already has the hook.
    */
   up: (name: string, run: () => void) => void;
+  /**
+   * Declares how the model's topopolis ring and the star system around it are drawn. Its reporters read the world as metrics do, change nothing and are evaluated only when something is drawn. A model with a topopolis that declares none is drawn with the ring of its first layer's kind, every segment from its own cells.
+   * @param view - The tiers, and what the model knows of any segment and any body.
+   * @throws Error when the model already has a projection; RangeError for a tier, a kind or a parameter of another model, a window without `segment`, or a field that is not of a patch kind of the tier it is read from.
+   */
+  projection: (view: Readonly<Projection>) => void;
   /**
    * Declares a named number summarising the state. It may use `count`, `total`, `tick`, a list's reporters and arithmetic.
    * @param name - The metric's name.

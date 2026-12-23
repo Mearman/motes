@@ -73,7 +73,7 @@ function wholeCount(what: string, size: SpaceSize, values: Values): number {
  * @param space - A space.
  * @returns True for a topopolis.
  */
-function isTopopolis(space: Space | undefined): space is TopopolisSpace {
+export function isTopopolis(space: Space | undefined): space is TopopolisSpace {
   return space !== undefined && "decode" in space && "dockSegment" in space;
 }
 
@@ -81,13 +81,13 @@ function isTopopolis(space: Space | undefined): space is TopopolisSpace {
  * The space a tier declares, for some values.
  * @param given - The tier's space as declared.
  * @param world - The model's id, the values and seed of the world being built (a network's stream is derived from the seed), and the spaces of the tiers built so far, by index, which a ring system's ring is.
- * @returns The space and its axis sizes, which are empty for anything but a lattice.
+ * @returns The space.
  * @throws Error when the tier has no space.
  */
 function spaceOf(
   given: SpaceDeclaration | undefined,
   world: Readonly<{ id: string; values: Values; seed: number; built: ReadonlyMap<number, Space> }>,
-): { readonly space: Space; readonly sizes: readonly number[] } {
+): Space {
   const { built, id, seed, values } = world;
   if (given === undefined) {
     throw new Error(`${id} has no space: declare one with torus, bounded or space`);
@@ -105,50 +105,38 @@ function spaceOf(
     const extent = length("extent", given.extent);
     const wrap = typeof given.wrap === "function" ? withValues(values, given.wrap) : given.wrap;
 
-    return {
-      sizes: [],
-      space: createContinuousSpace({
-        axes: Array.from({ length: dimensions }, () => ({ extent, wrap })),
-        bin: length("bin", given.bin),
-      }),
-    };
+    return createContinuousSpace({
+      axes: Array.from({ length: dimensions }, () => ({ extent, wrap })),
+      bin: length("bin", given.bin),
+    });
   }
   if (given.shape === "hex") {
     const wrap = typeof given.wrap === "function" ? withValues(values, given.wrap) : given.wrap;
 
-    return {
-      sizes: [],
-      space: createHexLattice({
-        columns: wholeCount("columns of the hexagonal lattice", given.columns, values),
-        rows: wholeCount("rows of the hexagonal lattice", given.rows, values),
-        wrapQ: wrap,
-        wrapR: wrap,
-      }),
-    };
+    return createHexLattice({
+      columns: wholeCount("columns of the hexagonal lattice", given.columns, values),
+      rows: wholeCount("rows of the hexagonal lattice", given.rows, values),
+      wrapQ: wrap,
+      wrapR: wrap,
+    });
   }
   if (given.shape === "sphere") {
-    return {
-      sizes: [],
-      space: createGeodesicSphere({
-        frequency: wholeCount("frequency of the sphere", given.frequency, values),
-      }),
-    };
+    return createGeodesicSphere({
+      frequency: wholeCount("frequency of the sphere", given.frequency, values),
+    });
   }
   if (given.shape === "topopolis") {
-    return {
-      sizes: [],
-      space: createTopopolisSpace({
-        ...CANONICAL_RING,
-        axialCells: wholeCount("axial cells of the topopolis", given.axial, values),
-        circumferentialCells: wholeCount(
-          "circumferential cells of the topopolis",
-          given.circumferential,
-          values,
-        ),
-        radialShells: wholeCount("shells of the topopolis", given.shells, values),
-        segments: wholeCount("segments of the topopolis", given.segments, values),
-      }),
-    };
+    return createTopopolisSpace({
+      ...CANONICAL_RING,
+      axialCells: wholeCount("axial cells of the topopolis", given.axial, values),
+      circumferentialCells: wholeCount(
+        "circumferential cells of the topopolis",
+        given.circumferential,
+        values,
+      ),
+      radialShells: wholeCount("shells of the topopolis", given.shells, values),
+      segments: wholeCount("segments of the topopolis", given.segments, values),
+    });
   }
   if (given.shape === "ringSystem") {
     const ring = built.get(given.ring);
@@ -156,23 +144,20 @@ function spaceOf(
       throw new RangeError(`the ring of ${given.star} is not a topopolis`);
     }
 
-    return {
-      sizes: [],
-      space: createRingSystemSpace({
-        planets: given.bodies.map((body) => ({
-          angularVelocityRadPerTick: body.speed,
-          bodyKind: body.kind,
-          initialAngleRad: body.angle,
-          name: body.name,
-          semiMajorAu: body.au,
-          zAu: 0,
-        })),
-        ring,
-        sectors: given.sectors,
-        spin: given.spin,
-        starName: given.star,
-      }),
-    };
+    return createRingSystemSpace({
+      planets: given.bodies.map((body) => ({
+        angularVelocityRadPerTick: body.speed,
+        bodyKind: body.kind,
+        initialAngleRad: body.angle,
+        name: body.name,
+        semiMajorAu: body.au,
+        zAu: 0,
+      })),
+      ring,
+      sectors: given.sectors,
+      spin: given.spin,
+      starName: given.star,
+    });
   }
   if (given.shape === "smallWorld") {
     const count = (what: string, size: SpaceSize): number => {
@@ -184,15 +169,12 @@ function spaceOf(
       return value;
     };
 
-    return {
-      sizes: [],
-      space: createSmallWorld({
-        nodes: count("nodes", given.nodes),
-        reach: count("reach", given.reach),
-        rewiring: count("rewiring", given.rewiring),
-        seed: (seed ^ given.salt) >>> 0,
-      }),
-    };
+    return createSmallWorld({
+      nodes: count("nodes", given.nodes),
+      reach: count("reach", given.reach),
+      rewiring: count("rewiring", given.rewiring),
+      seed: (seed ^ given.salt) >>> 0,
+    });
   }
   const sizes = given.sizes.map((size) => {
     const value = withValues(values, () => sizeOf(size, values));
@@ -216,13 +198,10 @@ function spaceOf(
   }
   const wrap = typeof given.wrap === "function" ? withValues(values, given.wrap) : given.wrap;
 
-  return {
-    sizes,
-    space: createCubicLattice(
-      sizes.map((size) => ({ size, wrap })),
-      neighbourhood,
-    ),
-  };
+  return createCubicLattice(
+    sizes.map((size) => ({ size, wrap })),
+    neighbourhood,
+  );
 }
 
 /**
@@ -230,15 +209,14 @@ function spaceOf(
  * @param declaration - The declaration.
  * @param values - The values of the world being built.
  * @param seed - The world's seed.
- * @returns Each tier's space and axis sizes, by index.
+ * @returns Each tier's space, by index.
  */
 export function tierSpacesOf(
   declaration: Readonly<Declaration>,
   values: Values,
   seed: number,
-): readonly { readonly space: Space; readonly sizes: readonly number[] }[] {
+): readonly Space[] {
   const built = new Map<number, Space>();
-  const described = new Map<number, { readonly space: Space; readonly sizes: readonly number[] }>();
   const order = declaration.tiers
     .map((tier, index) => ({ index, tier }))
     .toSorted(
@@ -246,13 +224,11 @@ export function tierSpacesOf(
         Number(a.tier.space?.shape === "ringSystem") - Number(b.tier.space?.shape === "ringSystem"),
     );
   for (const { index, tier } of order) {
-    const space = spaceOf(tier.space, { built, id: declaration.id, seed, values });
-    built.set(index, space.space);
-    described.set(index, space);
+    built.set(index, spaceOf(tier.space, { built, id: declaration.id, seed, values }));
   }
 
   return declaration.tiers.map((_tier, index) => {
-    const space = described.get(index);
+    const space = built.get(index);
     if (space === undefined) {
       throw new Error(`tier ${String(index)} has no space`);
     }
