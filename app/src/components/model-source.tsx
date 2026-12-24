@@ -5,7 +5,7 @@ import { documentHash } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import type { TypedCode } from "../document-editor/controller.ts";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
-import { Button, Group, Skeleton, Stack, Text, VisuallyHidden } from "@mantine/core";
+import { Button, Group, Skeleton, Stack, Text } from "@mantine/core";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconPlayerStop from "@tabler/icons-react/icons/IconPlayerStop";
 import { useEffect, useMemo, useState } from "react";
@@ -20,6 +20,7 @@ import { useWorkbenchStatus } from "../workbench/status-store.ts";
 import { SEED_LIMITS } from "../number-entry.ts";
 import { NumberEntryField } from "./number-entry-field.tsx";
 import { pythonField, pythonPanel, sourceHeader, sourcePanel } from "./model-source.css.ts";
+import { LoadingLabel } from "./states.tsx";
 
 const DEFAULT_SEED = 1;
 const DEFAULT_TICKS = 50;
@@ -340,7 +341,7 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
       >
         <SourceHeader />
         <div role="status">
-          <VisuallyHidden>Loading the source.</VisuallyHidden>
+          <LoadingLabel label="Loading the source" />
           <Skeleton h={EDITOR_PLACEHOLDER_PX} radius="md" />
         </div>
       </Stack>
