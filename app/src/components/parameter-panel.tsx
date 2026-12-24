@@ -308,6 +308,13 @@ export function ParameterPanel(props: ParameterPanelProps): ReactElement {
       </div>
     );
 
+  if (names.length === 0) {
+    return (
+      <Text c="dimmed" size="sm">
+        This model has no parameters.
+      </Text>
+    );
+  }
   if (!long) {
     return (
       <Stack gap="md">

@@ -72,7 +72,7 @@ export function lineColour(index: number, scheme: "dark" | "light"): string {
 /**
  * A time series of the metrics, one plot for each metric on its own scale with its least and greatest value beside it, so metrics of different units are each readable; with subtle gridlines, a hover crosshair shared by the plots, and clickable legend chips that hide a metric.
  * @param props - The ticks and series.
- * @returns The plots with their legend.
+ * @returns The plots with their legend, or that there is nothing to plot.
  */
 export function MetricsPlot(props: MetricsPlotProps): ReactElement {
   const scheme = useComputedColorScheme("light");
@@ -144,6 +144,14 @@ export function MetricsPlot(props: MetricsPlotProps): ReactElement {
     rightLabel = `Hovering tick ${hoveredTick.toLocaleString("en-GB")}`;
   } else if (lastTick === firstTick) {
     rightLabel = "1 sample";
+  }
+
+  if (lines.length === 0) {
+    return (
+      <Text c="dimmed" size={compact ? "xs" : "sm"}>
+        This model has no metrics to plot.
+      </Text>
+    );
   }
 
   return (
