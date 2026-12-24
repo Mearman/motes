@@ -1,4 +1,4 @@
-import type { Stroke } from "@mearman/motes-wasm";
+import type { SegmentStrokes, Stroke } from "@mearman/motes-wasm";
 import { HEX_COLUMN_SPACING, categoricalColour, hexPixel, placePoint } from "./agents.ts";
 import type { AgentProjection, PlacedPoint } from "./agents.ts";
 
@@ -31,7 +31,7 @@ export interface StrokeMarks {
 const HALF = 0.5;
 const FULL_TURN = 2 * Math.PI;
 
-/** One shown stroke before it is packed. */
+/** One shown line of a stroke before it is packed. */
 interface Line {
   readonly from: PlacedPoint;
   readonly to: PlacedPoint;
@@ -170,6 +170,19 @@ export function projectStrokes(strokes: readonly Stroke[], frame: AgentProjectio
       width: stroke.width * scale,
     })),
   );
+
+  return packed(lines, strokes.length, deep);
+}
+
+/**
+ * Packs the lines a picture shows.
+ * @param lines - The lines, in the order drawn.
+ * @param total - The strokes in the drawing, shown or not.
+ * @param deep - Whether the picture has a depth, as a box and a globe have.
+ * @returns The marks.
+ * @throws RangeError when the picture has a depth and a line's end has none.
+ */
+function packed(lines: readonly Line[], total: number, deep: boolean): StrokeMarks {
   const depth = (point: PlacedPoint): number => {
     if (point.z === undefined) {
       throw new RangeError("a point in a box or on a globe has a depth");
@@ -180,7 +193,7 @@ export function projectStrokes(strokes: readonly Stroke[], frame: AgentProjectio
 
   return {
     colour: Uint32Array.from(lines, (line) => line.colour),
-    total: strokes.length,
+    total,
     width: Float32Array.from(lines, (line) => line.width),
     x0: Float32Array.from(lines, (line) => line.from.x),
     x1: Float32Array.from(lines, (line) => line.to.x),
@@ -189,4 +202,128 @@ export function projectStrokes(strokes: readonly Stroke[], frame: AgentProjectio
     z0: deep ? Float32Array.from(lines, (line) => depth(line.from)) : new Float32Array(0),
     z1: deep ? Float32Array.from(lines, (line) => depth(line.to)) : new Float32Array(0),
   };
+}
+
+/** The cells of a segment's unwrapped picture. */
+interface SegmentPicture {
+  /** The rows, along the ring. */
+  readonly axialCells: number;
+  /** The columns, around the tube. */
+  readonly circCells: number;
+}
+
+/** A stroke along one wrapped axis: where it starts, and how far it goes the shorter way round. */
+interface Run {
+  readonly from: number;
+  readonly by: number;
+}
+
+/**
+ * The shorter way from one place to another round a wrapped axis.
+ * @param from - The first place.
+ * @param to - The second.
+ * @param around - How long the axis is.
+ * @returns The run, forwards when both ways are as long.
+ */
+function shorterWay(from: number, to: number, around: number): Run {
+  const direct = to - from;
+
+  return { by: direct - around * Math.ceil(direct / around - HALF), from };
+}
+
+/**
+ * The copies of a run a whole number of turns round its axis apart that reach a stretch of the axis.
+ * @param run - The run.
+ * @param around - How long the axis is.
+ * @param stretch - The stretch's length. It starts half a cell before the axis's first centre, where the first cell does.
+ * @returns The copies, each measured from the start of the stretch.
+ */
+function copiesIn(run: Run, around: number, stretch: number): readonly Run[] {
+  const start = run.from + HALF;
+  const low = Math.min(start, start + run.by);
+  const high = Math.max(start, start + run.by);
+  const first = Math.ceil(-high / around);
+  const last = Math.floor((stretch - low) / around);
+
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => ({
+    by: run.by,
+    from: start + (first + index) * around,
+  }));
+}
+
+/**
+ * The share of a run that lies in a stretch of its axis.
+ * @param run - The run, measured from the start of the stretch.
+ * @param stretch - The stretch's length.
+ * @returns How far along the run it enters the stretch and leaves it, from 0 to 1. The first is past the second for a run that is not in it, and a run that does not move is in it from its start up to its end.
+ */
+function shareIn(run: Run, stretch: number): readonly [number, number] {
+  const { by, from } = run;
+  if (by === 0) {
+    return from >= 0 && from < stretch ? [0, 1] : [1, 0];
+  }
+  const ends = [-from / by, (stretch - from) / by];
+
+  return [Math.max(0, Math.min(...ends)), Math.min(1, Math.max(...ends))];
+}
+
+/**
+ * Projects the drawings a segment of a topopolis shows onto its unwrapped picture, whose columns go round the tube and whose rows go along the ring. The engine keeps a stroke over a seam of a ring as one stroke between the cells on either side, so each is taken the shorter way round and cut at the edges of the picture: a step across the seam round the tube is a line at each side, and a step into the next segment is a line in each. A move from shell to shell alone is a point, as a stroke along an axis a slice holds is.
+ * @param drawings - The drawings, from `SpaceView.segmentStrokes`.
+ * @param picture - The cells of the picture, along the ring and around it, which the cells of each drawing are stretched over.
+ * @returns The strokes on the picture, with every stroke of the drawings in the total.
+ */
+export function projectSegmentStrokes(
+  drawings: readonly SegmentStrokes[],
+  picture: SegmentPicture,
+): StrokeMarks {
+  const lines = drawings.flatMap(
+    ({ axialCells, circCells, segment, segments, strokes }): readonly Line[] => {
+      const down = picture.axialCells / axialCells;
+      const across = picture.circCells / circCells;
+      const length = segments * axialCells;
+
+      return strokes.flatMap((stroke) => {
+        const along = shorterWay(
+          at(stroke.start, 0) - segment * axialCells,
+          at(stroke.end, 0) - segment * axialCells,
+          length,
+        );
+        const around = shorterWay(at(stroke.start, 1), at(stroke.end, 1), circCells);
+
+        return copiesIn(along, length, axialCells).flatMap((row) =>
+          copiesIn(around, circCells, circCells).flatMap((column): readonly Line[] => {
+            const rows = shareIn(row, axialCells);
+            const columns = shareIn(column, circCells);
+            const enters = Math.max(rows[0], columns[0]);
+            const leaves = Math.min(rows[1], columns[1]);
+            if (enters >= leaves) {
+              return [];
+            }
+            const end = (share: number): PlacedPoint => ({
+              x: (column.from + column.by * share) * across,
+              y: (row.from + row.by * share) * down,
+              z: undefined,
+            });
+
+            return [
+              {
+                colour: categoricalColour(stroke.colour),
+                from: end(enters),
+                to: end(leaves),
+                // A cell of a drawing in coarser cells than the picture's is stretched, and a line is as wide as the least stretched way.
+                width: stroke.width * Math.min(down, across),
+              },
+            ];
+          }),
+        );
+      });
+    },
+  );
+
+  return packed(
+    lines,
+    drawings.reduce((total, { strokes }) => total + strokes.length, 0),
+    false,
+  );
 }

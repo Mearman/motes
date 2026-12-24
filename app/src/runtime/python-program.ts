@@ -6,6 +6,7 @@ import type {
   ModelWorld,
   OrbitalFrame,
   SegmentFrame,
+  SegmentStrokes,
   SpaceDescription,
   SpaceView,
   Stroke,
@@ -120,7 +121,7 @@ def agents(world, index):
     data = reals(world.agents(index), "positions", "colour", "size", "heading")
     return {**data, "slots": array("I", data["slots"])}
 
-def strokes(world, tier):
+def lines(strokes):
     return [
         {
             "colour": stroke.colour,
@@ -130,7 +131,16 @@ def strokes(world, tier):
             "tick": stroke.tick,
             "width": stroke.width,
         }
-        for stroke in seen(world, tier).strokes()
+        for stroke in strokes
+    ]
+
+def strokes(world, tier):
+    return lines(seen(world, tier).strokes())
+
+def segment_strokes(world, tier, index):
+    return [
+        {**drawing, "strokes": lines(drawing["strokes"])}
+        for drawing in seen(world, tier).segment_strokes(index)
     ]
 
 def close(world):
@@ -206,6 +216,12 @@ function isAgentData(value: unknown): value is AgentData {
 
 function isStrokes(value: unknown): value is readonly Stroke[] {
   return Array.isArray(value);
+}
+
+function isSegmentStrokes(value: unknown): value is readonly SegmentStrokes[] {
+  return (
+    Array.isArray(value) && value.every((drawing) => isShape(drawing) && isStrokes(drawing.strokes))
+  );
 }
 
 function isOrbitalFrame(value: unknown): value is OrbitalFrame | undefined {
@@ -298,6 +314,7 @@ export function createPythonPrograms(pyodide: PyodideAPI): (source: string) => L
       orbitalFrame: () => ask(isOrbitalFrame, "orbital", world, tier),
       segmentFrame: (segment, layer, kind) =>
         ask(isSegmentFrame, "segment", world, tier, segment, layer, kind),
+      segmentStrokes: (segment) => ask(isSegmentStrokes, "segment_strokes", world, tier, segment),
       space: () => ask(isSpace, "space", world, tier),
       strokes: () => ask(isStrokes, "strokes", world, tier),
     });

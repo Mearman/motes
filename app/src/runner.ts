@@ -29,6 +29,7 @@ import {
   paletteColour,
   projectAgents,
   projectOrbitalAgents,
+  projectSegmentStrokes,
   projectStrokes,
   projectTopopolisAgents,
   readSlice,
@@ -345,7 +346,7 @@ function countedAgents(
 }
 
 /**
- * The strokes of an orbital view or of a view of a topopolis segment: none. An orbital view draws bodies rather than positions of a space, and a segment is drawn from its own grid of cells.
+ * The strokes of an orbital view or of a view of a topopolis segment in three dimensions: none. An orbital view draws bodies rather than positions of a space, and a segment's curved tube has no lines drawn over it. The segment's unwrapped slice shows them.
  * @returns An empty drawing.
  */
 function noStrokes(): StrokeMarks {
@@ -521,7 +522,7 @@ export function createRunner(
         projectSliceTopopolisAgents(segmentFrame, world.agentLayers, hiddenAgents),
       ),
       depth: 1,
-      strokes: noStrokes(),
+      strokes: projectSegmentStrokes(drawn.view.segmentStrokes(viewedSegment), segmentFrame),
       digest,
       height: sliced.height,
       metrics,
