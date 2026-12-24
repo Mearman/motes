@@ -227,6 +227,16 @@ describe("the step API", () => {
     },
   );
 
+  test("takes the command line's names for a searcher and a direction", () => {
+    const options = spaceSearch({ name: "latin-hypercube" });
+    const named = motes.runSearch(options, { evaluate: nearFar });
+    const spelt = motes.runSearch(
+      { ...options, objectives: [{ direction: "min", name: "near" }], searcher: { name: "lhs" } },
+      { evaluate: nearFar },
+    );
+    expect(spelt).toEqual(named);
+  });
+
   test.each([["random"], ["genetic"]] as const)(
     "shards of a %s search merge into the unsharded log",
     { timeout: budgetFor(SHARDS + 1, MS_PER_RUN) },

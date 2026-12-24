@@ -1,5 +1,5 @@
 /**
- * Search over a model's parameters and sensitivity analysis: the Rust library's searchers and analyses run by the WebAssembly engine (`@mearman/motes-wasm`), so a search writes the same log, byte for byte, as the Rust crate, the Python package and the `motes` command line. `recordLink` and `recordLinks` give each run of a log the share link the command line writes in its row, and `shareLink` the link of any model run.
+ * Search over a model's parameters and sensitivity analysis: the Rust library's searchers and analyses run by the WebAssembly engine (`@mearman/motes-wasm`), so a search gives the same records as the Rust crate and the Python package, and makes the same runs, to the bit, as the `motes` command line. `recordLink` and `recordLinks` give each run of a log the share link the command line writes in its row, and `shareLink` the link of any model run.
  */
 export {
   analyseSensitivity,
@@ -23,6 +23,7 @@ export type {
   EvaluationRecord,
   MethodSpec,
   ModelRun,
+  ObjectiveRequest,
   ObjectiveSpec,
   ParameterSpace,
   ParameterSpec,
@@ -31,6 +32,7 @@ export type {
   ReproductionSpec,
   RunRequest,
   Search,
+  SearcherRequest,
   SearcherSpec,
   SearchHooks,
   SearchOptions,
