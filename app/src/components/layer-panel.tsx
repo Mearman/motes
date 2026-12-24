@@ -190,7 +190,11 @@ export function LayerPanel(props: LayerPanelProps): ReactElement {
           return (
             <LayerCard
               checked={!hidden}
-              detail={agentSummary(spec, hidden ? "hidden" : agentLayerState(frame, index))}
+              detail={agentSummary(
+                spec,
+                hidden ? "hidden" : agentLayerState(frame, index),
+                cells.label,
+              )}
               key={spec.label}
               label={spec.label}
               onChange={(checked) => {

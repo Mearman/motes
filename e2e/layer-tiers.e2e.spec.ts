@@ -70,7 +70,7 @@ async function showsLayer(page: Page, layer: PlacedLayer): Promise<void> {
     .getByRole("row")
     .filter({ has: page.getByRole("rowheader", { exact: true, name: "Walkers" }) });
   await expect(walkers.getByRole("cell").last()).toHaveText(
-    label === "Plots" ? "1 of 1 shown" : "on another tier than the layer shown",
+    label === "Plots" ? "1 of 1 shown" : `on another tier than ${label}`,
   );
 }
 
