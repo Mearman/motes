@@ -67,7 +67,10 @@ export const theme = createTheme({
       }),
     }),
     Drawer: { defaultProps: { closeButtonProps: { "aria-label": "Close" } } },
+    // Mantine draws a dialog's header as a `header` element. Its `section` has the role of a dialog, so it does not scope the header, which is then a banner landmark: a second one beside the workbench's.
+    DrawerHeader: { defaultProps: { component: "div" } },
     Modal: { defaultProps: { closeButtonProps: { "aria-label": "Close" } } },
+    ModalHeader: { defaultProps: { component: "div" } },
     Notification: { defaultProps: { closeButtonProps: { "aria-label": "Dismiss" } } },
     Input: { classNames: { input: touchHeight } },
     NavLink: { classNames: { root: touchHeight } },
