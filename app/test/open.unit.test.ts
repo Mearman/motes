@@ -17,6 +17,7 @@ import { editorState } from "../src/document-editor/controller.ts";
 import { openRoute as openRouteWith } from "../src/open.ts";
 import type { Opened } from "../src/open.ts";
 import { BLANK_DOCUMENT } from "../src/my-models/blank.ts";
+import { myModelsHash } from "../src/route.ts";
 import { templates } from "../src/templates.ts";
 import { defaultState } from "../src/viewer-state.ts";
 
@@ -322,17 +323,24 @@ describe("opening a model of the user's own", () => {
     });
   });
 
-  it("says when this browser keeps no such model, or one it cannot read", async () => {
+  it("says when this browser keeps no such model, or one it cannot read, and leads back to My models", async () => {
+    const back = { href: myModelsHash(), label: "Back to My models" };
     expect(await openRoute({ id: SAVED, kind: "my-model", state: undefined })).toMatchObject({
+      back,
       kind: "problem",
       title: "No such model in this browser",
     });
+    const unreadable = await openRouteWith(
+      { id: SAVED, kind: "my-model", state: undefined },
+      (id) => ({ id, kind: "unreadable", reason: "It is not JSON.", text: "{" }),
+    );
+    expect(unreadable).toMatchObject({ back, kind: "problem" });
+    expect(unreadable.kind === "problem" ? unreadable.message : "").toContain("It is not JSON.");
+    const find = (id: string): typeof saved | undefined => (id === SAVED ? saved : undefined);
     expect(
-      await openRouteWith({ id: SAVED, kind: "my-model", state: undefined }, (id) => ({
-        id,
-        kind: "unreadable",
-        reason: "It is not JSON.",
-      })),
-    ).toMatchObject({ kind: "problem", message: "It is not JSON." });
+      await openRouteWith({ id: SAVED, kind: "my-model", state: "garbage" }, find),
+    ).toMatchObject({ back, kind: "problem" });
+    // A link's own faults are not a saved model's, so its way back is the page's own.
+    expect(await openRoute({ kind: "run", state: "garbage" })).not.toHaveProperty("back");
   });
 });
