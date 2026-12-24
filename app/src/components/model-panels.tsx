@@ -215,6 +215,8 @@ interface InspectorPanelProps {
   readonly space: SpaceKind | undefined;
   readonly seed: number;
   readonly agentLayers: readonly AgentLayerSpec[];
+  /** The label of the cell layer shown, once the system is built. */
+  readonly shownLayer: string | undefined;
   /** What the last pick on the world found: a cell and every layer's value there, an orbital body, or an agent. */
   readonly readout: Readout | undefined;
   readonly onClearReadout?: (() => void) | undefined;
@@ -273,8 +275,18 @@ function Facts(props: FactsProps): ReactElement {
  * @returns The panel.
  */
 export function InspectorPanel(props: InspectorPanelProps): ReactElement {
-  const { agentLayers, frame, model, onClearReadout, readout, renderWork, seed, space, topopolis } =
-    props;
+  const {
+    agentLayers,
+    frame,
+    model,
+    onClearReadout,
+    readout,
+    renderWork,
+    seed,
+    shownLayer,
+    space,
+    topopolis,
+  } = props;
   const metrics = Object.entries(frame?.metrics ?? {}).map(
     ([name, value]) => [name, formatMetric(value)] as const,
   );
@@ -375,12 +387,12 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
       )}
       <Facts caption="World" rows={worldRows} />
       {metrics.length === 0 ? undefined : <Facts caption="Metrics" rows={metrics} />}
-      {agentLayers.length === 0 ? undefined : (
+      {agentLayers.length === 0 || shownLayer === undefined ? undefined : (
         <Facts
           caption="Agents"
           rows={agentLayers.map(
             (spec, index) =>
-              [spec.label, agentSummary(spec, agentLayerState(frame, index))] as const,
+              [spec.label, agentSummary(spec, agentLayerState(frame, index), shownLayer)] as const,
           )}
         />
       )}
@@ -447,8 +459,6 @@ export function RunTable(props: RunTableProps): ReactElement {
     );
   }
   const names = Object.keys(frame.series);
-  const rows = Array.from(frame.ticks, (tick, index) => ({ index, tick }))
-    .slice(-RUN_TABLE_ROWS)
   if (names.length === 0) {
     return (
       <div className={modelPanel}>
@@ -458,6 +468,8 @@ export function RunTable(props: RunTableProps): ReactElement {
       </div>
     );
   }
+  const rows = Array.from(frame.ticks, (tick, index) => ({ index, tick }))
+    .slice(-RUN_TABLE_ROWS)
     .toReversed();
   const exportCsv = (): void => {
     const header = ["tick", ...names].join(",");

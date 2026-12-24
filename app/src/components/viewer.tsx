@@ -601,6 +601,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           readout={readout}
           renderWork={world === undefined ? undefined : renderWork}
           seed={seed}
+          shownLayer={layer?.label}
           space={shownSpace?.space}
           topopolis={shownSpace?.topopolis}
         />

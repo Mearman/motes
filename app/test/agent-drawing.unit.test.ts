@@ -174,10 +174,12 @@ describe("words for agents", () => {
 
   it("says how a layer encodes its motes and how many are shown", () => {
     expect(agentEncoding(BOIDS)).toBe("pointing where each heads");
-    expect(agentSummary(BOIDS, marks(2, {}))).toBe("2 of 5 shown, pointing where each heads");
-    expect(agentSummary(BOIDS, "hidden")).toBe("hidden");
-    expect(agentSummary(BOIDS, "another tier")).toBe("on another tier than the layer shown");
-    expect(agentSummary(BOIDS, undefined)).toBe("");
+    expect(agentSummary(BOIDS, marks(2, {}), "Water")).toBe(
+      "2 of 5 shown, pointing where each heads",
+    );
+    expect(agentSummary(BOIDS, "hidden", "Water")).toBe("hidden");
+    expect(agentSummary(BOIDS, "another tier", "Water")).toBe("on another tier than Water");
+    expect(agentSummary(BOIDS, undefined, "Water")).toBe("");
     expect(overlayLabel([BOIDS], [{ index: 0, marks: marks(2, {}) }], NO_STROKES)).toBe(
       "Boids: 2 of 5 shown.",
     );

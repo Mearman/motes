@@ -153,6 +153,7 @@ function inspectorMarkup(drawn: DrawnSpace | undefined): string {
         model,
         readout: undefined,
         seed: SEED,
+        shownLayer: undefined,
         space: drawn?.space,
         topopolis: drawn?.topopolis,
       }),

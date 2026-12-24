@@ -49,9 +49,14 @@ export function agentLayerState(
  * The state of one agent layer in words, for its legend entry and its row in the inspector.
  * @param spec - The layer.
  * @param state - What the latest frame shows of it, `undefined` before the first frame.
- * @returns `hidden`, that it is on another tier, or how many of its motes the slice shows and how they are drawn; empty before the first frame.
+ * @param shownLayer - The label of the cell layer shown, whose tier the frame is of.
+ * @returns `hidden`, that it is on another tier than the layer shown, or how many of its motes the slice shows and how they are drawn; empty before the first frame.
  */
-export function agentSummary(spec: AgentLayerSpec, state: AgentLayerState | undefined): string {
+export function agentSummary(
+  spec: AgentLayerSpec,
+  state: AgentLayerState | undefined,
+  shownLayer: string,
+): string {
   if (state === undefined) {
     return "";
   }
@@ -59,7 +64,7 @@ export function agentSummary(spec: AgentLayerSpec, state: AgentLayerState | unde
     return state;
   }
   if (state === "another tier") {
-    return "on another tier than the layer shown";
+    return `on another tier than ${shownLayer}`;
   }
   const encoding = agentEncoding(spec);
   const shown = `${state.x.length.toLocaleString("en-GB")} of ${state.total.toLocaleString("en-GB")} shown`;
