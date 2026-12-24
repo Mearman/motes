@@ -167,6 +167,71 @@ export function walkingProgram(axes: number, space: WalkedSpace): string {
   ).text;
 }
 
+/** The segments of the ring {@link ringProgram}'s walkers walk, as many of them in each: the fewest a ring has. */
+export const RING_SEGMENTS = 3;
+/** The cells around its tube, which the engine takes one or a multiple of four of. */
+const RING_AROUND = 8;
+
+/**
+ * A program whose walkers step round a ring's tube every tick with their pens down, one walker per row of cells along the ring, so as many of them are in each segment and each crosses the seam around it once in eight ticks.
+ * @returns The TypeScript program.
+ */
+export function ringProgram(): string {
+  return printTypeScript(
+    valid({
+      agentLayers: [{ colour: { by: "class", class: 1 }, kind: "walker", label: "Walkers" }],
+      kinds: [
+        { fields: [{ id: "level", init: 0, t: "f64" }], id: "cell", patch: true },
+        { fields: [{ id: "steps", init: 0, t: "f64" }], id: "walker", patch: false },
+      ],
+      layers: [
+        { field: "level", kind: "cell", label: "Level", palette: "sequential", range: [0, 1] },
+      ],
+      metrics: [{ e: { k: "count", kind: "walker" }, id: "walkers" }],
+      name: "pens",
+      params: [],
+      rules: [
+        {
+          body: [
+            { k: "penDown", mote: ME },
+            {
+              k: "move",
+              to: {
+                coords: [
+                  coordinate(0),
+                  { a: { a: coordinate(1), b: 1, k: "arith", op: "+" }, b: RING_AROUND, k: "rem" },
+                  0,
+                ],
+                k: "pos",
+              },
+            },
+          ],
+          mode: "seq",
+          name: "walk",
+          on: "walker",
+        },
+      ],
+      setup: {
+        body: Array.from({ length: SIDE }, (_, row) => ({
+          at: { coords: [row, 0, 0], k: "pos" },
+          fields: [],
+          k: "spawn",
+          kind: "walker",
+        })),
+        salt: 1,
+      },
+      space: {
+        axial: SIDE / RING_SEGMENTS,
+        circ: RING_AROUND,
+        segments: RING_SEGMENTS,
+        shape: "topopolis",
+        shells: 1,
+      },
+      v: 1,
+    }),
+  ).text;
+}
+
 /** The cells of the network the walkers of {@link neighbourProgram} walk. */
 const NODES = SIDE * 2;
 

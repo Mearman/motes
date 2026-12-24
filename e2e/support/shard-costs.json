@@ -1924,6 +1924,16 @@
     "firefox": 2.8,
     "webkit": 4.7
   },
+  "pens.e2e.spec.ts › draws the walkers' strokes on a segment of a ring in the dark scheme": {
+    "chromium": 2.4,
+    "firefox": 4.4,
+    "webkit": 4.3
+  },
+  "pens.e2e.spec.ts › draws the walkers' strokes on a segment of a ring in the light scheme": {
+    "chromium": 2.6,
+    "firefox": 3.7,
+    "webkit": 3.4
+  },
   "pens.e2e.spec.ts › draws the walkers' strokes on a strip of one axis in the dark scheme": {
     "chromium": 2.8,
     "firefox": 3.2,
