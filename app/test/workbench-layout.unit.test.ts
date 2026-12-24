@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { filterParameters } from "../src/components/parameter-filter.ts";
-import { cellAt, placementOf } from "../src/model/stage-geometry.ts";
+import { cellUnder, squareShape } from "../src/model/picture-shape.ts";
+import { placementOf } from "../src/model/stage-geometry.ts";
 import { DEFAULT_PLACEMENT, STORAGE_KEY, loadStored } from "../src/workbench/dock-layout.ts";
 import { LayoutProvider, useLayout } from "../src/workbench/layout.tsx";
 import { SIDE_WIDTH } from "../src/workbench/sizes.ts";
@@ -49,13 +50,22 @@ describe("the stage's geometry", () => {
 
   it("finds the cell under a point, and none outside the drawn picture", () => {
     const placement = placementOf(box, { height: 10, width: 10 });
-    expect(cellAt({ x: 51, y: 1 }, placement, { height: 10, width: 10 })).toEqual({ x: 0, y: 0 });
-    expect(cellAt({ x: 150.9, y: 100.9 }, placement, { height: 10, width: 10 })).toEqual({
+    expect(cellUnder({ x: 51, y: 1 }, placement, squareShape({ height: 10, width: 10 }))).toEqual({
+      x: 0,
+      y: 0,
+    });
+    expect(
+      cellUnder({ x: 150.9, y: 100.9 }, placement, squareShape({ height: 10, width: 10 })),
+    ).toEqual({
       x: 9,
       y: 9,
     });
-    expect(cellAt({ x: 50, y: 50 }, placement, { height: 10, width: 10 })).toBeUndefined();
-    expect(cellAt({ x: 151, y: 50 }, placement, { height: 10, width: 10 })).toBeUndefined();
+    expect(
+      cellUnder({ x: 50, y: 50 }, placement, squareShape({ height: 10, width: 10 })),
+    ).toBeUndefined();
+    expect(
+      cellUnder({ x: 151, y: 50 }, placement, squareShape({ height: 10, width: 10 })),
+    ).toBeUndefined();
   });
 });
 

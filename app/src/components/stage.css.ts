@@ -455,6 +455,14 @@ export const pixelCanvas = style({
   width: "100%",
 });
 
+/** The canvas of a hexagonal lattice's cells, cut to their outline, which leaves no straight edge for a border to follow; it is drawn at the screen's own resolution, so it is scaled smoothly. */
+export const hexCanvas = style({
+  backgroundColor: workbench.stage,
+  display: "block",
+  height: "100%",
+  width: "100%",
+});
+
 /** The agent canvas: covers the cell canvas's whole box and draws the picture's content box itself, so the two line up at any size; it lets the pointer through to the cells. */
 export const agentCanvas = style({
   height: "100%",

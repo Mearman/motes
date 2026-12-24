@@ -23,13 +23,14 @@ import IconPlayerSkipBack from "@tabler/icons-react/icons/IconPlayerSkipBack";
 import IconPlayerTrackNext from "@tabler/icons-react/icons/IconPlayerTrackNext";
 import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
 import { useElementSize } from "@mantine/hooks";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from "react";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
 import type { ViewedModel } from "../runtime/printed.ts";
 import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import { overlayLabel } from "../agent-summary.ts";
-import { cellAt, placementOf } from "../model/stage-geometry.ts";
+import { cellUnder, hexShape, squareShape } from "../model/picture-shape.ts";
+import { placementOf } from "../model/stage-geometry.ts";
 import { SEED_LIMITS } from "../number-entry.ts";
 import { useLayout } from "../workbench/layout.tsx";
 import { announce } from "../workbench/output-log.ts";
@@ -39,6 +40,7 @@ import { AgentCanvas } from "./agent-canvas.tsx";
 import { MetricsPlot } from "./metrics-plot.tsx";
 import { NumberEntryField } from "./number-entry-field.tsx";
 import { plotHeight, STAGE_PLOT_CHROME_PX } from "./plot-sizes.ts";
+import { HexCanvas } from "./hex-canvas.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
 import { LoadingLabel } from "./states.tsx";
 import { readoutText } from "./world-view/view-model.ts";
@@ -131,6 +133,8 @@ export interface StageState {
   readonly frame: FrameResponse | undefined;
   /** The cell layer drawn, once the system is built. */
   readonly layer: LayerInfo | undefined;
+  /** Whether the layer drawn is on a hexagonal lattice, whose slice is drawn as hexagons. */
+  readonly hexagonal: boolean;
   readonly agentLayers: readonly AgentLayerSpec[];
   readonly view: ViewOptions;
   readonly error: string | undefined;
@@ -445,25 +449,45 @@ function StagePlot(props: StagePlotProps): ReactElement {
 }
 
 /**
+ * What the picture shows, for people who cannot see it.
+ * @param layer - The layer drawn.
+ * @param frame - The frame.
+ * @param view - The view, which may hide the cells.
+ * @returns The words.
+ */
+function pictureLabel(layer: LayerInfo, frame: FrameResponse, view: ViewOptions): string {
+  return `${view.cells ? layer.label : "Patches hidden"} at tick ${String(frame.tick)}`;
+}
+
+/**
  * The stage: the world drawn as large as the area allows keeping its shape (as a slice, or as a box or a globe in three dimensions), and the metrics of the tick shown. Clicking a cell of the slice reads it out under the picture and in the inspector, as clicking one of a box or a globe does on a narrow page.
  * @param props - The stage's state, its actions and the cell canvas's ref.
  * @returns The stage. The model's name and run controls are drawn into the page's head slot, above the main area's tabs, so they stay in view whichever pane the main area shows.
  */
 export function Stage(props: StageProps): ReactElement {
   const { actions, cells, state } = props;
-  const { agentLayers, frame, layer, model, view } = state;
+  const { agentLayers, frame, hexagonal, layer, model, view } = state;
+  const columns = frame?.width;
+  const rows = frame?.height;
+  const shape = useMemo(() => {
+    if (columns === undefined || rows === undefined) {
+      return undefined;
+    }
+    const slice = { height: rows, width: columns };
+
+    return hexagonal ? hexShape(slice) : squareShape(slice);
+  }, [columns, hexagonal, rows]);
 
   const pick = (event: PointerEvent<HTMLDivElement>): void => {
     const canvas = cells.current;
-    if (canvas === null || frame === undefined) {
+    if (canvas === null || frame === undefined || shape === undefined) {
       return;
     }
     const bounds = canvas.getBoundingClientRect();
-    const picture = { height: frame.height, width: frame.width };
-    const cell = cellAt(
+    const cell = cellUnder(
       { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
-      placementOf(canvas, picture),
-      picture,
+      placementOf(canvas, shape),
+      shape,
     );
     if (cell !== undefined) {
       actions.pickCell(cell.y * frame.width + cell.x);
@@ -511,36 +535,44 @@ export function Stage(props: StageProps): ReactElement {
             {/* A frame laid out for a box or a globe is not a picture: until the worker sends the slice the view asks for, the stage waits. */}
             {state.worldView !== undefined ? undefined : frame !== undefined &&
               layer !== undefined &&
+              shape !== undefined &&
               frame.mode === "slice" ? (
               <div
                 className={pictureFrame}
                 onPointerUp={pick}
                 style={{
-                  aspectRatio: `${String(frame.width)} / ${String(frame.height)}`,
-                  width: `min(100cqw, calc(100cqh * ${String(frame.width / frame.height)}))`,
+                  aspectRatio: `${String(shape.width)} / ${String(shape.height)}`,
+                  width: `min(100cqw, calc(100cqh * ${String(shape.width / shape.height)}))`,
                 }}
               >
-                <PixelCanvas
-                  height={frame.height}
-                  label={
-                    view.cells
-                      ? `${layer.label} at tick ${String(frame.tick)}`
-                      : `Patches hidden at tick ${String(frame.tick)}`
-                  }
-                  layer={layer}
-                  ref={cells}
-                  shown={view.cells}
-                  values={frame.values}
-                  width={frame.width}
-                />
+                {hexagonal ? (
+                  <HexCanvas
+                    columns={frame.width}
+                    label={pictureLabel(layer, frame, view)}
+                    layer={layer}
+                    ref={cells}
+                    shape={shape}
+                    shown={view.cells}
+                    values={frame.values}
+                  />
+                ) : (
+                  <PixelCanvas
+                    height={frame.height}
+                    label={pictureLabel(layer, frame, view)}
+                    layer={layer}
+                    ref={cells}
+                    shown={view.cells}
+                    values={frame.values}
+                    width={frame.width}
+                  />
+                )}
                 {agentLayers.length === 0 && frame.strokes.total === 0 ? undefined : (
                   <AgentCanvas
                     cells={cells}
-                    height={frame.height}
                     label={overlayLabel(agentLayers, frame.agents, frame.strokes)}
                     layers={frame.agents.map((entry) => entry.marks)}
+                    shape={shape}
                     strokes={frame.strokes}
-                    width={frame.width}
                   />
                 )}
               </div>

@@ -8,6 +8,7 @@ import {
   encodeState,
   ENGINE_MAJOR_VERSION,
 } from "../src/web/index.ts";
+import { hexShape } from "../app/src/model/picture-shape.ts";
 import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState, ViewMode, ViewOptions } from "../src/web/index.ts";
 import { storeLayout } from "./support/dock.ts";
@@ -22,6 +23,8 @@ const PREFIX = "#/run/";
 /** The ticks the walkers have stepped when the link opens: across the six-cell torus and over its seam. */
 const TICKS = 8;
 const SIDE = 6;
+/** Where the middle of a cell lies from its corner. */
+const HALF = 0.5;
 /** Opening the page, whose program is of the block dialect and so runs as it opens, and building its world on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 /** How long the address may take to follow the view: it is rewritten after a short pause in changes. */
@@ -141,11 +144,39 @@ for (const scheme of SCHEMES) {
   });
 }
 
+/**
+ * Checks that a click on the middle of a hexagon reads out its cell.
+ * @param page - The page, which shows a hexagonal lattice of as many rows as columns.
+ * @param cell - The cell's column and row in the lattice.
+ */
+async function expectPicked(
+  page: Page,
+  cell: Readonly<{ column: number; row: number }>,
+): Promise<void> {
+  const shape = hexShape({ height: SIDE, width: SIDE });
+  const middle = shape.place({ x: cell.column + HALF, y: cell.row + HALF });
+  const picture = page.getByRole("img", { name: / at tick \d+$/u });
+  const box = await picture.boundingBox();
+  if (box === null) {
+    throw new Error("the picture has no box");
+  }
+  await picture.click({
+    position: {
+      x: (middle.x / shape.width) * box.width,
+      y: (middle.y / shape.height) * box.height,
+    },
+  });
+  await expect(page.getByTestId("inspector-readout")).toContainText(
+    `Cell ${String(cell.row * SIDE + cell.column)} `,
+  );
+}
+
 /** The slices that are not a lattice's plane of two axes, each with a program whose walkers draw on it, where its link holds the axes, and the strokes the walkers have drawn when it opens. */
 const OTHER_SLICES = [
   {
     fixed: [MIDDLE],
     name: "a strip of one axis",
+    picks: undefined,
     program: walkingProgram(1, "lattice"),
     // Six walkers along the one row, each eight steps from the first cell, so each crosses the seam once.
     strokes: SIDE * (TICKS + 1),
@@ -153,6 +184,7 @@ const OTHER_SLICES = [
   {
     fixed: [0, 0],
     name: "the bins of a continuous space",
+    picks: undefined,
     program: walkingProgram(2, "bins"),
     // Each walker steps half a bin eight times from half a step in, so it crosses the seam once.
     strokes: SIDE * (TICKS + 1),
@@ -160,6 +192,8 @@ const OTHER_SLICES = [
   {
     fixed: [],
     name: "a hexagonal lattice",
+    // Off the first row and column, so a click tells the hexagons from a grid of squares.
+    picks: { column: 1, row: 4 },
     program: walkingProgram(2, "hex"),
     // Six walkers, one along each row of the six-by-six lattice, each eight cells from the row's first, so each crosses the seam once and that step is drawn as a piece on each side of it.
     strokes: SIDE * (TICKS + 1),
@@ -167,6 +201,7 @@ const OTHER_SLICES = [
   {
     fixed: [],
     name: "the strip of a network",
+    picks: undefined,
     program: neighbourProgram("network"),
     // A network has no seam: each of the six walkers' eight steps to a neighbouring node is one stroke.
     strokes: SIDE * TICKS,
@@ -191,6 +226,9 @@ for (const scheme of SCHEMES) {
         new RegExp(`Drawing: ${count} lines shown from ${count} strokes\\.`, "u"),
       );
       expect(await paintedPixels(page)).toBeGreaterThan(0);
+      if (slice.picks !== undefined) {
+        await expectPicked(page, slice.picks);
+      }
     });
   }
 }
