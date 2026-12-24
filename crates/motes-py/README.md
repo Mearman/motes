@@ -55,7 +55,7 @@ Every mote holds a pen (`mote.pen`, a `motes.Pen`), up by default, in colour 0 a
 
 `World.step` and `World.run` release the interpreter lock while the engine works and take it back for each behaviour call, so other threads progress. A world runs one call at a time: calling a method of a world while it is running (from one of its own behaviours, or from another thread) raises `RuntimeError` rather than waiting. Engine refusals raise subclasses of `motes.MotesError` (a `ValueError`): `InvalidArgumentError`, `InvalidSpecError`, `UnknownKindError`, `UnknownFieldError`, `OutOfRangeError`, `NotAllowedError` and `SnapshotError`; an exception a behaviour raises reaches the caller of `step` or `run` unchanged.
 
-The package ships type stubs (`motes.pyi`) and is checked with `mypy --strict`.
+The package ships type stubs (`_motes.pyi`) and is checked with `mypy --strict`.
 
 ## Models, search and sensitivity
 
