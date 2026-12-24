@@ -216,12 +216,13 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install ${{ matrix.engine }}
+      # A browser process that crashes leaves no error in the page or its workers, only Playwright's "Target crashed", so the system is asked to keep its stack (`scripts/browser-crashes.ts`).
+      - run: node scripts/browser-crashes.ts arm
       - run: pnpm e2e --config playwright.wasm.config.ts --project=${{ matrix.engine }}
       # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
       - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
-      # A browser process that crashes leaves no error in the page or its workers, only Playwright's "Target crashed"; macOS writes the crash's report, with the faulting thread's stack, to the user's diagnostic reports, so a failed leg keeps every report written since the checkout.
-      - if: ${{ !success() && runner.os == 'macOS' }}
-        run: mkdir -p test-results/crash-reports && find ~/Library/Logs/DiagnosticReports -type f -newer package.json -exec cp {} test-results/crash-reports/ \;
+      - if: ${{ !success() }}
+        run: node scripts/browser-crashes.ts collect test-results/crash-reports
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
         with:
@@ -233,7 +234,7 @@ jobs:
           retention-days: 7
 
   # The same sources are bundled for the browser and run in three engines; every digest of the elementary functions, noise, random stream and simulated worlds must equal Node's, so a shared link opens to the same system everywhere. The WebAssembly package's browser build must reproduce the Rust engine's golden worlds, every model's baseline and the search goldens there too, on a page and in a worker.
-  # Each engine runs as shards in jobs of their own, in parallel, so no job's share of the suite approaches its timeout. The tests are divided over an engine's shards by what each costs (`e2e/support/shard-costs.json`, by `e2e/support/cost-sharding-reporter.ts` when `MOTES_BALANCE_SHARDS` is set), not by Playwright's contiguous ranges of equal numbers of tests, which left one shard with the costliest checks. The shard count of each engine is the fewest whose work stays inside a share of the job's timeout, and `test/workflows.unit.test.ts` derives both from the table of costs and fails when a shard's work comes within that margin of the limit. The browser jobs run in the Playwright image of the exact `@playwright/test` version the lockfile pins (the image's browsers are that version's, so nothing is installed or downloaded in a job, and no package mirror can stall one; `test/workflows.unit.test.ts` fails when the tag differs from the lockfile or a job installs anything). The checks that open a link made in one engine in the others run in the cross-engine job. `--init` reaps the browsers' child processes and `--ipc=host` gives Chromium the host's shared memory.
+  # Each engine runs as shards in jobs of their own, in parallel, so no job's share of the suite approaches its timeout. The tests are divided over an engine's shards by what each costs (`e2e/support/shard-costs.json`, by `e2e/support/cost-sharding-reporter.ts` when `MOTES_BALANCE_SHARDS` is set), not by Playwright's contiguous ranges of equal numbers of tests, which left one shard with the costliest checks. The shard count of each engine is the fewest whose work stays inside a share of the job's timeout, and `test/workflows.unit.test.ts` derives both from the table of costs and fails when a shard's work comes within that margin of the limit. The browser jobs run in the Playwright image of the exact `@playwright/test` version the lockfile pins (the image's browsers are that version's, so nothing is installed or downloaded in a job, and no package mirror can stall one; `test/workflows.unit.test.ts` fails when the tag differs from the lockfile or a job installs anything). The checks that open a link made in one engine in the others run in the cross-engine job. `--init` reaps the browsers' child processes, `--ipc=host` gives Chromium the host's shared memory, and `--privileged` lets the job choose where the kernel writes the core of a browser process that crashes (`scripts/browser-crashes.ts`).
   engine:
     name: Browser engine (${{ matrix.engine }}, shard ${{ matrix.shard }})
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
@@ -242,7 +243,7 @@ jobs:
     timeout-minutes: 25
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
-      options: --init --ipc=host
+      options: --init --ipc=host --privileged
     # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
     env:
       HOME: /root
@@ -289,12 +290,16 @@ jobs:
           key: ${{ runner.os }}-engine-build-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-engine-build-
+      # A browser process that crashes leaves no error in the page or its workers, only Playwright's "Target crashed", so the system is asked to keep its stack (`scripts/browser-crashes.ts`).
+      - run: node scripts/browser-crashes.ts arm
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the Playwright image includes Xvfb.
       - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep-invert "@cross-engine|@every-model|@plot-labels" --workers=2 --shard=${{ matrix.shard }}/${{ matrix.shards }}
         env:
           MOTES_BALANCE_SHARDS: "1"
       # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
       - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
+      - if: ${{ !success() }}
+        run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
@@ -333,7 +338,7 @@ jobs:
     timeout-minutes: 25
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
-      options: --init --ipc=host
+      options: --init --ipc=host --privileged
     # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
     env:
       HOME: /root
@@ -360,10 +365,14 @@ jobs:
           key: ${{ runner.os }}-engine-build-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-engine-build-
+      # A browser process that crashes leaves no error in the page or its workers, only Playwright's "Target crashed", so the system is asked to keep its stack (`scripts/browser-crashes.ts`).
+      - run: node scripts/browser-crashes.ts arm
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the Playwright image includes Xvfb.
       - run: xvfb-run --auto-servernum pnpm e2e --project=chromium --grep @cross-engine
       # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
       - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
+      - if: ${{ !success() }}
+        run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
@@ -384,7 +393,7 @@ jobs:
     timeout-minutes: 25
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
-      options: --init --ipc=host
+      options: --init --ipc=host --privileged
     # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
     env:
       HOME: /root
@@ -416,10 +425,14 @@ jobs:
           key: ${{ runner.os }}-engine-build-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-engine-build-
+      # A browser process that crashes leaves no error in the page or its workers, only Playwright's "Target crashed", so the system is asked to keep its stack (`scripts/browser-crashes.ts`).
+      - run: node scripts/browser-crashes.ts arm
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the Playwright image includes Xvfb.
       - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep @every-model --workers=1 --shard=${{ matrix.shard }}/7
       # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
       - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
+      - if: ${{ !success() }}
+        run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
@@ -440,7 +453,7 @@ jobs:
     timeout-minutes: 25
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
-      options: --init --ipc=host
+      options: --init --ipc=host --privileged
     # Firefox starts only when $HOME is owned by the user running it, and a container job's default HOME belongs to another user, so the job runs with the image's own.
     env:
       HOME: /root
@@ -472,10 +485,14 @@ jobs:
           key: ${{ runner.os }}-engine-build-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-engine-build-
+      # A browser process that crashes leaves no error in the page or its workers, only Playwright's "Target crashed", so the system is asked to keep its stack (`scripts/browser-crashes.ts`).
+      - run: node scripts/browser-crashes.ts arm
       # A display, so Firefox runs headed and draws WebGL2 with Mesa's software rasteriser (`e2e/engine-launch.ts`); the Playwright image includes Xvfb.
       - run: xvfb-run --auto-servernum pnpm e2e --project=${{ matrix.engine }} --grep @plot-labels --workers=2 --shard=${{ matrix.shard }}/3
       # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
       - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
+      - if: ${{ !success() }}
+        run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
@@ -741,7 +758,7 @@ jobs:
     timeout-minutes: 30
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
-      options: --init --ipc=host
+      options: --init --ipc=host --privileged
     strategy:
       fail-fast: false
       matrix:
@@ -770,6 +787,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      # A browser process that crashes leaves no error in the page or its workers, only Playwright's "Target crashed", so the system is asked to keep its stack (`scripts/browser-crashes.ts`).
+      - run: node scripts/browser-crashes.ts arm
       # The host can still answer a request with a 503 for a short time after a deployment, which the spec's strict fault check rightly counts as a fault. The site is served steadily, with the build the previous job found live or a later one that replaced it while this job was queued, before the browser starts (`scripts/live-site-ready.ts` holds the bounds).
       # The same step runs the spec and, when a newer push's deployment replaced the site under a failing run, checks that deployment in its turn; a run that fails against an unchanged site fails the job.
       # Under a display, as the pull request's browser jobs run, so Firefox draws as it does there.
@@ -779,8 +798,10 @@ jobs:
         run: node scripts/check-live-site.ts "$MOTES_DEPLOYED_URL" "$MOTES_LIVE_BUILD" xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts --project=${{ matrix.engine }}
       # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
       - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
+      - if: ${{ !success() }}
+        run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace, the report and the service worker's install state, so a first visit that never became ready leaves evidence.
-      - if: failure()
+      - if: ${{ !success() }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-failure-deployed-offline-${{ matrix.engine }}

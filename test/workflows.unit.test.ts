@@ -714,7 +714,7 @@ describe("GitHub Actions workflows", () => {
     });
 
     it("installs no system package and downloads no browser in any job that runs in the image: the image holds them", () => {
-      // The one job outside the image installs its engine on the runner's own system, which holds no browser (`the browser build's digests on other operating systems`).
+      // The one job outside the image installs its engine on the runner's own system, which holds no browser (`the browser build's digests on other operating systems`). A job whose browser crashed fetches a debugger, which the image lacks, once its checks have failed (`scripts/browser-crashes.ts`), so no check waits on a mirror.
       for (const id of jobs().keys()) {
         if (id === "wasm-browsers") {
           continue;
