@@ -7,16 +7,36 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const HTML_SHOWN = 160;
 
 /**
+ * Runs axe on the page.
+ * @param page - The page.
+ * @param tags - The tags of the rules to run.
+ * @param within - A selector of the one part of the page to check; the whole page when left out.
+ * @returns One line for each violating element: the rule and the start of its markup.
+ */
+async function found(page: Page, tags: readonly string[], within?: string): Promise<string[]> {
+  const builder = new AxeBuilder({ page }).withTags([...tags]);
+  const results = await (within === undefined ? builder : builder.include(within)).analyze();
+
+  return results.violations.flatMap((violation) =>
+    violation.nodes.map((node) => `${violation.id}: ${node.html.slice(0, HTML_SHOWN)}`),
+  );
+}
+
+/**
  * The accessibility violations axe finds on the page.
  * @param page - The page.
  * @param within - A selector of the one part of the page to check; the whole page when left out.
  * @returns One line for each violating element: the rule and the start of its markup.
  */
 export async function violations(page: Page, within?: string): Promise<string[]> {
-  const builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
-  const results = await (within === undefined ? builder : builder.include(within)).analyze();
+  return found(page, WCAG_TAGS, within);
+}
 
-  return results.violations.flatMap((violation) =>
-    violation.nodes.map((node) => `${violation.id}: ${node.html.slice(0, HTML_SHOWN)}`),
-  );
+/**
+ * What axe's best-practice rules, the landmark rules among them, find on the page. The WCAG tags that {@link violations} runs leave these rules out.
+ * @param page - The page.
+ * @returns One line for each violating element: the rule and the start of its markup.
+ */
+export async function bestPracticeViolations(page: Page): Promise<string[]> {
+  return found(page, ["best-practice"]);
 }
