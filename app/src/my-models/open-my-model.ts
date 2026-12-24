@@ -12,17 +12,18 @@ import type { MyModels } from "./store.ts";
  * @param models - My models.
  * @param document - The document.
  * @param state - The state to open it at; its defaults without one.
+ * @returns Whether it was kept.
  */
 export async function openMyModel(
   models: MyModels,
   document: MotesDocument,
   state?: ViewerState,
-): Promise<void> {
+): Promise<boolean> {
   const result = models.add(document);
   if (!result.ok) {
     announce("problem", `The model was not saved: ${result.reason}`);
 
-    return;
+    return false;
   }
   const { id } = result;
   go(
@@ -33,4 +34,6 @@ export async function openMyModel(
         : await encodeState({ ...state, model: { id, kind: "id" } }, deflateCodec, templates),
     ),
   );
+
+  return true;
 }
