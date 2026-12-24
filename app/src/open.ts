@@ -10,7 +10,7 @@ import {
 import type { ViewerState } from "@mearman/motes/web";
 import { findModel as registered } from "./catalogue.ts";
 import type { CodeLanguage, TypedCode } from "./document-editor/controller.ts";
-import { codeLanguageOf } from "./runtime/code-language.ts";
+import { codeLanguageOf, MODEL_CODE_IMPORTS } from "./runtime/code-language.ts";
 import { templates } from "./templates.ts";
 import { parseRoute } from "./route.ts";
 import type { Route } from "./route.ts";
@@ -100,7 +100,7 @@ export async function openCode(text: string, state: ViewerState): Promise<Opened
   if (language === undefined) {
     return problem(
       "This link's code cannot run",
-      "The code in this link imports neither the TypeScript engine (@mearman/motes-wasm) nor the Python engine (motes), so it is no model this viewer can open.",
+      `The code in this link is not a model’s. ${MODEL_CODE_IMPORTS}`,
     );
   }
   // The dialect's parsers are loaded only for a link that carries code, so the app's first load holds none of them.
