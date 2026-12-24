@@ -34,6 +34,7 @@ import { blockExtra, setPlaced } from "./definitions.ts";
 import type { Position } from "./plan.ts";
 import { registerRenderer, RENDERER_NAME } from "./renderer.ts";
 import { documentToolbox } from "./toolbox.ts";
+import { registerToolboxInflater } from "./toolbox-inflater.ts";
 import { loadSteps, readWorkspace, updateDocument } from "./workspace.ts";
 
 /** An edit made in the blocks: what the workspace now holds, the path of each block in it, and what checking it found. */
@@ -428,6 +429,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     }
     const first = initial.current;
     registerRenderer();
+    registerToolboxInflater();
     const workspace = Blockly.inject(parent, {
       comments: true,
       // A document holds one projection, and a second hat would be dropped on reading back.
