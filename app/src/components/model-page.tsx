@@ -261,7 +261,7 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     return <ModelSkeleton />;
   }
   if (opened.kind === "problem") {
-    return <ProblemState message={opened.message} title={opened.title} />;
+    return <ProblemState back={opened.back} message={opened.message} title={opened.title} />;
   }
   if (opened.kind === "code") {
     return (

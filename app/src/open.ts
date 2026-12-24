@@ -12,7 +12,7 @@ import { findModel as registered } from "./catalogue.ts";
 import type { CodeLanguage, TypedCode } from "./document-editor/controller.ts";
 import { codeLanguageOf, MODEL_CODE_IMPORTS } from "./runtime/code-language.ts";
 import { templates } from "./templates.ts";
-import { parseRoute } from "./route.ts";
+import { myModelsHash, parseRoute } from "./route.ts";
 import type { Route } from "./route.ts";
 import { documentModel, printedModel, shownModel, valuesFor } from "./runtime/printed.ts";
 import { BLANK_DOCUMENT } from "./my-models/blank.ts";
@@ -50,10 +50,30 @@ export type Opened =
       /** Whether it is the blank model, whose page says how to begin. */
       readonly blank: boolean;
     }
-  | { readonly kind: "problem"; readonly title: string; readonly message: string };
+  | {
+      readonly kind: "problem";
+      readonly title: string;
+      readonly message: string;
+      /** Where the way back leads, for a problem met on the way from another page than the library. */
+      readonly back?: WayBack;
+    };
+
+/** A way back from a page that cannot be shown. */
+export interface WayBack {
+  readonly href: string;
+  readonly label: string;
+}
+
+/** The way back from a saved model that cannot be opened: the page that lists the saved models, where the rest of them are and one that cannot be read is given as a file. */
+const TO_MY_MODELS: WayBack = { href: myModelsHash(), label: "Back to My models" };
 
 function problem(title: string, message: string): Extract<Opened, { kind: "problem" }> {
   return { kind: "problem", message, title };
+}
+
+/** A problem with a model of My models, which leads back there. */
+function mineProblem(title: string, message: string): Extract<Opened, { kind: "problem" }> {
+  return { ...problem(title, message), back: TO_MY_MODELS };
 }
 
 function findModel(id: string): ModelDefinition | Opened {
@@ -194,13 +214,16 @@ async function openMine(
 ): Promise<Opened> {
   const entry = find(route.id);
   if (entry === undefined) {
-    return problem(
+    return mineProblem(
       "No such model in this browser",
       "My models are kept only in the browser they were saved in, and this one has none at this address: it was deleted, or saved in another browser. A link copied from the model's page opens anywhere.",
     );
   }
   if (entry.kind === "unreadable") {
-    return problem("This saved model cannot be read", entry.reason);
+    return mineProblem(
+      "This saved model cannot be read",
+      `${entry.reason} My models gives what was saved as a file.`,
+    );
   }
   const { document, id } = entry;
   if (route.state === undefined) {
@@ -211,7 +234,9 @@ async function openMine(
   }
   const read = await readState(route.state);
 
-  return read.kind === "problem" ? read : openDocument(document, read.state, { saved: id });
+  return read.kind === "problem"
+    ? mineProblem(read.title, read.message)
+    : openDocument(document, read.state, { saved: id });
 }
 
 /**
