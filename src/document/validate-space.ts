@@ -8,7 +8,7 @@ import {
 } from "./schema.ts";
 import { asNumber, expression } from "./validate-expressions.ts";
 import type { DocumentPath } from "./diagnostics.ts";
-import type { SmallWorldSpace, Space } from "./schema.ts";
+import type { SmallWorldSpace, Space, TopopolisSpace } from "./schema.ts";
 import type { AxisCount, Context, TierModel } from "./validate-context.ts";
 import type { Expression, ExpressionKind } from "./schema-nodes.ts";
 
@@ -181,6 +181,42 @@ function boundsOf(node: Expression, c: Context): readonly [number, number] | und
     : [parameter.min, parameter.max];
 }
 
+/** The fewest segments a topopolis has, and what the cells around its tube are a multiple of when there is more than one, for its four rivers: the engine's `TopopolisSpace` takes no other. */
+const MIN_SEGMENTS = 3;
+const RIVERS = 4;
+
+/**
+ * Checks that some value of a topopolis's segments, and of the cells around it, makes one the engine builds.
+ * @param space - The topopolis, whose sizes are checked as sizes apart from this.
+ * @param path - Its path.
+ * @param c - The context.
+ */
+function checkRing(space: TopopolisSpace, path: DocumentPath, c: Context): void {
+  const whole = (size: Expression): readonly [number, number] | undefined => {
+    const bounds = boundsOf(size, c);
+
+    return bounds !== undefined && Number.isInteger(bounds[0]) && bounds[0] >= 1
+      ? bounds
+      : undefined;
+  };
+  const segments = whole(space.segments);
+  if (segments !== undefined && segments[1] < MIN_SEGMENTS) {
+    c.report(
+      [...path, "segments"],
+      "space-size",
+      `A topopolis has at least ${String(MIN_SEGMENTS)} segments, and ${String(segments[1])} is the most it can have.`,
+    );
+  }
+  const circ = whole(space.circ);
+  if (circ !== undefined && circ[0] > 1 && Math.floor(circ[1] / RIVERS) * RIVERS < circ[0]) {
+    c.report(
+      [...path, "circ"],
+      "space-size",
+      `A topopolis has 1 cell around it or a multiple of ${String(RIVERS)}, and it can have only ${circ[0] === circ[1] ? String(circ[0]) : `from ${String(circ[0])} to ${String(circ[1])}`}.`,
+    );
+  }
+}
+
 function checkNetwork(space: SmallWorldSpace, path: DocumentPath, c: Context): void {
   checkSize(space.nodes, [...path, "nodes"], c);
   checkSize(space.reach, [...path, "reach"], c);
@@ -351,6 +387,7 @@ export function checkSpace(space: Space, path: DocumentPath, c: Context): void {
     for (const axis of ["segments", "axial", "circ", "shells"] as const) {
       checkSize(space[axis], [...path, axis], c);
     }
+    checkRing(space, path, c);
 
     return;
   }
