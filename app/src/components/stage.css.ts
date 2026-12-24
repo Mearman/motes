@@ -565,10 +565,10 @@ export const plotLegendChip = style({
   maxWidth: "100%",
   minHeight: rem(LEGEND_TARGET_PX),
   padding: `${rem(2)} ${vars.spacing.xs}`,
-  transition: "background-color 120ms ease-out, opacity 120ms ease-out",
+  transition: "background-color 120ms ease-out",
   selectors: {
     "&:hover": { backgroundColor: workbench.surfaceSubtle },
-    "&[data-hidden]": { opacity: 0.5 },
+    "&[data-hidden]": { textDecoration: "line-through" },
     "&:focus-visible": {
       outline: `${rem(2)} solid ${vars.colors.primaryColors.filled}`,
       outlineOffset: rem(1),
@@ -580,8 +580,16 @@ export const plotLegendChip = style({
 /** A legend entry of the plot: its swatch, name, and sample value, breaking gracefully if a metric name is very long. */
 export const legendEntry = style({ minWidth: 0, overflowWrap: "anywhere" });
 
+/** How a mark of the legend fades while the layer or series it stands for is switched off. Only the marks fade: the text beside them says what is hidden, so it keeps its contrast. */
+const fadesWhenHidden = {
+  transition: "opacity 120ms ease-out",
+  selectors: { "[data-hidden] &": { opacity: 0.4 } },
+  "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
+} as const;
+
 /** A legend swatch: a small square of a line's or a layer's colour. */
 export const swatch = style({
+  ...fadesWhenHidden,
   borderRadius: vars.radius.xs,
   display: "inline-block",
   flex: "none",
@@ -610,6 +618,7 @@ export const headedSwatch = style([
 
 /** Subtle gradient colourbar strip showing a continuous cell layer's value mapping. */
 export const colourBar = style({
+  ...fadesWhenHidden,
   border: `${rem(1)} solid ${workbench.divider}`,
   borderRadius: vars.radius.xs,
   height: rem(COLOUR_BAR_HEIGHT_PX),
@@ -619,13 +628,8 @@ export const colourBar = style({
 /** The list of a two-valued layer's colours, drawn as a row without a list's markers. */
 export const valueList = style({ listStyle: "none", margin: 0, padding: 0 });
 
-/** Card wrapper for each layer switch, dimmed when unchecked. */
-export const layerCard = style({
-  backgroundColor: workbench.surface,
-  transition: "opacity 120ms ease-out",
-  selectors: { "&[data-hidden]": { opacity: 0.72 } },
-  "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
-});
+/** Card wrapper for each layer switch, whose marks fade when it is unchecked. */
+export const layerCard = style({ backgroundColor: workbench.surface });
 
 /** Highlighted inspector card when a cell or agent is selected. */
 export const inspectorCard = style({
