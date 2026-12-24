@@ -2,6 +2,7 @@ import { LinkPayloadError } from "@mearman/motes/document";
 import { deflateCodec, encodeState } from "@mearman/motes/web";
 import { openCode } from "../open.ts";
 import { runHash } from "../route.ts";
+import { MODEL_CODE_IMPORTS } from "../runtime/code-language.ts";
 import { templates } from "../templates.ts";
 import { unviewedState } from "../viewer-state.ts";
 import type { MotesDocument } from "@mearman/motes/document";
@@ -26,8 +27,7 @@ export async function importCode(text: string): Promise<Imported> {
   if (opened.kind !== "code") {
     return {
       kind: "problem",
-      message:
-        "This code is no model: it imports neither the TypeScript engine (@mearman/motes-wasm) nor the Python engine (motes).",
+      message: `This is not a model’s code. ${MODEL_CODE_IMPORTS}`,
     };
   }
   try {

@@ -95,9 +95,9 @@ describe("opening a route", () => {
     expect(version.kind === "problem" ? version.message : "").toContain(
       `version ${String(FUTURE_ENGINE)}`,
     );
-    // Code that imports neither model API runs on neither the stage nor Python, and the page says so.
+    // Code that imports neither model API runs on neither the stage nor Python, and the page says what a model's code imports.
     const neither = problems[5];
-    expect(neither.kind === "problem" ? neither.message : "").toContain("imports neither");
+    expect(neither.kind === "problem" ? neither.message : "").toContain("from motes.model");
   });
 });
 

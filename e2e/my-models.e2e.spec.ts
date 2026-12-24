@@ -200,7 +200,7 @@ test("pasted or imported code of the block dialect is kept as blocks and code, a
   await expect(code).toHaveCSS("font-family", /monospace/u);
   await code.fill("print(1)");
   await page.getByRole("button", { name: "Open the code" }).click();
-  await expect(page.getByText("This code is no model")).toBeVisible();
+  await expect(page.getByText("This is not a model’s code.")).toBeVisible();
   await code.fill(printPython({ ...template, title: "Pasted life" }).text);
   await page.getByRole("button", { name: "Open the code" }).click();
   await headed(page, "Pasted life");

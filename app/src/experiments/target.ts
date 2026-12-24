@@ -2,7 +2,7 @@ import type { ModelDefinition, ParameterSpace, Values } from "@mearman/motes-was
 import type { MotesDocument } from "@mearman/motes/document";
 import { findModel, withModelWorld } from "../catalogue.ts";
 import type { CodeLanguage } from "../document-editor/controller.ts";
-import { codeLanguageOf } from "../runtime/code-language.ts";
+import { codeLanguageOf, MODEL_CODE_IMPORTS } from "../runtime/code-language.ts";
 import { readDialect } from "../runtime/dialect.ts";
 import { documentModel, printedModel, shownModel } from "../runtime/printed.ts";
 import { DEFAULT_SEED } from "../viewer-state.ts";
@@ -130,7 +130,7 @@ export type CodeReading =
 export function readCode(source: string): CodeReading {
   const language = codeLanguageOf(source);
   if (language === undefined) {
-    throw new RangeError("The code imports neither the TypeScript engine nor the Python engine.");
+    throw new RangeError(`This is not a model’s code. ${MODEL_CODE_IMPORTS}`);
   }
   const { document } = readDialect(language, source);
 
