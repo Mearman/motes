@@ -1,8 +1,11 @@
-import { Text, Title } from "@mantine/core";
+import { Alert, Button, Loader, Stack, Text, Title } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { deflateCodec, encodeState } from "@mearman/motes/web";
 import type { ModelReference, ViewerState } from "@mearman/motes/web";
 import type { ModelDefinition } from "@mearman/motes-wasm";
-import { lazy, Suspense, useEffect, useState } from "react";
+import IconAlertTriangle from "@tabler/icons-react/icons/IconAlertTriangle";
+import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { LazyExoticComponent, ReactElement } from "react";
 import type { CodeLanguage } from "../document-editor/controller.ts";
 import { replaceAddress } from "../hooks/replace-address.ts";
@@ -15,18 +18,22 @@ import { templates } from "../templates.ts";
 import { codeModel } from "../runtime/printed.ts";
 import { createPythonClient } from "../runtime/python-client.ts";
 import type { PrintedModel } from "../runtime/printed.ts";
+import { NARROW_QUERY, useLayout } from "../workbench/layout.tsx";
+import { focusPage } from "../workbench/page-focus.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
 import { setOpenModel } from "../workbench/status-store.ts";
 import type { CodeModelSource as CodeModelSourceComponent } from "./code-model-source.tsx";
 import { Contained } from "./error-boundary.tsx";
 import { ModelLayout } from "./model-layout.tsx";
-import { centred } from "./pages.css.ts";
+import { centred, failureText } from "./pages.css.ts";
 import { stageHeader } from "./stage.css.ts";
-import { EditorSkeleton } from "./states.tsx";
+import { BUILDING, EditorSkeleton } from "./states.tsx";
 import { Viewer } from "./viewer.tsx";
 
 /** How long the code must be still before an edit is run again or written into the address, as the viewer waits before it rewrites the address. */
 const SETTLE_MS = 300;
+/** The size of an icon beside the stage's messages, in pixels. */
+const ICON = 18;
 
 /**
  * The source of a model written as code, loaded apart from the page as the block editor is: it brings the code view and the dialect's parser. React keeps a failed load, so trying again needs a new component.
@@ -62,6 +69,18 @@ interface CodeModelProps {
 /** The panels the stage fills from a world, which a model written as code fills only once its world is on the stage. */
 const WORLD_PANELS = ["parameters", "layers", "inspector", "plots", "table"] as const;
 
+/** How the stage starts a model written as code. */
+interface CodeStart {
+  /** What is being waited for while the code is loaded and its world built, or undefined while it is not. */
+  readonly waiting: string | undefined;
+  /** Why the last start gave no world, or undefined. */
+  readonly failure: string | undefined;
+  /** Whether the failure is announced from here; it is not while the source panel announces the same one. */
+  readonly announces: boolean;
+  /** Starts the code, again after a failure. */
+  readonly onRun: () => void;
+}
+
 /** The properties of {@link CodeStage}. */
 interface CodeStageProps {
   readonly title: string;
@@ -69,14 +88,18 @@ interface CodeStageProps {
   readonly message: string;
   /** Why the panels drawn from a world are empty, in each of them. */
   readonly panels: string;
+  /** The button that starts the code, or undefined for code the stage cannot run. */
+  readonly start: CodeStart | undefined;
 }
 
 /**
- * What the main area shows of a model written as code while the stage holds no world of it: its name, what runs it and when, and in each panel drawn from a world why it is empty.
- * @param props - The name and the messages.
+ * What the main area shows of a model written as code while the stage holds no world of it: its name, what runs it and when, the button that starts it, and in each panel drawn from a world why it is empty.
+ * @param props - The name, the messages and the start.
  * @returns The stand-in.
  */
 function CodeStage(props: CodeStageProps): ReactElement {
+  const { start } = props;
+
   return (
     <>
       <InSlot name={RUN_SLOT}>
@@ -87,9 +110,46 @@ function CodeStage(props: CodeStageProps): ReactElement {
         </header>
       </InSlot>
       <div className={centred}>
-        <Text maw="36rem" size="sm">
-          {props.message}
-        </Text>
+        <Stack align="center" gap="md" maw="36rem" w="100%">
+          <Text size="sm">{props.message}</Text>
+          {start?.failure === undefined ? undefined : (
+            <Alert
+              color="red"
+              icon={<IconAlertTriangle aria-hidden size={ICON} />}
+              role={start.announces ? "alert" : "group"}
+              title="The code did not run"
+              variant="light"
+              w="100%"
+            >
+              <Text className={failureText} ff="monospace" size="xs">
+                {start.failure}
+              </Text>
+            </Alert>
+          )}
+          {start === undefined ? undefined : (
+            <>
+              {/* Marked as unavailable while the code starts and not disabled, which would take the focus from it and leave a keyboard user nowhere when the start fails. */}
+              <Button
+                aria-disabled={start.waiting !== undefined}
+                color="moss"
+                leftSection={
+                  start.waiting === undefined ? (
+                    <IconPlayerPlay aria-hidden size={ICON} />
+                  ) : (
+                    <Loader color="currentColor" size={ICON} />
+                  )
+                }
+                onClick={start.waiting === undefined ? start.onRun : undefined}
+                size="md"
+              >
+                {start.failure === undefined ? "Run the code" : "Run the code again"}
+              </Button>
+              <Text c="dimmed" role="status" size="sm">
+                {start.waiting === undefined ? undefined : `${start.waiting}.`}
+              </Text>
+            </>
+          )}
+        </Stack>
       </div>
       {WORLD_PANELS.map((panel) => (
         <InSlot key={panel} name={panel}>
@@ -106,23 +166,23 @@ function CodeStage(props: CodeStageProps): ReactElement {
 const STAND_INS = {
   engine: {
     message:
-      "This code builds its world with the engine's createWorld, which gives the stage no layers or metrics to draw; a model written with the model API (@mearman/motes-wasm/model) runs here.",
+      "This code makes its own world with the engine, which gives the stage no layers or metrics to draw. A model written with the model API (@mearman/motes-wasm/model) runs here.",
     panels: "Nothing to show: the stage runs models written with the model API.",
   },
   python: {
     message:
-      "This code builds its world with the engine's World, which gives the stage no layers or metrics to draw. Run in Python in the source panel gives its tick and digest; a model written with the model API (motes.model) runs here.",
+      "This code makes its own world with the engine, which gives the stage no layers or metrics to draw. Run in Python, under the code, runs it and gives its tick and digest. A model written with the model API (motes.model) runs here.",
     panels: "Nothing to show: the stage runs models written with the model API.",
   },
   stage: {
     message:
-      "This model's code came with the link. Run in the source panel builds its world here, on the engine the stage runs every model on, in a worker given none of this site's storage and none of the browser's network calls; Python runs there in Pyodide.",
-    panels: "Nothing to show until Run in the source panel has built the world from the code.",
+      "This model's code came with the link, so it runs only when you say so. The code cannot read what this site has saved or use the network.",
+    panels: "Nothing to show until the code has run.",
   },
 } as const;
 
 /**
- * A model written as code outside the block dialect, opened from the link that carries it: its code alone in the source panel, editable, and run on the engine the document models run on. Code written with the model API of either language runs on the stage once Run is pressed, never before, since the code came from the link; Python that builds a `World` with the engine alone runs from the source panel. The address carries the code as it is edited, with the seed and the tick, so it reopens the same world.
+ * A model written as code outside the block dialect, opened from the link that carries it: its code alone in the source panel, editable, and run on the engine the document models run on. Code written with the model API of either language runs on the stage once the user starts it, from the stage or the source panel, never before, since the code came from the link; Python that builds a `World` with the engine alone runs from the source panel. The address carries the code as it is edited, with the seed and the tick, so it reopens the same world.
  * @param props - The language, the code and the link's state.
  * @returns The page.
  */
@@ -132,14 +192,16 @@ export function CodeModel(props: CodeModelProps): ReactElement {
   const [text, setText] = useState(props.source);
   const settled = useDebounced(text, SETTLE_MS);
   const [CodeModelSource, setCodeModelSource] = useState(lazyCodeSource);
-  // On the stage: whether Run has been pressed, the world's program from the code that last built, and the code last tried with why it did not build.
-  const [running, setRunning] = useState(false);
+  // On the stage: how many times the code has been started, which starts it again after a failure; the world's program from the code that last built; and the code and the start last tried with why it did not build.
+  const [starts, setStarts] = useState(0);
   const [built, setBuilt] = useState<Built>();
   const [attempt, setAttempt] = useState<{
     readonly source: string;
     readonly failure: string | undefined;
+    readonly start: number;
   }>();
-  const building = running && attempt?.source !== settled;
+  const running = starts > 0;
+  const building = running && (attempt?.source !== settled || attempt.start !== starts);
   const failure = attempt?.failure;
   // Python off the stage: the seed and the ticks of the run the address records, the link's until the first run, and a Pyodide of the page's own, so the link's code shares no Python state with the editor's models; it also reads the definition of a model the stage runs.
   const [ran, setRan] = useState({ seed: state.seed, ticks: state.tick });
@@ -168,13 +230,14 @@ export function CodeModel(props: CodeModelProps): ReactElement {
       setAttempt({
         failure: result.type === "failed" ? result.message : undefined,
         source: settled,
+        start: starts,
       });
     });
 
     return () => {
       live = false;
     };
-  }, [language, python, running, settled]);
+  }, [language, python, running, settled, starts]);
 
   const title = built?.definition.title ?? `Model written in ${name}`;
   useEffect(() => {
@@ -199,6 +262,21 @@ export function CodeModel(props: CodeModelProps): ReactElement {
     };
     void replaceAddress(async () => runHash(await encodeState(next, deflateCodec, templates)));
   }, [onStage, ran, settled, state]);
+
+  // The stage's button goes once the world is there, and with it the focus it held, so the page takes it.
+  const startedOnStage = useRef(false);
+  useEffect(() => {
+    if (onStage && startedOnStage.current && document.activeElement === document.body) {
+      focusPage();
+    }
+  }, [onStage]);
+
+  const layout = useLayout();
+  const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
+  const run = (): void => {
+    approveCode(text);
+    setStarts(starts + 1);
+  };
 
   let standIn: (typeof STAND_INS)[keyof typeof STAND_INS] = STAND_INS.stage;
   if (!runnable) {
@@ -236,10 +314,7 @@ export function CodeModel(props: CodeModelProps): ReactElement {
                       building,
                       built: onStage,
                       failure,
-                      onRun: () => {
-                        approveCode(text);
-                        setRunning(true);
-                      },
+                      onRun: run,
                     }
                   : undefined
               }
@@ -257,7 +332,25 @@ export function CodeModel(props: CodeModelProps): ReactElement {
             printed={built.printed}
           />
         ) : (
-          <CodeStage message={standIn.message} panels={standIn.panels} title={title} />
+          <CodeStage
+            message={standIn.message}
+            panels={standIn.panels}
+            start={
+              runnable
+                ? {
+                    // The source panel announces the failure where it is on screen beside the stage; a narrow screen shows one of the two at a time.
+                    announces: narrow || !layout.shown.has("source"),
+                    failure: building ? undefined : failure,
+                    onRun: () => {
+                      startedOnStage.current = true;
+                      run();
+                    },
+                    waiting: building ? BUILDING[language] : undefined,
+                  }
+                : undefined
+            }
+            title={title}
+          />
         )
       }
     />

@@ -9,6 +9,7 @@ import { readDialect } from "../runtime/dialect.ts";
 import type { PythonRunRequest, PythonRunResult } from "../runtime/python.ts";
 import { DocumentCodeView } from "../document-editor/document-code-view.tsx";
 import { codePane } from "./code-model-source.css.ts";
+import { failureText } from "./pages.css.ts";
 import { sourceHeader, sourcePanel } from "./model-source.css.ts";
 import { PythonRunForm, SourceHeader } from "./model-source.tsx";
 
@@ -128,7 +129,7 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
         </Group>
       )}
       {stage?.failure === undefined ? undefined : (
-        <Text c="red" ff="monospace" role="alert" size="xs">
+        <Text c="red" className={failureText} ff="monospace" role="alert" size="xs">
           {stage.failure}
         </Text>
       )}

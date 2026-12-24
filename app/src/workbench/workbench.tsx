@@ -44,6 +44,7 @@ import { DROP_DOCK, DROP_MAIN, DropOverlay } from "./dock-drag.tsx";
 import { ShortcutKeys } from "./shortcut-keys.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
 import { SIDE_TITLES, SideViewContent } from "./side-views.tsx";
+import { PAGE_ID } from "./page-focus.ts";
 import { Splitter } from "./splitter.tsx";
 import { sizeAfterKey } from "./splitter-keys.ts";
 import { StatusBar } from "./status-bar.tsx";
@@ -477,7 +478,13 @@ export function Workbench(props: WorkbenchProps): ReactElement {
         ) : undefined}
       </AppShell.Navbar>
 
-      <AppShell.Main className={main} ref={mainRef} {...{ [DROP_MAIN]: true }}>
+      <AppShell.Main
+        className={main}
+        id={PAGE_ID}
+        ref={mainRef}
+        tabIndex={-1}
+        {...{ [DROP_MAIN]: true }}
+      >
         <div className={page}>{children}</div>
         {layout.bottomOpen && !narrow ? (
           <>
