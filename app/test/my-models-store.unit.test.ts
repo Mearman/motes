@@ -119,7 +119,8 @@ describe("My models", () => {
     const [first, second, ...rest] = store.list();
     expect(rest).toEqual([]);
     expect(first?.kind).toBe("model");
-    expect(second).toMatchObject({ id: "broken", kind: "unreadable" });
+    // The text comes with the entry, so the page can give it to the user, who may lose it otherwise.
+    expect(second).toMatchObject({ id: "broken", kind: "unreadable", text });
     const said = second?.kind === "unreadable" ? second.reason : "";
     expect(said).toContain(reason);
     // The reason is read by the model's author, who knows neither JSON nor the schema's paths.

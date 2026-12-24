@@ -13,14 +13,16 @@ import {
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import IconArrowRight from "@tabler/icons-react/icons/IconArrowRight";
+import IconDownload from "@tabler/icons-react/icons/IconDownload";
 import IconFileImport from "@tabler/icons-react/icons/IconFileImport";
 import IconPlus from "@tabler/icons-react/icons/IconPlus";
 import IconTrash from "@tabler/icons-react/icons/IconTrash";
-import { useState } from "react";
-import type { ReactElement } from "react";
+import { useRef, useState } from "react";
+import type { ReactElement, RefObject } from "react";
 import { models } from "../catalogue.ts";
 import { CODE_EXAMPLES } from "../my-models/code-examples.ts";
 import type { CodeExample } from "../my-models/code-examples.ts";
+import { download } from "../download.ts";
 import { creditedCopy, STARTING_TEMPLATES } from "../my-models/copies.ts";
 import { importCode } from "../my-models/import-code.ts";
 import { myModels, useMyModels } from "../my-models/my-models.ts";
@@ -38,6 +40,8 @@ import { Thumbnail } from "./thumbnail.tsx";
 const ICON = 15;
 /** The least and most lines the pasting field shows before it scrolls. */
 const PASTE_ROWS = { max: 16, min: 5 } as const;
+/** How the page writes when a model was saved: in the app's language, whatever the browser's. */
+const SAVED_FORMAT = { dateStyle: "medium", timeStyle: "short" } as const;
 /** The files a model's code is imported from. */
 const CODE_FILES = ".ts,.py";
 
@@ -74,19 +78,29 @@ async function openImported(text: string): Promise<string | undefined> {
 /** The properties of {@link SavedModel}. */
 interface SavedModelProps {
   readonly entry: MyModel;
+  /** Called once the user has deleted it, when its card goes from the page with the focus the card held. */
+  readonly onDeleted: () => void;
 }
 
 /**
- * A model kept in My models: its name, what it says of itself and when it was last saved, or why it cannot be read, with a way to delete it.
- * @param props - The entry.
+ * A model kept in My models: its name, what it says of itself and when it was last saved, with a way to open it; or why it cannot be read, with a way to keep what was saved as a file. Either can be deleted.
+ * @param props - The entry and what follows its deletion.
  * @returns The card.
  */
 function SavedModel(props: SavedModelProps): ReactElement {
-  const { entry } = props;
+  const { entry, onDeleted } = props;
   const { summary, title } =
     entry.kind === "model"
       ? headlineOf(entry.document)
       : { summary: entry.reason, title: "A model that cannot be read" };
+  const saved =
+    entry.kind === "model"
+      ? `Saved ${new Date(entry.saved).toLocaleString("en-GB", SAVED_FORMAT)}`
+      : entry.id;
+  const lost =
+    entry.kind === "model"
+      ? `${title} is deleted from this browser. Only a link copied from its page can bring it back.`
+      : "What was saved is deleted from this browser and cannot be brought back. Download it first to keep it.";
 
   return (
     <Card h="100%" padding="md" withBorder>
@@ -98,7 +112,7 @@ function SavedModel(props: SavedModelProps): ReactElement {
       </Text>
       <Group gap="xs" justify="space-between" mt="auto" wrap="wrap">
         <Text c="dimmed" size="xs">
-          {entry.kind === "model" ? `Saved ${new Date(entry.saved).toLocaleString()}` : entry.id}
+          {saved}
         </Text>
         <Group gap={6} wrap="nowrap">
           <Button
@@ -106,17 +120,13 @@ function SavedModel(props: SavedModelProps): ReactElement {
             leftSection={<IconTrash aria-hidden size={ICON} />}
             onClick={() => {
               modals.openConfirmModal({
-                children: (
-                  <Text size="sm">
-                    {title} is deleted from this browser. Only a link copied from its page can bring
-                    it back.
-                  </Text>
-                ),
+                children: <Text size="sm">{lost}</Text>,
                 confirmProps: { color: "red" },
                 labels: { cancel: "Keep it", confirm: "Delete the model" },
                 onConfirm: () => {
                   myModels.remove(entry.id);
                   announce("success", `Deleted ${title}.`);
+                  onDeleted();
                 },
                 title: "Delete the model?",
               });
@@ -130,18 +140,37 @@ function SavedModel(props: SavedModelProps): ReactElement {
             <Button component="a" href={myModelHash(entry.id)} size="compact-xs" variant="light">
               Open<VisuallyHidden> {title}</VisuallyHidden>
             </Button>
-          ) : undefined}
+          ) : (
+            <Button
+              leftSection={<IconDownload aria-hidden size={ICON} />}
+              onClick={() => {
+                download(`motes-model-${entry.id}.json`, entry.text, "application/json");
+              }}
+              size="compact-xs"
+              variant="light"
+            >
+              Download<VisuallyHidden> the saved data of {entry.id}</VisuallyHidden>
+            </Button>
+          )}
         </Group>
       </Group>
     </Card>
   );
 }
 
+/** The properties of {@link ImportForm}. */
+interface ImportFormProps {
+  /** The pasting field, which the page's head leads to. */
+  readonly ref: RefObject<HTMLTextAreaElement | null>;
+}
+
 /**
  * Opens a model's code pasted into a field or read from a file, saying under the field when it is no model.
+ * @param props - Where the page keeps the field.
  * @returns The form.
  */
-function ImportForm(): ReactElement {
+function ImportForm(props: ImportFormProps): ReactElement {
+  const { ref } = props;
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string>();
   const open = (code: string): void => {
@@ -169,6 +198,7 @@ function ImportForm(): ReactElement {
             setText(event.currentTarget.value);
             setProblem(undefined);
           }}
+          ref={ref}
           spellCheck={false}
           value={text}
         />
@@ -254,6 +284,8 @@ function CodeExampleCard(props: CodeExampleCardProps): ReactElement {
  */
 export function MyModelsPage(): ReactElement {
   const entries = useMyModels();
+  const savedHeading = useRef<HTMLHeadingElement>(null);
+  const pasteField = useRef<HTMLTextAreaElement>(null);
 
   return (
     <div className={documentPage}>
@@ -265,18 +297,30 @@ export function MyModelsPage(): ReactElement {
             model&apos;s link from its page to share it or to open it elsewhere.
           </Text>
         </Stack>
-        <Button
-          component="a"
-          href={newModelHash()}
-          leftSection={<IconPlus aria-hidden size={ICON} />}
-          size="xs"
-        >
-          New block model
-        </Button>
+        <Group gap="xs">
+          <Button
+            component="a"
+            href={newModelHash()}
+            leftSection={<IconPlus aria-hidden size={ICON} />}
+            size="xs"
+          >
+            New block model
+          </Button>
+          <Button
+            leftSection={<IconFileImport aria-hidden size={ICON} />}
+            onClick={() => {
+              pasteField.current?.focus();
+            }}
+            size="xs"
+            variant="default"
+          >
+            Paste or import
+          </Button>
+        </Group>
       </Group>
       <Stack gap="xl">
         <section aria-labelledby="saved-models">
-          <Title id="saved-models" mb="sm" order={2} size="h4">
+          <Title id="saved-models" mb="sm" order={2} ref={savedHeading} size="h4" tabIndex={-1}>
             Saved
           </Title>
           {entries.length === 0 ? (
@@ -287,7 +331,12 @@ export function MyModelsPage(): ReactElement {
             <ul className={cardGrid}>
               {entries.map((entry) => (
                 <li key={entry.id}>
-                  <SavedModel entry={entry} />
+                  <SavedModel
+                    entry={entry}
+                    onDeleted={() => {
+                      savedHeading.current?.focus();
+                    }}
+                  />
                 </li>
               ))}
             </ul>
@@ -335,7 +384,7 @@ export function MyModelsPage(): ReactElement {
           <Title id="import-model" mb="sm" order={2} size="h4">
             Paste or import
           </Title>
-          <ImportForm />
+          <ImportForm ref={pasteField} />
         </section>
         <section aria-labelledby="code-examples">
           <Title id="code-examples" mb={4} order={2} size="h4">

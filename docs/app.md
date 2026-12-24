@@ -37,7 +37,7 @@ The experiments page at `#/experiments` searches the parameters of a library mod
 
 A saved model opens at `#/mine/<id>`, and the address adds the state shown after it (`#/mine/<id>/3.<payload>`). Every edit is saved as it is made. That address opens in this browser alone, so every copy of the link gives the `#/run/` form, which carries the whole model.
 
-Each model is one entry in local storage, `motes-my-model:<id>`. The document in it is checked when it is read, and one written by an older version of the format is migrated. An entry that cannot be read is listed with the reason until it is deleted. Where the browser refuses to save, the page says why.
+Each model is one entry in local storage, `motes-my-model:<id>`. The document in it is checked when it is read, and one written by an older version of the format is migrated. An entry that cannot be read is listed with the reason until it is deleted, and what was saved can be downloaded as a file. Where the browser refuses to save, the page says why.
 
 ## The workbench
 

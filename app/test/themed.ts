@@ -28,7 +28,8 @@ function noRects(): DOMRectList {
 }
 
 /**
- * Gives jsdom the layout calls it lacks, which Mantine and CodeMirror make: `matchMedia` for the colour scheme and the breakpoints, answering every query with no match (a light, wide screen); a `ResizeObserver` that never reports; and a range's rectangles, which are empty since nothing is laid out.
+ * Gives jsdom the layout calls it lacks, which Mantine and CodeMirror make: `matchMedia` for the colour scheme and the breakpoints, answering the queries given with a match and every other with none (a light, wide screen when none is given); a `ResizeObserver` that never reports; the document's fonts, which never load; and a range's rectangles, which are empty since nothing is laid out.
+ * @param matching - The queries that match.
  */
 export function stubMatchMedia(): void {
   Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: noRects });
@@ -36,6 +37,7 @@ export function stubMatchMedia(): void {
     configurable: true,
     value: () => document.createElement("div").getBoundingClientRect(),
   });
+  Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
   Object.defineProperty(window, "ResizeObserver", {
     configurable: true,
     value: StillResizeObserver,

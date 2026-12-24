@@ -424,6 +424,15 @@ export function Viewer(props: ViewerProps): ReactElement {
     };
   }, [send, togglePlay]);
 
+  // The button that keeps the model goes once it is kept, and with it the focus it held, which what takes its place is given.
+  const kept = useRef<HTMLDivElement>(null);
+  const keeping = useRef(false);
+  useEffect(() => {
+    if (saved !== undefined && keeping.current && document.activeElement === document.body) {
+      kept.current?.focus();
+    }
+  }, [saved]);
+
   let beside: ReactNode;
   if (keep !== undefined) {
     beside = (
@@ -434,6 +443,7 @@ export function Viewer(props: ViewerProps): ReactElement {
         leftSection={<IconDeviceFloppy aria-hidden size={KEEP_ICON} />}
         onClick={() => {
           if (snapshotOfState !== undefined) {
+            keeping.current = true;
             keep.onKeep(snapshotOfState);
           }
         }}
@@ -445,7 +455,7 @@ export function Viewer(props: ViewerProps): ReactElement {
     );
   } else if (saved !== undefined) {
     beside = (
-      <Badge color="moss" size="sm" variant="light">
+      <Badge color="moss" ref={kept} size="sm" tabIndex={-1} variant="light">
         In My models
       </Badge>
     );
