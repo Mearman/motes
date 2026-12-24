@@ -35,25 +35,33 @@ fn parameter<'a>(model: &'a ModelDefinition, name: &str) -> Result<&'a Parameter
     })
 }
 
-fn parse_number(name: &str, text: &str) -> Result<f64> {
+/// Puts the flag as it was written before a usage error about its value.
+fn naming<T>(flag: &str, text: &str, outcome: Result<T>) -> Result<T> {
+    outcome.map_err(|error| match error {
+        CliError::Usage(message) => CliError::usage(format!("{flag} {text}: {message}")),
+        failure @ CliError::Failure(_) => failure,
+    })
+}
+
+fn parse_number(text: &str) -> Result<f64> {
     text.parse::<f64>()
         .ok()
         .filter(|number| number.is_finite())
-        .ok_or_else(|| CliError::usage(format!("{name}: {text:?} is not a finite number")))
+        .ok_or_else(|| CliError::usage(format!("{text:?} is not a finite number")))
 }
 
-fn parse_value(spec: &ParameterSpec, name: &str, text: &str) -> Result<ParameterValue> {
+fn parse_value(spec: &ParameterSpec, text: &str) -> Result<ParameterValue> {
     match spec {
         ParameterSpec::Choice { choices } if choices.iter().any(|c| c.as_text() == Some(text)) => {
             Ok(ParameterValue::from(text))
         }
         ParameterSpec::Choice { choices } if choices.iter().all(|c| c.as_text().is_some()) => {
             Err(CliError::usage(format!(
-                "{name}: {text:?} is not one of the choices {}",
+                "{text:?} is not one of the choices {}",
                 choices.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
             )))
         }
-        _ => Ok(ParameterValue::from(parse_number(name, text)?)),
+        _ => Ok(ParameterValue::from(parse_number(text)?)),
     }
 }
 
@@ -76,8 +84,13 @@ pub fn chosen_values(model: &ModelDefinition, flags: &[String]) -> Result<Values
         if chosen.get(name).is_some() {
             return Err(CliError::usage(format!("--param {name} is given twice")));
         }
-        let value = parse_value(parameter(model, name)?, name, text)?;
-        check_value(model, name, &value)?;
+        let value = naming(
+            "--param",
+            flag,
+            parameter(model, name)
+                .and_then(|spec| parse_value(spec, text))
+                .and_then(|value| check_value(model, name, &value).map(|()| value)),
+        )?;
         chosen.insert(name, value);
     }
     resolve_values(model, &chosen).map_err(|error| CliError::usage(error.to_string()))?;
@@ -92,32 +105,34 @@ fn narrowed(model: &ModelDefinition, name: &str, text: &str) -> Result<Parameter
     };
     let spec = match (base, range) {
         (ParameterSpec::Real { scale, unit, .. }, Some((min, max))) => ParameterSpec::Real {
-            min: parse_number(name, min)?,
-            max: parse_number(name, max)?,
+            min: parse_number(min)?,
+            max: parse_number(max)?,
             scale: *scale,
             unit: unit.clone(),
         },
         (ParameterSpec::Integer { unit, .. }, Some((min, max))) => ParameterSpec::Integer {
-            min: parse_number(name, min)?,
-            max: parse_number(name, max)?,
+            min: parse_number(min)?,
+            max: parse_number(max)?,
             unit: unit.clone(),
         },
         _ => {
-            let values = text
-                .split(',')
-                .map(|item| parse_value(base, name, item))
-                .collect::<Result<Vec<_>>>()?;
+            let values =
+                text.split(',').map(|item| parse_value(base, item)).collect::<Result<Vec<_>>>()?;
             if matches!(base, ParameterSpec::Real { .. } | ParameterSpec::Integer { .. })
                 && values.len() < 2
             {
                 return Err(CliError::usage(format!(
-                    "--param-range {name}: {text:?} is neither MIN:MAX nor a list a,b,c"
+                    "{text:?} is neither MIN:MAX nor a list a,b,c"
                 )));
             }
             ParameterSpec::Choice { choices: values }
         }
     };
     check_bounds(model, name, &spec)?;
+    // Checked alone here, so that a range the library refuses (a minimum above its maximum) is reported with its flag.
+    let mut alone = ParameterSpace::new();
+    alone.insert(name, spec.clone());
+    validate_space(&alone).map_err(|error| CliError::usage(error.to_string()))?;
     Ok(spec)
 }
 
@@ -159,7 +174,8 @@ pub fn search_space(
         if fixed.get(name).is_some() {
             return Err(CliError::usage(format!("{name} is both fixed by --param and ranged")));
         }
-        ranged.push((name.to_owned(), narrowed(model, name, text)?));
+        let spec = naming("--param-range", flag, narrowed(model, name, text))?;
+        ranged.push((name.to_owned(), spec));
     }
     let mut space = ParameterSpace::new();
     for name in model.parameters.names() {
@@ -180,8 +196,8 @@ pub fn parse_objective(text: &str) -> core::result::Result<ObjectiveSpec, String
     let (name, direction) =
         text.rsplit_once(':').ok_or_else(|| format!("{text:?} is not METRIC:min or METRIC:max"))?;
     let direction = match direction {
-        "min" => Direction::Minimise,
-        "max" => Direction::Maximise,
+        "min" | "minimise" => Direction::Minimise,
+        "max" | "maximise" => Direction::Maximise,
         other => return Err(format!("{other:?} is not min or max")),
     };
     if name.is_empty() {

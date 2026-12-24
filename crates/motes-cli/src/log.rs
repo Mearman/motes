@@ -59,16 +59,6 @@ pub fn read(path: &Path) -> Result<Vec<(String, Row)>> {
         .collect()
 }
 
-/// Writes text to a file.
-///
-/// # Errors
-///
-/// [`CliError::Failure`] naming the file when it cannot be written.
-pub fn write(path: &Path, text: &str) -> Result<()> {
-    std::fs::write(path, text)
-        .map_err(|error| CliError::failure(format!("{}: {error}", path.display())))
-}
-
 fn csv_field(text: &str) -> String {
     if text.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", text.replace('"', "\"\""))

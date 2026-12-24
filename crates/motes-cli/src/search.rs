@@ -1,6 +1,9 @@
 //! `motes search`: a parameter search over a model, and the merge of shard logs.
 
-use crate::args::{SearchArgs, SearcherKind};
+use crate::args::{
+    DEFAULT_FINAL_TEMPERATURE, DEFAULT_INITIAL_TEMPERATURE, DEFAULT_STEP_SIZE, SearchArgs,
+    SearcherKind,
+};
 use crate::error::{CliError, Result};
 use crate::log::{self, Row};
 use crate::output;
@@ -84,6 +87,59 @@ fn build_searcher(
         }
         SearcherKind::Bayesian => Box::new(BayesianSearcher::new(BayesianOptions::new(context))?),
     })
+}
+
+/// The usage error of settings a searcher refuses, naming the flags at fault: those that, put back to their default alone, let it build, or every flag that differs from its default when no single one does.
+fn refused(
+    settings: &Settings,
+    context: &SearcherContext,
+    derived_levels: usize,
+    error: &motes::Error,
+) -> CliError {
+    let mut changed = Vec::new();
+    let mut consider = |differs: bool, flag: String, restored: Settings| {
+        if differs {
+            changed.push((flag, build_searcher(&restored, context).is_ok()));
+        }
+    };
+    consider(
+        settings.levels != derived_levels,
+        format!("--levels {}", settings.levels),
+        Settings { levels: derived_levels, ..settings.clone() },
+    );
+    if let Some(population) = settings.population {
+        consider(
+            true,
+            format!("--population {population}"),
+            Settings { population: None, ..settings.clone() },
+        );
+    }
+    consider(
+        settings.initial_temperature.to_bits() != DEFAULT_INITIAL_TEMPERATURE.to_bits(),
+        format!("--initial-temperature {}", settings.initial_temperature),
+        Settings { initial_temperature: DEFAULT_INITIAL_TEMPERATURE, ..settings.clone() },
+    );
+    consider(
+        settings.final_temperature.to_bits() != DEFAULT_FINAL_TEMPERATURE.to_bits(),
+        format!("--final-temperature {}", settings.final_temperature),
+        Settings { final_temperature: DEFAULT_FINAL_TEMPERATURE, ..settings.clone() },
+    );
+    consider(
+        settings.step_size.to_bits() != DEFAULT_STEP_SIZE.to_bits(),
+        format!("--step-size {}", settings.step_size),
+        Settings { step_size: DEFAULT_STEP_SIZE, ..settings.clone() },
+    );
+    let at_fault = changed.iter().any(|(_, fixes)| *fixes);
+    let flags: Vec<&str> = changed
+        .iter()
+        .filter(|(_, fixes)| *fixes || !at_fault)
+        .map(|(flag, _)| flag.as_str())
+        .collect();
+    if flags.is_empty() {
+        CliError::usage(error.to_string())
+    } else {
+        CliError::usage(format!("{}: {error}", flags.join(" ")))
+    }
 }
 
 /// A count read as a `usize`, saturating at the largest when it does not fit.
@@ -251,7 +307,8 @@ pub fn search(args: &SearchArgs) -> Result<()> {
         seed: args.seed,
     };
     // Built once here so that a setting the searcher refuses (a population of one, a final temperature above the initial one) is a usage error.
-    build_searcher(&settings, &context).map_err(|error| CliError::usage(error.to_string()))?;
+    build_searcher(&settings, &context)
+        .map_err(|error| refused(&settings, &context, derived_levels, &error))?;
     let factory: Arc<SearcherFactory> =
         Arc::new(move |context: &SearcherContext| build_searcher(&settings, context));
     let sharded = ShardExecutor::new(
@@ -289,9 +346,11 @@ pub fn search(args: &SearchArgs) -> Result<()> {
         .map(|row| serde_json::to_string(row).map(|line| format!("{line}\n")))
         .collect::<core::result::Result<_, _>>()?;
     if let Some(path) = &args.csv {
-        log::write(path, &log::csv(&rows)?)?;
+        output::file(path, log::csv(&rows)?.as_bytes())?;
     }
-    args.out.as_ref().map_or_else(|| output::text(&text), |path| log::write(path, &text))
+    args.out
+        .as_ref()
+        .map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes()))
 }
 
 /// Merges shard logs into the unsharded log.
@@ -305,5 +364,5 @@ pub fn merge(inputs: &[PathBuf], out: Option<&PathBuf>, expect: Option<u64>) -> 
         lines.extend(log::read(input)?);
     }
     let text = log::merge(lines, expect)?;
-    out.map_or_else(|| output::text(&text), |path| log::write(path, &text))
+    out.map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes()))
 }

@@ -533,16 +533,33 @@ fn run_errors_are_one_line_on_standard_error_with_a_status() -> TestResult {
     assert_errors(vec![
         (vec!["run", "nope"], 2, "no model has the id nope"),
         (vec!["run", "life", "--param", "bogus=1"], 2, "life has no parameter bogus"),
-        (vec!["run", "life", "--param", "size=7"], 2, "outside [8, 256]"),
+        (
+            vec!["run", "life", "--param", "size=7"],
+            2,
+            "--param size=7: life.size: 7 is outside [8, 256]",
+        ),
+        (
+            vec!["run", "life", "--param", "size=9999"],
+            2,
+            "--param size=9999: life.size: 9999 is outside [8, 256]",
+        ),
         (vec!["run", "life", "--param", "size=9.5"], 2, "integer"),
         (vec!["run", "life", "--param", "size"], 2, "NAME=VALUE"),
-        (vec!["run", "life", "--param", "size=abc"], 2, "not a finite number"),
+        (
+            vec!["run", "life", "--param", "size=abc"],
+            2,
+            "--param size=abc: \"abc\" is not a finite number",
+        ),
         (vec!["run", "life", "--param", "size=9", "--param", "size=10"], 2, "twice"),
         (vec!["run", "life", "--metrics-every", "0"], 2, "at least 1"),
         (vec!["run", "life", "--tier", "1"], 2, "--tier 1"),
         (vec!["run", "heavens-river", "--tier", "3"], 2, "--tier 3"),
         (vec!["run", "life", "--segment", "0"], 2, "--segment"),
-        (vec!["run", "heavens-river", "--segment", "1800000"], 2, "out of range"),
+        (
+            vec!["run", "heavens-river", "--segment", "1800000"],
+            2,
+            "--segment 1800000: segment 1800000 out of range",
+        ),
         (vec!["run", "life", "--resume", "missing.bin"], 1, "missing.bin"),
     ])
 }
@@ -566,13 +583,13 @@ fn searcher_settings_the_library_refuses_are_usage_errors() -> TestResult {
         arguments
     };
     assert_errors(vec![
-        (tuned("genetic", &["--population", "1"]), 2, "population"),
+        (tuned("genetic", &["--population", "1"]), 2, "--population 1: "),
         (
             tuned("annealing", &["--initial-temperature", "0.1", "--final-temperature", "1"]),
             2,
-            "temperature",
+            "--initial-temperature 0.1 --final-temperature 1: temperatures",
         ),
-        (tuned("grid", &["--levels", "0"]), 2, "level"),
+        (tuned("grid", &["--levels", "0"]), 2, "--levels 0: "),
     ])
 }
 
@@ -984,5 +1001,119 @@ fn heavens_river_link_and_digest_work_on_canonical_world() -> TestResult {
     assert_eq!(first.trim_end().len(), 16);
     assert_eq!(first, motes(&["digest", "heavens-river", "--ticks", "10"])?);
     assert_ne!(first, motes(&["digest", "heavens-river", "--seed", "2", "--ticks", "10"])?);
+    Ok(())
+}
+
+#[test]
+fn a_range_the_model_or_library_refuses_names_its_flag() -> TestResult {
+    let ranged = |range: &'static str| -> Vec<&'static str> {
+        vec![
+            "search",
+            "life",
+            "--searcher",
+            "random",
+            "--objective",
+            "density:max",
+            "--budget",
+            "4",
+            "--param-range",
+            range,
+        ]
+    };
+    assert_errors(vec![
+        (ranged("size=8:900"), 2, "--param-range size=8:900: life.size: 900 is outside [8, 256]"),
+        (ranged("density=0.6:0.1"), 2, "--param-range density=0.6:0.1: "),
+    ])
+}
+
+#[test]
+fn replacing_a_file_is_said_on_standard_error_and_writing_a_new_one_is_not() -> TestResult {
+    let directory = scratch("replaced")?;
+    let log = [
+        "search",
+        "life",
+        "--searcher",
+        "random",
+        "--objective",
+        "density:max",
+        "--param-range",
+        "density=0.1:0.6",
+        "--param",
+        "size=8",
+        "--ticks",
+        "2",
+        "--budget",
+        "2",
+        "--out",
+        "log.jsonl",
+        "--csv",
+        "log.csv",
+    ];
+    let run = ["run", "life", "--ticks", "2", "--snapshot", "world.bin"];
+    let merge = ["search", "merge", "log.jsonl", "--out", "merged.jsonl"];
+    let analyse = [
+        "analyse",
+        "life",
+        "--method",
+        "morris",
+        "--objective",
+        "density",
+        "--param-range",
+        "density=0.1:0.6",
+        "--samples",
+        "2",
+        "--ticks",
+        "2",
+        "--out",
+        "indices.json",
+    ];
+    for (arguments, files) in [
+        (&log[..], &["log.csv", "log.jsonl"][..]),
+        (&run[..], &["world.bin"][..]),
+        (&merge[..], &["merged.jsonl"][..]),
+        (&analyse[..], &["indices.json"][..]),
+    ] {
+        let first = motes_in(&directory, arguments)?;
+        assert_eq!((first.status, first.stderr.as_str()), (Some(0), ""), "{arguments:?}");
+        let again = motes_in(&directory, arguments)?;
+        let said: String =
+            files.iter().map(|file| ["motes: replaced ", file, "\n"].concat()).collect();
+        assert_eq!((again.status, again.stderr), (Some(0), said), "{arguments:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_searcher_and_a_direction_are_accepted_under_the_bindings_names() -> TestResult {
+    let search = |searcher: &'static str, objective: &'static str| {
+        motes(&[
+            "search",
+            "life",
+            "--searcher",
+            searcher,
+            "--objective",
+            objective,
+            "--param-range",
+            "density=0.1:0.6",
+            "--param",
+            "size=8",
+            "--ticks",
+            "2",
+            "--budget",
+            "4",
+        ])
+    };
+    assert_eq!(search("latin-hypercube", "density:minimise")?, search("lhs", "density:min")?);
+    assert_eq!(search("latin-hypercube", "density:maximise")?, search("lhs", "density:max")?);
+    Ok(())
+}
+
+#[test]
+fn the_help_of_a_command_that_merges_points_to_the_help_of_merge() -> TestResult {
+    for command in ["search", "analyse"] {
+        let help = motes(&[command, "--help"])?;
+        let pointer = format!("`motes {command} merge --help`");
+        assert!(help.contains(&pointer), "{help}");
+    }
     Ok(())
 }

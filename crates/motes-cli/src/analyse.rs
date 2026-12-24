@@ -4,7 +4,6 @@
 
 use crate::args::{AnalyseArgs, Method};
 use crate::error::{CliError, Result};
-use crate::log;
 use crate::log::Row;
 use crate::output;
 use crate::params::{chosen_values, lookup_model, metric_names, require_metric, search_space};
@@ -237,7 +236,9 @@ pub fn analyse(args: &AnalyseArgs) -> Result<()> {
         )?;
         shard_log(&plan, &rows)?
     };
-    args.out.as_ref().map_or_else(|| output::text(&text), |path| log::write(path, &text))
+    args.out
+        .as_ref()
+        .map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes()))
 }
 
 /// The log of one shard: the plan, then a row for each of its runs.
@@ -338,7 +339,7 @@ pub fn merge(inputs: &[PathBuf], out: Option<&PathBuf>) -> Result<()> {
         )));
     }
     let text = plan.finish(&records)?;
-    out.map_or_else(|| output::text(&text), |path| log::write(path, &text))
+    out.map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes()))
 }
 
 /// Refuses the design sizes the analyses cannot use, as usage errors.
