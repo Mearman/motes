@@ -91,6 +91,28 @@ export async function showView(page: Page, view: View): Promise<void> {
 }
 
 /**
+ * The first editable field that lies in the workspace's view: the blocks are laid out down the workspace, and the first field in the page's order can lie outside it.
+ * @param page - The model's page, with the blocks drawn.
+ * @returns The field.
+ * @throws Error when no editable field lies in the view.
+ */
+export async function fieldInView(page: Page): Promise<Locator> {
+  // Page script, as text, since the checks are compiled without the DOM's types.
+  const shown: unknown = await page.evaluate(`(() => {
+    const view = document.querySelector(".blocklySvg").getBoundingClientRect();
+    return [...document.querySelectorAll(".blocklyWorkspace .blocklyEditableField")].findIndex((field) => {
+      const box = field.getBoundingClientRect();
+      return box.width > 0 && box.top >= view.top && box.bottom <= view.bottom && box.left >= view.left && box.right <= view.right;
+    });
+  })()`);
+  if (typeof shown !== "number" || shown < 0) {
+    throw new Error("no editable field lies in the workspace's view");
+  }
+
+  return page.locator(".blocklyWorkspace .blocklyEditableField").nth(shown);
+}
+
+/**
  * Turns off the views other than one, until none is shown. Each toggle is waited for until it reads as off, since the editor shows again a view it had chosen but left out for want of width as soon as another is turned off, and the next toggle is read only after that render: a toggle read before it would miss the view that came back.
  * @param toggles - The editor's view toggles.
  * @param view - The view kept.
