@@ -29,7 +29,7 @@ The experiments page at `#/experiments` searches the parameters of a library mod
 
 `#/mine` lists the models the user keeps, which stay in the browser they were made in. A model begins in any of these ways:
 
-- **Blank:** "New block model", at `#/new`, opens an empty model with the toolbox, and a hint on how to write its first rule until the hint is closed.
+- **Blank:** "New block model", at `#/new`, opens an empty model on its blocks, with a hint on how to write its first rule until the hint is closed.
 - **From a template:** a copy of one of the library models listed under Templates ([`app/src/my-models/copies.ts`](../app/src/my-models/copies.ts)).
 - **From a library model's page:** "Copy to My models" copies the model as it stands, with its edits and at the state shown, and opens the copy. The gallery marks the models that open this way "Blocks". A copy's title credits the library's model.
 - **From code:** TypeScript or Python pasted into the page or imported from a file. Code of the block dialect is kept as a model, and other code opens as code alone from its address. "Written as code" lists the programs of [`examples`](../examples), which open the same way.

@@ -11,7 +11,7 @@ const HINT_WIDTH_PX = 440;
 const HINT_KEY = "motes-first-model-hint";
 
 /**
- * How to begin a blank block model, until the user closes it. It floats over the stage beside the source, whose world is blank, since the panel below the stage has no height to spare for it above the blocks. A phone shows the source without the stage, so there it floats over the foot of the source.
+ * How to begin a blank block model, until the user closes it. It floats over the stage beside the source, whose world is blank, since the panel below the stage has no height to spare for it above the blocks. A phone shows the source without the stage, so there it takes a place of its own above the blocks, which it speaks of and must not cover, and starts with their toolbox put away.
  * @returns The hint, or nothing once it was closed.
  */
 export function FirstModelHint(): ReactElement | undefined {
@@ -38,9 +38,9 @@ export function FirstModelHint(): ReactElement | undefined {
       withCloseButton
     >
       <Text size="xs">
-        Drag blocks from the toolbox into the rule “step”: what it holds runs for every cell, once a
-        tick. “set”, under Motes, writes a cell’s field “on”, which is the colour the world shows.
-        Setup runs once, before the first tick.
+        {narrow ? "Press Toolbox, then drag" : "Drag"} blocks from the toolbox into the rule “step”:
+        what it holds runs for every cell, once a tick. “set”, under Motes, writes a cell’s field
+        “on”, which is the colour the world shows. Setup runs once, before the first tick.
       </Text>
     </Alert>
   );
