@@ -600,6 +600,11 @@
       "typescript": "segmentFrame"
     },
     {
+      "python": "segment_strokes",
+      "scope": "world",
+      "typescript": "segmentStrokes"
+    },
+    {
       "python": "inspect_segment_cell",
       "scope": "world",
       "typescript": "inspectSegmentCell"

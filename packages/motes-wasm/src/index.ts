@@ -148,6 +148,7 @@ export type {
   ParameterValue,
   SegmentAgentData,
   SegmentFrame,
+  SegmentStrokes,
   SpaceDescription,
   SpaceKind,
   SpaceView,

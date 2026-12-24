@@ -198,6 +198,20 @@ export interface SegmentFrame {
   readonly isFocused: boolean;
 }
 
+/** The drawing of a tier that a topopolis segment shows, with the cells its strokes are in. */
+export interface SegmentStrokes {
+  /** The cells of one of the tier's segments along the ring. */
+  readonly axialCells: number;
+  /** The cells around the ring's tube. */
+  readonly circCells: number;
+  /** Which of the tier's segments is shown. */
+  readonly segment: number;
+  /** The segments of the tier's ring. */
+  readonly segments: number;
+  /** Every stroke the tier holds, in the order drawn, those of its other segments included. A point is its place along the whole ring, around it and its shell, each cell centred on its index, and a stroke over a seam of the ring is one stroke between the cells on either side. */
+  readonly strokes: readonly Stroke[];
+}
+
 /** The family a model belongs to. */
 export type ModelCategory =
   "collective" | "ecology" | "fluids" | "lattice" | "plants" | "showcase" | "social";
@@ -277,6 +291,12 @@ export interface SpaceView {
    * @param kind - The kind whose field it is, as for `segmentFrame`.
    */
   inspectSegmentCell: (segment: number, layer: string, cell: number, kind?: string) => number;
+  /**
+   * The drawings a topopolis segment shows: that of the tier that simulates the segment in detail, when one does, then that of the ring itself. Each tier's strokes are in its own cells.
+   * @param segment - Segment index.
+   * @returns The drawings, none when the space is no topopolis.
+   */
+  segmentStrokes: (segment: number) => readonly SegmentStrokes[];
   /**
    * The cell of the space containing a point: the nearest cell on a sphere, and on a cubic lattice the cell at integer coordinates (a cell's centre is its coordinates), folded along wrapping axes.
    * @param point - One coordinate per dimension of the space.
@@ -444,6 +464,7 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
     }
   };
 
+  const strokes = (): readonly Stroke[] => unpackStrokes(handle.strokes(), handle.dimensions());
   const primary: SpaceView = {
     cellContaining: (point) => handle.cellContaining(Float64Array.from(point)),
     centreOf: (cell) => [...handle.centreOf(assertCellId(cell, "cell"))],
@@ -472,8 +493,23 @@ function modelWorld(handle: Readonly<EngineModelWorldHandle>): ModelWorld {
         ? undefined
         : { ...frame, max: 1, min: 0, values: frame.values.map(() => Number.NaN) };
     },
+    segmentStrokes: (segment) => {
+      const kind = handle.spaceKind();
+
+      return kind.kind === "topopolis"
+        ? [
+            {
+              axialCells: kind.axialCells,
+              circCells: kind.circumferentialCells,
+              segment: assertCellId(segment, "segment"),
+              segments: kind.segments,
+              strokes: strokes(),
+            },
+          ]
+        : [];
+    },
     space,
-    strokes: () => unpackStrokes(handle.strokes(), handle.dimensions()),
+    strokes,
   };
   const view: TierView = {
     ...primary,

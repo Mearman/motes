@@ -503,6 +503,7 @@ export function buildWorld(
       return seed32;
     },
     segmentFrame: primary.segmentFrame,
+    segmentStrokes: primary.segmentStrokes,
     serialise: () => live().serialise(),
     space: primary.space,
     step: (ticks = ONE_TICK) => {
