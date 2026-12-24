@@ -4,7 +4,7 @@ import { bestPracticeViolations } from "./support/axe.ts";
 import { ROUTE_PAGES } from "./support/route-pages.ts";
 import { settleColours } from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
-import { showView, viewFrame } from "./support/views.ts";
+import { fieldInView, showView } from "./support/views.ts";
 
 /** A phone and a desktop, which lay the landmarks out differently. Their structure does not depend on the colour scheme, so one scheme is checked. */
 const PHONE = { height: 800, width: 375 } as const;
@@ -72,15 +72,16 @@ for (const window of WINDOWS) {
     await page.setViewportSize(window);
     await openBlocks(page, window.width);
     await expectNone(page);
-    const blocks = viewFrame(page, "Blocks");
-    await blocks.locator(".blocklyDraggable").first().click({ button: "right" });
+    const field = await fieldInView(page);
+    await field.click({ button: "right" });
     await expect(page.locator(".blocklyContextMenu")).toBeVisible();
     await expectNone(page);
     await page.keyboard.press("Escape");
     await expect(page.locator(".blocklyContextMenu")).toBeHidden();
-    await blocks.locator(".blocklyWorkspace .blocklyEditableField").first().click();
+    await field.click();
+    // A typed field opens its input, with a dropdown beside it for some; a choice field opens the dropdown alone.
     await expect(
-      page.locator("input.blocklyHtmlInput").or(page.locator(".blocklyDropDownDiv")),
+      page.locator("input.blocklyHtmlInput").or(page.locator(".blocklyDropDownDiv")).first(),
     ).toBeVisible();
     await expectNone(page);
   });

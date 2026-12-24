@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { storeLayout } from "./support/dock.ts";
 import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
 import { settleColours, settleColoursInPlace } from "./support/settle.ts";
-import { showOnly } from "./support/views.ts";
+import { fieldInView, showOnly } from "./support/views.ts";
 import AxeBuilder from "@axe-core/playwright";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -312,19 +312,7 @@ for (const scheme of SCHEMES) {
   }) => {
     await open(page, scheme, "life");
     await showOnly(page, "Blocks");
-    const fields = page.locator(".blocklyWorkspace .blocklyEditableField");
-    // The first field in the workspace's view: the blocks are laid out down the workspace, and the first in the page's order can lie below it.
-    const shown: unknown = await page.evaluate(`(() => {
-      const view = document.querySelector(".blocklySvg").getBoundingClientRect();
-      return [...document.querySelectorAll(".blocklyWorkspace .blocklyEditableField")].findIndex((field) => {
-        const box = field.getBoundingClientRect();
-        return box.width > 0 && box.top >= view.top && box.bottom <= view.bottom && box.left >= view.left && box.right <= view.right;
-      });
-    })()`);
-    if (typeof shown !== "number" || shown < 0) {
-      throw new Error("no editable field lies in the workspace's view");
-    }
-    await fields.nth(shown).click();
+    await (await fieldInView(page)).click();
     const input = page.locator("input.blocklyHtmlInput");
     const dropdown = page.locator(".blocklyDropDownDiv");
     // The first editable field is a typed one or a dropdown, whichever the model's first block holds; one of the two editors opens.
