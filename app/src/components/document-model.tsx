@@ -69,6 +69,8 @@ export function DocumentModel(props: DocumentModelProps): ReactElement {
 
   return (
     <ModelLayout
+      // A blank model's world is empty until its first rule is written, so a phone opens on the blocks that write it.
+      opensOn={blank ? "source" : "stage"}
       source={
         <Contained
           name="The editor"

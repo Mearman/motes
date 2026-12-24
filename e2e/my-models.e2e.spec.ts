@@ -106,7 +106,7 @@ test("a template starts a model of the user's own that keeps its edits, is copie
 });
 
 /**
- * Checks that a blank model's hint is shown whole with the blocks on a phone, which shows the world or the source and not both, and that it can be closed there.
+ * Checks that a blank model opens on its blocks on a phone, which shows the world or the source and not both, with its hint whole and off the blocks, and that the hint can be closed there.
  * @param browser - The browser to open the phone's page in, with a storage of its own, so the hint was never closed in it.
  */
 async function expectHintOnPhone(browser: Readonly<Browser>): Promise<void> {
@@ -114,15 +114,18 @@ async function expectHintOnPhone(browser: Readonly<Browser>): Promise<void> {
   const page = await context.newPage();
   await page.goto("/#/new");
   await headed(page, "My model");
-  await page
-    .getByRole("radiogroup", { exact: true, name: "Show" })
-    .getByText("Source", { exact: true })
-    .click();
-  const hint = page.getByText("Start with a rule");
+  const hint = page.getByRole("alert").filter({ hasText: "Start with a rule" });
   await expect(hint).toBeInViewport({ ratio: 1 });
-  await expect(viewFrame(page, "Blocks").locator(".blocklyDraggable").first()).toBeVisible({
-    timeout: OPEN_MS,
-  });
+  const rule = viewFrame(page, "Blocks").locator(".blocklyDraggable").first();
+  await expect(rule).toBeVisible({ timeout: OPEN_MS });
+  await expect(viewFrame(page, "Blocks").getByRole("button", { name: "Toolbox" })).toHaveText(
+    "Toolbox",
+  );
+  const [over, under] = [await hint.boundingBox(), await rule.boundingBox()];
+  if (over === null || under === null) {
+    throw new Error("the hint or the first block is not laid out");
+  }
+  expect(over.y + over.height <= under.y || under.y + under.height <= over.y).toBe(true);
   const close = page.getByRole("button", { name: "Close the hint" });
   await expect(close).toBeInViewport({ ratio: 1 });
   await close.click();

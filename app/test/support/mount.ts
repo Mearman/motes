@@ -1,6 +1,7 @@
 import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
+import { NARROW_QUERY } from "../../src/workbench/layout.tsx";
 import { stubMatchMedia, themed } from "../themed.ts";
 
 /** An element drawn into the document, as the app's root draws the app. */
@@ -12,14 +13,21 @@ export interface Mounted {
   readonly unmount: () => void;
 }
 
+/** The window an element is drawn in. */
+interface Viewport {
+  /** Whether it is as narrow as a phone's. */
+  readonly narrow?: boolean;
+}
+
 /**
  * Draws an element in the app's theme into the document.
  * @param element - The element.
+ * @param viewport - The window, a wide one unless told otherwise.
  * @returns Its container and how to draw again and take it away.
  */
-export function mount(element: ReactElement): Mounted {
+export function mount(element: ReactElement, viewport: Viewport = {}): Mounted {
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-  stubMatchMedia();
+  stubMatchMedia(viewport.narrow === true ? [NARROW_QUERY] : []);
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);

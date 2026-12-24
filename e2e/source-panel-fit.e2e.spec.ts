@@ -54,7 +54,7 @@ test("the block workspace has most of a phone's width, the categories a button a
   expect(share).toBeGreaterThanOrEqual(WORKSPACE_MIN_SHARE);
   const categories = page
     .getByRole("toolbar", { name: "Block tools" })
-    .getByRole("button", { name: "Show the block categories" });
+    .getByRole("button", { name: "Toolbox" });
   await categories.click();
   await expect(categories).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".blocklyToolbox")).toBeVisible();

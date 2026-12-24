@@ -141,7 +141,7 @@ for (const window of WINDOWS) {
           .count();
       const before = await count();
       // A phone starts with the workspace alone, and its categories a button away.
-      const categories = blocks.getByRole("button", { name: "Show the block categories" });
+      const categories = blocks.getByRole("button", { name: "Toolbox" });
       if ((await categories.getAttribute("aria-pressed")) !== "true") {
         await categories.click();
       }
