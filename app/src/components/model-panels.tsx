@@ -449,6 +449,15 @@ export function RunTable(props: RunTableProps): ReactElement {
   const names = Object.keys(frame.series);
   const rows = Array.from(frame.ticks, (tick, index) => ({ index, tick }))
     .slice(-RUN_TABLE_ROWS)
+  if (names.length === 0) {
+    return (
+      <div className={modelPanel}>
+        <Text c="dimmed" size="sm">
+          This model has no metrics to list.
+        </Text>
+      </div>
+    );
+  }
     .toReversed();
   const exportCsv = (): void => {
     const header = ["tick", ...names].join(",");
