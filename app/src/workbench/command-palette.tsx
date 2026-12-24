@@ -99,6 +99,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
   return (
     <Spotlight
       actions={[...groups.values()]}
+      // The palette has no title, and Spotlight takes no label for its dialog but through its content's attributes.
+      attributes={{ content: { "aria-label": "Command palette" } }}
       highlightQuery
       limit={props.commands.length}
       nothingFound="No command or model matches."
