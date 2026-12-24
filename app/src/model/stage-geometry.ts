@@ -44,24 +44,3 @@ export interface Cell {
   readonly x: number;
   readonly y: number;
 }
-
-/**
- * The cell of a picture under a point.
- * @param point - The point in CSS pixels from the canvas's border-box corner.
- * @param placement - Where the picture is drawn, from {@link placementOf}.
- * @param picture - The picture's size in pixels.
- * @returns The cell, or undefined when the point lies outside the drawn picture.
- */
-export function cellAt(
-  point: Readonly<{ x: number; y: number }>,
-  placement: Readonly<Placement>,
-  picture: PictureSize,
-): Cell | undefined {
-  const across = (point.x - placement.left) / placement.width;
-  const down = (point.y - placement.top) / placement.height;
-  if (!(across >= 0 && across < 1 && down >= 0 && down < 1)) {
-    return undefined;
-  }
-
-  return { x: Math.floor(across * picture.width), y: Math.floor(down * picture.height) };
-}

@@ -3,16 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactElement, RefObject } from "react";
 import type { AgentMarks, StrokeMarks } from "@mearman/motes/web";
 import { drawMarkGroups, drawStrokes, markGroups, markRadii } from "../agent-drawing.ts";
+import { placedMarks, placedStrokes } from "../model/picture-shape.ts";
+import type { PictureShape } from "../model/picture-shape.ts";
 import { placementOf } from "../model/stage-geometry.ts";
 import { CANVAS_PROPERTIES } from "../theme/theme.ts";
 import { agentCanvas } from "./stage.css.ts";
 
 /** The properties of the canvas that draws agents over the cells. */
 interface AgentCanvasProps {
-  /** The picture's width in pixels, as the cell canvas draws it. */
-  readonly width: number;
-  /** The picture's height in pixels. */
-  readonly height: number;
+  /** How the cell canvas draws the slice's cells, and so where the marks and strokes of the slice are drawn. */
+  readonly shape: PictureShape;
   /** The marks of each drawn agent layer, in drawing order. */
   readonly layers: readonly AgentMarks[];
   /** The world's drawing, drawn under the marks. */
@@ -35,11 +35,11 @@ function themeColour(element: Element, property: string): string {
 
 /**
  * Draws the world's drawing and then the free motes over the cell canvas in the same positioned frame: one canvas at the device's resolution, redrawn in a single pass whenever the strokes, the marks, the frame's size or the colour scheme change, with the halo and outline the theme gives the scheme. It ignores the pointer, so the picture below stays the target.
- * @param props - The picture size, the marks, the description and the cell canvas.
+ * @param props - The picture's shape, the marks, the description and the cell canvas.
  * @returns The canvas.
  */
 export function AgentCanvas(props: AgentCanvasProps): ReactElement {
-  const { cells, height, label, layers, strokes, width } = props;
+  const { cells, label, layers, shape, strokes } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [resized, setResized] = useState(0);
   const scheme = useComputedColorScheme("light");
@@ -70,7 +70,8 @@ export function AgentCanvas(props: AgentCanvasProps): ReactElement {
     element.width = Math.max(1, Math.round(element.clientWidth * ratio));
     element.height = Math.max(1, Math.round(element.clientHeight * ratio));
     context.clearRect(0, 0, element.width, element.height);
-    const place = placementOf(picture, { height, width });
+    const { height, width } = shape;
+    const place = placementOf(picture, shape);
     const scale = { ratio, x: (place.width * ratio) / width, y: (place.height * ratio) / height };
     const style = {
       halo: themeColour(element, CANVAS_PROPERTIES.markHalo),
@@ -79,13 +80,17 @@ export function AgentCanvas(props: AgentCanvasProps): ReactElement {
       ratio,
       top: place.top * ratio,
     };
-    drawStrokes(element, strokes, scale, style);
+    drawStrokes(element, placedStrokes(strokes, shape), scale, style);
     drawMarkGroups(
       element,
-      markGroups(layers, scale, markRadii(Math.min(scale.x, scale.y), ratio)),
+      markGroups(
+        layers.map((marks) => placedMarks(marks, shape)),
+        scale,
+        markRadii(Math.min(scale.x, scale.y), ratio),
+      ),
       style,
     );
-  }, [cells, height, layers, resized, scheme, strokes, width]);
+  }, [cells, layers, resized, scheme, shape, strokes]);
 
   const drawn = layers.reduce((sum, marks) => sum + marks.x.length, 0);
 

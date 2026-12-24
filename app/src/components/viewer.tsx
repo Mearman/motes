@@ -524,6 +524,7 @@ export function Viewer(props: ViewerProps): ReactElement {
               ? undefined
               : fallback,
           frame,
+          hexagonal: shownSpace?.space.kind === "hex",
           layer: pictured,
           model,
           playing,
