@@ -18,7 +18,7 @@ describe("the crash reports of the browser jobs", () => {
     const COLLECT = { if: WHEN_NOT_PASSED, run: COLLECT_CRASHES };
     const UPLOAD = {
       if: WHEN_NOT_PASSED,
-      uses: "actions/upload-artifact@v4",
+      uses: "actions/upload-artifact@v7",
       with: { path: "test-results\nplaywright-report\n" },
     };
     const gapsOf = (
