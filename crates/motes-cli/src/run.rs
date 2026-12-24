@@ -139,7 +139,9 @@ fn project_segment(
         Ok(None) => {
             return Err(CliError::usage(format!("{model_id} does not support --segment")));
         }
-        Err(motes::Error::OutOfRange(message)) => return Err(CliError::usage(message)),
+        Err(motes::Error::OutOfRange(message)) => {
+            return Err(CliError::usage(format!("--segment {segment}: {message}")));
+        }
         Err(error) => return Err(error.into()),
     };
     if frame.day_phase.is_some_and(|phase| !phase.is_finite())
@@ -221,8 +223,7 @@ pub fn run(args: &RunArgs) -> Result<()> {
         sample(&mut instance, Extras { tier_space, segment_frame, drawing: args.drawing })?;
     }
     if let Some(path) = &args.snapshot {
-        std::fs::write(path, instance.serialise()?)
-            .map_err(|error| CliError::failure(format!("{}: {error}", path.display())))?;
+        output::file(path, &instance.serialise()?)?;
     }
     Ok(())
 }

@@ -32,7 +32,7 @@ motes link <model> [--param NAME=VALUE ...] [--seed N] [--tick N] [--base-url UR
 motes digest <model> [--param NAME=VALUE ...] [--seed N] [--ticks N]
 ```
 
-`motes <command> --help` prints the flags and examples of one command, and the [Reference](#reference) lists every flag. Standard output carries the result; errors are one line on standard error. The exit status is 0 on success, 1 when the work failed (a file cannot be read, a log is incomplete, the library refused a run) and 2 when the command line is wrong (an unknown model, a malformed or out-of-range value, a bad shard such as `0/3`).
+`motes <command> --help` prints the flags and examples of one command, and the [Reference](#reference) lists every flag. Standard output carries the result; errors are one line on standard error, and one about a value names its flag, as in `--param size=9999: life.size: 9999 is outside [8, 256]`. A command that writes over an existing file (`--out`, `--snapshot`, `--csv`) does so and says `motes: replaced FILE` on standard error. The exit status is 0 on success, 1 when the work failed (a file cannot be read, a log is incomplete, the library refused a run) and 2 when the command line is wrong (an unknown model, a malformed or out-of-range value, a bad shard such as `0/3`).
 
 ## Models
 
@@ -81,7 +81,7 @@ $ motes run life --seed 7 --ticks 15 --resume half.bin
 {"tick":30,"metrics":{"alive":372.0,"density":0.16145833333333334}}
 ```
 
-For multi-tier models such as `heavens-river`, `--tier N` validates the tier index and includes a `tierSpace` summary in the final line, and `--segment S` performs a pure projection of segment `S` on the first model layer and includes `segmentFrame` without mutating simulation state or snapshots.
+For multi-tier models such as `heavens-river`, `--tier N` validates the tier index and includes a `tierSpace` summary in the final line, and `--segment S` performs a pure projection of segment `S` on the first model layer and includes `segmentFrame` without mutating simulation state or snapshots. A model that declares no segment templates, climate zones or day phase has no `templateId`, `climateZone` or `dayPhase` key in `segmentFrame`: the key is left out, not set to `null`.
 
 ```console
 $ motes run heavens-river --ticks 20 --tier 1
@@ -139,7 +139,7 @@ https://mearman.uk/motes/#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXp
 
 `motes search` explores the parameters that have a range and keeps the others at their defaults or at their `--param` value. A range is `--param-range NAME=MIN:MAX` for a real or integer parameter, or `NAME=A,B,C` to choose among values. A range keeps the scale of the parameter it narrows.
 
-`--objective METRIC:min` or `METRIC:max` says what to optimise. Use one objective for annealing, genetic, cmaes and bayesian, and any number for grid, random, lhs, sobol and nsga2.
+`--objective METRIC:min` or `METRIC:max` (also `minimise` and `maximise`) says what to optimise. Use one objective for annealing, genetic, cmaes and bayesian, and any number for grid, random, lhs, sobol and nsga2.
 
 The other flags that shape a search are:
 
@@ -158,7 +158,7 @@ $ motes search life --searcher random --objective density:max --param-range dens
 {"index":1,"candidate":1,"replicate":0,"seed":3815847871,"parameters":{"density":0.2081180552719161},"metrics":{"alive":33.0,"density":0.515625},"link":"#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4yMDgxMTgwNTUyNzE5MTYxLCJzaXplIjo4fSwicyI6MzgxNTg0Nzg3MSwidCI6NSwidiI6eyJhIjpbMCwxXSwiZiI6WzQsNF0sImwiOjB9fQ"}
 ```
 
-The searchers are `grid`, `random`, `lhs` (Latin hypercube), `sobol` (scrambled Sobol sequence), `annealing`, `genetic`, `nsga2`, `cmaes` and `bayesian`. `--batch-size B` is how many candidates the searcher proposes at once, which is part of what makes a search reproducible.
+The searchers are `grid`, `random`, `lhs` (Latin hypercube, also `latin-hypercube`), `sobol` (scrambled Sobol sequence), `annealing`, `genetic`, `nsga2`, `cmaes` and `bayesian`. `--batch-size B` is how many candidates the searcher proposes at once, which is part of what makes a search reproducible.
 
 ```console
 $ motes search life --searcher grid --objective density:min --param-range density=0.1:0.6 --param-range size=8:16 --ticks 5 --budget 16 --out grid.jsonl

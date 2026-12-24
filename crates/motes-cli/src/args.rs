@@ -47,6 +47,8 @@ A parameter is searched by giving it a range: NAME=MIN:MAX for a real or integer
 
 Sharding: the log is numbered from 0 by index = candidate * replicates + replicate. `--shard i/n` keeps the records whose index leaves remainder i-1 on division by n, so `motes search merge` of all n shards gives the unsharded log byte for byte. Grid, random, lhs and sobol shards skip the records they do not keep; the adaptive searchers (annealing, genetic, nsga2, cmaes, bayesian) run every record to reach the same candidates and only keep their slice. Every shard needs the same flags, including --batch-size.
 
+`motes search merge` takes the shard logs and flags of its own, which `motes search merge --help` prints.
+
 Examples:
   motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --budget 40
   motes search life --searcher grid --objective density:min --param-range density=0.1:0.6 --param-range size=8:16 --budget 16 --out all.jsonl
@@ -66,6 +68,8 @@ const ANALYSE_HELP: &str = "\
 Prints the sensitivity of a metric to the ranged parameters as one JSON object. Morris screening uses --samples trajectories (default 10) over --levels levels (default 4) and costs samples * (parameters + 1) points; Sobol uses --samples rows (default 64) and costs samples * (parameters + 2) points. Each point runs --replicates times.
 
 Sharding: the model runs of the design are numbered from 0 by index = point * replicates + replicate, the points in the order of the design (Morris trajectory after trajectory, Sobol the rows of A, then B, then each AB). `--shard i/n` runs only the runs whose index leaves remainder i-1 on division by n and writes them as a log: a header line naming the analysis, then one row per run as in a search log, with the share link that opens it. `motes analyse merge` of all n logs prints the object of the unsharded analysis byte for byte. Every shard needs the same flags.
+
+`motes analyse merge` takes the shard logs and flags of its own, which `motes analyse merge --help` prints.
 
 Examples:
   motes analyse life --method morris --objective density --param-range density=0.1:0.6 --param-range size=8:24
@@ -251,6 +255,7 @@ pub enum SearcherKind {
     /// Uniform random points.
     Random,
     /// A Latin hypercube design.
+    #[value(alias = "latin-hypercube")]
     Lhs,
     /// A scrambled Sobol sequence.
     Sobol,
@@ -309,6 +314,13 @@ pub struct AnalyseMergeArgs {
     pub out: Option<PathBuf>,
 }
 
+/// The default of `--initial-temperature`.
+pub const DEFAULT_INITIAL_TEMPERATURE: f64 = 1.0;
+/// The default of `--final-temperature`.
+pub const DEFAULT_FINAL_TEMPERATURE: f64 = 0.01;
+/// The default of `--step-size`.
+pub const DEFAULT_STEP_SIZE: f64 = 0.1;
+
 /// The flags of a search.
 #[derive(Debug, Args)]
 pub struct SearchArgs {
@@ -361,13 +373,13 @@ pub struct SearchArgs {
     #[arg(long, value_name = "P")]
     pub population: Option<usize>,
     /// Annealing: the temperature at the first move, in the units of the objective.
-    #[arg(long, default_value_t = 1.0, value_name = "T")]
+    #[arg(long, default_value_t = DEFAULT_INITIAL_TEMPERATURE, value_name = "T")]
     pub initial_temperature: f64,
     /// Annealing: the temperature the schedule cools to.
-    #[arg(long, default_value_t = 0.01, value_name = "T")]
+    #[arg(long, default_value_t = DEFAULT_FINAL_TEMPERATURE, value_name = "T")]
     pub final_temperature: f64,
     /// Annealing: the standard deviation of a step in each coordinate of the unit cube.
-    #[arg(long, default_value_t = 0.1, value_name = "S")]
+    #[arg(long, default_value_t = DEFAULT_STEP_SIZE, value_name = "S")]
     pub step_size: f64,
     /// Put this address before every row's share link.
     #[arg(long, value_name = "URL")]
