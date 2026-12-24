@@ -6,29 +6,6 @@
 
 One Rust engine implements the library. The same seed gives the same world, byte for byte, on every platform. The Python, WebAssembly and TypeScript packages and the command line all run that engine, so a search or a run gives identical results in each.
 
-## The ideas
-
-A mote is the single primitive: one thing in a world, a record of named numbers. A patch, a turtle and a terrain generator are all motes. A patch is an anchored mote that sits in a cell of a space, such as a `cell` with an `alive` field in the Game of Life. An agent is a free mote that moves through the space, such as a `walker` with a `steps` field.
-
-A few more terms appear throughout:
-
-- **World:** everything that exists in one run: a space, the motes in it and the systems that act on them.
-- **Space:** the shape the motes live in, such as a square grid with wrapped edges, a hexagonal grid or a sphere.
-- **Cell:** one place in a space. An anchored mote sits in exactly one cell.
-- **System:** a rule that runs on every mote of one kind once per tick. In this documentation a "system" is always that rule, and a ready-made world is always a "model".
-- **Tick:** one step of the world, in which every system runs once.
-- **Seed:** the number that starts the world's random stream. The same seed always gives the same world.
-- **Model:** a ready-made world that ships with the library, with parameters you can change. `motes models list` prints the id of every model.
-- **Parameter:** an input of a model, such as `size`. A model has defaults for all of its parameters.
-- **Metric:** a named number measured from a world, such as `alive` or `density`.
-- **Objective:** a metric to minimise or maximise in a search.
-- **Searcher:** the strategy that picks which parameter values to try next, such as `random` or `genetic`.
-- **Candidate:** one set of parameter values a search tries.
-- **Replicate:** one run of a candidate with its own seed. A search can run each candidate more than once and average the metrics.
-- **`life`:** Conway's Game of Life on a torus. Its parameters are `size` (cells along each side) and `density` (the chance a cell starts alive). Its metrics are `alive` and `density`.
-
-The name `density` appears twice for `life`. The parameter `density` is the starting density, an input you choose. The metric `density` is the measured density after the run, an output. In a search log they are `parameters.density` and `metrics.density`.
-
 ## Open the app
 
 The web app is at <https://mearman.uk/motes/>. It installs from the browser as an offline app.
@@ -37,11 +14,21 @@ The web app is at <https://mearman.uk/motes/>. It installs from the browser as a
 2. Under "Lattices", click the card "Game of Life". The model page opens with the grid drawn at tick 0.
 3. Press "Play" in the run controls above the grid. The grid animates, the `Tick` counter below it rises, and the `alive` and `density` metrics update. Press "Pause" to stop.
 
-From there you can change the parameters in the side panel, press the "Copy link" button in the run controls above the grid to share the run, and open the Source panel with the "Source" button in the activity bar on the far left. [`docs/app.md`](docs/app.md) describes the workbench.
+From there you can change the parameters in the side panel, and press the "Copy link" button in the run controls above the grid to share the run. The Source panel, with the model as blocks and code, is open on a first visit, and the "Source" button in the activity bar on the far left hides or shows it. [`docs/app.md`](docs/app.md) describes the workbench.
+
+### Make your own model
+
+The "My models" button above the list of models opens the models you make, which stay in the browser you made them in. There are these ways to begin one:
+
+- Press "New block model" for an empty one.
+- Press "Open as blocks" on a library model's page to copy that model as it stands, with your edits.
+- Paste TypeScript or Python into the field "A model's code" and press "Open the code", or press "Import a file". Code that the blocks can show opens as blocks and code and is kept in "My models". Other code opens as code alone, kept in its address.
+
+[My models](docs/app.md#my-models) covers templates, saving and sharing.
 
 ### Share a run by link
 
-The address of the app always holds the whole state of what you are looking at: the model, its parameters, the seed, the tick, and what is drawn and from where. Copy the address, or press "Copy link", and whoever opens it sees the model as you left it.
+A model you have just opened has a short address, `#/model/<id>`. Once you run it or change it, the address holds the whole state of what you are looking at: the model, its parameters, the seed, the tick, and what is drawn and from where. Copy that address, or press "Copy link" at any time, and whoever opens it sees the model as you left it.
 
 A link starts with `#/run/3.`. The `3` is the link format's major version, which is not the release version. A shared link opens paused, at the tick it was copied at, so press "Play" to run it on. The app refuses a link with another major version and says so. Any other link opens, and it rebuilds the same run because the engine is deterministic. GitHub Pages serves the latest build only, so there is no per-version address to pin.
 
@@ -74,7 +61,7 @@ Two of these are npm packages, so choose between them:
 - `@mearman/motes` is the facade: a package that re-exports the engine and adds the models, search, the editor's TypeScript type checker, the block document format and the web viewer. It depends on `@mearman/motes-wasm` at the same version.
 - `@mearman/motes-wasm` is the engine alone, for code that needs no renderer, block editor or model helpers beyond the engine's own.
 
-Each snippet below runs the registered `life` model on a grid 16 cells a side, with the starting density 0.4 and the seed 7, for 20 ticks. The expected result is the same everywhere:
+Each snippet below runs the registered `life` model on a grid 16 cells a side, with the starting density 0.4 and the seed 7, for 20 ticks. CI runs the TypeScript, Python and Rust snippets as written and compares what they print with what is shown, and the command line's tests check the command's output. The expected result is the same everywhere:
 
 ```text
 {"tick":20,"metrics":{"alive":24.0,"density":0.09375}}
@@ -102,6 +89,12 @@ It prints:
 ```
 
 The arguments are the model id, the parameters, the seed and the number of ticks. For the engine alone, import `evaluateModel` from `@mearman/motes-wasm` instead. The call is the same. The facade also exports the renderers (`@mearman/motes/web`), the editor's TypeScript type checker (`@mearman/motes/blocks`), the block document format (`@mearman/motes/document`, see [`docs/document.md`](docs/document.md)) and search (`@mearman/motes/search`).
+
+The type checker, `@mearman/motes/blocks`, also needs TypeScript. It is an optional peer dependency, so nothing else installs it:
+
+```sh
+npm install typescript@~6.0.3
+```
 
 ### Python
 
@@ -167,6 +160,29 @@ motes link life --param size=16 --param density=0.4 --seed 7 --tick 50
 ```
 
 The link is `#/run/3.` followed by the run's state encoded as text. Decoded, that state holds `"m":"life"`, `"p":{"density":0.4,"size":16}`, `"s":7` and `"t":50`, so the link opens the app on exactly that run.
+
+## The ideas
+
+A mote is the single primitive: one thing in a world, a record of named numbers. A patch, a turtle and a terrain generator are all motes. A patch is an anchored mote that sits in a cell of a space, such as a `cell` with an `alive` field in the Game of Life. An agent is a free mote that moves through the space, such as a `walker` with a `steps` field.
+
+A few more terms appear throughout:
+
+- **World:** everything that exists in one run: a space, the motes in it and the systems that act on them.
+- **Space:** the shape the motes live in, such as a square grid with wrapped edges, a hexagonal grid or a sphere.
+- **Cell:** one place in a space. An anchored mote sits in exactly one cell.
+- **System:** a rule that runs on every mote of one kind once per tick. In this documentation a "system" is always that rule, and a ready-made world is always a "model".
+- **Tick:** one step of the world, in which every system runs once.
+- **Seed:** the number that starts the world's random stream. The same seed always gives the same world.
+- **Model:** a ready-made world that ships with the library, with parameters you can change. `motes models list` prints the id of every model.
+- **Parameter:** an input of a model, such as `size`. A model has defaults for all of its parameters.
+- **Metric:** a named number measured from a world, such as `alive` or `density`.
+- **Objective:** a metric to minimise or maximise in a search.
+- **Searcher:** the strategy that picks which parameter values to try next, such as `random` or `genetic`.
+- **Candidate:** one set of parameter values a search tries.
+- **Replicate:** one run of a candidate with its own seed. A search can run each candidate more than once and average the metrics.
+- **`life`:** Conway's Game of Life on a torus. Its parameters are `size` (cells along each side) and `density` (the chance a cell starts alive). Its metrics are `alive` and `density`.
+
+The name `density` appears twice for `life`. The parameter `density` is the starting density, an input you choose. The metric `density` is the measured density after the run, an output. In a search log they are `parameters.density` and `metrics.density`.
 
 ## Run a search from the command line
 
@@ -247,6 +263,7 @@ The app's experiments page runs the same search in the browser and writes the sa
 | The language bindings         | [`docs/bindings.md`](docs/bindings.md)                           |
 | Declaring models              | [`docs/model-api.md`](docs/model-api.md)                         |
 | Developing this repository    | [`docs/development.md`](docs/development.md)                     |
+| Upgrading from a release      | [`docs/upgrading.md`](docs/upgrading.md)                         |
 | Releases and registry setup   | [`docs/publishing.md`](docs/publishing.md)                       |
 | Rust crate                    | [`crates/motes/README.md`](crates/motes/README.md)               |
 | Python package                | [`crates/motes-py/README.md`](crates/motes-py/README.md)         |

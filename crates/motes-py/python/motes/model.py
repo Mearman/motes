@@ -3303,6 +3303,11 @@ class Simulation:
     def tier_space(self, tier: int) -> SpaceDescription:
         """Describe tier `tier`'s space: dimensions, cell count, every cell's centre and more.
 
+        The tier is chosen by its number, from 0 in the order declared, and only its space is
+        described. `tier_view` is chosen by a kind's name instead, gives the whole tier as it is
+        drawn (space, cells, layers and strokes), and gives the ring for a kind on the window that
+        simulates some of its segments, where this gives the window's own space.
+
         The centres are absent, an empty list, for a space of more than 65,536 cells: `centre_of`
         gives a cell's.
         """
@@ -3327,6 +3332,9 @@ class Simulation:
 
         It is the tier the kind lives on, or the ring for a kind on the window that simulates some
         of the ring's segments in detail. Every kind drawn on a tier is given the same object.
+
+        `tier_space` differs: it takes a tier's number, not a kind's name, gives the description of
+        that tier's space alone, and never puts the ring in the window's place.
 
         Raises:
             ValueError: For a kind the world does not have.

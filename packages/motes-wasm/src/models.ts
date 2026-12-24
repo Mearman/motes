@@ -338,12 +338,12 @@ export interface ModelWorld extends Disposable, SpaceView {
    */
   restore: (bytes: Uint8Array) => void;
   /**
-   * Snapshot description of tier `tier`'s space.
+   * Snapshot description of tier `tier`'s space. The tier is chosen by its number, from 0 in the order declared, and only its space is described. `tierView` is chosen by a kind's name instead, gives the whole tier as it is drawn (space, cells, layers and strokes), and gives the ring for a kind on the window that simulates some of its segments, where this gives the window's own space.
    * @param tier - The tier index.
    */
   tierSpace: (tier: number) => SpaceDescription;
   /**
-   * The tier a layer or agent layer of a kind is drawn on, which is not always the primary one: the tier the kind lives on, or the ring for a kind on the window that simulates some of the ring's segments in detail.
+   * The tier a layer or agent layer of a kind is drawn on, which is not always the primary one: the tier the kind lives on, or the ring for a kind on the window that simulates some of the ring's segments in detail. `tierSpace` differs: it takes a tier's number, not a kind's name, gives the description of that tier's space alone, and never puts the ring in the window's place.
    * @param kind - The kind of one of the world's layers or agent layers.
    * @returns The tier's view, the same object for every kind drawn on it.
    * @throws RangeError for a kind the world does not have.
