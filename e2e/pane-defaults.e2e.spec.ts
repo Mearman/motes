@@ -100,7 +100,7 @@ for (const visit of RIGHT_DOCKED) {
     const blocks = editor.locator('section[aria-label="Blocks"]');
     await expect(blocks.locator(".blocklyDraggable").first()).toBeVisible({ timeout: OPEN_MS });
     const workspace = await blocks
-      .getByRole("region", { exact: true, name: "Blocks" })
+      .getByRole("region", { exact: true, name: "Block workspace" })
       .boundingBox();
     expect(workspace?.width ?? 0).toBeGreaterThanOrEqual(FIRST_STATEMENTS_PX);
   });

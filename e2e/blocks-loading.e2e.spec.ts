@@ -24,7 +24,7 @@ const PROGRESS = /^Drawing the blocks, \d+ of \d+ hats$/u;
 async function openLargest(page: Page): Promise<{ host: Locator; status: Locator }> {
   await page.setViewportSize(WINDOW);
   await page.goto(`/${LARGEST}`);
-  const host = page.locator('div[role="region"][aria-label="Blocks"]');
+  const host = page.locator('div[role="region"][aria-label="Block workspace"]');
   await host.waitFor({ state: "attached", timeout: PAGE_OPEN_MS });
 
   return { host, status: page.getByRole("status").filter({ hasText: "Drawing the blocks" }) };

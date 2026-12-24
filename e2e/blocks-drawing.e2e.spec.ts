@@ -17,7 +17,7 @@ const RECORD_HOST_STATES = `
       states.push(read(host));
     }).observe(host, { attributeFilter: ["data-drawing", "inert", "style"], attributes: true });
   };
-  const find = () => document.querySelector('div[role="region"][aria-label="Blocks"]');
+  const find = () => document.querySelector('div[role="region"][aria-label="Block workspace"]');
   new MutationObserver((_, observer) => {
     const host = find();
     if (host !== null) {
@@ -55,7 +55,7 @@ test("the blocks workspace says it is being drawn exactly while it is hidden and
   await page.setViewportSize(WINDOW);
   await page.addInitScript(RECORD_HOST_STATES);
   await page.goto(`/${MODEL}`);
-  const host = page.locator('div[role="region"][aria-label="Blocks"]');
+  const host = page.locator('div[role="region"][aria-label="Block workspace"]');
   await expect(host).toHaveAttribute("data-drawing", "false", { timeout: PAGE_OPEN_MS });
   const seen: unknown = await page.evaluate("globalThis.blocksHostStates");
   const states = Array.isArray(seen) ? seen.filter(isHostState) : [];

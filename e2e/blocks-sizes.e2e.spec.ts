@@ -63,7 +63,7 @@ async function openBlocks(
 }
 
 /** Run in the page: the workspace of the blocks view, the area the blocks are drawn and scrolled in. It is page script, so it is written as text, outside this file's types. */
-const WORKSPACE = `document.querySelector('section[aria-label="Blocks"] [role="region"][aria-label="Blocks"]')`;
+const WORKSPACE = `document.querySelector('section[aria-label="Blocks"] [role="region"][aria-label="Block workspace"]')`;
 
 /**
  * The height of the smallest block text drawn inside the workspace.
@@ -149,7 +149,9 @@ for (const window of WINDOWS) {
       const flyout = page.locator(".blocklyFlyout .blocklyDraggable").first();
       await expect(flyout).toBeVisible({ timeout: OPEN_MS });
       const from = await flyout.boundingBox();
-      const area = await blocks.getByRole("region", { exact: true, name: "Blocks" }).boundingBox();
+      const area = await blocks
+        .getByRole("region", { exact: true, name: "Block workspace" })
+        .boundingBox();
       if (from === null || area === null) {
         throw new Error("the toolbox block or the workspace is not laid out");
       }

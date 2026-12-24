@@ -570,7 +570,8 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
         ))}
       </div>
       <div className={workspaceFrame}>
-        <div aria-label="Blocks" className={workspaceClass} ref={host} role="region" />
+        {/* Named apart from the pane that frames it, which is the region "Blocks": two landmarks of one role and name cannot be told apart. */}
+        <div aria-label="Block workspace" className={workspaceClass} ref={host} role="region" />
         {progress === undefined ? undefined : (
           <div className={drawingClass} role="status">
             <Progress
