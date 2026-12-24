@@ -3,6 +3,7 @@ import IconAlertTriangle from "@tabler/icons-react/icons/IconAlertTriangle";
 import IconArrowLeft from "@tabler/icons-react/icons/IconArrowLeft";
 import { Component } from "react";
 import type { ReactElement, ReactNode } from "react";
+import type { WayBack } from "../open.ts";
 import { log } from "../workbench/output-log.ts";
 import { centred, documentPage, skeletonFill, skeletonPage } from "./pages.css.ts";
 
@@ -92,7 +93,7 @@ interface ProblemStateProps {
   readonly title: string;
   readonly message: string;
   /** Where the way back leads, and what it is called. */
-  readonly back?: { readonly href: string; readonly label: string };
+  readonly back?: WayBack | undefined;
 }
 
 /**
