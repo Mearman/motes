@@ -141,3 +141,44 @@ describe("saving a model from its page", () => {
     expect(document.activeElement?.textContent).toBe("In My models");
   });
 });
+
+/**
+ * Opens a model on a phone.
+ * @param blank - Whether it is the blank model a user begins with, or one kept in My models.
+ */
+async function openOnPhone(blank: boolean): Promise<void> {
+  const saved = myModels.add(BLANK_DOCUMENT);
+  if (!saved.ok) {
+    throw new Error(saved.reason);
+  }
+  const opened = await openRoute(
+    blank ? { kind: "new-model" } : { id: saved.id, kind: "my-model", state: undefined },
+    myModels.find,
+  );
+  if (opened.kind !== "document") {
+    throw new Error("the model did not open");
+  }
+  page = mount(createElement(LayoutProvider, null, createElement(DocumentModel, { opened })), {
+    narrow: true,
+  });
+}
+
+/** The names of the panes a phone shows: the world or the source. */
+function shownPanes(): readonly (string | null)[] {
+  return [...page.container.querySelectorAll("section[aria-label$=pane]:not([hidden])")].map(
+    (pane) => pane.getAttribute("aria-label"),
+  );
+}
+
+describe("a model of the user's own on a phone", () => {
+  it("opens on its blocks while it is blank, since its world has nothing to show yet", async () => {
+    await openOnPhone(true);
+    expect(shownPanes()).toEqual(["Source pane"]);
+    expect(page.container.textContent).toContain("Start with a rule");
+  });
+
+  it("opens on its world once it holds a model", async () => {
+    await openOnPhone(false);
+    expect(shownPanes()).toEqual(["Model pane"]);
+  });
+});

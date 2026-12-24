@@ -3,7 +3,7 @@ import { checkDocument } from "@mearman/motes/document";
 import type { CheckResult, Diagnostic, DocumentPath, MotesDocument } from "@mearman/motes/document";
 import * as Blockly from "blockly/core";
 import * as English from "blockly/msg/en";
-import { ActionIcon, Progress, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Button, Progress, Text, Tooltip } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import IconArrowBackUp from "@tabler/icons-react/icons/IconArrowBackUp";
 import IconArrowForwardUp from "@tabler/icons-react/icons/IconArrowForwardUp";
@@ -540,18 +540,18 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     <div className={blocksView}>
       <div aria-label="Block tools" className={tools} role="toolbar">
         <Tooltip label="Block categories">
-          <ActionIcon
-            aria-label="Show the block categories"
+          <Button
             aria-pressed={categories}
             color="gray"
+            leftSection={<IconCategory aria-hidden size={ICON} />}
             onClick={() => {
               setCategories(!categories);
             }}
-            size="md"
+            size="compact-sm"
             variant={categories ? "light" : "subtle"}
           >
-            <IconCategory aria-hidden size={ICON} />
-          </ActionIcon>
+            Toolbox
+          </Button>
         </Tooltip>
         {TOOLS.map(({ Icon, action, label }) => (
           <Tooltip key={action} label={label}>

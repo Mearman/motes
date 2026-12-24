@@ -32,16 +32,18 @@ import {
   stagePane,
 } from "./pages.css.ts";
 
+/** What a narrow screen shows of the model page, one at a time. */
+type NarrowPane = "source" | "stage";
+
 /** What a model's page lays out: its stage, which runs it, and its source. */
 export interface ModelParts {
   /** What the main area shows of the model: the world, or what stands in its place. */
   readonly stage: ReactNode;
   /** The model's source, docked where the user puts it. */
   readonly source: ReactNode;
+  /** What a narrow screen, which shows the stage or the source and not both, opens on; the stage unless given. */
+  readonly opensOn?: NarrowPane;
 }
-
-/** What a narrow screen shows of the model page, one at a time. */
-type NarrowPane = "source" | "stage";
 
 const NARROW_PANES: readonly { readonly label: string; readonly value: NarrowPane }[] = [
   { label: "World", value: "stage" },
@@ -192,13 +194,13 @@ function sourceGrow(layout: Layout & LayoutActions, right: RightDockSize): Grow 
 
 /**
  * Lays a model out across the workbench: its stage in the main area, and its source where the user docks it (on the right of the world with a separator between them, in the bottom panel, or as a tab of the main area). A narrow screen shows the stage with the model's panels as tabs under it, or the source.
- * @param props - The stage and the source.
+ * @param props - The stage and the source, and which a narrow screen opens on.
  * @returns The layout.
  */
 export function ModelLayout(props: ModelParts): ReactElement {
   const layout = useLayout();
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
-  const [narrowPane, setNarrowPane] = useState<NarrowPane>("stage");
+  const [narrowPane, setNarrowPane] = useState<NarrowPane>(props.opensOn ?? "stage");
   const rightId = useId();
   const { ref: panesRef, width: panesWidth } = useElementSize();
   const narrowTabsRef = useRef<HTMLDivElement>(null);
