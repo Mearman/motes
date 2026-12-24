@@ -148,4 +148,4 @@ Each build job runs its registry's dry run:
 - A Python virtual environment.
 - A new Cargo project.
 
-It checks that they all print the same snapshot digest. CI runs it on every change, and the release runs it before publishing.
+It checks that they all print the same snapshot digest, and that the TypeScript, Python and Rust snippets of the root README print what the README shows. CI runs it on every change, and the release runs it before publishing.
