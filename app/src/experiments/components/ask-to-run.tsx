@@ -25,9 +25,9 @@ export function AskToRun(props: AskToRunProps): ReactElement {
       <Stack align="flex-start" gap="md">
         <Title order={1}>An experiment on a model written as code</Title>
         <Text maw="44rem">
-          This model&apos;s code came with the link. Setting up the experiment runs it, on this
-          device, in workers given none of this site&apos;s storage and none of the browser&apos;s
-          network calls.
+          This model&apos;s code came with the link, so it runs only when you say so. Setting up the
+          experiment runs it on this device, where it cannot read what this site has saved or use
+          the network.
         </Text>
         <Button leftSection={<IconPlayerPlay aria-hidden size={ICON} />} onClick={props.onRun}>
           Run the code
