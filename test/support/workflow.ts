@@ -121,3 +121,65 @@ export function skipAssertionGaps(
 
   return gaps;
 }
+
+/** The step that has the operating system keep the stack of a browser process that crashes. */
+export const ARM_CRASHES = "node scripts/browser-crashes.ts arm";
+
+/** The step that writes those stacks as text, into the directory a failed job uploads. */
+export const COLLECT_CRASHES = "node scripts/browser-crashes.ts collect test-results/crash-reports";
+
+/** The condition of a step that keeps a job's evidence: it failed, or its timeout cancelled it. */
+export const WHEN_NOT_PASSED = "${{ !success() }}";
+
+/**
+ * The jobs that run Playwright and would lose the stack of a browser process that crashed: each must arm the capture before its first Playwright step, collect the reports after its last whenever it did not pass and before it uploads them, and, in a container, be privileged, since the capture sets the kernel's own core pattern.
+ * @param definitions - The workflow's jobs, by identifier.
+ * @returns For each offending job, its identifier and why.
+ */
+export function crashCaptureGaps(
+  definitions: ReadonlyMap<string, Readonly<Record<string, unknown>>>,
+): readonly string[] {
+  return [...definitions].flatMap(([id, job]) => {
+    const steps = Array.isArray(job.steps) ? job.steps.filter(isRecord) : [];
+    const runs = (step: Readonly<Record<string, unknown>>): boolean =>
+      typeof step.run === "string" && runsPlaywright(step.run);
+    const first = steps.findIndex(runs);
+    if (first === -1) {
+      return [];
+    }
+    const armed = steps
+      .slice(0, first)
+      .some(
+        (step) =>
+          step.run === ARM_CRASHES &&
+          step.if === undefined &&
+          step["continue-on-error"] === undefined,
+      );
+    const after = steps.slice(steps.findLastIndex(runs) + 1);
+    const collected = after.findIndex(
+      (step) => step.run === COLLECT_CRASHES && step.if === WHEN_NOT_PASSED,
+    );
+    const uploaded = after.findIndex(
+      (step) =>
+        typeof step.uses === "string" &&
+        step.uses.startsWith("actions/upload-artifact@") &&
+        step.if === WHEN_NOT_PASSED &&
+        isRecord(step.with) &&
+        String(step.with.path).split("\n").includes("test-results"),
+    );
+    const options = isRecord(job.container) ? String(job.container.options) : undefined;
+
+    return [
+      ...(armed ? [] : [`${id}: no unconditional \`${ARM_CRASHES}\` before its Playwright run`]),
+      ...(collected === -1
+        ? [`${id}: no \`${COLLECT_CRASHES}\` when it did not pass, after its Playwright run`]
+        : []),
+      ...(uploaded === -1 || uploaded < collected
+        ? [`${id}: does not upload test-results after collecting the crash reports`]
+        : []),
+      ...(options === undefined || /--privileged\b/u.test(options)
+        ? []
+        : [`${id}: its container is not privileged, so the core pattern cannot be set`]),
+    ];
+  });
+}
