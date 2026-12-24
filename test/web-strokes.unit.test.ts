@@ -12,7 +12,8 @@ import {
 import type { AgentProjection } from "../src/web/agents.ts";
 import { paletteColour } from "../src/web/palettes.ts";
 import { sliceLayout } from "../src/web/slice.ts";
-import { projectStrokes } from "../src/web/strokes.ts";
+import { projectSegmentStrokes, projectStrokes } from "../src/web/strokes.ts";
+import type { StrokeMarks } from "../src/web/strokes.ts";
 import { volumeLayout } from "../src/web/volume.ts";
 import { budgetFor } from "./support/test-budget.ts";
 
@@ -544,5 +545,84 @@ describe("projecting a drawing onto a hexagonal lattice's picture", () => {
     const marks = projectAgents(world.agentData(0), spec, frame);
     expectClose(marks.x, [1 + HALF]);
     expectClose(marks.y, [HEX_ROW + HALF]);
+  });
+});
+
+/** A ring of three segments, each of two cells along it and four around it. */
+const RING = { axialCells: 2, circCells: SIDE, segments: 3 };
+/** The last cell along the whole ring. */
+const RING_END = RING.axialCells * RING.segments - 1;
+
+/**
+ * The lines a segment of the ring shows of some strokes, each from its start to its end across and down.
+ * @param segment - The segment.
+ * @param strokes - The strokes.
+ * @returns The lines, in the order drawn.
+ */
+function segmentLines(segment: number, strokes: readonly Stroke[]): number[][] {
+  return linesOf(projectSegmentStrokes([{ ...RING, segment, strokes }], RING));
+}
+
+function linesOf({ x0, x1, y0, y1 }: StrokeMarks): number[][] {
+  return Array.from(x0, (x, line) =>
+    [x, y0[line], x1[line], y1[line]].map((value) => value ?? Number.NaN),
+  );
+}
+
+describe("projecting the drawing of a ring onto a segment's unwrapped slice", () => {
+  it("joins the centres of cells, around the tube across and along the ring down", () => {
+    expect(segmentLines(0, [stroke([0, 1, 0], [1, 1, 0]), stroke([1, 1, 0], [1, 2, 0])])).toEqual([
+      [1 + HALF, HALF, 1 + HALF, 1 + HALF],
+      [1 + HALF, 1 + HALF, 2 + HALF, 1 + HALF],
+    ]);
+  });
+
+  it("draws a stroke over the seam around the tube on both sides of the picture", () => {
+    expect(segmentLines(0, [stroke([0, SIDE - 1, 0], [0, 0, 0])])).toEqual([
+      [0, HALF, HALF, HALF],
+      [SIDE - HALF, HALF, SIDE, HALF],
+    ]);
+  });
+
+  it("cuts a stroke into the next segment at the edge between them, over the ring's seam too", () => {
+    const next = [stroke([1, 0, 0], [2, 0, 0])];
+    expect(segmentLines(0, next)).toEqual([[HALF, 1 + HALF, HALF, 2]]);
+    expect(segmentLines(1, next)).toEqual([[HALF, 0, HALF, HALF]]);
+    expect(segmentLines(2, next)).toEqual([]);
+    const round = [stroke([RING_END, 0, 0], [0, 0, 0])];
+    expect(segmentLines(2, round)).toEqual([[HALF, 1 + HALF, HALF, 2]]);
+    expect(segmentLines(0, round)).toEqual([[HALF, 0, HALF, HALF]]);
+    expect(segmentLines(1, round)).toEqual([]);
+  });
+
+  it("shows a move from shell to shell as a point, in its own segment alone", () => {
+    const outwards = [stroke([1, 1, 0], [1, 1, 1])];
+    expect(segmentLines(0, outwards)).toEqual([[1 + HALF, 1 + HALF, 1 + HALF, 1 + HALF]]);
+    expect(segmentLines(1, outwards)).toEqual([]);
+  });
+
+  it("stretches the drawing of a tier in coarser cells over the picture, and counts every stroke of each", () => {
+    const pen = { colour: 1, width: WIDTH };
+    const marks = projectSegmentStrokes(
+      [
+        { ...RING, segment: 0, strokes: [stroke([0, 0, 0], [1, 0, 0])] },
+        {
+          axialCells: 1,
+          circCells: 2,
+          segment: 1,
+          segments: 3,
+          strokes: [stroke([1, 0, 0], [1, 1, 0], pen), stroke([0, 0, 0], [0, 1, 0], pen)],
+        },
+      ],
+      RING,
+    );
+    expect(linesOf(marks)).toEqual([
+      [HALF, HALF, HALF, 1 + HALF],
+      [1, 1, 2 + 1, 1],
+    ]);
+    expect(Array.from(marks.width)).toEqual([1, 2 * WIDTH]);
+    expect(rgb(marks.colour[1])).toEqual([...paletteColour("categorical", (1 + HALF) / CLASSES)]);
+    expect(marks.total).toBe(DEPTH);
+    expect(marks.z0).toHaveLength(0);
   });
 });
