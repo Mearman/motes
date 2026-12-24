@@ -108,6 +108,9 @@ globalStyle(`${page} .blocklyWidgetDiv .blocklyMenu, ${page} .blocklyDropDownDiv
   color: vars.colors.text,
 });
 
+// The canvas Blockly measures text on is appended to `body` too, outside every landmark: hidden, it still measures, and is no content of the page.
+globalStyle(`${page} .blocklyComputeCanvas`, { visibility: "hidden" });
+
 globalStyle(`${page} .blocklyMenuItem`, { color: vars.colors.text });
 
 // The keyboard shortcut a menu item names is Blockly's pale grey otherwise, which is below AA on the menu in the light scheme.
