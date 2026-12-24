@@ -40,6 +40,7 @@ import { MetricsPlot } from "./metrics-plot.tsx";
 import { NumberEntryField } from "./number-entry-field.tsx";
 import { plotHeight, STAGE_PLOT_CHROME_PX } from "./plot-sizes.ts";
 import { PixelCanvas } from "./pixel-canvas.tsx";
+import { LoadingLabel } from "./states.tsx";
 import { readoutText } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
 import {
@@ -77,6 +78,7 @@ import {
   tickValue,
   toolbar,
   toolbarDivider,
+  waitingWorld,
   worldArea,
   worldFrame,
   worldSide,
@@ -132,6 +134,8 @@ export interface StageState {
   readonly agentLayers: readonly AgentLayerSpec[];
   readonly view: ViewOptions;
   readonly error: string | undefined;
+  /** What the stage waits for before the first frame. */
+  readonly waiting: string;
   readonly playing: boolean;
   readonly speed: number;
   readonly seed: number;
@@ -540,12 +544,12 @@ export function Stage(props: StageProps): ReactElement {
                   />
                 )}
               </div>
-            ) : (
-              <div role="status">
-                <VisuallyHidden>Building the model.</VisuallyHidden>
+            ) : state.error === undefined ? (
+              <div className={waitingWorld} role="status">
+                <LoadingLabel label={state.waiting} />
                 <Skeleton h="min(60cqh, 60cqw)" w="min(60cqh, 60cqw)" />
               </div>
-            )}
+            ) : undefined}
           </div>
           {state.worldControls}
           <div className={state.worldView === undefined ? stageSide : worldSide}>

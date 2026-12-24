@@ -29,6 +29,7 @@ import {
 } from "./model-panels.tsx";
 import { SEED_MAX } from "../number-entry.ts";
 import { SPEED, Stage } from "./stage.tsx";
+import { BUILDING } from "./states.tsx";
 import { headerAction } from "./stage.css.ts";
 import { supportsWebGL2 } from "./world-view/renderer.ts";
 import type { RenderWork } from "./world-view/renderer.ts";
@@ -520,6 +521,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           seed,
           speed,
           view,
+          waiting: BUILDING[printed?.language ?? "typescript"],
           worldControls:
             compactControls && shownSpace !== undefined ? (
               <WorldControls

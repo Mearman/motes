@@ -344,6 +344,14 @@ export const worldSide = style([stageSide, { "@container": { [PORTRAIT]: { flex:
 
 globalStyle(`${worldSide} ${stagePlot}`, { "@container": { [PORTRAIT]: { display: "none" } } });
 
+/** What the world's place holds before the first frame: what is waited for, over the shape of the world to come. */
+export const waitingWorld = style({
+  alignItems: "center",
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.spacing.sm,
+});
+
 /** The positioned box that holds the cell canvas with the agent canvas laid exactly over it, sized by the stage to the largest box of the picture's shape the area holds. */
 export const pictureFrame = style({
   cursor: "crosshair",
