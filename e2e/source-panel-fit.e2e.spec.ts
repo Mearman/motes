@@ -37,7 +37,7 @@ async function openSourceOnPhone(page: Page): Promise<void> {
  * It is page script, so it is written as text, outside this file's types.
  */
 const WORKSPACE_SHARE = `(() => {
-  const host = document.querySelector('[role="region"][aria-label="Blocks"]');
+  const host = document.querySelector('[role="region"][aria-label="Block workspace"]');
   const toolbox = host.querySelector(".blocklyToolbox");
   const drawn = toolbox !== null && getComputedStyle(toolbox).display !== "none" && getComputedStyle(host.querySelector(".blocklyToolboxDiv") ?? toolbox).display !== "none";
   const width = host.getBoundingClientRect().width;

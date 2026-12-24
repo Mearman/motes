@@ -213,7 +213,9 @@ test("the zoom buttons scale the blocks both ways and the centre button keeps th
   await blocks.getByRole("button", { name: "Zoom out" }).click();
   expect(await smallestText(page)).toBeLessThan(before);
   // The blocks are scrolled away from the middle of the workspace first, so a centre button that does nothing leaves them where they were.
-  const area = await blocks.getByRole("region", { exact: true, name: "Blocks" }).boundingBox();
+  const area = await blocks
+    .getByRole("region", { exact: true, name: "Block workspace" })
+    .boundingBox();
   if (area === null) {
     throw new Error("the workspace is not laid out");
   }
@@ -244,7 +246,9 @@ test("a block dragged from the toolbox lands in the workspace and undo takes it 
   const flyout = page.locator(".blocklyFlyout .blocklyDraggable").first();
   await expect(flyout).toBeVisible({ timeout: OPEN_MS });
   const from = await flyout.boundingBox();
-  const area = await blocks.getByRole("region", { exact: true, name: "Blocks" }).boundingBox();
+  const area = await blocks
+    .getByRole("region", { exact: true, name: "Block workspace" })
+    .boundingBox();
   if (from === null || area === null) {
     throw new Error("the toolbox block or the workspace is not laid out");
   }
@@ -351,7 +355,9 @@ test("a block dragged from the toolbox into a rule joins the program and undo ta
         ".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable:not(.blocklyShadow)",
       )
       .count();
-  const area = await blocks.getByRole("region", { exact: true, name: "Blocks" }).boundingBox();
+  const area = await blocks
+    .getByRole("region", { exact: true, name: "Block workspace" })
+    .boundingBox();
   if (area === null) {
     throw new Error("the workspace is not laid out");
   }

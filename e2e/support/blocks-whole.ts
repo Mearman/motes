@@ -70,7 +70,7 @@ export function blocksVerdict(snapshot: BlocksSnapshot): BlocksVerdict {
 
 /** Run in the page: the state of each blocks workspace. It is page script, so it is written as text, outside this file's types. */
 const READ_BLOCKS = `(() => ({
-  hosts: [...document.querySelectorAll('div[role="region"][aria-label="Blocks"]')].map((host) => ({
+  hosts: [...document.querySelectorAll('div[role="region"][aria-label="Block workspace"]')].map((host) => ({
     blocks: host.querySelectorAll(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyBlock").length,
     drawing: host.getAttribute("data-drawing"),
     inert: host.inert,

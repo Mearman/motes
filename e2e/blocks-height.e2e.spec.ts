@@ -25,7 +25,7 @@ async function workspaceHeight(page: Page): Promise<number | undefined> {
   const box = await page
     .getByRole("region", { name: "Model editor" })
     .locator('section[aria-label="Blocks"]')
-    .getByRole("region", { exact: true, name: "Blocks" })
+    .getByRole("region", { exact: true, name: "Block workspace" })
     .boundingBox({ timeout: 1000 })
     .catch(() => null);
 
