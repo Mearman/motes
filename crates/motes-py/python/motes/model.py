@@ -27,9 +27,10 @@ from __future__ import annotations
 import math
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Callable, Literal, NoReturn, TypedDict, TypeVar, Union, overload
+from typing import TYPE_CHECKING, Literal, NoReturn, TypedDict, TypeVar, overload
 
 from . import _motes
 
@@ -205,16 +206,16 @@ _RESERVED_MEMBERS = frozenset(
     },
 )
 _UINT32_MASK = 0xFFFFFFFF
-_Lattice = Union[
-    _motes.CubicLattice,
-    _motes.HexLattice,
-    _motes.GeodesicSphere,
-    _motes.SmallWorld,
-    _motes.NetworkSpace,
-    _motes.TopopolisSpace,
-    _motes.OrbitalSystemSpace,
-    _motes.ContinuousSpace,
-]
+_Lattice = (
+    _motes.CubicLattice
+    | _motes.HexLattice
+    | _motes.GeodesicSphere
+    | _motes.SmallWorld
+    | _motes.NetworkSpace
+    | _motes.TopopolisSpace
+    | _motes.OrbitalSystemSpace
+    | _motes.ContinuousSpace
+)
 HALF = 0.5
 _TORUS_AXES = 2
 # The most cells whose centres a description of a space holds, as a registered model's has.
@@ -352,9 +353,9 @@ class NumberParameter(Parameter):
         return float(chosen)
 
 
-NumberOrParameter = Union[float, Parameter]
-SpaceSize = Union[float, Parameter, Callable[[], float]]
-LayerBound = Union[float, Parameter, Callable[[], float]]
+NumberOrParameter = float | Parameter
+SpaceSize = float | Parameter | Callable[[], float]
+LayerBound = float | Parameter | Callable[[], float]
 
 
 @dataclass
@@ -449,7 +450,7 @@ class _RingSystem:
 
 
 # A tier's space as declared, its sizes not yet resolved.
-_DeclaredSpace = Union[_Space, _SmallWorld, _Sphere, _Hex, _Continuous, _Topopolis, _RingSystem]
+_DeclaredSpace = _Space | _SmallWorld | _Sphere | _Hex | _Continuous | _Topopolis | _RingSystem
 
 
 @dataclass
@@ -724,7 +725,7 @@ class _RuleAccess(_Access):
         return self._visit()[1].links(channel)
 
 
-_TierStore = Union[_motes.World, _motes.AtlasTier]
+_TierStore = _motes.World | _motes.AtlasTier
 
 
 class _WorldAccess(_Access):
@@ -2439,7 +2440,7 @@ def _resolved_agent_layers(declaration: _Declaration) -> list[AgentLayerSpec]:
     free = [index for index in range(len(declared) + len(undrawn)) if index not in taken]
     implied: list[AgentLayerSpec] = [
         {"kind": name, "label": name, "colour": {"by": "class", "class": index}}
-        for name, index in zip(undrawn, free)
+        for name, index in zip(undrawn, free, strict=False)
     ]
     return declared + implied
 

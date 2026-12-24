@@ -7,7 +7,7 @@ import json
 import math
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Literal, Union
+from typing import TYPE_CHECKING, Literal
 
 import motes
 import pytest
@@ -17,7 +17,7 @@ from . import expect
 from .model_tier_cases import TIER_CASES, Tiered, check_projection_refusals
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
 TABLE = Path(__file__).resolve().parents[3] / "test" / "fixtures" / "model-api-members.json"
 SEED = 7
@@ -38,7 +38,7 @@ SPECIAL_RESULTS = {"-0": "-0.0", "-Infinity": "-inf", "Infinity": "inf", "NaN": 
 SPECIAL_NUMBERS = {"-0": -0.0, "-Infinity": -math.inf, "Infinity": math.inf, "NaN": math.nan}
 PAIR = 2
 Mode = Literal["sequential", "synchronous"]
-Kind = Union[api.PatchKind, api.AgentKind]
+Kind = api.PatchKind | api.AgentKind
 
 
 class Probe:

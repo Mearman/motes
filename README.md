@@ -52,7 +52,7 @@ The command line writes the same links. `motes link life --seed 7 --tick 50 --ba
 | Part                        | Supported                                                                                                        |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Node (npm packages)         | 24 or later                                                                                                      |
-| Python (`motes`)            | 3.9 or later, wheels for Linux (x86_64 and aarch64), macOS (universal2) and Windows (x64)                        |
+| Python (`motes`)            | 3.10 or later, wheels for Linux (x86_64 and aarch64), macOS (universal2) and Windows (x64)                       |
 | Rust (`motes`, `motes-cli`) | 1.99 or later: the `rust-version` in `Cargo.toml`, and CI builds with the 1.99.1 pinned in `rust-toolchain.toml` |
 | Browsers (app and wasm)     | Chromium, Firefox and WebKit, the three engines CI tests                                                         |
 | Command line                | Built from source with `cargo install motes-cli`; releases publish no prebuilt binaries                          |

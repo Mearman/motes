@@ -3,13 +3,16 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import TYPE_CHECKING
 
 import pytest
 from motes import model as api
 
 from . import expect
 from ._manifest import load_manifest
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 SEED = 7
 SIDE = 4

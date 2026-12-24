@@ -8,12 +8,12 @@ Keys keep the engine's camelCase spelling for that reason.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Callable, Literal, TypedDict, Union
+from collections.abc import Callable, Mapping
+from typing import Literal, TypedDict
 
 from typing_extensions import NotRequired
 
-ParameterValue = Union[float, str]
+ParameterValue = float | str
 """A parameter's value: a number, or for a choice a number or a text."""
 
 Values = dict[str, ParameterValue]
@@ -197,15 +197,15 @@ class ContinuousSpaceKind(TypedDict):
     bin: float
 
 
-SpaceKindDict = Union[
-    CubicSpaceKind,
-    HexSpaceKind,
-    GeodesicSpaceKind,
-    NetworkSpaceKind,
-    TopopolisSpaceKind,
-    OrbitalSystemSpaceKind,
-    ContinuousSpaceKind,
-]
+SpaceKindDict = (
+    CubicSpaceKind
+    | HexSpaceKind
+    | GeodesicSpaceKind
+    | NetworkSpaceKind
+    | TopopolisSpaceKind
+    | OrbitalSystemSpaceKind
+    | ContinuousSpaceKind
+)
 """Structured descriptor of any space."""
 
 
@@ -417,5 +417,5 @@ class SobolOutcome(TypedDict):
     variance: float
 
 
-AnalysisOutcome = Union[MorrisOutcome, SobolOutcome]
+AnalysisOutcome = MorrisOutcome | SobolOutcome
 """The indices of an analysis, told apart by `method`."""

@@ -118,7 +118,7 @@ def test_every_run_of_an_analysis_shard_links_to_its_values_and_seed() -> None:
     }
     records = motes.search.analyse_shard(options)
     expect.true(len(records) > 0, "runs in the shard")
-    for record, link in zip(records, motes.search.links(options, records)):
+    for record, link in zip(records, motes.search.links(options, records), strict=True):
         values = {"size": 8, **record["candidate"]["values"]}
         expect.equal(link, motes.models.link("life", values, seed=record["seed"], tick=5))
 

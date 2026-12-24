@@ -4,13 +4,16 @@
 from __future__ import annotations
 
 import math
-from typing import Callable
+from typing import TYPE_CHECKING
 
 import motes
 import pytest
 from motes import model as api
 
 from . import expect
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 SEED = 7
 TICKS = 3
