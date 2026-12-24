@@ -20,7 +20,7 @@ const WRITING: ReadonlySet<string> = new Set([
 ]);
 
 /** The tags of the blocks that draw from the random stream. */
-const DRAWING: ReadonlySet<string> = new Set(["below", "chance", "pick", "random"]);
+export const DRAWING: ReadonlySet<string> = new Set(["below", "chance", "pick", "random"]);
 
 /**
  * The tags of the blocks that compute from values alone: what a generated field may use besides its cell's position, the parameters and the seed. A routine that uses any other block reads the world, draws or writes.
@@ -180,12 +180,14 @@ function transitive(own: ReadonlyMap<string, Found>): ReadonlyMap<string, Effect
  * @returns Each routine by its name.
  */
 export function routineInfos(routines: readonly Routine[]): ReadonlyMap<string, RoutineInfo> {
-  const effects = transitive(new Map(routines.map((routine) => [routine.id, direct(routine)])));
+  const own = new Map(routines.map((routine) => [routine.id, direct(routine)]));
+  const effects = transitive(own);
 
   return new Map(
     routines.map((routine) => [
       routine.id,
       {
+        calls: own.get(routine.id)?.calls ?? new Set<string>(),
         draws: effects.get(routine.id)?.draws === true,
         pure: effects.get(routine.id)?.pure === true,
         routine,

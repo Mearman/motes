@@ -18,11 +18,13 @@ export const VALIDATION_RULES = {
   "conserved-write":
     "A conserved field changes only through a transfer in a rule; only the setup writes it, to establish the total.",
   "coupling-effect":
-    "A coupling reads and writes the motes of its two tiers and records watermarks; it never draws, spawns, removes, moves or transfers.",
+    "A coupling reads and writes the motes of its two tiers and records watermarks; it never draws, spawns, removes, moves, transfers or changes a pen.",
   "dense-visit":
     "A tier that can have more cells than a tick may visit has its patches visited only by a rule with a halo, and no block lists them all.",
   "duplicate-name":
     "A name is declared once in its namespace: parameters and kinds share one, fields are per kind, rules and metrics are one each, and a spawn names a field once.",
+  "effect-place":
+    "An agent is removed and a conserved field transferred only in a rule, by a block or by a call, and the field is of the kind the rule visits.",
   "field-init":
     "A field's initial value fits its type (u8 in 0 to 255, i32 in the 32-bit range) and a conserved field's lies on its quantum.",
   "focus-place": "A focus region is added only in a setup, to its own tier.",
@@ -51,7 +53,7 @@ export const VALIDATION_RULES = {
     "A parameter's default lies within its range (or among its choices), an integer parameter is integral and a range has its low end below its high end.",
   "patch-kind-count": "At most one kind is a patches kind.",
   "pen-mote":
-    "A rule changes the pen of the mote it visits only; the setup changes any mote's, and a metric or reporter none.",
+    "A rule changes the pen of the mote it visits only, itself or by a call; the setup changes any mote's, and a metric or reporter none.",
   "position-arity":
     "A position and an agent layer's heading have one component per axis of the space, a number of components the dimensions of a continuous space can have when a parameter chooses them.",
   "projection-field":
@@ -60,6 +62,8 @@ export const VALIDATION_RULES = {
     "A projection names reporters that give a number and never draw or write: of one number for a segment, and of four for a cell of a segment elsewhere.",
   "projection-window":
     "The ring and the window of a projection are tiers whose spaces are topopolises, a window comes with the reporter of its segments, and a focus, a whole-number parameter, and what is elsewhere come only with a window.",
+  "read-place":
+    "A rule never counts a kind, totals a field over one or lists all its agents, and a coupling reads fields and totals, never how many agents there are or where, whether by a block or by a call.",
   "redeclared-local":
     "A local is declared once, never again while it is in scope, and never under the name of a parameter or kind.",
   "repeat-count":

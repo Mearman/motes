@@ -9,6 +9,7 @@ import {
   checkCall,
   expression,
 } from "./validate-expressions.ts";
+import { checkUses } from "./validate-places.ts";
 import {
   NUMBER,
   NUMBERS,
@@ -236,13 +237,7 @@ const WRITING: ReadonlySet<StatementKind> = new Set<StatementKind>([
  */
 function penOf(mote: Expression, path: DocumentPath, c: Context): void {
   asMote(mote, [...path, "mote"], c, "The mote");
-  if (c.visited !== undefined && !isMe(mote)) {
-    c.report(
-      [...path, "mote"],
-      "pen-mote",
-      "A rule changes the pen of the mote it visits only; the setup changes any mote's.",
-    );
-  }
+  checkUses([{ does: "pen", mote }], [...path, "mote"], c);
 }
 
 type StatementHandler<K extends StatementKind> = (
@@ -367,6 +362,7 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
         "A rule that runs all motes at once removes only the visited mote; use a sequential rule to remove another.",
       );
     }
+    checkUses([{ does: "die" }], path, c);
   },
   emit: (node, path, c) => {
     if (c.visited === undefined || c.mode === "setup") {
@@ -478,13 +474,7 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
     asNumber(node.value, [...path, "value"], c, "The element");
   },
   spawn: (node, path, c) => {
-    if (c.coupling) {
-      c.report(
-        path,
-        "coupling-effect",
-        "A coupling never spawns: it moves values between its tiers.",
-      );
-    }
+    checkUses([{ does: "spawn" }], path, c);
     const kind = kindNamed(node.kind, [...path, "kind"], c);
     if (kind?.patch === true) {
       c.report(
@@ -535,6 +525,7 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
           `${node.field} is not conserved, and only a conserved field is transferred.`,
         );
       }
+      checkUses([{ does: "transfer", kind: kind.id }], path, c);
     }
     for (const end of ["from", "to"] as const) {
       const mote = asMote(node[end], [...path, end], c, "The end of a transfer");

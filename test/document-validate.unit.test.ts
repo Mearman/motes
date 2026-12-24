@@ -1,22 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
-  DOCUMENT_VERSION,
   MAX_LOOP_COUNT,
   MAX_LOOP_DEPTH,
   MAX_LOOP_PRODUCT,
   VALIDATION_RULES,
-  checkDocument,
 } from "../src/document/index.ts";
-import type { Diagnostic, RuleId } from "../src/document/index.ts";
-import { fixture, withValue } from "./support/documents.ts";
+import type { RuleId } from "../src/document/index.ts";
 import type { Step } from "./support/documents.ts";
+import { findings } from "./support/life-findings.ts";
+import type { Edit } from "./support/life-findings.ts";
 import { TIER_REJECTIONS } from "./support/tier-rejections.ts";
-
-/** One edit to the Game of Life fixture. */
-interface Edit {
-  readonly path: readonly Step[];
-  readonly value: unknown;
-}
 
 /** A way to break one rule: edits that make the Game of Life document violate it, and where the finding must point. */
 interface Rejection {
@@ -196,6 +189,15 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     edits: [{ path: ["params", 1, "id"], value: "density" }],
     path: ["params", 1, "id"],
   },
+  "effect-place": {
+    edits: [
+      {
+        path: ["setup", "body", 1],
+        value: { k: "die", mote: { k: "moteAt", kind: "cell", slot: 0 } },
+      },
+    ],
+    path: ["setup", "body", 1],
+  },
   "field-init": {
     edits: [{ path: ["kinds", 0, "fields", 0, "init"], value: 300 }],
     path: ["kinds", 0, "fields", 0, "init"],
@@ -337,6 +339,15 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     ],
     path: [...RULE_BODY, 2, "body", 0, "mote"],
   },
+  "read-place": {
+    edits: [
+      {
+        path: [...RULE_BODY, 2],
+        value: { k: "let", name: "all", value: { k: "count", kind: "cell" } },
+      },
+    ],
+    path: [...RULE_BODY, 2, "value"],
+  },
   "sequential-only": {
     edits: [
       {
@@ -398,17 +409,6 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     path: [...RULE_BODY, 2, "mote"],
   },
 };
-
-/** The findings of the Game of Life document after some edits. */
-function findings(edits: readonly Edit[]): readonly Diagnostic[] {
-  const edited = edits.reduce(
-    (document, edit) => withValue(document, edit.path, edit.value),
-    fixture("life", DOCUMENT_VERSION),
-  );
-  const result = checkDocument(edited);
-
-  return result.ok ? [] : result.diagnostics;
-}
 
 describe("the validator's rules", () => {
   it("has a rejection test for every rule", () => {
@@ -765,92 +765,5 @@ describe("what the rules allow", () => {
     ]);
     expect(only).toBeDefined();
     expect(rest).toEqual([]);
-  });
-});
-
-describe("what the rules allow of a conserved field", () => {
-  const HEAT = {
-    path: ["kinds", 0, "fields", 1],
-    value: { exp: -20, id: "heat", init: 0, t: "conserved" },
-  };
-  const SETUP_BODY = ["setup", "body", 0, "body"] as const;
-  const CELL = { k: "local", name: "c" };
-  const write = (kind: "change" | "set", path: readonly Step[], mote: unknown): readonly Edit[] => [
-    HEAT,
-    { path, value: { field: "heat", k: kind, mote, value: 1 } },
-  ];
-
-  it("lets the setup set a conserved field, which fixes the total the rules conserve", () => {
-    expect(findings(write("set", [...SETUP_BODY, 1], CELL))).toEqual([]);
-  });
-
-  it("lets the setup change a conserved field", () => {
-    expect(findings(write("change", [...SETUP_BODY, 1], CELL))).toEqual([]);
-  });
-
-  for (const mode of ["seq", "sync"] as const) {
-    for (const kind of ["change", "set"] as const) {
-      it(`refuses a ${mode} rule that writes a conserved field with ${kind}`, () => {
-        const edits = [
-          ...write(kind, [...RULE_BODY, 2], ME),
-          { path: ["rules", 0, "mode"], value: mode },
-        ];
-        expect(findings(edits).map((finding) => finding.rule)).toContain("conserved-write");
-      });
-    }
-  }
-});
-
-describe("what the rules allow of a generated field", () => {
-  const generated = (e: unknown): Edit => ({
-    path: ["kinds", 0, "fields", 1],
-    value: { chunk: 8, e, id: "height", t: "generated" },
-  });
-  const reporter = (e: unknown, params: readonly unknown[]): Edit => ({
-    path: FIRST_ROUTINE,
-    value: { body: [], e, gives: "number", id: "ground", params, t: "reporter" },
-  });
-  const rules = (...edits: readonly Edit[]): readonly string[] =>
-    findings(edits).map((found) => found.rule);
-  const noise = {
-    k: "valueNoise",
-    point: {
-      items: [
-        { a: { at: { k: "at", mote: ME }, axis: 0, k: "coordinate" }, b: 4, k: "arith", op: "/" },
-      ],
-      k: "numbers",
-    },
-    seed: { k: "seed" },
-  };
-
-  it("lets the value come from the cell's position, the seed and noise", () => {
-    expect(rules(generated(noise))).toEqual([]);
-  });
-
-  it("lets it call a reporter that computes from its arguments alone", () => {
-    const call = { args: [noise], k: "call", name: "ground" };
-    const echo = reporter({ k: "local", name: "x" }, [{ name: "x", t: "number" }]);
-    expect(rules(generated(call), echo)).toEqual([]);
-  });
-
-  it("refuses a reporter that reads a field, even through another reporter", () => {
-    const reads = reporter({ field: "alive", k: "of", mote: { k: "local", name: "c" } }, [
-      { kind: "cell", name: "c", t: "mote" },
-    ]);
-    const call = { args: [ME], k: "call", name: "ground" };
-    expect(rules(generated(call), reads)).toContain("generator-purity");
-  });
-
-  it("refuses a read of the tick and of a field", () => {
-    expect(rules(generated({ k: "tick" }))).toContain("generator-purity");
-    expect(rules(generated({ field: "alive", k: "of", mote: ME }))).toContain("generator-purity");
-  });
-
-  it("lets a rule write a generated field, which keeps the write as an edit of the generated value", () => {
-    const write = {
-      path: [...RULE_BODY, 2],
-      value: { field: "height", k: "set", mote: ME, value: 1 },
-    };
-    expect(rules(generated(noise), write)).toEqual([]);
   });
 });
