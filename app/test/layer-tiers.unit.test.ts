@@ -7,6 +7,7 @@ import { sliceModel } from "@mearman/motes/web";
 import type { FrameResponse, WorkerRequest } from "@mearman/motes/web";
 import { withModelWorld } from "../src/catalogue.ts";
 import { loadPrintedModel } from "../src/runtime/printed-model.ts";
+import { categoricalColour } from "../../src/web/agents.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 import {
   framed,
@@ -299,7 +300,8 @@ describe(
                 const occupied = [...frame.values].filter((value) => Number.isFinite(value));
                 expect(new Set(occupied)).toEqual(new Set([TICKS]));
               }
-              if (!ring) {
+              // A segment drawn as a curved cylinder shows no strokes.
+              if (mode !== "topopolis") {
                 expect(frame.strokes.total).toBeGreaterThanOrEqual(TICKS * (layer + 1));
                 // A stroke split at a seam is two, so the first tier's one walker never draws as many as this only when they are counted by tier.
                 expect(frame.strokes.total).toBeLessThanOrEqual(2 * TICKS * (layer + 1));
@@ -311,6 +313,98 @@ describe(
     }
   },
 );
+
+/** The cells of a ring's space. */
+interface RingShape {
+  /** The cells along a segment. */
+  readonly axial: number;
+  /** The cells around it. */
+  readonly circ: number;
+  /** The segments of the ring. */
+  readonly segments: number;
+}
+
+/** A ring of segments and a window of three of them, the fewest a ring has, in finer cells, and how many steps their walkers take: more than either is long, so each walker crosses every segment and every seam of its own tier. */
+const TRAILED = {
+  ring: { axial: 2, circ: 4, segments: 4 },
+  steps: 13,
+  window: { axial: 4, circ: 8, segments: 3 },
+};
+/** The ring's segment the first of the window's is. */
+const WINDOW_START = 1;
+
+/**
+ * Adds to a ring a walker that steps one cell along it and one around it each tick, drawing in a colour of its own.
+ * @param tier - The tier.
+ * @param shape - The cells of the tier's space.
+ * @param colour - The class its pen draws in.
+ */
+function spiralling(tier: api.Tier, shape: RingShape, colour: number): void {
+  const walker = tier.agents(`spiral${String(colour)}`, {});
+  tier.topopolis(shape.segments, shape.axial, shape.circ, 1);
+  tier.setup(colour + 1, () => {
+    api.spawn(walker, {}, [0, 0, 0]);
+  });
+  tier.rule(`spiral${String(colour)}`, walker, "sequential", (me) => {
+    const [along = 0, around = 0] = me.position;
+    me.penDown();
+    me.setPenColour(colour);
+    me.moveTo([(along + 1) % (shape.segments * shape.axial), (around + 1) % shape.circ, 0]);
+  });
+}
+
+describe("the slice of a ring's segments", { timeout: budgetFor(1, MS_PER_WORLD) }, () => {
+  it("draws the trails of the ring and of its window, each step the short way round and in the segments it is in", async () => {
+    const { ring: coarse, steps, window: fine } = TRAILED;
+    const m = api.model("trails");
+    const ring = m.tier("ring");
+    const window = m.tier("window");
+    spiralling(ring, coarse, 0);
+    spiralling(window, fine, 1);
+    m.projection({ ring, segment: (local) => local + WINDOW_START, window });
+    m.layer(ring.patches("cell", { mark: api.f64(0) }).mark, "Cells", "sequential", RANGE);
+    const stage = await staged(m.build, steps);
+    const frames = Array.from({ length: coarse.segments }, (_, segment) =>
+      framed(stage, { ...viewOf(0, "slice"), segment }),
+    );
+    const lengths = new Map<number, readonly [number, number]>();
+    for (const { height, strokes, width } of frames) {
+      expect([width, height]).toEqual([fine.circ, fine.axial]);
+      for (const [line, colour] of strokes.colour.entries()) {
+        const [x0 = Number.NaN, x1 = Number.NaN] = [strokes.x0[line], strokes.x1[line]];
+        const [y0 = Number.NaN, y1 = Number.NaN] = [strokes.y0[line], strokes.y1[line]];
+        for (const [value, most] of [
+          [x0, width],
+          [x1, width],
+          [y0, height],
+          [y1, height],
+        ] as const) {
+          expect(value).toBeGreaterThanOrEqual(0);
+          expect(value).toBeLessThanOrEqual(most);
+        }
+        const [across, down] = lengths.get(colour) ?? [0, 0];
+        lengths.set(colour, [across + Math.abs(x1 - x0), down + Math.abs(y1 - y0)]);
+      }
+    }
+    // A step of the ring's walker is one of its cells each way, which is this many of the window's.
+    const cell = [fine.circ / coarse.circ, fine.axial / coarse.axial];
+    const [ringTrail, windowTrail] = [0, 1].map((colour) => lengths.get(categoricalColour(colour)));
+    expect(ringTrail?.map((length) => Math.round(length * TIER_BASE) / TIER_BASE)).toEqual(
+      cell.map((length) => length * steps),
+    );
+    expect(windowTrail?.map((length) => Math.round(length * TIER_BASE) / TIER_BASE)).toEqual([
+      steps,
+      steps,
+    ]);
+    // The window's strokes are held where it simulates the segment, and the ring's everywhere.
+    expect(frames.map(({ strokes }) => strokes.total)).toEqual([
+      steps,
+      2 * steps,
+      2 * steps,
+      2 * steps,
+    ]);
+  });
+});
 
 /**
  * Checks that bare cells are drawn in every mode their space offers, hold no value, and can be inspected.
@@ -388,8 +482,6 @@ describe("a tier no cell layer is drawn on", { timeout: budgetFor(1, MS_PER_WORL
   }
 
   for (const { declare, drawings, name } of WALKED) {
-    const ring = RING_CASES.some((one) => one.name === name);
-
     it(`shows the agents and strokes of ${name} over its bare cells`, async () => {
       const m = api.model("bare-walks");
       const tier = m.tier("tier");
@@ -402,8 +494,9 @@ describe("a tier no cell layer is drawn on", { timeout: budgetFor(1, MS_PER_WORL
       for (const { mode } of drawings) {
         const own = frames.filter((frame) => frame.mode === mode);
         expect(walkersIn(own), mode).toEqual(new Map([[0, 2]]));
-        if (!ring) {
+        if (mode !== "topopolis") {
           expect(own.every(({ strokes }) => strokes.total > 0)).toBe(true);
+          expect(own.some(({ strokes }) => strokes.x0.length > 0)).toBe(true);
         }
       }
     });

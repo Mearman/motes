@@ -12,7 +12,12 @@ import { hexShape } from "../app/src/model/picture-shape.ts";
 import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState, ViewMode, ViewOptions } from "../src/web/index.ts";
 import { storeLayout } from "./support/dock.ts";
-import { neighbourProgram, walkingProgram } from "./support/pen-programs.ts";
+import {
+  neighbourProgram,
+  RING_SEGMENTS,
+  ringProgram,
+  walkingProgram,
+} from "./support/pen-programs.ts";
 
 // The view mode and the cut are in the side panel's Layers tab; these checks open it there, as a returning visitor who left it there would.
 test.beforeEach(async ({ page }) => {
@@ -171,7 +176,7 @@ async function expectPicked(
   );
 }
 
-/** The slices that are not a lattice's plane of two axes, each with a program whose walkers draw on it, where its link holds the axes, and the strokes the walkers have drawn when it opens. */
+/** The slices that are not a lattice's plane of two axes, each with a program whose walkers draw on it, where its link holds the axes, the lines it shows when it opens and the strokes its tier holds, which are as many unless given. */
 const OTHER_SLICES = [
   {
     fixed: [MIDDLE],
@@ -206,6 +211,15 @@ const OTHER_SLICES = [
     // A network has no seam: each of the six walkers' eight steps to a neighbouring node is one stroke.
     strokes: SIDE * TICKS,
   },
+  {
+    fixed: [],
+    held: SIDE * TICKS,
+    name: "a segment of a ring",
+    picks: undefined,
+    program: ringProgram(),
+    // A share of the walkers is in the segment, and each crosses the seam around it once, where the picture cuts its step in two. The ring holds every walker's steps, one stroke each.
+    strokes: (SIDE / RING_SEGMENTS) * (TICKS + 1),
+  },
 ] as const;
 
 for (const scheme of SCHEMES) {
@@ -221,9 +235,10 @@ for (const scheme of SCHEMES) {
         .toBe(slice.strokes);
       await expect(overlay).toHaveAttribute("data-scheme", scheme);
       const count = String(slice.strokes);
+      const held = String("held" in slice ? slice.held : slice.strokes);
       await expect(overlay).toHaveAttribute(
         "aria-label",
-        new RegExp(`Drawing: ${count} lines shown from ${count} strokes\\.`, "u"),
+        new RegExp(`Drawing: ${count} lines shown from ${held} strokes\\.`, "u"),
       );
       expect(await paintedPixels(page)).toBeGreaterThan(0);
       if (slice.picks !== undefined) {
