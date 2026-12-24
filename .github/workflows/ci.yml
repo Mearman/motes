@@ -574,7 +574,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The Python package: an abi3 wheel built with maturin on each operating system, installed into a clean virtual environment with uv and tested there, so the golden worlds are reproduced from Python behaviours, and every model's baseline and the search goldens through the Python API, on Linux, macOS and Windows. Linux also checks the stubs against the compiled module and lints the Python, and tests the oldest Python the wheels serve.
+  # The Python package: an abi3 wheel built with maturin on each operating system, installed into a clean virtual environment with uv and tested there, so the golden worlds are reproduced from Python behaviours, and every model's baseline and the search goldens through the Python API, on Linux, macOS and Windows. The primary leg also checks the stubs against the compiled module, lints the Python and hands its wheel to the smoke test; Linux also tests the oldest Python the wheels serve.
   python:
     name: Python package (${{ matrix.os }}, Python ${{ matrix.python }})
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
@@ -583,10 +583,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, python: "3.13", group: dev, bin: bin }
-          - { os: ubuntu-latest, python: "3.9", group: oldest-python, bin: bin }
-          - { os: macos-latest, python: "3.13", group: dev, bin: bin }
-          - { os: windows-latest, python: "3.13", group: dev, bin: Scripts }
+          - { os: ubuntu-latest, python: "3.13", bin: bin, primary: true }
+          - { os: ubuntu-latest, python: "3.10", bin: bin }
+          - { os: macos-latest, python: "3.13", bin: bin }
+          - { os: windows-latest, python: "3.13", bin: Scripts }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -608,9 +608,9 @@ jobs:
           enable-cache: true
       - run: uvx maturin@1.16.0 build --release --locked --out dist
       - run: uv venv --python ${{ matrix.python }} .venv
-      - run: uv pip install --python .venv --group ${{ matrix.group }}
+      - run: uv pip install --python .venv --group dev
       - run: uv pip install --python .venv --no-index --find-links dist motes
-      - if: matrix.group == 'dev' && runner.os == 'Linux'
+      - if: matrix.primary
         run: |
           .venv/bin/python -m ruff check . 2>"$RUNNER_TEMP/ruff-stderr.txt" || { cat "$RUNNER_TEMP/ruff-stderr.txt" >&2; exit 1; }
           cat "$RUNNER_TEMP/ruff-stderr.txt" >&2
@@ -619,7 +619,7 @@ jobs:
           .venv/bin/python -m mypy
           .venv/bin/python -m mypy.stubtest motes
       - run: .venv/${{ matrix.bin }}/python -m pytest
-      - if: matrix.os == 'ubuntu-latest' && matrix.group == 'dev'
+      - if: matrix.primary
         uses: actions/upload-artifact@v7
         with:
           name: wheel-linux

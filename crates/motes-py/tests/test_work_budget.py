@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 import motes
 import pytest
@@ -14,7 +14,7 @@ from . import expect
 from .test_model_api import CELLS, SEED, TABLE, Probe
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 WORK_TABLE = json.loads(TABLE.read_text(encoding="utf-8"))
 BUDGET = int(WORK_TABLE["constants"]["module.TICK_WORK_BUDGET"])

@@ -1,6 +1,6 @@
 # motes
 
-The [motes](https://github.com/Mearman/motes) engine for Python: agent-based modelling with one primitive for agents and environment, in any number of dimensions, deterministic to the last bit on every platform. The engine is the Rust crate `motes`, compiled into native wheels for Linux, macOS and Windows (one `abi3` wheel per platform serves Python 3.9 and later); behaviours are Python callables it calls once per mote.
+The [motes](https://github.com/Mearman/motes) engine for Python: agent-based modelling with one primitive for agents and environment, in any number of dimensions, deterministic to the last bit on every platform. The engine is the Rust crate `motes`, compiled into native wheels for Linux, macOS and Windows (one `abi3` wheel per platform serves Python 3.10 and later); behaviours are Python callables it calls once per mote.
 
 ```sh
 uv add motes

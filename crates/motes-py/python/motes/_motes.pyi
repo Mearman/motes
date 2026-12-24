@@ -1,8 +1,8 @@
 # Copyright 2026 Joseph Mearman
 from collections.abc import Callable, Mapping, Sequence
-from typing import final
+from typing import TypeAlias, final
 
-from typing_extensions import Self, TypeAlias
+from typing_extensions import Self
 
 from .types import (
     AgentData,

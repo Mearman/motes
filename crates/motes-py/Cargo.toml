@@ -25,6 +25,6 @@ workspace = true
 [dependencies]
 motes.workspace = true
 motes-host = { path = "../motes-host" }
-pyo3 = { version = "0.30.1", features = ["abi3-py39"] }
+pyo3 = { version = "0.30.1", features = ["abi3-py310"] }
 scoped-tls-hkt = "0.1.5"
 serde = "1"

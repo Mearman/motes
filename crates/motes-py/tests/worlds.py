@@ -6,7 +6,7 @@ from __future__ import annotations
 import base64
 import math
 import struct
-from typing import TYPE_CHECKING, Union
+from typing import TYPE_CHECKING
 
 import motes
 
@@ -573,13 +573,13 @@ def sample_orbital_system() -> motes.OrbitalSystemSpace:
     )
 
 
-CellSpace = Union[
-    motes.CubicLattice,
-    motes.GeodesicSphere,
-    motes.NetworkSpace,
-    motes.TopopolisSpace,
-    motes.OrbitalSystemSpace,
-]
+CellSpace = (
+    motes.CubicLattice
+    | motes.GeodesicSphere
+    | motes.NetworkSpace
+    | motes.TopopolisSpace
+    | motes.OrbitalSystemSpace
+)
 
 CELL_SEED = 19
 # How many cells apart the walkers are placed, folded into the space.

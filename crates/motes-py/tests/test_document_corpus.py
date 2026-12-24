@@ -8,7 +8,7 @@ import json
 import math
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Union, cast
+from typing import TYPE_CHECKING, cast
 
 import motes
 import pytest
@@ -18,6 +18,7 @@ from ._manifest import baseline_seeds, bits, fnv1a64, load_baselines
 from .test_scenarios import digest_doubles
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from types import ModuleType
 
     from motes.model import Simulation
@@ -32,7 +33,7 @@ DIRECTORY_VARIABLE = "MOTES_CORPUS_DIR"
 SHOWN_TICKS = 6
 SEGMENTS_READ = 5
 
-Described = Union[float, str]
+Described = float | str
 
 
 def corpus_directory() -> Path:

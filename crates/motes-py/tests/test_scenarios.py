@@ -12,7 +12,7 @@ import json
 import math
 import struct
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 import motes
 import pytest
@@ -21,7 +21,7 @@ from . import expect
 from ._manifest import bits, fnv1a64, load_baselines, load_manifest
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from motes.types import (
         AnalysisOutcome,
