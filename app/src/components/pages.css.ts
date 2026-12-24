@@ -197,6 +197,9 @@ export const centred = style({
   padding: vars.spacing.xl,
 });
 
+/** What a program said of its failure, its lines kept and a long one broken, so a trace never widens the page. */
+export const failureText = style({ overflowWrap: "anywhere", whiteSpace: "pre-wrap" });
+
 /** The least height of a skeleton's filling part, in pixels. */
 const SKELETON_FILL_MIN_PX = 120;
 

@@ -21,6 +21,8 @@ export default defineConfig({
     ],
   },
   test: {
+    // The engine reads its WebAssembly from the file beside it. Node loads it untouched, since for a test in a document Vite would rewrite that address to one on a web server.
+    server: { deps: { external: [/packages\/motes-wasm\/pkg\//u] } },
     projects: [
       {
         extends: true,

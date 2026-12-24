@@ -219,6 +219,8 @@ export const main = style({
   flexDirection: "column",
   height: "100dvh",
   minWidth: 0,
+  // It takes focus only from the app, to say where the next Tab starts, and is no control, so a ring round the whole page would say nothing.
+  outline: "none",
 });
 
 /** The page the address names, scrolling within its own area. */

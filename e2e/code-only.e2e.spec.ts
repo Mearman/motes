@@ -81,14 +81,14 @@ function typescriptDigest(): string {
 }
 
 /**
- * Runs the model on the stage from its source panel and reads the digest of the world it builds at the link's tick.
- * @param page - The page, with the source panel open.
- * @param source - The source panel.
+ * Runs the model on the stage and reads the digest of the world it builds at the link's tick.
+ * @param page - The page.
+ * @param from - The part of the page to start it from: the source panel, or the stage itself.
  * @param start - How long the runner may take to start and draw the world.
  * @returns The digest the stage shows.
  */
-async function runOnStage(page: Page, source: Readonly<Locator>, start = OPEN_MS): Promise<string> {
-  await source.getByRole("button", { exact: true, name: "Run" }).click();
+async function runOnStage(page: Page, from: Readonly<Locator>, start = OPEN_MS): Promise<string> {
+  await from.getByRole("button", { exact: true, name: /^Run(?: the code)?$/u }).click();
   await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(CODE_TICKS)}`, {
     timeout: start,
   });
@@ -142,7 +142,8 @@ test("a model written in TypeScript outside the dialect runs on the stage from i
     .toEqual({ kind: "source", source: CODE_SOURCES.typescript });
 
   await page.reload();
-  expect(await runOnStage(page, await codeShown(page, "TypeScript"))).toBe(expected);
+  await codeShown(page, "TypeScript");
+  expect(await runOnStage(page, page.getByRole("region", { name: "Model pane" }))).toBe(expected);
 });
 
 test("the TypeScript a link carries runs without the site's storage or the browser's network calls, on the stage and while it is described", async ({
