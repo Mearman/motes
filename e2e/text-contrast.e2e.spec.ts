@@ -65,6 +65,44 @@ for (const scheme of SCHEMES) {
   });
 }
 
+/** A model with a layer of cells, two of agents and a series for each, so every kind of switch has something to hide. */
+const SWITCHED_MODEL = "predator-prey";
+
+for (const scheme of SCHEMES) {
+  test(`every run of text and every icon on the model page contrasts with its background with every layer and series switched off in the ${scheme} scheme`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize(WINDOW);
+    await storeLayout(page, {
+      active: { bottom: "plots", left: "layers" },
+      bottomOpen: true,
+      rightOpen: true,
+    });
+    await page.goto(`/#/model/${SWITCHED_MODEL}`);
+    await expect(page.locator("[data-series]").first()).toBeVisible({ timeout: OPEN_MS });
+    const layers = page.getByRole("group", { exact: true, name: "Layers" }).getByRole("checkbox");
+    const series = page.locator("figcaption").getByRole("button");
+    expect(await layers.count()).toBeGreaterThan(1);
+    expect(await series.count()).toBeGreaterThan(1);
+    await (
+      await layers.all()
+    ).reduce(async (previous, layer) => {
+      await previous;
+      await layer.uncheck({ timeout: OPEN_MS });
+    }, Promise.resolve());
+    await (
+      await series.all()
+    ).reduce(async (previous, one) => {
+      await previous;
+      await one.click();
+      await expect(one).toHaveAttribute("aria-pressed", "false");
+    }, Promise.resolve());
+    await settleColours(page);
+    expect(await textProblems(page)).toEqual([]);
+  });
+}
+
 /** The experiment pages in the states a search leaves them in: the views of a finished search and analysis (the table of runs, the Pareto front of two objectives and the analysis's charts), and the best candidate of one objective. */
 const FINISHED_EXPERIMENTS = [
   {

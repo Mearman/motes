@@ -1,8 +1,10 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Locator, Page } from "@playwright/test";
+import { violations } from "./support/axe.ts";
 import { settleColours } from "./support/settle.ts";
 import { FIRST_FRAME } from "../app/src/editor/framing.ts";
+import { CATEGORY_LABELS, CATEGORY_ORDER } from "../app/src/theme/block-categories.ts";
 import { BLOCK_TEXT_MIN_PX, drawnScale } from "./support/blocks-type.ts";
 import { moveSource } from "./support/dock.ts";
 import { showOnly, showView, viewFrame } from "./support/views.ts";
@@ -61,6 +63,58 @@ for (const scheme of SCHEMES) {
     expect(scale).toBeLessThanOrEqual(FIRST_FRAME.maxScale);
     expect(await smallestText(page)).toBeGreaterThanOrEqual(BLOCK_TEXT_MIN_PX);
   });
+}
+
+test("the hats are laid out at whole positions, as the document keeps them, so drawing a model moves none", async ({
+  page,
+}) => {
+  await openBlocks(page, "light");
+  await expect(page.locator('[data-document="life"][data-ready="true"]')).toBeAttached({
+    timeout: OPEN_MS,
+  });
+  const hats = await page
+    .locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas > .blocklyDraggable")
+    .all();
+  const positions = await Promise.all(hats.map(async (hat) => hat.getAttribute("transform")));
+  expect(positions.length).toBeGreaterThan(1);
+  const whole = /^translate\(-?\d+, ?-?\d+\)$/u;
+  expect(positions.filter((position) => position === null || !whole.test(position))).toEqual([]);
+});
+
+/** The pages whose toolbox is checked: a registered model, and a new block model, which starts from no blocks but its own few. */
+const TOOLBOX_PAGES = [
+  { address: "/#/model/hex-trails", name: "a registered model" },
+  { address: "/#/new", name: "a new block model" },
+] as const;
+
+for (const scheme of SCHEMES) {
+  for (const { address, name } of TOOLBOX_PAGES) {
+    test(`every category of the toolbox opens with no accessibility violations on ${name} in the ${scheme} scheme`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize(WIDE);
+      await page.goto(address);
+      await showOnly(page, "Blocks");
+      await expect(page.locator('[data-ready="true"]')).toBeAttached({ timeout: OPEN_MS });
+      const found = await CATEGORY_ORDER.reduce<Promise<readonly string[]>>(
+        async (previous, category) => {
+          const earlier = await previous;
+          const label = CATEGORY_LABELS[category];
+          await page.getByRole("treeitem", { exact: true, name: label }).click();
+          await expect(
+            page.getByRole("listbox", { exact: true, name: `${label} blocks` }),
+          ).toBeVisible();
+          await settleColours(page);
+          const here = await violations(page, 'section[aria-label="Blocks"]');
+
+          return [...earlier, ...here.map((violation) => `${label}: ${violation}`)];
+        },
+        Promise.resolve([]),
+      );
+      expect(found).toEqual([]);
+    });
+  }
 }
 
 /** How far from the workspace's right and bottom edges the empty background is looked for, and how far the workspace is dragged right to clear the toolbox's flyout, in pixels. */

@@ -74,6 +74,26 @@
     "firefox": 6.5,
     "webkit": 13.7
   },
+  "block-editor-ux.e2e.spec.ts › every category of the toolbox opens with no accessibility violations on a new block model in the dark scheme": {
+    "chromium": 15.3,
+    "firefox": 26.1,
+    "webkit": 17.7
+  },
+  "block-editor-ux.e2e.spec.ts › every category of the toolbox opens with no accessibility violations on a new block model in the light scheme": {
+    "chromium": 15.3,
+    "firefox": 26.1,
+    "webkit": 17.7
+  },
+  "block-editor-ux.e2e.spec.ts › every category of the toolbox opens with no accessibility violations on a registered model in the dark scheme": {
+    "chromium": 15.3,
+    "firefox": 26.1,
+    "webkit": 17.7
+  },
+  "block-editor-ux.e2e.spec.ts › every category of the toolbox opens with no accessibility violations on a registered model in the light scheme": {
+    "chromium": 15.3,
+    "firefox": 26.1,
+    "webkit": 17.7
+  },
   "block-editor-ux.e2e.spec.ts › find opens a search over the blocks, marks the blocks whose text matches and no others, and closes with Escape": {
     "chromium": 4.5,
     "firefox": 5.8,
@@ -93,6 +113,11 @@
     "chromium": 4.6,
     "firefox": 5.5,
     "webkit": 13.4
+  },
+  "block-editor-ux.e2e.spec.ts › the hats are laid out at whole positions, as the document keeps them, so drawing a model moves none": {
+    "chromium": 4.8,
+    "firefox": 4.8,
+    "webkit": 8.6
   },
   "block-editor-ux.e2e.spec.ts › the zoom buttons scale the blocks both ways and the centre button keeps them in view": {
     "chromium": 5.5,
@@ -3123,6 +3148,16 @@
     "chromium": 1.7,
     "firefox": 4.1,
     "webkit": 3.6
+  },
+  "text-contrast.e2e.spec.ts › every run of text and every icon on the model page contrasts with its background with every layer and series switched off in the dark scheme": {
+    "chromium": 2.8,
+    "firefox": 6.1,
+    "webkit": 4.5
+  },
+  "text-contrast.e2e.spec.ts › every run of text and every icon on the model page contrasts with its background with every layer and series switched off in the light scheme": {
+    "chromium": 2.8,
+    "firefox": 6.1,
+    "webkit": 4.5
   },
   "text-contrast.e2e.spec.ts › every run of text and every icon on the page of a model written in python contrasts with its background in the dark scheme": {
     "chromium": 1.1,
