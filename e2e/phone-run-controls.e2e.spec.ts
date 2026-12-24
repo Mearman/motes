@@ -16,7 +16,7 @@ const FILL_TOLERANCE_PX = 1;
 /** Run in the page: how far the fill of the button beside the model's name reaches above the header or below the top of the summary, whichever is more. The fill is the button's own background, or its `::after` where its own is clear, since the button may be pressed over more than it paints. */
 const HEADER_FILL_REACH = `(() => {
   const header = document.querySelector("h1").closest("header");
-  const button = [...header.querySelectorAll("button")].find((found) => found.textContent.includes("Open as blocks"));
+  const button = [...header.querySelectorAll("button")].find((found) => found.textContent.includes("Copy to My models"));
   const box = button.getBoundingClientRect();
   const clear = getComputedStyle(button).backgroundColor === "rgba(0, 0, 0, 0)";
   const after = getComputedStyle(button, "::after");
@@ -73,7 +73,7 @@ test("the model's summary, cut to a line on a phone, can be opened to read whole
   const cutShort = `(() => { const summary = document.querySelector("h1").closest("header").querySelector("p"); return summary.scrollHeight > summary.clientHeight; })()`;
   const clipped = await page.evaluate<boolean>(cutShort);
   expect(clipped, "the summary is cut to a line at first").toBe(true);
-  await expect(page.getByRole("button", { name: "Open as blocks" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy to My models" })).toBeVisible();
   expect(
     await page.evaluate<number>(HEADER_FILL_REACH),
     "how far the button beside the name is painted past the header, or over the summary, in pixels",

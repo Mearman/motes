@@ -182,7 +182,7 @@ test("a library model opens as a credited copy at the state shown", async ({ pag
     .click();
   await expect(page.getByTestId("metrics")).toContainText("Tick 1");
   const digest = await shownDigest(page);
-  await page.getByRole("button", { name: "Open as blocks" }).click();
+  await page.getByRole("button", { name: "Copy to My models" }).click();
   await headed(page, COPY_HEADING);
   await expect(page.getByTestId("metrics")).toContainText("Tick 1");
   expect(await shownDigest(page)).toBe(digest);
