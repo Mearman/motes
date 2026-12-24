@@ -35,11 +35,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -57,25 +57,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The renderers, their tests and the app run on the engine's WebAssembly package.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
       # The app runs Python models on the engine built for Pyodide: its tests run them and its build serves the wheel.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: motes-pyodide
           path: crates/motes-py/dist-pyodide
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache
           key: ${{ runner.os }}-check-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.ts') }}-${{ github.sha }}
@@ -100,7 +100,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
@@ -110,22 +110,22 @@ jobs:
         with:
           enable-cache: true
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/.pyodide-xbuildenv-0.34.4
           key: ${{ runner.os }}-pyodide-xbuildenv-${{ hashFiles('scripts/build-pyodide-wheel.ts') }}
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/motes-build
           key: ${{ runner.os }}-pyodide-build-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/motes/**', 'crates/motes-host/**', 'crates/motes-py/**', 'scripts/build-pyodide-wheel.ts', 'scripts/build-cache.ts') }}
       - run: pnpm build:pyodide
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: motes-pyodide
           path: crates/motes-py/dist-pyodide
@@ -139,16 +139,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/wasm-toolchain
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/motes-build
           key: ${{ runner.os }}-wasm-build-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/motes/**', 'crates/motes-host/**', 'crates/motes-wasm/**', 'packages/motes-wasm/package.json', 'packages/motes-wasm/src/**', 'scripts/build-wasm.ts', 'scripts/build-cache.ts') }}
@@ -157,7 +157,7 @@ jobs:
       - run: pnpm build:wasm
       - run: pnpm typecheck:wasm
       - run: pnpm test:wasm
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
@@ -176,13 +176,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -203,13 +203,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -224,7 +224,7 @@ jobs:
       - if: ${{ !success() }}
         run: node scripts/browser-crashes.ts collect test-results/crash-reports
       - if: ${{ !success() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-failure-wasm-${{ matrix.os }}-${{ matrix.engine }}
           path: |
@@ -268,23 +268,23 @@ jobs:
           - { engine: webkit, shard: 6, shards: 7 }
           - { engine: webkit, shard: 7, shards: 7 }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: motes-pyodide
           path: crates/motes-py/dist-pyodide
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/motes-build
           key: ${{ runner.os }}-engine-build-${{ github.sha }}
@@ -302,7 +302,7 @@ jobs:
         run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-failure-${{ matrix.engine }}-${{ matrix.shard }}
           path: |
@@ -313,7 +313,7 @@ jobs:
 
       # How long each test of the shard took, which `pnpm shard-costs` turns into the table the shards are divided by (`e2e/support/shard-costs.json`); kept on every run so the table can be refreshed from any of them.
       - if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: shard-timings-${{ matrix.engine }}-${{ matrix.shard }}
           path: test-results/playwright.json
@@ -322,7 +322,7 @@ jobs:
 
       # The photographs of every route at a phone and a desktop width in both schemes (`e2e/screenshots.e2e.spec.ts`), kept on every run so the interface can be read without a local build; none is committed.
       - if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ux-screenshots-${{ matrix.engine }}-${{ matrix.shard }}
           path: ux-screenshots
@@ -343,23 +343,23 @@ jobs:
     env:
       HOME: /root
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: motes-pyodide
           path: crates/motes-py/dist-pyodide
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/motes-build
           key: ${{ runner.os }}-engine-build-${{ github.sha }}
@@ -375,7 +375,7 @@ jobs:
         run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-failure-cross-engine
           path: |
@@ -403,23 +403,23 @@ jobs:
         engine: [chromium, firefox, webkit]
         shard: [1, 2, 3, 4, 5, 6, 7]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: motes-pyodide
           path: crates/motes-py/dist-pyodide
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/motes-build
           key: ${{ runner.os }}-engine-build-${{ github.sha }}
@@ -435,7 +435,7 @@ jobs:
         run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-failure-every-model-${{ matrix.engine }}-${{ matrix.shard }}
           path: |
@@ -463,23 +463,23 @@ jobs:
         engine: [chromium, firefox, webkit]
         shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: motes-pyodide
           path: crates/motes-py/dist-pyodide
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/motes-build
           key: ${{ runner.os }}-engine-build-${{ github.sha }}
@@ -495,7 +495,7 @@ jobs:
         run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace and the report, so a flake that cannot be reproduced still leaves evidence; a job cancelled by its timeout leaves them too, naming the test it was in.
       - if: ${{ !success() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-failure-plot-labels-${{ matrix.engine }}-${{ matrix.shard }}
           path: |
@@ -526,7 +526,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
@@ -538,7 +538,7 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
       # A release stamps the tag's version into the workspace for the build only, and builds wheels on Windows too. Doing it here, last, on this disposable checkout proves the stamped workspace still resolves and the crate still packages on each system, so a release run is never the first to find out.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - run: node scripts/stamp-version.ts v9.9.9
@@ -554,20 +554,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: node scripts/emit-corpus.ts "$RUNNER_TEMP/corpus"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: document-corpus
           path: ${{ runner.temp }}/corpus
@@ -594,9 +594,9 @@ jobs:
         shell: bash
         working-directory: crates/motes-py
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The printed programs the tests of the document corpus run; the tests read the same manifest that wrote them.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: document-corpus
           path: ${{ runner.temp }}/corpus
@@ -620,7 +620,7 @@ jobs:
           .venv/bin/python -m mypy.stubtest motes
       - run: .venv/${{ matrix.bin }}/python -m pytest
       - if: matrix.os == 'ubuntu-latest' && matrix.group == 'dev'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wheel-linux
           path: crates/motes-py/dist/*.whl
@@ -635,11 +635,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -647,11 +647,11 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wheel-linux
           path: ${{ runner.temp }}/wheels
@@ -672,17 +672,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: motes-pyodide
           path: crates/motes-py/dist-pyodide
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -719,7 +719,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: site
         run: echo "url=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq .html_url)" >> "$GITHUB_OUTPUT"
       # The group serialises this read with every other deployment, so a newer build found live here is not replaced between the read and the deploy.
@@ -742,7 +742,7 @@ jobs:
     outputs:
       build: ${{ steps.wait.outputs.build }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Wait for this commit's build, or a later one, to be live
         id: wait
         env:
@@ -769,19 +769,19 @@ jobs:
       MOTES_DEPLOYED_URL: ${{ needs.pages-deploy.outputs.page_url }}
       MOTES_LIVE_BUILD: ${{ needs.pages-live.outputs.build }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The spec computes the expected digests and logs with the engine in Node.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: motes-wasm
           path: packages/motes-wasm/pkg
       # The wheel the build made, whose name the precondition below requests from the live site.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: motes-pyodide
           path: crates/motes-py/dist-pyodide
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -802,7 +802,7 @@ jobs:
         run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace, the report and the service worker's install state, so a first visit that never became ready leaves evidence.
       - if: ${{ !success() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-failure-deployed-offline-${{ matrix.engine }}
           path: |
@@ -823,11 +823,11 @@ jobs:
     outputs:
       eligible: ${{ steps.decide.outputs.eligible }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The commits since the last tag, and the tags.
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - id: decide
@@ -867,12 +867,12 @@ jobs:
     outputs:
       tag: ${{ steps.release.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # semantic-release reads every commit since the last tag.
           fetch-depth: 0
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -949,18 +949,18 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - run: node scripts/stamp-version.ts "$TAG"
       - run: cargo publish --package motes --dry-run --allow-dirty --locked
       - run: cargo package --package motes --allow-dirty --locked
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-crate
           path: target/package/motes-*.crate
@@ -988,7 +988,7 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.ref }}
       # The stamp reads the workspace members through cargo.
@@ -998,7 +998,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           key: wheels-${{ matrix.name }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - run: node scripts/stamp-version.ts "$TAG"
@@ -1009,7 +1009,7 @@ jobs:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux }}
           args: --release --locked --out dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-wheel-${{ matrix.name }}
           path: crates/motes-py/dist/*.whl
@@ -1024,12 +1024,12 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.ref }}
       # The stamp reads the workspace members through cargo.
       - run: rustup toolchain install
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - run: node scripts/stamp-version.ts "$TAG"
@@ -1038,7 +1038,7 @@ jobs:
           working-directory: crates/motes-py
           command: sdist
           args: --out dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-sdist
           path: crates/motes-py/dist/*.tar.gz
@@ -1054,12 +1054,12 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.ref }}
       - uses: ./.github/actions/wasm-toolchain
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -1077,7 +1077,7 @@ jobs:
           else
             npm publish --dry-run "$RUNNER_TEMP"/npm/*.tgz
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-npm
           path: ${{ runner.temp }}/npm/*.tgz
@@ -1093,13 +1093,13 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.ref }}
       # The stamp reads the workspace members through cargo.
       - run: rustup toolchain install
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -1120,7 +1120,7 @@ jobs:
           else
             npm publish --dry-run "$RUNNER_TEMP"/facade/*.tgz
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-facade
           path: ${{ runner.temp }}/facade/*.tgz
@@ -1134,26 +1134,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-npm
           path: ${{ runner.temp }}/npm
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-facade
           path: ${{ runner.temp }}/facade
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-wheel-linux-x86_64
           path: ${{ runner.temp }}/wheels
@@ -1173,12 +1173,12 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - run: node scripts/stamp-version.ts "$TAG"
@@ -1221,12 +1221,12 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.ref }}
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - run: node scripts/stamp-version.ts "$TAG"
@@ -1264,7 +1264,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: "release-{wheel-*,sdist}"
           path: dist
@@ -1287,11 +1287,11 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-npm
           path: npm
@@ -1320,17 +1320,17 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.ref }}
       # The registry can accept a version and answer "not found" for it for minutes, from a cached copy of the package's document, so the facade waits, up to a limit that fails the job, until the registry itself lists the engine it depends on.
       - name: Wait for the engine on the registry
         run: scripts/wait-for-npm-version.sh @mearman/motes-wasm "${TAG#v}"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-facade
           path: facade

@@ -15,7 +15,7 @@ runs:
     - uses: taiki-e/install-action@v2
       with:
         tool: wasm-bindgen@${{ env.WASM_BINDGEN }}
-    - uses: actions/cache@v4
+    - uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/binaryen-version_134.a
         key: ${{ runner.os }}-binaryen-version_134.a
