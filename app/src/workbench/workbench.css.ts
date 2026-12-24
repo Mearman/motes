@@ -223,6 +223,15 @@ export const main = style({
   outline: "none",
 });
 
+/** The link past the header, over the window's first corner while it has the focus and out of sight, though still focusable, while it does not. */
+export const skipLink = style({
+  insetBlockStart: vars.spacing.xs,
+  insetInlineStart: vars.spacing.xs,
+  position: "fixed",
+  zIndex: getDefaultZIndex("max"),
+  selectors: { "&:not(:focus)": { clipPath: "inset(50%)" } },
+});
+
 /** The page the address names, scrolling within its own area. */
 export const page = style({
   display: "flex",
