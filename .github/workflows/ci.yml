@@ -607,6 +607,11 @@ jobs:
         with:
           enable-cache: true
       - run: uvx maturin@1.16.0 build --release --locked --out dist
+      # Every module imports beside nothing but what the wheel declares, at the oldest versions it accepts; the development tools below would hide a missing declaration.
+      - run: |
+          uv venv --python ${{ matrix.python }} "$RUNNER_TEMP/declared"
+          uv pip install --python "$RUNNER_TEMP/declared" --resolution lowest dist/*.whl
+          "$RUNNER_TEMP/declared/${{ matrix.bin }}/python" -I tests/import_modules.py
       - run: uv venv --python ${{ matrix.python }} .venv
       - run: uv pip install --python .venv --group dev
       - run: uv pip install --python .venv --no-index --find-links dist motes

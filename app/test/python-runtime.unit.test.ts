@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { printPython } from "@mearman/motes/document";
 import { fnv1a64 } from "@mearman/motes/web";
 import { loadPyodide } from "pyodide";
+import type { PyodideAPI } from "pyodide";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createPythonRuntime } from "../src/runtime/python.ts";
 import type { PythonRuntime } from "../src/runtime/python.ts";
@@ -82,18 +83,28 @@ async function printedTemplate(id: string): Promise<string> {
   return printPython(template).text;
 }
 
+let pyodide: PyodideAPI;
 let runtime: PythonRuntime;
 
 beforeAll(
   async () => {
     const indexURL = dirname(createRequire(import.meta.url).resolve("pyodide/package.json"));
-    runtime = await createPythonRuntime(await loadPyodide({ indexURL }), pyodideWheel());
+    pyodide = await loadPyodide({ indexURL });
+    runtime = await createPythonRuntime(pyodide, pyodideWheel());
   },
   budgetFor(1, MS_TO_START),
 );
 
 describe("the Python runtime", () => {
   const digests = readDigests();
+
+  // Pyodide installs a wheel from its URL without what the wheel depends on.
+  it("imports every module of the package with nothing installed beside it", () => {
+    const script = join(ROOT, "crates", "motes-py", "tests", "import_modules.py");
+    expect(() => {
+      pyodide.runPython(readFileSync(script, "utf8"));
+    }).not.toThrow();
+  });
 
   it.each(Object.entries(digests.models))(
     "runs the Python %s on the motes engine to the registered model's world",
