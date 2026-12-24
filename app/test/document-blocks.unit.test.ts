@@ -551,6 +551,23 @@ describe("edits in the blocks", () => {
     expect(sizes()).toBe(before);
   });
 
+  it("has a place in the context menu for every action of every block", () => {
+    const { registry } = Blockly.ContextMenuRegistry;
+    const workspace = new Blockly.Workspace();
+    const missing = Object.values(BLOCK_SPECS)
+      .flat()
+      .flatMap((spec) => {
+        const block = workspace.newBlock(spec.type);
+
+        return blockMenu(block).flatMap(({ text }, place) =>
+          registry.getItem(`motes-block-action-${String(place)}`) === null
+            ? [`${spec.type}: ${text}`]
+            : [],
+        );
+      });
+    expect(missing).toEqual([]);
+  });
+
   it("writes a comment edited on a block into its trivia", () => {
     const workspace = drawn(LIFE);
     const [rule] = workspace.getBlocksByType("motes_rule", false);
