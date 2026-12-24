@@ -22,6 +22,7 @@ import {
   metricValue,
   resultName,
 } from "../chart-data.ts";
+import { download } from "../../download.ts";
 import type { Experiment } from "../experiment.ts";
 import type { Target } from "../target.ts";
 import { csvText, jsonlText, logRows, runLinker } from "../log-files.ts";
@@ -115,15 +116,6 @@ export function runKey(record: Keyed): string {
  */
 export function candidateLink(links: ReadonlyMap<string, string>, id: number): string | undefined {
   return links.get(`${String(id)}/0`);
-}
-
-function download(name: string, text: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  URL.revokeObjectURL(url);
 }
 
 /** The app's own address, put before the links in a downloaded log so they open from anywhere. */

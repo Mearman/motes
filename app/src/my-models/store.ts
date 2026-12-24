@@ -25,7 +25,13 @@ export type MyModel =
       /** When it was last saved, in milliseconds since the epoch. */
       readonly saved: number;
     }
-  | { readonly kind: "unreadable"; readonly id: string; readonly reason: string };
+  | {
+      readonly kind: "unreadable";
+      readonly id: string;
+      readonly reason: string;
+      /** What was saved, as it stands in the storage. */
+      readonly text: string;
+    };
 
 /** Whether a model was saved: its id, or why the browser refused it. */
 export type SaveResult =
@@ -70,11 +76,11 @@ function readEntry(id: string, text: string): MyModel {
   try {
     json = JSON.parse(text);
   } catch {
-    return { id, kind: "unreadable", reason: "What was saved is cut short or damaged." };
+    return { id, kind: "unreadable", reason: "What was saved is cut short or damaged.", text };
   }
   const entry = entrySchema.safeParse(json);
   if (!entry.success) {
-    return { id, kind: "unreadable", reason: UNKNOWN_FORM };
+    return { id, kind: "unreadable", reason: UNKNOWN_FORM, text };
   }
   let checked;
   try {
@@ -85,6 +91,7 @@ function readEntry(id: string, text: string): MyModel {
       id,
       kind: "unreadable",
       reason: error instanceof Error ? error.message : String(error),
+      text,
     };
   }
 
@@ -97,6 +104,7 @@ function readEntry(id: string, text: string): MyModel {
         reason: checked.diagnostics.some((diagnostic) => diagnostic.rule === "schema")
           ? UNKNOWN_FORM
           : checked.diagnostics.map((diagnostic) => diagnostic.message).join(" "),
+        text,
       };
 }
 

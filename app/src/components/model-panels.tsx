@@ -29,6 +29,7 @@ import type {
   ViewOptions,
 } from "@mearman/motes/web";
 import { agentLayerState, agentSummary } from "../agent-summary.ts";
+import { download } from "../download.ts";
 import { announce } from "../workbench/output-log.ts";
 import { IdentifierText } from "./identifier-words.tsx";
 import { LayerPanel } from "./layer-panel.tsx";
@@ -68,15 +69,6 @@ async function copyDigest(digest: string): Promise<void> {
       `The digest could not be copied: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-}
-
-function downloadCsv(name: string, csv: string): void {
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  URL.revokeObjectURL(url);
 }
 
 /** The properties of {@link ParametersPanel}. */
@@ -463,7 +455,7 @@ export function RunTable(props: RunTableProps): ReactElement {
     const lines = rows.map((row) =>
       [row.tick, ...names.map((name) => frame.series[name]?.[row.index] ?? "")].join(","),
     );
-    downloadCsv(`${modelId ?? "motes"}-run.csv`, [header, ...lines].join("\n"));
+    download(`${modelId ?? "motes"}-run.csv`, [header, ...lines].join("\n"), "text/csv");
   };
 
   return (
