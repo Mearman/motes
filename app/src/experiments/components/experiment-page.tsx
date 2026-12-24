@@ -3,7 +3,6 @@ import {
   Alert,
   Anchor,
   Button,
-  Code,
   FileInput,
   Group,
   List,
@@ -14,7 +13,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import IconCopy from "@tabler/icons-react/icons/IconCopy";
+import IconArrowDown from "@tabler/icons-react/icons/IconArrowDown";
 import IconLink from "@tabler/icons-react/icons/IconLink";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconUpload from "@tabler/icons-react/icons/IconUpload";
@@ -25,11 +24,12 @@ import type { EvaluationRecord } from "@mearman/motes-wasm";
 import { DocumentSkeleton, ProblemState } from "../../components/states.tsx";
 import { documentPage } from "../../components/pages.css.ts";
 import { experimentHash, experimentsHash } from "../../route.ts";
+import { codeLanguageOf } from "../../runtime/code-language.ts";
 import { approveCode } from "../../runtime/run-approval.ts";
 import { announce } from "../../workbench/output-log.ts";
 import { encodeExperiment } from "../codec.ts";
 import { keepExperiment, keptExperiment } from "../kept-experiments.ts";
-import { commandLine, listed, problems, searchedSpace, WHOLE } from "../experiment.ts";
+import { commandLine, problems, searchedSpace, WHOLE } from "../experiment.ts";
 import type { Experiment } from "../experiment.ts";
 import { readLog } from "../log-files.ts";
 import { openExperiment } from "../open-route.ts";
@@ -39,7 +39,7 @@ import { useExperimentRun, useSensitivity } from "../use-experiment-run.ts";
 import type { AnalysisView, SearchView } from "../use-experiment-run.ts";
 import { defaultWorkerCount, workerBound } from "../workers.ts";
 import { AskToRun } from "./ask-to-run.tsx";
-import { CommandText } from "./command-text.tsx";
+import { CommandPanel } from "./command-panel.tsx";
 import { ConvergenceChart, ParallelChart, ParetoChart } from "./charts.tsx";
 import { SensitivityCharts } from "./sensitivity-charts.tsx";
 import { ExperimentForm } from "./experiment-form.tsx";
@@ -48,7 +48,6 @@ import {
   breadcrumbLink,
   breadcrumbSep,
   chartGrid,
-  command as commandStyle,
   container,
   dropzone,
   emptyResultsCard,
@@ -193,6 +192,8 @@ export function ExperimentPage(props: ExperimentPageProps): ReactElement {
   const [opened, setOpened] = useState<Opened>();
   // How many times the user let the page run a link's code, each of which opens the route again.
   const [allowed, setAllowed] = useState(0);
+  // What the page waits for: the route to open or, once the user has let the code run, its language and its model.
+  const [waiting, setWaiting] = useState("Opening the experiment");
   useEffect(() => {
     let current = true;
     let target: Target | undefined;
@@ -214,7 +215,7 @@ export function ExperimentPage(props: ExperimentPageProps): ReactElement {
   }, [allowed, route]);
 
   if (opened === undefined) {
-    return <DocumentSkeleton label="Opening the experiment" />;
+    return <DocumentSkeleton label={waiting} />;
   }
   if (opened.kind === "problem") {
     return (
@@ -233,6 +234,11 @@ export function ExperimentPage(props: ExperimentPageProps): ReactElement {
       <AskToRun
         onRun={() => {
           approveCode(source);
+          setWaiting(
+            codeLanguageOf(source) === "python"
+              ? "Starting Python and reading the model"
+              : "Reading the model",
+          );
           setOpened(undefined);
           setAllowed(allowed + 1);
         }}
@@ -275,6 +281,7 @@ function Workbench(props: {
   const [dragging, setDragging] = useState(false);
   const filesId = useId();
   const analysisFilesId = useId();
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
   // Clears the picker's own input after a choice, so choosing the same file again starts it again.
   const resetFiles = useRef<() => void>(null);
   const resetAnalysisFiles = useRef<() => void>(null);
@@ -468,7 +475,7 @@ function Workbench(props: {
               <Group align="center" gap="xs" wrap="nowrap">
                 <Progress
                   animated={view.status === "running"}
-                  aria-label="Runs told"
+                  aria-label="Runs finished"
                   flex={1}
                   value={progress}
                 />
@@ -488,12 +495,27 @@ function Workbench(props: {
               size="sm"
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
-              {statusText[view.status]} {view.records.length} of {total} runs told
+              {statusText[view.status]} {view.records.length} of {total} runs finished
               {shown.shard.count > 1
                 ? ` (shard ${String(shown.shard.index)} of ${String(shown.shard.count)})`
                 : ""}
               .
             </Text>
+            {view.summary === undefined ? undefined : (
+              <Button
+                leftSection={<IconArrowDown aria-hidden size={SMALL_ICON} />}
+                onClick={() => {
+                  // Focus alone leaves the page where it is while a line of the heading shows at its foot.
+                  resultsHeading.current?.focus({ preventScroll: true });
+                  resultsHeading.current?.scrollIntoView({ block: "start" });
+                }}
+                size="compact-sm"
+                style={{ alignSelf: "flex-start" }}
+                variant="light"
+              >
+                See the results
+              </Button>
+            )}
             {view.notice === undefined ? undefined : (
               <Text c="dimmed" size="sm">
                 {view.notice}
@@ -563,33 +585,12 @@ function Workbench(props: {
                 <Accordion.Item value="command">
                   <Accordion.Control>The same search on the command line</Accordion.Control>
                   <Accordion.Panel>
-                    <Stack gap="xs">
-                      <Code block className={commandStyle}>
-                        <CommandText command={command.command} />
-                      </Code>
-                      <Group justify="space-between" wrap="wrap">
-                        {command.unsupported.length === 0 ? (
-                          <Text c="dimmed" size="sm">
-                            This command runs the same search and writes the same log.
-                          </Text>
-                        ) : (
-                          <Text c="dimmed" size="sm">
-                            The command line has no flag for {listed(command.unsupported)}, so this
-                            command runs a different search; set them here instead.
-                          </Text>
-                        )}
-                        <Button
-                          leftSection={<IconCopy aria-hidden size={SMALL_ICON} />}
-                          onClick={() => {
-                            void copyText(command.command, "Command");
-                          }}
-                          size="compact-sm"
-                          variant="default"
-                        >
-                          Copy command
-                        </Button>
-                      </Group>
-                    </Stack>
+                    <CommandPanel
+                      command={command}
+                      onCopy={() => {
+                        void copyText(command.command, "Command");
+                      }}
+                    />
                   </Accordion.Panel>
                 </Accordion.Item>
               </Accordion>
@@ -609,6 +610,9 @@ function Workbench(props: {
             </Paper>
           ) : (
             <>
+              <Title order={2} ref={resultsHeading} size="h4" tabIndex={-1}>
+                Results
+              </Title>
               <BestResult experiment={view.experiment} links={links} summary={view.summary} />
               <div className={chartGrid}>
                 <ConvergenceChart

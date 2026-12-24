@@ -436,12 +436,12 @@ test("shard logs that leave a run out are refused with a plain reason", async ({
 });
 
 /**
- * The line that says where the experiment's search is and how many of its runs are told.
+ * The line that says where the experiment's search is and how many of its runs are finished.
  * @param page - The experiment page.
  * @returns The line.
  */
 function searchStatus(page: Page): ReturnType<Page["getByRole"]> {
-  return page.getByRole("status").filter({ hasText: /runs told/u });
+  return page.getByRole("status").filter({ hasText: /runs finished/u });
 }
 
 test("going back from a run opened from the results shows the experiment with its results and its analysis", async ({
@@ -454,6 +454,15 @@ test("going back from a run opened from the results shows the experiment with it
   await page.getByRole("button", { name: "Analyse sensitivity" }).click();
   const importance = page.getByRole("heading", { name: "mu* (importance)" });
   await expect(importance).toBeVisible({ timeout: SEARCH_MS });
+  // The results are a page or more below the controls on a phone, so the controls lead to them.
+  await page.getByRole("button", { name: "See the results" }).click();
+  const results = page.getByRole("heading", { exact: true, name: "Results" });
+  await expect(results).toBeFocused();
+  const [heading, area] = [await results.boundingBox(), await page.getByRole("main").boundingBox()];
+  if (heading === null || area === null) {
+    throw new Error("the results are not laid out");
+  }
+  expect(heading.y - area.y).toBeLessThan(area.height / 2);
   const told = await searchStatus(page).innerText();
   const rows = await page
     .getByRole("region", { name: "Every run" })
@@ -490,13 +499,13 @@ test("a search left paused or running carries on when its page is gone back to, 
   };
   await leave();
   await expect(searchStatus(page)).toHaveText(
-    new RegExp(`^Paused.* of ${String(LONG_SEARCH.budget)} runs told`, "u"),
+    new RegExp(`^Paused.* of ${String(LONG_SEARCH.budget)} runs finished`, "u"),
   );
   // Left again while it runs: it carries on from the runs it had told.
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   await leave();
   await expect(searchStatus(page)).toHaveText(
-    `Done. ${String(LONG_SEARCH.budget)} of ${String(LONG_SEARCH.budget)} runs told.`,
+    `Done. ${String(LONG_SEARCH.budget)} of ${String(LONG_SEARCH.budget)} runs finished.`,
     { timeout: SEARCH_MS },
   );
 

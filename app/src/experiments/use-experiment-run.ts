@@ -101,7 +101,7 @@ export function useExperimentRun(initial: SearchView | undefined, target: Target
         if (prior?.from === "log") {
           notice = `Reused ${String(reused.length)} runs from the log${primed.unused > 0 ? `; ${String(primed.unused)} of its runs are beyond this search and were left out` : ""}.`;
         } else if (prior?.from === "earlier" && reused.length > 0) {
-          notice = `Carried on from the ${String(reused.length)} runs told before the page was left.`;
+          notice = `Carried on from the ${String(reused.length)} runs finished before the page was left.`;
         }
       } catch (error) {
         setView({ error: message(error), experiment, records: [], status: "failed" });
