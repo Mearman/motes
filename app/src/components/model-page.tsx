@@ -14,7 +14,7 @@ import type { ModelReference, ViewerState } from "@mearman/motes/web";
 import type { ModelRoute, Opened } from "../open.ts";
 import { templateLoader } from "../templates.ts";
 import { useLayout } from "../workbench/layout.tsx";
-import { log } from "../workbench/output-log.ts";
+import { announce, log } from "../workbench/output-log.ts";
 import { setOpenModel } from "../workbench/status-store.ts";
 import { Contained } from "./error-boundary.tsx";
 import type { ModelSource as ModelSourceComponent, OnDocument } from "./model-source.tsx";
@@ -107,7 +107,7 @@ function openingOf(opened: Extract<Opened, { kind: "open" }>): Shown {
 }
 
 /**
- * Keeps a credited copy of a library model in My models and opens it at the state shown.
+ * Keeps a credited copy of a library model in My models and opens it at the state shown, saying so.
  * @param document - The model's document as the page shows it, or its template on the way.
  * @param model - The library model.
  * @param state - The state shown.
@@ -117,7 +117,9 @@ async function openCopy(
   model: ModelDefinition,
   state: ViewerState,
 ): Promise<void> {
-  await openMyModel(myModels, creditedCopy(await document, model), state);
+  if (await openMyModel(myModels, creditedCopy(await document, model), state)) {
+    announce("success", "Copied to My models, which keeps every edit of the copy.");
+  }
 }
 
 /** The properties of {@link LibraryModel}. */
@@ -154,7 +156,7 @@ function LibraryModel(props: LibraryModelProps): ReactElement {
             load === undefined
               ? undefined
               : {
-                  label: "Open as blocks",
+                  label: "Copy to My models",
                   onKeep: (state) => {
                     void openCopy(
                       shown.link.kind === "document" ? shown.link.document : load(),
