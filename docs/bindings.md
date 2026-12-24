@@ -19,7 +19,7 @@ This page describes the second part. Both packages share it through the crate [`
 - `summary`: the statistics of a search's log, finished or still growing (`summariseLog` or `motes.search.summarise`). They are averaged metrics, the objectives the searcher is told, feasibility, non-dominated rank and replicate confidence intervals.
 - `analysis`: Morris and Sobol analysis in two steps, the design's runs and then the indices.
 
-Options and results have the same keys in both packages, in camelCase, such as `batchSize`. A search configured for one therefore runs unchanged in the other and in the `motes` command line. The shards share one numbering, `--shard i/n`.
+Options and results have the same keys in both packages, in camelCase, such as `batchSize`. A search configured for one therefore runs unchanged in the other. The `motes` command line runs the same search with each option written as a flag, and the names of searchers and directions are accepted everywhere: `latin-hypercube` or `lhs`, `minimise` or `min`, and `maximise` or `max`. The shards share one numbering, `--shard i/n`.
 
 Every double crosses with its bits:
 

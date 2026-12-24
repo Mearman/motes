@@ -3,7 +3,7 @@
 
 The registry, worlds, searchers and estimators are the Rust library's own.
 
-So a search here writes the log, byte for byte, of the WebAssembly package and the command line.
+So a search here gives the WebAssembly package's records and makes the command line's runs.
 
 Options and results are plain dicts and lists with the WebAssembly package's camelCase keys.
 

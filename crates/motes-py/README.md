@@ -2,9 +2,7 @@
 
 The [motes](https://github.com/Mearman/motes) engine for Python: agent-based modelling with one primitive for agents and environment, in any number of dimensions, deterministic to the last bit on every platform. The engine is the Rust crate `motes`, compiled into native wheels for Linux, macOS and Windows (one `abi3` wheel per platform serves Python 3.10 and later); behaviours are Python callables it calls once per mote.
 
-```sh
-uv add motes
-```
+Install it in a virtual environment with `pip install motes`, or add it to a uv project (`uv init` makes one in an empty folder) with `uv add motes`.
 
 ```python
 import motes
@@ -59,7 +57,7 @@ The package ships type stubs (`_motes.pyi`) and is checked with `mypy --strict`.
 
 ## Models, search and sensitivity
 
-The engine's registered scenario models are `motes.models`, and parameter search and sensitivity analysis over them are `motes.search`. They are the Rust library's own, so a search here writes the same log, byte for byte, as the WebAssembly package `@mearman/motes-wasm` and the `motes` command line. Options and results are plain dicts and lists with the same keys as the WebAssembly package's (camelCase, such as `batchSize`), and every float keeps its bits, `-0.0` included. New models appear in `motes.models.list()` as soon as the engine registers them.
+The engine's registered scenario models are `motes.models`, and parameter search and sensitivity analysis over them are `motes.search`. They are the Rust library's own, so a search here makes the same runs, with the same seeds, values and metrics to the bit, as the WebAssembly package `@mearman/motes-wasm` and the `motes` command line. Its records are shaped as the WebAssembly package's, not as the lines of the command line's log: `candidate` holds the `id` and the `values`, and there is no `index` or `link` (`motes.search.links` gives the links). Options and results are plain dicts and lists with the same keys as the WebAssembly package's (camelCase, such as `batchSize`), and every float keeps its bits, `-0.0` included. New models appear in `motes.models.list()` as soon as the engine registers them.
 
 ```python
 import motes

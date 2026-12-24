@@ -79,7 +79,7 @@ Every mote holds a pen, up by default, in colour 0 and of width 1. A behaviour l
 
 ## Scenario models, search and sensitivity
 
-The models the engine registers (`motes::model`) and its search and sensitivity analysis (`motes::search`) are the Rust library's own, so a search here writes the same log, byte for byte, as the Rust crate, the Python package and the `motes` command line. Every result is plain, structured-cloneable data, ready to post between a page and its workers; numbers keep their bits across the boundary, `-0` included. New models appear in `listModels()` as soon as the engine registers them.
+The models the engine registers (`motes::model`) and its search and sensitivity analysis (`motes::search`) are the Rust library's own, so a search here gives the same records as the Rust crate and the Python package, and makes the same runs, to the bit, as the `motes` command line, whose log adds each run's `index` and `link` and names its `values` `parameters`. Every result is plain, structured-cloneable data, ready to post between a page and its workers; numbers keep their bits across the boundary, `-0` included. New models appear in `listModels()` as soon as the engine registers them.
 
 ```ts
 import { createModelWorld, evaluateModel, listModels } from "@mearman/motes-wasm";
