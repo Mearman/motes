@@ -84,7 +84,7 @@ export const VALIDATION_RULES = {
   "space-neighbourhood":
     "A neighbourhood given by a parameter names a choice parameter whose choices are all moore or von-neumann.",
   "space-size":
-    "A size is a whole number of at least 1, an integer parameter whose smallest value is at least 1, or arithmetic and maths over numbers and parameters, which is computed when a world is built; the extent and bin of a continuous space are lengths, finite and positive, as a number, a numeric parameter or such arithmetic.",
+    "A size is a whole number of at least 1, an integer parameter whose smallest value is at least 1, or arithmetic and maths over numbers and parameters, which is computed when a world is built; the extent and bin of a continuous space are lengths, finite and positive, as a number, a numeric parameter or such arithmetic; and a topopolis can have at least 3 segments, and 1 cell around it or a multiple of 4.",
   "stop-position":
     "A stop ends a rule, the setup or a procedure, never a metric or a reporter, which must give a value.",
   "tier-kind":
