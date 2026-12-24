@@ -9,10 +9,12 @@ const HTML_SHOWN = 160;
 /**
  * The accessibility violations axe finds on the page.
  * @param page - The page.
+ * @param within - A selector of the one part of the page to check; the whole page when left out.
  * @returns One line for each violating element: the rule and the start of its markup.
  */
-export async function violations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+export async function violations(page: Page, within?: string): Promise<string[]> {
+  const builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
+  const results = await (within === undefined ? builder : builder.include(within)).analyze();
 
   return results.violations.flatMap((violation) =>
     violation.nodes.map((node) => `${violation.id}: ${node.html.slice(0, HTML_SHOWN)}`),
