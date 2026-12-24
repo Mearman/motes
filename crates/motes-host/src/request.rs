@@ -116,7 +116,8 @@ pub enum SearcherRequest {
     },
     /// Independent uniform points.
     Random,
-    /// A Latin hypercube; as many samples as the budget pays for when absent.
+    /// A Latin hypercube; as many samples as the budget pays for when absent. Also named `lhs`, as on the command line.
+    #[serde(alias = "lhs")]
     LatinHypercube {
         /// The number of strata on every axis.
         samples: Option<usize>,

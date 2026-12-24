@@ -30,6 +30,11 @@ export interface ObjectiveSpec {
   readonly bound?: number;
 }
 
+/** An objective as a search's options take it: `min` and `max`, the command line's spellings, are accepted too. */
+export type ObjectiveRequest = Omit<ObjectiveSpec, "direction"> & {
+  readonly direction: ObjectiveSpec["direction"] | "min" | "max";
+};
+
 /** How parents become children in the evolutionary searchers. */
 export interface ReproductionSpec {
   readonly crossoverProbability?: number;
@@ -76,10 +81,13 @@ export type SearcherSpec =
       readonly localCount?: number;
     };
 
+/** A searcher as a search's options take it: the Latin hypercube is also named `lhs`, as on the command line. */
+export type SearcherRequest = SearcherSpec | { readonly name: "lhs"; readonly samples?: number };
+
 /** A search as plain data, the form of the engine's `SearchOptions`. */
 export type SearchOptions = Subject & {
-  readonly objectives: readonly ObjectiveSpec[];
-  readonly searcher: SearcherSpec;
+  readonly objectives: readonly ObjectiveRequest[];
+  readonly searcher: SearcherRequest;
   /** The most runs to spend; a candidate costs `replicates` of them. */
   readonly budget: number;
   /** Runs per candidate, averaged, each replicate with the same seed for every candidate; one when absent. */

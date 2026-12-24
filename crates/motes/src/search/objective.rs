@@ -22,9 +22,11 @@ pub struct Evaluation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Direction {
-    /// Smaller is better.
+    /// Smaller is better. Also read as `min`, the command line's spelling.
+    #[serde(alias = "min")]
     Minimise,
-    /// Larger is better.
+    /// Larger is better. Also read as `max`, the command line's spelling.
+    #[serde(alias = "max")]
     Maximise,
 }
 
