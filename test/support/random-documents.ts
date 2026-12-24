@@ -212,6 +212,11 @@ function fieldsOf(kind: Kind, writable: boolean): readonly Field[] {
   return kind.fields.filter((field) => !writable || field.t !== "conserved");
 }
 
+/** Whether a block can list every mote of a kind: a rule never lists the agents of one. */
+function listed(kind: Kind, scope: Scope): boolean {
+  return kind.patch || scope.visited === undefined;
+}
+
 /** The kinds of the document being drawn. */
 interface Kinds {
   readonly agent: Kind | undefined;
@@ -251,7 +256,14 @@ class Blocks {
   /** A mote of a kind. */
   public mote(kind: Kind, scope: Scope, depth: number): Expression {
     const held = scope.motes.filter((entry) => entry.kind === kind.id);
-    const forms: (() => Expression)[] = [() => ({ k: "pick", list: { k: "all", kind: kind.id } })];
+    const forms: (() => Expression)[] = [
+      () => ({
+        k: "pick",
+        list: listed(kind, scope)
+          ? { k: "all", kind: kind.id }
+          : { at: this.mote(this.#patch, scope, 0), k: "occupants", kind: kind.id },
+      }),
+    ];
     if (depth > 0) {
       forms.push(() => ({ k: "pick", list: this.list(kind, scope, depth - 1) }));
     }
@@ -273,7 +285,9 @@ class Blocks {
   /** A list of the motes of a kind. */
   public list(kind: Kind, scope: Scope, depth: number): Expression {
     const held = scope.lists.filter((entry) => entry.kind === kind.id);
-    const forms: (() => Expression)[] = [() => ({ k: "all", kind: kind.id })];
+    const forms: (() => Expression)[] = listed(kind, scope)
+      ? [() => ({ k: "all", kind: kind.id })]
+      : [];
     if (held.length > 0) {
       forms.push(() => ({ k: "local", name: this.#draw.pick(held).name }));
     }
@@ -300,12 +314,13 @@ class Blocks {
   /** A number. */
   public number(scope: Scope, depth: number): Expression {
     const d = this.#draw;
-    const leaves: (() => Expression)[] = [
-      () => d.pick(NUMBERS),
-      () => ({ k: "tick" }),
-      () => ({ k: "count", kind: (this.#agent ?? this.#patch).id }),
-      () => ({ field: d.pick(this.#patch.fields).id, k: "total", kind: this.#patch.id }),
-    ];
+    const leaves: (() => Expression)[] = [() => d.pick(NUMBERS), () => ({ k: "tick" })];
+    if (scope.visited === undefined) {
+      leaves.push(
+        () => ({ k: "count", kind: (this.#agent ?? this.#patch).id }),
+        () => ({ field: d.pick(this.#patch.fields).id, k: "total", kind: this.#patch.id }),
+      );
+    }
     if (this.#numeric.length > 0) {
       leaves.push(() => ({ k: "param", name: d.pick(this.#numeric).id }));
     }

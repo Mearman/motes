@@ -48,6 +48,8 @@ export type Mode = "seq" | "setup" | "sync";
 
 /** A reporter or procedure and what running it may do, which includes what the routines it calls may do. */
 export interface RoutineInfo {
+  /** The routines its own blocks call, by name, whether or not they are declared. */
+  readonly calls: ReadonlySet<string>;
   /** Whether running it draws from the random stream. */
   readonly draws: boolean;
   /** Whether it computes from its arguments, the position of a mote, the parameters and the seed alone, however deep, so a generated field may call it. */
@@ -107,6 +109,8 @@ export interface Model {
   readonly tiers: readonly TierModel[];
   /** The index of each named tier, by name. */
   readonly tierIds: ReadonlyMap<string, number>;
+  /** What a routine does, counting the routines it calls, that the engine allows in some places only: nothing for a name no routine has. */
+  readonly usesOf: (name: string) => readonly Use[];
 }
 
 /** The loops around a block in its own body, as far as their counts are known. */
@@ -116,6 +120,21 @@ export interface LoopNest {
   /** The product of the constant counts and guards of those loops. */
   readonly product: number;
 }
+
+/** The blocks that read a space of some shapes only. */
+export type SpaceBlock = "lightDelay" | "near" | "orbitPosition";
+
+/** What a block does that the engine allows in some places only. */
+export type Use =
+  | {
+      readonly does:
+        "count" | "die" | "draw" | "list" | "near" | "occupants" | "position" | "spawn" | "total";
+    }
+  /** The mote whose pen changes, or `undefined` for one a routine found itself, which no call can give. */
+  | { readonly does: "pen"; readonly mote: Expression | undefined }
+  /** A block of the space of the tier it runs in. */
+  | { readonly does: "space"; readonly block: SpaceBlock }
+  | { readonly does: "transfer"; readonly kind: string };
 
 /** Everything a check needs to know about where it is. */
 export interface Context {
@@ -139,6 +158,8 @@ export interface Context {
   readonly reach: ReadonlySet<number> | "all";
   /** Whether the block is part of a coupling, which reads and writes the motes of its two tiers and records watermarks, and never draws or spawns. */
   readonly coupling: boolean;
+  /** Where what the blocks do is collected, while a routine is read for what a call of it does; `undefined` while the document is checked. */
+  readonly uses: Use[] | undefined;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { BINARY_MATH } from "./schema-types.ts";
-import { PURE_EXPRESSIONS } from "./validate-routines.ts";
+import { callUses, checkUses } from "./validate-places.ts";
+import { DRAWING, PURE_EXPRESSIONS } from "./validate-routines.ts";
 import {
   CONDITION,
   NUMBER,
@@ -19,22 +20,6 @@ import type { DocumentPath } from "./diagnostics.ts";
 import type { Kind, RoutineParameter } from "./schema.ts";
 import type { Expression, ExpressionKind, ExpressionNode } from "./schema-nodes.ts";
 import type { Context, ListTy, MoteTy, Ty } from "./validate-context.ts";
-
-/** The blocks a metric may not use because they draw from the random stream, which a metric would move without anything having happened. Writes are refused in the statements. */
-const METRIC_FORBIDDEN: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
-  "below",
-  "chance",
-  "pick",
-  "random",
-]);
-
-/** The blocks a coupling may not use: it runs between the tiers' steps with no stream of its own, so it never draws. */
-const COUPLING_FORBIDDEN: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
-  "below",
-  "chance",
-  "pick",
-  "random",
-]);
 
 /** The blocks that read the signals and links of the visited mote's cell, which exist only while a rule visits it. */
 const RULE_ONLY: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
@@ -225,6 +210,18 @@ function listWithField(
   return list;
 }
 
+/**
+ * Checks a read of where a mote is: a patch is where its slot says, and only an agent's position is read from the world.
+ * @param mote - The mote, or `undefined` once an error was reported.
+ * @param path - The path of the block that reads it.
+ * @param c - The context.
+ */
+function positionOf(mote: MoteTy | undefined, path: DocumentPath, c: Context): void {
+  if (mote !== undefined && c.model.kinds.get(mote.kind)?.patch === false) {
+    checkUses([{ does: "position" }], path, c);
+  }
+}
+
 type ExpressionHandler<K extends Exclude<ExpressionKind, "number">> = (
   node: ExpressionNode<K>,
   path: DocumentPath,
@@ -238,6 +235,9 @@ const expressionHandlers: {
   all: (node, path, c) => {
     const kind = kindNamed(node.kind, [...path, "kind"], c);
     denseList(kind, path, c);
+    if (kind?.patch === false) {
+      checkUses([{ does: "list" }], path, c);
+    }
 
     return kind === undefined ? undefined : { kind: kind.id, t: "list" };
   },
@@ -259,7 +259,7 @@ const expressionHandlers: {
     return NUMBERS;
   },
   at: (node, path, c) => {
-    asMote(node.mote, [...path, "mote"], c, "The mote");
+    positionOf(asMote(node.mote, [...path, "mote"], c, "The mote"), path, c);
 
     return POSITION;
   },
@@ -272,18 +272,21 @@ const expressionHandlers: {
   byCell: (node, path, c) => {
     const kind = kindNamed(node.kind, [...path, "kind"], c);
     denseList(kind, path, c);
+    if (kind?.patch === false) {
+      checkUses([{ does: "occupants" }], path, c);
+    }
 
     return kind === undefined ? undefined : { kind: kind.id, t: "list" };
   },
   call: (node, path, c) => checkCall(node, path, c, "reporter"),
   cell: (node, path, c) => {
-    asAgentMote(node.mote, [...path, "mote"], c, "The mote");
+    positionOf(asAgentMote(node.mote, [...path, "mote"], c, "The mote"), path, c);
     const patch = patchKind(path, c);
 
     return patch === undefined ? undefined : { kind: patch.id, t: "mote" };
   },
   cellIndex: (node, path, c) => {
-    asMote(node.mote, [...path, "mote"], c, "The mote");
+    positionOf(asMote(node.mote, [...path, "mote"], c, "The mote"), path, c);
 
     return NUMBER;
   },
@@ -400,6 +403,7 @@ const expressionHandlers: {
   },
   count: (node, path, c) => {
     kindNamed(node.kind, [...path, "kind"], c);
+    checkUses([{ does: "count" }], path, c);
 
     return NUMBER;
   },
@@ -439,6 +443,7 @@ const expressionHandlers: {
         `${kind.id} is a patches kind, and only agents occupy a cell by index.`,
       );
     }
+    checkUses([{ does: "occupants" }], path, c);
 
     return kind === undefined ? undefined : { kind: kind.id, t: "list" };
   },
@@ -544,9 +549,7 @@ const expressionHandlers: {
         `The radius ${String(node.radius)} is not a finite distance of at least 0.`,
       );
     }
-    if (tierOf(c).shape !== "continuous") {
-      c.report(path, "space-block", "near measures distances in a continuous space.");
-    }
+    checkUses([{ block: "near", does: "space" }, { does: "near" }], path, c);
 
     return kind === undefined ? undefined : { kind: kind.id, t: "list" };
   },
@@ -625,14 +628,7 @@ const expressionHandlers: {
   lightDelay: (node, path, c) => {
     asNumber(node.from, [...path, "from"], c, "The cell it leaves");
     asNumber(node.to, [...path, "to"], c, "The cell it reaches");
-    const { shape } = tierOf(c);
-    if (shape !== "topopolis" && shape !== "ringSystem") {
-      c.report(
-        path,
-        "space-block",
-        "A light delay is between cells of a topopolis or bodies of a star system.",
-      );
-    }
+    checkUses([{ block: "lightDelay", does: "space" }], path, c);
 
     return NUMBER;
   },
@@ -648,9 +644,7 @@ const expressionHandlers: {
   },
   orbitPosition: (node, path, c) => {
     asNumber(node.cell, [...path, "cell"], c, "The body");
-    if (tierOf(c).shape !== "ringSystem") {
-      c.report(path, "space-block", "An orbit position is of a body of a star system.");
-    }
+    checkUses([{ block: "orbitPosition", does: "space" }], path, c);
 
     return POSITION;
   },
@@ -716,6 +710,7 @@ const expressionHandlers: {
     if (kind !== undefined) {
       fieldNamed(kind, node.field, [...path, "field"], c);
     }
+    checkUses([{ does: "total" }], path, c);
 
     return NUMBER;
   },
@@ -805,6 +800,7 @@ export function checkCall(
       `${node.name} writes, and a rule that runs all motes at once cannot call it; use a sequential rule.`,
     );
   }
+  checkUses(callUses(c.model.usesOf(node.name), routine, node.args), path, c, node.name);
 
   return routine.t === "reporter" ? (routine.gives === "number" ? NUMBER : CONDITION) : undefined;
 }
@@ -850,6 +846,8 @@ function freeMoteList(node: Expression, path: DocumentPath, c: Context): void {
       "wrong-kind-class",
       `${type.kind} is a patches kind, which has no points on a torus.`,
     );
+  } else {
+    checkUses([{ does: "position" }], path, c);
   }
   if (!holdsAxes(tierOf(c).axes, TORUS_AXES)) {
     c.report(
@@ -876,6 +874,7 @@ function occupantsOf(
       `${kind.id} is a patches kind, and only agents occupy a patch.`,
     );
   }
+  checkUses([{ does: "occupants" }], path, c);
   if (gives === "number") {
     return NUMBER;
   }
@@ -899,11 +898,11 @@ function evaluate<K extends Exclude<ExpressionKind, "number">>(
   path: DocumentPath,
   c: Context,
 ): Ty | undefined {
-  if (c.metric && METRIC_FORBIDDEN.has(kind)) {
-    c.report(path, "metric-reporter", `A metric may not draw, and ${kind} does.`);
-  }
-  if (c.coupling && COUPLING_FORBIDDEN.has(kind)) {
-    c.report(path, "coupling-effect", `A coupling never draws, and ${kind} does.`);
+  if (DRAWING.has(kind)) {
+    if (c.metric) {
+      c.report(path, "metric-reporter", `A metric may not draw, and ${kind} does.`);
+    }
+    checkUses([{ does: "draw" }], path, c);
   }
   if (RULE_ONLY.has(kind)) {
     inRule(kind, path, c);

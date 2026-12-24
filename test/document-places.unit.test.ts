@@ -452,8 +452,10 @@ const PLACE_REFUSAL = /is available only|but the rule visits/u;
 /** The rules that refuse a block for where it runs because the engine does not run it there. The others that name a place are stricter than the engine on purpose: a rule of all motes at once never calls a routine that writes, the cells a tier woke are read only in a metric, and a routine never reads signals or adds a focus region or a watermark. */
 const PLACE_RULES: ReadonlySet<RuleId> = new Set<RuleId>([
   "coupling-effect",
+  "effect-place",
   "metric-reporter",
   "pen-mote",
+  "read-place",
 ]);
 
 /** What one program costs to print, load and step once on an idle host, in milliseconds. */

@@ -4,6 +4,7 @@ import { MAX_DENSE_VISIT } from "./loop-bounds.ts";
 import { RESERVED_FIELD_NAMES, RESERVED_IDENTIFIERS } from "./identifiers.ts";
 import { asNumber, expression } from "./validate-expressions.ts";
 import { body, declareLocal } from "./validate-statements.ts";
+import { routineUses } from "./validate-places.ts";
 import { recursiveRoutines, routineInfos } from "./validate-routines.ts";
 import { checkSpace, mostCells, sizeOutsiders, spaceAxes, spaceShape } from "./validate-space.ts";
 import { Scope, axesText, expect, fieldNamed, holdsAxes, kindNamed } from "./validate-context.ts";
@@ -23,7 +24,7 @@ import type {
   Rule,
   TierView,
 } from "./schema.ts";
-import type { Context } from "./validate-context.ts";
+import type { Context, Use } from "./validate-context.ts";
 import type { Expression } from "./schema-nodes.ts";
 
 const U8_MAX = 255;
@@ -288,6 +289,33 @@ function checkRoutine(routine: Routine, path: DocumentPath, c: Context): void {
       c.report(path, "reporter-effect", `The reporter ${routine.id} writes.`);
     }
   }
+}
+
+/**
+ * Reads what a call of each routine does that the engine allows in some places only, each routine after those it calls.
+ * @param c - The context.
+ * @returns The context with every routine's uses. A routine that calls itself, which the recursion check reports, adds nothing by that call.
+ */
+function withRoutineUses(c: Context): Context {
+  const found = new Map<string, readonly Use[]>();
+  const inside: Context = {
+    ...c,
+    model: { ...c.model, usesOf: (name) => found.get(name) ?? [] },
+  };
+  const read = (name: string): void => {
+    const info = c.model.routines.get(name);
+    if (info === undefined || found.has(name)) {
+      return;
+    }
+    found.set(name, []);
+    info.calls.forEach(read);
+    const uses: Use[] = [];
+    checkRoutine(info.routine, [], { ...inside, report: () => undefined, uses });
+    found.set(name, routineUses(info.routine, uses));
+  };
+  [...c.model.routines.keys()].forEach(read);
+
+  return inside;
 }
 
 /** The names declared in one namespace, and the words none of them may be. */
@@ -721,6 +749,7 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
         tiers.flatMap((tier, index) => (tier.id === undefined ? [] : [[tier.id, index] as const])),
       ),
       tiers: [],
+      usesOf: () => [],
     },
     nest: { depth: 0, product: 1 },
     reach: "all",
@@ -728,9 +757,10 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
     returns: false,
     scope: new Scope(undefined),
     tier: 0,
+    uses: undefined,
     visited: undefined,
   };
-  const context: Context = {
+  const context = withRoutineUses({
     ...base,
     model: {
       ...base.model,
@@ -742,7 +772,7 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
         shape: spaceShape(tier.space),
       })),
     },
-  };
+  });
   const names = namespace(RESERVED_IDENTIFIERS);
   for (const check of Object.values(declarationChecks)) {
     check(document, context, names);
