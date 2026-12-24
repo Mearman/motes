@@ -80,6 +80,7 @@ __all__ = [
     "PatchKind",
     "ProjectionOptions",
     "RealOptions",
+    "SegmentStrokes",
     "Simulation",
     "Tier",
     "TierView",
@@ -2820,6 +2821,23 @@ class _RingView:
             frame["templateId"] = _whole_place(template(float(segment)))
         return frame
 
+    def segment_strokes(self, segment: int) -> list[SegmentStrokes]:
+        """Return the window's drawing, in a segment it simulates, and the ring's own."""
+        local = self._local_of(segment)
+        shown = [(self._index, self._ring, segment)]
+        if local is not None and self._window_index != self._index:
+            shown.insert(0, (self._window_index, self._window, local))
+        return [
+            {
+                "axialCells": space.spec.axial_cells,
+                "circCells": space.spec.circumferential_cells,
+                "segment": own,
+                "segments": space.spec.segments,
+                "strokes": self._stores[tier].strokes(),
+            }
+            for tier, space, own in shown
+        ]
+
     def _agents_in(self, layer: AgentLayerSpec, segment: int, local: int | None) -> AgentData:
         """Return the motes of an agent layer inside a segment.
 
@@ -2923,6 +2941,23 @@ def _whole_place(value: float) -> int:
     return int(value)
 
 
+class SegmentStrokes(TypedDict):
+    """The drawing of a tier that a topopolis segment shows, with the cells its strokes are in.
+
+    `segment` is which of the tier's `segments` is shown, of `axialCells` along the ring and
+    `circCells` around it. `strokes` is every stroke the tier holds, in the order drawn, those of
+    its other segments included. A point is its place along the whole ring, around it and its shell,
+    each cell centred on its index, and a stroke over a seam of the ring is one stroke between the
+    cells on either side.
+    """
+
+    axialCells: int
+    circCells: int
+    segment: int
+    segments: int
+    strokes: list[_motes.Stroke]
+
+
 @dataclass(frozen=True)
 class _ViewSource:
     """What the view of a tier reads of its world."""
@@ -3017,6 +3052,21 @@ class TierView:
             return None
         with self._source.reading():
             return self._segments.segment_frame(segment, layer, kind)
+
+    def segment_strokes(self, segment: int) -> list[SegmentStrokes]:
+        """Return the drawings a segment of the ring shows, each in its own tier's cells.
+
+        They are that of the window that simulates the segment, when one does, then that of the ring
+        itself, and none for a tier that is no ring.
+
+        Raises:
+            ValueError: For a segment outside the ring.
+
+        """
+        if self._segments is None:
+            return []
+        with self._source.reading():
+            return self._segments.segment_strokes(segment)
 
     def inspect_segment_cell(
         self,
@@ -3379,6 +3429,18 @@ class Simulation:
 
         """
         return self._primary.segment_frame(segment, layer, kind)
+
+    def segment_strokes(self, segment: int) -> list[SegmentStrokes]:
+        """Return the drawings a segment of the ring shows, each in its own tier's cells.
+
+        They are that of the window that simulates the segment, when one does, then that of the ring
+        itself, and none for a model without a ring.
+
+        Raises:
+            ValueError: For a segment outside the ring.
+
+        """
+        return self._primary.segment_strokes(segment)
 
     def inspect_segment_cell(
         self,

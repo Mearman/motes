@@ -477,6 +477,54 @@ export const TIER_CASES: Readonly<Record<string, () => void>> = {
     loop.topopolis(WINDOW.segments, 1, 1, 1);
     expect(undrawn.build(SEED).space().spaceKind.kind).toBe("topopolis");
   },
+  "world.segmentStrokes": () => {
+    const { m, ring } = tiered();
+    const window = m.tier("window");
+    window.topopolis(WINDOW.segments, WINDOW.axial, WINDOW.circ, 1);
+    m.projection({ ring, segment: (local) => local + 1, window });
+    for (const tier of [ring, window]) {
+      const walker = tier.agents(`walker_${tier.name}`, {});
+      tier.setup(1, () => {
+        api.spawn(walker, {}, [0, 0, 0]);
+      });
+      tier.rule(`walk-${tier.name}`, walker, "sequential", (me) => {
+        me.penDown();
+        me.moveTo([1, 0, 0]);
+      });
+    }
+    const world = m.build(SEED);
+    world.step();
+    const line = {
+      colour: 0,
+      end: [1, 0, 0],
+      mote: 0,
+      start: [0, 0, 0],
+      tick: 0,
+      width: 1,
+    };
+    // The ring's walker has the slot after those of its cells, and the window has no patches.
+    const own = {
+      axialCells: 1,
+      circCells: 1,
+      segments: SEGMENTS,
+      strokes: [{ ...line, mote: SEGMENTS }],
+    };
+    // The window's first segment is the ring's second, and the ring's first is simulated by no window.
+    expect(world.segmentStrokes(1)).toEqual([
+      {
+        axialCells: WINDOW.axial,
+        circCells: WINDOW.circ,
+        segment: 0,
+        segments: WINDOW.segments,
+        strokes: [line],
+      },
+      { ...own, segment: 1 },
+    ]);
+    expect(world.segmentStrokes(0)).toEqual([{ ...own, segment: 0 }]);
+    expect(() => world.segmentStrokes(SEGMENTS)).toThrow(RangeError);
+    // A star system is no ring, and has no segments.
+    expect(world.tierView("body").segmentStrokes(0)).toEqual([]);
+  },
   "world.tierViews": () => {
     const { m, ring, sky } = tiered();
     const flat = m.tier("flat");

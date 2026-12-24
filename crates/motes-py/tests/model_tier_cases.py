@@ -586,6 +586,50 @@ def case_world_tier_views() -> None:
     expect.true(math.isnan(beyond), "no rider stands in the next segment")
 
 
+def _stroked(tier: api.Tier) -> None:
+    """Add a walker that draws a line from the tier's first cell to its second."""
+    walker = tier.agents(f"walker_{tier.name}")
+
+    @tier.setup(1)
+    def start() -> None:
+        api.spawn(walker, {}, [0.0, 0.0, 0.0])
+
+    @tier.rule(f"walk-{tier.name}", walker, "sequential")
+    def walk(me: api.ModelMote) -> None:
+        me.pen_down()
+        me.move_to([1.0, 0.0, 0.0])
+
+    _ = (start, walk)
+
+
+def case_world_segment_strokes() -> None:
+    """Check that a segment gives the drawings of its window and of the ring, each in its cells."""
+    probe = Tiered()
+    window = probe.m.tier("window")
+    window.topopolis(3, ALONG, AROUND, 1)
+    probe.m.projection(ring=probe.ring, window=window, segment=lambda local: local + 1)
+    _stroked(probe.ring)
+    _stroked(window)
+    world = probe.m.build(SEED)
+    world.step()
+
+    def shapes(segment: int) -> list[tuple[int, int, int, int]]:
+        return [
+            (one["segment"], one["segments"], one["axialCells"], one["circCells"])
+            for one in world.segment_strokes(segment)
+        ]
+
+    # The window's first segment is the ring's second, and the ring's first is simulated by no
+    # window.
+    expect.equal(shapes(1), [(0, 3, ALONG, AROUND), (1, SEGMENTS, 1, 1)])
+    expect.equal(shapes(0), [(0, SEGMENTS, 1, 1)])
+    lines = [[(s.start, s.end) for s in one["strokes"]] for one in world.segment_strokes(1)]
+    expect.equal(lines, [[([0.0, 0.0, 0.0], [1.0, 0.0, 0.0])]] * 2)
+    with pytest.raises(ValueError, match="out of range"):
+        world.segment_strokes(SEGMENTS)
+    expect.equal(world.tier_view("body").segment_strokes(0), [])
+
+
 TIER_CASES: dict[str, Callable[[], None]] = {
     "model.coupling": case_model_coupling,
     "model.down": case_model_down,
@@ -603,6 +647,7 @@ TIER_CASES: dict[str, Callable[[], None]] = {
     "module.received": case_module_received,
     "module.watermark": case_module_watermark,
     "module.woken": case_module_woken,
+    "world.segmentStrokes": case_world_segment_strokes,
     "world.tierView": case_world_tier_view,
     "world.tierViews": case_world_tier_views,
 }

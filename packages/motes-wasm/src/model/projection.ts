@@ -5,6 +5,7 @@ import type {
   OrbitalFrame,
   SegmentAgentData,
   SegmentFrame,
+  SegmentStrokes,
   SpaceView,
 } from "../models.ts";
 import { spaceHandle } from "../space.ts";
@@ -36,7 +37,10 @@ export interface ProjectionSource {
 }
 
 /** A tier's views of its topopolis ring, as a registered model's world gives them. */
-export type Projection = Pick<SpaceView, "inspectSegmentCell" | "orbitalFrame" | "segmentFrame">;
+export type Projection = Pick<
+  SpaceView,
+  "inspectSegmentCell" | "orbitalFrame" | "segmentFrame" | "segmentStrokes"
+>;
 
 /** A tier whose space is a topopolis. */
 interface TopopolisTier {
@@ -146,6 +150,7 @@ export function projectionOf(source: Readonly<ProjectionSource>, tier: number): 
     },
     orbitalFrame: () => undefined,
     segmentFrame: () => undefined,
+    segmentStrokes: () => [],
   };
   if (index === undefined || !isTopopolis(space)) {
     return undrawn;
@@ -417,7 +422,7 @@ function overlaps(
 function segmentViews(
   source: Readonly<ProjectionSource>,
   ring: Readonly<TopopolisTier>,
-): Pick<Projection, "inspectSegmentCell" | "segmentFrame"> {
+): Pick<Projection, "inspectSegmentCell" | "segmentFrame" | "segmentStrokes"> {
   const { declaration, spaces } = source;
   const projection = projectionFor(declaration, ring.index);
   const declared = projection?.window;
@@ -527,6 +532,16 @@ function segmentViews(
 
     return () => Number.NaN;
   };
+  const drawingOf = (
+    { index, space }: Readonly<TopopolisTier>,
+    segment: number,
+  ): SegmentStrokes => ({
+    axialCells: space.spec.axialCells,
+    circCells: space.spec.circumferentialCells,
+    segment,
+    segments: space.spec.segments,
+    strokes: itemAt(source.tiers(), index).strokes(),
+  });
   const agentsIn = (segment: number, local: number | undefined): readonly SegmentAgentData[] =>
     source.agentLayers.map((layer) => {
       const { tier } = kindOf(declaration, layer.kind);
@@ -585,6 +600,17 @@ function segmentViews(
           tick: source.tick(),
           values,
         };
+      }),
+    segmentStrokes: (segment) =>
+      source.reading(() => {
+        const local = localOf(checked(segment));
+
+        return [
+          ...(local === undefined || windowIndex === ring.index
+            ? []
+            : [drawingOf({ index: windowIndex, space: window }, local)]),
+          drawingOf(ring, segment),
+        ];
       }),
   };
 }
