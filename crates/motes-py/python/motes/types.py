@@ -8,10 +8,14 @@ Keys keep the engine's camelCase spelling for that reason.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable, Mapping
 from typing import Literal, TypedDict
 
-from typing_extensions import NotRequired
+if sys.version_info >= (3, 11):
+    from typing import NotRequired
+else:
+    from typing_extensions import NotRequired
 
 ParameterValue = float | str
 """A parameter's value: a number, or for a choice a number or a text."""

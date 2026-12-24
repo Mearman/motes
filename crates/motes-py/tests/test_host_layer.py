@@ -25,7 +25,8 @@ from . import expect
 
 PACKAGE = Path(__file__).resolve().parents[1] / "python" / "motes"
 
-# The standard modules the layer may import: typing, structure and text, none of which computes.
+# The modules the layer may import: typing, structure, text and the Python version.
+# None of them computes.
 STANDARD_MODULES = frozenset(
     {
         "__future__",
@@ -36,6 +37,7 @@ STANDARD_MODULES = frozenset(
         "dataclasses",
         "math",
         "re",
+        "sys",
         "typing",
         "typing_extensions",
     },

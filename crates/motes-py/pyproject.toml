@@ -23,6 +23,8 @@ classifiers = [
   "Topic :: Scientific/Engineering",
   "Typing :: Typed",
 ]
+# motes.types reads NotRequired from the standard library where it is there, from Python 3.11, so only an older Python needs the backport.
+dependencies = ["typing_extensions>=4.0.0; python_version < '3.11'"]
 # The version is the crate's, which the release stamps from the git tag.
 dynamic = ["version"]
 
