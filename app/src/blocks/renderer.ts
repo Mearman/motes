@@ -294,8 +294,24 @@ class WrappingConstants extends Blockly.zelos.ConstantProvider {
   }
 }
 
-/** Zelos's drawer, which can also record a measure's size on its block without drawing it. */
+/** Zelos's drawer, which can also record a measure's size on its block without drawing it, and hides the connection points of the toolbox's blocks from assistive technology. */
 class WrappingDrawer extends Blockly.zelos.Drawer {
+  /**
+   * Draws the outline of a connection point, which a reader moves to in the workspace. In the toolbox only whole blocks are chosen, each an option of the category's list, and a list holds nothing but its options, so a point drawn there is left out of what assistive technology reads.
+   * @param measurable - The connection.
+   * @returns The outline, or `undefined` for a connection that has none.
+   */
+  public override drawConnectionHighlightPath(
+    measurable: Blockly.blockRendering.Connection,
+  ): SVGElement | undefined {
+    const outline = super.drawConnectionHighlightPath(measurable);
+    if (outline !== undefined && this.block_.isInFlyout) {
+      Blockly.utils.aria.setState(outline, Blockly.utils.aria.State.HIDDEN, true);
+    }
+
+    return outline;
+  }
+
   /** Records the measure's size on the block, as drawing it does. */
   public recordSize(): void {
     this.recordSizeOnBlock_();
