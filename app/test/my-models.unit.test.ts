@@ -121,8 +121,11 @@ describe("importing code", () => {
     });
   });
 
-  it("that imports neither engine says so", async () => {
-    expect(await importCode("print(1)")).toMatchObject({ kind: "problem" });
+  it("that imports neither engine says what a model's code imports", async () => {
+    const imported = await importCode("print(1)");
+    const said = imported.kind === "problem" ? imported.message : "";
+    expect(said).toContain('from "@mearman/motes-wasm/model"');
+    expect(said).toContain("from motes.model");
   });
 });
 

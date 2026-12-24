@@ -264,7 +264,7 @@ describe("the code an experiment is on", () => {
       kind: "code",
       language: "typescript",
     });
-    expect(() => readCode("print(1)")).toThrow(/imports neither/u);
+    expect(() => readCode("print(1)")).toThrow(/from motes\.model/u);
   });
 });
 

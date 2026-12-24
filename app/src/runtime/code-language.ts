@@ -24,6 +24,10 @@ export function codeLanguageOf(source: string): CodeLanguage | undefined {
   return PYTHON_MOTES_IMPORT.test(source) ? "python" : undefined;
 }
 
+/** What a model's code imports, said of code that is none. */
+export const MODEL_CODE_IMPORTS =
+  'A model written in TypeScript imports what it uses from "@mearman/motes-wasm/model", and one written in Python from motes.model.';
+
 /**
  * Whether code runs on the stage: code written with the model API of its language, whose `build` gives a world with the layers and metrics the stage draws. Code that builds a `World` with the engine alone gives none.
  * @param source - The code, in either language.
