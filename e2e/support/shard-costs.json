@@ -1004,6 +1004,191 @@
     "firefox": 5.2,
     "webkit": 6.9
   },
+  "landmarks.e2e.spec.ts › a phone's menu of a box's axes and cut passes axe's best-practice rules": {
+    "chromium": 4.6,
+    "firefox": 7.3,
+    "webkit": 5.4
+  },
+  "landmarks.e2e.spec.ts › the Python code-only model page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 3.3,
+    "firefox": 5.1,
+    "webkit": 2.9
+  },
+  "landmarks.e2e.spec.ts › the Python code-only model page at 375 wide passes axe's best-practice rules": {
+    "chromium": 3.1,
+    "firefox": 5,
+    "webkit": 2.3
+  },
+  "landmarks.e2e.spec.ts › the TypeScript code-only model page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 3.2,
+    "firefox": 6.4,
+    "webkit": 2.8
+  },
+  "landmarks.e2e.spec.ts › the TypeScript code-only model page at 375 wide passes axe's best-practice rules": {
+    "chromium": 2.5,
+    "firefox": 4.2,
+    "webkit": 2.6
+  },
+  "landmarks.e2e.spec.ts › the block editor, its context menu and a field's editor at 1440 wide pass axe's best-practice rules": {
+    "chromium": 9.4,
+    "firefox": 14.4,
+    "webkit": 10.1
+  },
+  "landmarks.e2e.spec.ts › the block editor, its context menu and a field's editor at 375 wide pass axe's best-practice rules": {
+    "chromium": 8.5,
+    "firefox": 13.6,
+    "webkit": 8.4
+  },
+  "landmarks.e2e.spec.ts › the command palette and the shortcuts dialog at 1440 wide pass axe's best-practice rules": {
+    "chromium": 9.9,
+    "firefox": 14.6,
+    "webkit": 11.8
+  },
+  "landmarks.e2e.spec.ts › the command palette and the shortcuts dialog at 375 wide pass axe's best-practice rules": {
+    "chromium": 6.3,
+    "firefox": 10.1,
+    "webkit": 7.1
+  },
+  "landmarks.e2e.spec.ts › the dialog that asks which view to keep passes axe's best-practice rules": {
+    "chromium": 5.8,
+    "firefox": 8.3,
+    "webkit": 6
+  },
+  "landmarks.e2e.spec.ts › the dialog that deletes a saved model at 1440 wide passes axe's best-practice rules": {
+    "chromium": 4.5,
+    "firefox": 7.5,
+    "webkit": 4
+  },
+  "landmarks.e2e.spec.ts › the dialog that deletes a saved model at 375 wide passes axe's best-practice rules": {
+    "chromium": 4,
+    "firefox": 6.1,
+    "webkit": 3.9
+  },
+  "landmarks.e2e.spec.ts › the dialog that resets the layout at 1440 wide passes axe's best-practice rules": {
+    "chromium": 5.7,
+    "firefox": 7.9,
+    "webkit": 6.7
+  },
+  "landmarks.e2e.spec.ts › the dialog that resets the layout at 375 wide passes axe's best-practice rules": {
+    "chromium": 4.1,
+    "firefox": 5.5,
+    "webkit": 3.6
+  },
+  "landmarks.e2e.spec.ts › the events drawer of a phone passes axe's best-practice rules": {
+    "chromium": 3.5,
+    "firefox": 5.1,
+    "webkit": 3.9
+  },
+  "landmarks.e2e.spec.ts › the experiment link page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 3.1,
+    "firefox": 6.3,
+    "webkit": 3.5
+  },
+  "landmarks.e2e.spec.ts › the experiment link page at 375 wide passes axe's best-practice rules": {
+    "chromium": 4,
+    "firefox": 5.5,
+    "webkit": 3
+  },
+  "landmarks.e2e.spec.ts › the experiments page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 3.4,
+    "firefox": 5,
+    "webkit": 2.7
+  },
+  "landmarks.e2e.spec.ts › the experiments page at 375 wide passes axe's best-practice rules": {
+    "chromium": 3.3,
+    "firefox": 4,
+    "webkit": 2.7
+  },
+  "landmarks.e2e.spec.ts › the gallery page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 6.1,
+    "firefox": 8.1,
+    "webkit": 4.9
+  },
+  "landmarks.e2e.spec.ts › the gallery page at 375 wide passes axe's best-practice rules": {
+    "chromium": 6.2,
+    "firefox": 9.1,
+    "webkit": 4.6
+  },
+  "landmarks.e2e.spec.ts › the missing saved model page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 2.3,
+    "firefox": 4.6,
+    "webkit": 2.7
+  },
+  "landmarks.e2e.spec.ts › the missing saved model page at 375 wide passes axe's best-practice rules": {
+    "chromium": 2.7,
+    "firefox": 4.3,
+    "webkit": 2.4
+  },
+  "landmarks.e2e.spec.ts › the model page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 4,
+    "firefox": 8.3,
+    "webkit": 4.4
+  },
+  "landmarks.e2e.spec.ts › the model page at 375 wide passes axe's best-practice rules": {
+    "chromium": 3.1,
+    "firefox": 5.6,
+    "webkit": 4.4
+  },
+  "landmarks.e2e.spec.ts › the my models page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 2.9,
+    "firefox": 5.6,
+    "webkit": 3.2
+  },
+  "landmarks.e2e.spec.ts › the my models page at 375 wide passes axe's best-practice rules": {
+    "chromium": 4.3,
+    "firefox": 5.4,
+    "webkit": 3.4
+  },
+  "landmarks.e2e.spec.ts › the new block model page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 4.4,
+    "firefox": 7,
+    "webkit": 5
+  },
+  "landmarks.e2e.spec.ts › the new block model page at 375 wide passes axe's best-practice rules": {
+    "chromium": 4.9,
+    "firefox": 6.4,
+    "webkit": 5.5
+  },
+  "landmarks.e2e.spec.ts › the new experiment on code page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 2.3,
+    "firefox": 4.4,
+    "webkit": 2.7
+  },
+  "landmarks.e2e.spec.ts › the new experiment on code page at 375 wide passes axe's best-practice rules": {
+    "chromium": 2.1,
+    "firefox": 3.8,
+    "webkit": 2.7
+  },
+  "landmarks.e2e.spec.ts › the new experiment page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 2.8,
+    "firefox": 5.7,
+    "webkit": 3
+  },
+  "landmarks.e2e.spec.ts › the new experiment page at 375 wide passes axe's best-practice rules": {
+    "chromium": 3.1,
+    "firefox": 5.3,
+    "webkit": 2.8
+  },
+  "landmarks.e2e.spec.ts › the not-found page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 2.3,
+    "firefox": 4.7,
+    "webkit": 2.6
+  },
+  "landmarks.e2e.spec.ts › the not-found page at 375 wide passes axe's best-practice rules": {
+    "chromium": 2.4,
+    "firefox": 4.5,
+    "webkit": 2.1
+  },
+  "landmarks.e2e.spec.ts › the worked example page at 1440 wide passes axe's best-practice rules": {
+    "chromium": 3.1,
+    "firefox": 5.7,
+    "webkit": 3.1
+  },
+  "landmarks.e2e.spec.ts › the worked example page at 375 wide passes axe's best-practice rules": {
+    "chromium": 2.8,
+    "firefox": 5.5,
+    "webkit": 2.7
+  },
   "layer-tiers.e2e.spec.ts › a model written with four tiers draws and inspects each layer on its own tier's space as its layers are switched, in the dark scheme": {
     "chromium": 15.8,
     "firefox": 24.5,
