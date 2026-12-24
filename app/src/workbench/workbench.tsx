@@ -45,6 +45,7 @@ import { ShortcutKeys } from "./shortcut-keys.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
 import { SIDE_TITLES, SideViewContent } from "./side-views.tsx";
 import { PAGE_ID } from "./page-focus.ts";
+import { SkipLink } from "./skip-link.tsx";
 import { Splitter } from "./splitter.tsx";
 import { sizeAfterKey } from "./splitter-keys.ts";
 import { StatusBar } from "./status-bar.tsx";
@@ -322,6 +323,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
       padding={0}
       resize={resize}
     >
+      <SkipLink />
       <AppShell.Header className={header}>
         <Burger
           aria-label={navOpen ? "Close the side panel" : "Open the side panel"}

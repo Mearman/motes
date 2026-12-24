@@ -69,6 +69,8 @@ for (const scheme of SCHEMES) {
     await page.setViewportSize(WINDOWS[1]);
     await page.goto("/#/model/life");
     await expect(page.getByRole("button", { name: "Play" })).toBeVisible({ timeout: OPEN_MS });
+    // Past the link to the content, which is drawn only while it has the focus, and the brand, to a control of the header.
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await settleColours(page);
