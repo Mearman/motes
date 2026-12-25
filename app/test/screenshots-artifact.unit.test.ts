@@ -93,6 +93,21 @@ describe("the screenshots CI keeps", () => {
     expect(SPEC).toMatch(/getByRole\("slider", \{ name: \/Position along w\/u \}\)/u);
   });
 
+  it("photograph the views no address opens and the pages of the user's own, as pages of their own", () => {
+    for (const name of [
+      "model-hexagons",
+      "model-selection",
+      "model-python-check",
+      "model-rule-trace",
+      "model-stage-error",
+      "model-stage-error-source",
+      "my-models",
+      "new-model",
+    ]) {
+      expect(SPEC, name).toContain(`name: "${name}"`);
+    }
+  });
+
   it("choose the source panel's views through the shared helpers, so a capture shows the views it is named for and waits for them to draw", () => {
     expect(SPEC).toContain('from "./support/views.ts"');
     expect(SPEC).toContain("showOnly(");
