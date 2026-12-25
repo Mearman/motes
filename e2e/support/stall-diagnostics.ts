@@ -9,7 +9,7 @@ const TICK_MS = 50;
 const STALL_MS = 50;
 /** The most stalls kept per kind, so a page that stalls constantly cannot grow the record without bound. */
 const KEPT = 200;
-/** The most console messages and page errors kept, for the same reason. */
+/** The most console messages, page errors and failed requests kept, for the same reason. */
 const KEPT_MESSAGES = 50;
 /** The most of a console message kept, in characters. */
 const MESSAGE_CHARS = 300;
@@ -72,6 +72,31 @@ export interface PendingRequest {
   readonly pendingMs: number;
 }
 
+/** A request the page made that failed, such as a script whose import was refused, which the page's own error names without the reason. */
+export interface FailedRequest {
+  readonly method: string;
+  readonly resourceType: string;
+  readonly url: string;
+  /** The browser's reason, in its own words, such as Chromium's `net::ERR_ABORTED`. */
+  readonly reason: string | null;
+  /** When it was made, in milliseconds after the page was first observed, or null for one made before that. */
+  readonly startedAfterMs: number | null;
+  /** When it failed, on the same clock. */
+  readonly endedAfterMs: number;
+}
+
+/** A change in a service worker of the page: whether its thread runs, and where the worker is in its life. */
+export interface ServiceWorkerRun {
+  /** When it changed, in milliseconds after the page was first observed. */
+  readonly afterMs: number;
+  /** The browser's id of the worker's version, which tells an update's worker from the one it replaces. */
+  readonly version: string;
+  /** Chromium's word for the thread: `stopped`, `starting`, `running` or `stopping`. */
+  readonly running: string;
+  /** Chromium's word for the worker: `installing`, `activated` and the like. */
+  readonly status: string;
+}
+
 /** One stall of the main thread. */
 export interface Stall {
   readonly startMs: number;
@@ -126,6 +151,10 @@ export interface Diagnostics {
   readonly pageErrors: readonly string[];
   /** The requests still in flight, read from the test's side so they are known even when the page answers nothing. */
   readonly pendingRequests: readonly PendingRequest[];
+  /** The last requests that failed, oldest first, which are no longer in flight. */
+  readonly failedRequests: readonly FailedRequest[];
+  /** The last changes in the page's service workers, oldest first, which place a request one of them was answering against its stopping; null in an engine that does not report them. */
+  readonly serviceWorkerRuns: readonly ServiceWorkerRun[] | null;
   /** The page's own account of itself, or why it gave none: a page that did not answer within the guard has a main thread that was stuck. */
   readonly page: PageReport | { readonly unreadable: string };
   /** How long after the page was first observed its renderer crashed, in milliseconds, or null when it did not: a crashed page answers nothing, and when it crashed places the crash against the test's own steps. */
@@ -168,7 +197,32 @@ async function answeredWithin<T>(
 }
 
 /**
- * Tracks what a page does from the test's side, where a stuck page cannot hide it: the requests it makes until each finishes or fails, the workers it starts until each ends, its console, its uncaught errors and when its renderer crashed. Also gives the page the recorder of main-thread stalls, which must run before the page's own script, so call this before the first navigation.
+ * Notes every change in the service workers of a page, which only Chromium's own protocol reports: a page learns of a worker's state but not of its thread stopping.
+ * @param page - The page.
+ * @param note - Called with each change.
+ * @returns Whether the engine reports them.
+ */
+async function watchServiceWorkers(
+  page: Page,
+  note: (change: Readonly<Omit<ServiceWorkerRun, "afterMs">>) => void,
+): Promise<boolean> {
+  const context = page.context();
+  if (context.browser()?.browserType().name() !== "chromium") {
+    return false;
+  }
+  const session = await context.newCDPSession(page);
+  session.on("ServiceWorker.workerVersionUpdated", ({ versions }) => {
+    for (const { runningStatus, status, versionId } of versions) {
+      note({ running: runningStatus, status, version: versionId });
+    }
+  });
+  await session.send("ServiceWorker.enable");
+
+  return true;
+}
+
+/**
+ * Tracks what a page does from the test's side, where a stuck page cannot hide it: the requests it makes until each finishes, those that failed, its service workers' runs, the workers it starts until each ends, its console, its uncaught errors and when its renderer crashed. Also gives the page the recorder of main-thread stalls, which must run before the page's own script, so call this before the first navigation.
  * @param page - The page.
  * @returns A collector of the page's diagnostics, which keeps counting from now.
  */
@@ -189,8 +243,25 @@ export async function observe(page: Page): Promise<Collector> {
   page.on("requestfinished", (request) => {
     started.delete(request);
   });
+  let failed: readonly FailedRequest[] = [];
   page.on("requestfailed", (request) => {
+    const startedAt = started.get(request);
     started.delete(request);
+    failed = [
+      ...failed,
+      {
+        endedAfterMs: Date.now() - observedAt,
+        method: request.method(),
+        reason: request.failure()?.errorText ?? null,
+        resourceType: request.resourceType(),
+        startedAfterMs: startedAt === undefined ? null : startedAt - observedAt,
+        url: request.url(),
+      },
+    ].slice(-KEPT_MESSAGES);
+  });
+  let runs: readonly ServiceWorkerRun[] = [];
+  const reportsRuns = await watchServiceWorkers(page, (change) => {
+    runs = [...runs, { afterMs: Date.now() - observedAt, ...change }].slice(-KEPT);
   });
   page.on("worker", (worker) => {
     workers.add(worker);
@@ -235,9 +306,11 @@ export async function observe(page: Page): Promise<Collector> {
       return {
         console: messages,
         crashedAfterMs,
+        failedRequests: failed,
         page: "answer" in read ? read.answer : { unreadable: read.unanswered },
         pageErrors: errors,
         pendingRequests,
+        serviceWorkerRuns: reportsRuns ? runs : null,
         workers: reports,
       };
     },
@@ -294,7 +367,7 @@ export async function diagnosedIn<T>(
 }
 
 /**
- * Playwright's `test`, with every page of a test recording its main-thread stalls, its service worker, its workers, its console and its requests in flight, and a failed test carrying them as the {@link DIAGNOSTICS_ATTACHMENT} attachment: the next stall that no trace can place then names what was stuck. A page a check makes for itself (its own browser or context) is given the same by {@link observe}.
+ * Playwright's `test`, with every page of a test recording its main-thread stalls, its service worker, its workers, its console and its requests in flight and failed, and a failed test carrying them as the {@link DIAGNOSTICS_ATTACHMENT} attachment: the next stall that no trace can place then names what was stuck. A page a check makes for itself (its own browser or context) is given the same by {@link observe}.
  */
 export const test = base.extend<{ diagnostics: Collector }>({
   diagnostics: async ({ page }, use) => {

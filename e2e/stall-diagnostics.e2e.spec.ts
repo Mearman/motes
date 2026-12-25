@@ -60,6 +60,58 @@ test("a page's diagnostics name a stalled main thread, a request that never answ
   expect(collected.crashedAfterMs).toBeNull();
 });
 
+test("a page's diagnostics keep each request that failed, with the browser's reason, once it is no longer in flight", async ({
+  diagnostics,
+  page,
+}) => {
+  await page.route(`${ORIGIN}/**`, async (route) => {
+    if (new URL(route.request().url()).pathname === "/broken.js") {
+      await route.abort();
+
+      return;
+    }
+    await route.fulfill({ body: "<!doctype html><title>stall</title>", contentType: "text/html" });
+  });
+  await page.goto(`${ORIGIN}/`);
+  await page.evaluate("import('/broken.js').catch(() => undefined)");
+
+  const collected = await diagnostics.collect();
+
+  expect(collected.pendingRequests).toEqual([]);
+  expect(collected.failedRequests).toEqual([
+    {
+      endedAfterMs: expect.any(Number),
+      method: "GET",
+      reason: expect.stringMatching(/./u),
+      resourceType: "script",
+      startedAfterMs: expect.any(Number),
+      url: `${ORIGIN}/broken.js`,
+    },
+  ]);
+});
+
+test("a page's diagnostics say when its service worker ran and stopped, where the browser tells", async ({
+  browserName,
+  context,
+  diagnostics,
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate("navigator.serviceWorker.ready.then(() => undefined)");
+  if (browserName !== "chromium") {
+    expect((await diagnostics.collect()).serviceWorkerRuns).toBeNull();
+
+    return;
+  }
+  const ran = async (): Promise<readonly string[]> =>
+    ((await diagnostics.collect()).serviceWorkerRuns ?? []).map((run) => run.running);
+  await expect.poll(ran).toContain("running");
+  const session = await context.newCDPSession(page);
+  await session.send("ServiceWorker.enable");
+  await session.send("ServiceWorker.stopAllWorkers");
+  await expect.poll(async () => (await ran()).at(-1)).toBe("stopped");
+});
+
 test("a test that failed carries the diagnostics as an attachment, and one that passed carries none", async ({
   diagnostics,
 }) => {
