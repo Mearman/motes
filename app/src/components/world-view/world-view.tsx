@@ -123,6 +123,18 @@ const NO_INSTANCES = volumeInstances(
   undefined,
 );
 
+/** How far an arrow key moves the crosshair with Shift held, in pixels. */
+const AIM_STEP_PX = 16;
+/** Which way each arrow key moves the crosshair, across and down. */
+const AIM_KEYS: Readonly<Record<string, { readonly x: number; readonly y: number }>> = {
+  ArrowDown: { x: 0, y: AIM_STEP_PX },
+  ArrowLeft: { x: -AIM_STEP_PX, y: 0 },
+  ArrowRight: { x: AIM_STEP_PX, y: 0 },
+  ArrowUp: { x: 0, y: -AIM_STEP_PX },
+};
+/** The scale of the crosshair's place as it is said. */
+const PERCENT = 100;
+
 /** The camera keys: arrows turn, plus and minus zoom, Home resets. */
 const KEY_ACTIONS: Readonly<
   Record<string, (camera: OrbitCamera, home: OrbitCamera) => OrbitCamera>
@@ -170,6 +182,8 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
   const [work, setWork] = useState<RenderWork | undefined>();
   /** The frames drawn so far, so a check can wait for the frame after a change before reading its work. */
   const [frames, setFrames] = useState(0);
+  // Where the crosshair the keyboard picks with stands on the canvas, in pixels, or undefined while it is not shown.
+  const [aim, setAim] = useState<{ readonly x: number; readonly y: number } | undefined>();
   const [colours, setColours] = useState<SchemeColours | undefined>();
   const [size, setSize] = useState({ height: 0, width: 0 });
   const scheme = useComputedColorScheme("light");
@@ -452,7 +466,14 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
     }
   }
 
+  /** Where the crosshair stands on the canvas: the middle until it is moved, and never past the canvas's edges. */
+  const crosshair = {
+    x: Math.min(size.width, Math.max(0, aim?.x ?? size.width / 2)),
+    y: Math.min(size.height, Math.max(0, aim?.y ?? size.height / 2)),
+  };
+
   function onPointerDown(event: PointerEvent<HTMLCanvasElement>): void {
+    setAim(undefined);
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     press.current = { moved: false, x: event.clientX, y: event.clientY };
@@ -527,8 +548,23 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
   }, [commit, turn]);
 
   function onKeyDown(event: KeyboardEvent<HTMLCanvasElement>): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const aimed = event.shiftKey ? AIM_KEYS[event.key] : undefined;
+    if (aimed !== undefined || event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      setAim({ x: crosshair.x + (aimed?.x ?? 0), y: crosshair.y + (aimed?.y ?? 0) });
+      if (aimed === undefined) {
+        const bounds = event.currentTarget.getBoundingClientRect();
+        pick(bounds.left + crosshair.x, bounds.top + crosshair.y);
+      }
+
+      return;
+    }
     const action = KEY_ACTIONS[event.key];
-    if (action === undefined || event.ctrlKey || event.metaKey || event.altKey) {
+    if (action === undefined) {
       return;
     }
     // The viewer's own keys (the arrows step the system) must not also act on a key the camera took.
@@ -571,12 +607,13 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
 
   return (
     <div
-      aria-label={`${subject}. Drag or use the arrow keys to turn, the wheel or plus and minus to zoom, Home to reset; click a cell to inspect it.`}
+      aria-label={`${subject}. Drag or use the arrow keys to turn, the wheel or plus and minus to zoom, Home to reset; click a cell to inspect it, or move the crosshair to it with Shift and the arrow keys and press Enter.`}
       className={classes.stage}
       ref={stageRef}
       role="region"
     >
       <canvas
+        aria-label={`${subject}, a picker of cells`}
         className={classes.canvas}
         data-agents={work?.agents}
         data-bytes-uploaded={work?.bytesUploaded}
@@ -585,6 +622,9 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
         data-frames={frames}
         data-stroke-count={frame.strokes.x0.length}
         data-testid="world-canvas"
+        onBlur={() => {
+          setAim(undefined);
+        }}
         onKeyDown={onKeyDown}
         onKeyUp={(event) => {
           if (KEY_ACTIONS[event.key] !== undefined) {
@@ -598,6 +638,19 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
         ref={canvasRef}
         tabIndex={0}
       />
+      {aim === undefined ? undefined : (
+        <>
+          <span
+            aria-hidden
+            className={classes.crosshair}
+            data-testid="world-crosshair"
+            style={{ left: crosshair.x, top: crosshair.y }}
+          />
+          <VisuallyHidden role="status">
+            {`Crosshair ${String(Math.round((crosshair.x / size.width) * PERCENT))}% across, ${String(Math.round((crosshair.y / size.height) * PERCENT))}% down`}
+          </VisuallyHidden>
+        </>
+      )}
       {labels.map((label) => (
         <span
           className={classes.gizmoLabel}

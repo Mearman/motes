@@ -59,6 +59,7 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
   { keys: PLAY_KEY, label: "Play or pause" },
   { keys: FORWARD_KEY, label: "Step forward" },
   { keys: BACK_KEY, label: "Step back" },
+  { keys: "Enter", label: "Read out the cell under the cursor, while the world has the focus" },
 ];
 
 /** The keys the block editor answers to while its workspace has focus, which are Blockly's and the search plugin's own. */

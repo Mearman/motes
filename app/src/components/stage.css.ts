@@ -18,6 +18,10 @@ import {
 const SWATCH_PX = 12;
 /** The rotation that turns a swatch with one square corner into an arrowhead pointing up and right, as a headed mark is drawn. */
 const ARROW_TURN = "rotate(45deg)";
+/** The least side of the cursor over the picture's cells, in pixels, so it is seen where a cell is a pixel or two. */
+const CURSOR_MIN_PX = 12;
+/** The widths of the cursor's line and of the line round it, in pixels: one in the text's colour and one in the page's, so one of them stands out whatever the cells' colours. */
+const CURSOR_LINE_PX = 2;
 
 /** The widest the tick scrubber's least width is, in pixels, before the bar wraps it onto a row of its own. */
 const SCRUBBER_MIN_PX = 184;
@@ -362,6 +366,33 @@ export const pictureFrame = style({
   maxHeight: "100%",
   maxWidth: "100%",
   position: "relative",
+});
+
+/** What takes the keyboard's focus for the picture: over the whole of it, drawing nothing but the ring round it while it has the focus, and letting the pointer through. */
+export const cellPicker = style({
+  background: "none",
+  border: "none",
+  inset: 0,
+  outline: "none",
+  padding: 0,
+  pointerEvents: "none",
+  position: "absolute",
+  selectors: {
+    "&:focus-visible": {
+      outline: `${rem(CURSOR_LINE_PX)} solid ${vars.colors.primaryColors.filled}`,
+      outlineOffset: rem(CURSOR_LINE_PX),
+    },
+  },
+});
+
+/** The keyboard's cursor over the picture's cells, placed by the middle of its cell. */
+export const cellCursor = style({
+  boxShadow: `0 0 0 ${rem(CURSOR_LINE_PX)} ${vars.colors.text}, 0 0 0 ${rem(CURSOR_LINE_PX * 2)} ${vars.colors.body}`,
+  minHeight: rem(CURSOR_MIN_PX),
+  minWidth: rem(CURSOR_MIN_PX),
+  pointerEvents: "none",
+  position: "absolute",
+  transform: "translate(-50%, -50%)",
 });
 
 /** The box the 3D view fills: the whole area, which the view fits its drawing to. */

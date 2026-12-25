@@ -37,6 +37,23 @@ export const gizmoLabel = style({
   transform: "translate(-50%, -50%)",
 });
 
+/** The side of the crosshair, in pixels. */
+const CROSSHAIR_PX = 14;
+/** The width of the crosshair's line and of the line round it, in pixels. */
+const CROSSHAIR_LINE_PX = 2;
+
+/** The ring the keyboard picks through, placed by its middle over the drawing, in the text's colour with a line in the page's round it, so one of them stands out whatever the cells' colours. */
+export const crosshair = style({
+  border: `${rem(CROSSHAIR_LINE_PX)} solid ${vars.colors.text}`,
+  borderRadius: "50%",
+  boxShadow: `0 0 0 ${rem(CROSSHAIR_LINE_PX)} ${vars.colors.body}`,
+  height: rem(CROSSHAIR_PX),
+  pointerEvents: "none",
+  position: "absolute",
+  transform: "translate(-50%, -50%)",
+  width: rem(CROSSHAIR_PX),
+});
+
 const READOUT_PAD_PX = 4;
 
 /** The readout of the cell or agent last picked, in the stage's top left corner. */

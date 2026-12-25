@@ -24,19 +24,19 @@ import IconPlayerTrackNext from "@tabler/icons-react/icons/IconPlayerTrackNext";
 import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
 import { useElementSize } from "@mantine/hooks";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from "react";
+import type { KeyboardEvent, ReactElement, ReactNode, RefObject } from "react";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
 import type { ViewedModel } from "../runtime/printed.ts";
 import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import { overlayLabel } from "../agent-summary.ts";
-import { cellUnder, hexShape, squareShape } from "../model/picture-shape.ts";
-import { placementOf } from "../model/stage-geometry.ts";
+import { hexShape, squareShape } from "../model/picture-shape.ts";
 import { SEED_LIMITS } from "../number-entry.ts";
 import { useLayout } from "../workbench/layout.tsx";
 import { announce } from "../workbench/output-log.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
 import { touchTarget } from "../workbench/workbench.css.ts";
 import { AgentCanvas } from "./agent-canvas.tsx";
+import { CellPicker } from "./cell-picker.tsx";
 import { MetricsPlot } from "./metrics-plot.tsx";
 import { NumberEntryField } from "./number-entry-field.tsx";
 import { plotHeight, STAGE_PLOT_CHROME_PX } from "./plot-sizes.ts";
@@ -53,7 +53,6 @@ import {
   metricPill,
   metricsStrip,
   metricVal,
-  pictureFrame,
   playButton,
   playLabel,
   playWord,
@@ -460,7 +459,7 @@ function pictureLabel(layer: LayerInfo, frame: FrameResponse, view: ViewOptions)
 }
 
 /**
- * The stage: the world drawn as large as the area allows keeping its shape (as a slice, or as a box or a globe in three dimensions), and the metrics of the tick shown. Clicking a cell of the slice reads it out under the picture and in the inspector, as clicking one of a box or a globe does on a narrow page.
+ * The stage: the world drawn as large as the area allows keeping its shape (as a slice, or as a box or a globe in three dimensions), and the metrics of the tick shown. Picking a cell of the slice, with the pointer or from the keyboard, reads it out under the picture and in the inspector, as picking one of a box or a globe does on a narrow page.
  * @param props - The stage's state, its actions and the cell canvas's ref.
  * @returns The stage. The model's name and run controls are drawn into the page's head slot, above the main area's tabs, so they stay in view whichever pane the main area shows.
  */
@@ -477,22 +476,6 @@ export function Stage(props: StageProps): ReactElement {
 
     return hexagonal ? hexShape(slice) : squareShape(slice);
   }, [columns, hexagonal, rows]);
-
-  const pick = (event: PointerEvent<HTMLDivElement>): void => {
-    const canvas = cells.current;
-    if (canvas === null || frame === undefined || shape === undefined) {
-      return;
-    }
-    const bounds = canvas.getBoundingClientRect();
-    const cell = cellUnder(
-      { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
-      placementOf(canvas, shape),
-      shape,
-    );
-    if (cell !== undefined) {
-      actions.pickCell(cell.y * frame.width + cell.x);
-    }
-  };
 
   return (
     <div className={stage}>
@@ -537,13 +520,11 @@ export function Stage(props: StageProps): ReactElement {
               layer !== undefined &&
               shape !== undefined &&
               frame.mode === "slice" ? (
-              <div
-                className={pictureFrame}
-                onPointerUp={pick}
-                style={{
-                  aspectRatio: `${String(shape.width)} / ${String(shape.height)}`,
-                  width: `min(100cqw, calc(100cqh * ${String(shape.width / shape.height)}))`,
-                }}
+              <CellPicker
+                cells={cells}
+                onPick={actions.pickCell}
+                shape={shape}
+                slice={{ height: frame.height, width: frame.width }}
               >
                 {hexagonal ? (
                   <HexCanvas
@@ -575,7 +556,7 @@ export function Stage(props: StageProps): ReactElement {
                     strokes={frame.strokes}
                   />
                 )}
-              </div>
+              </CellPicker>
             ) : state.error === undefined ? (
               <div className={waitingWorld} role="status">
                 <LoadingLabel label={state.waiting} />
