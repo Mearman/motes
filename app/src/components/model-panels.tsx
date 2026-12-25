@@ -222,6 +222,10 @@ interface InspectorPanelProps {
   /** What the last pick on the world found: a cell and every layer's value there, an orbital body, or an agent. */
   readonly readout: Readout | undefined;
   readonly onClearReadout?: (() => void) | undefined;
+  /** Picks the cell at an entry of the picture, as a click on it does. */
+  readonly onPickCell: (entry: number) => void;
+  /** The name of the tier the picture is of, or undefined for a model of one world. */
+  readonly tier: string | undefined;
   /** Traces a rule for the motes in the cell inspected: runs a traced program and gives what it told. */
   readonly trace: (program: string) => Promise<Trace>;
   readonly renderWork?: RenderWork | undefined;
@@ -284,11 +288,13 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
     frame,
     model,
     onClearReadout,
+    onPickCell,
     readout,
     renderWork,
     seed,
     shownLayer,
     space,
+    tier,
     topopolis,
     trace,
   } = props;
@@ -373,7 +379,8 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
           <Group align="center" gap="xs" wrap="nowrap">
             <IconCrosshair aria-hidden size={ICON} />
             <Text c="dimmed" size="xs">
-              Click a cell or an agent on the world to read it here.
+              Click a cell or an agent on the world to read it here, or give the world the focus
+              with Tab, move to a cell with the arrow keys and press Enter.
             </Text>
           </Group>
         </Paper>
@@ -390,7 +397,19 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
           />
         </Paper>
       )}
-      {readout?.kind === "cell" ? <TracePanel key={readoutCaption} trace={trace} /> : undefined}
+      <TracePanel
+        onPickCell={onPickCell}
+        picked={
+          readout?.kind === "cell"
+            ? {
+                cell: readout.cell,
+                key: [tier, readout.cell, ...readout.coordinates].join("/"),
+                tier,
+              }
+            : undefined
+        }
+        trace={trace}
+      />
       <Facts caption="World" rows={worldRows} />
       {metrics.length === 0 ? undefined : <Facts caption="Metrics" rows={metrics} />}
       {agentLayers.length === 0 || shownLayer === undefined ? undefined : (

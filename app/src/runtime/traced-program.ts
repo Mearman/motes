@@ -11,6 +11,11 @@ export interface Probes {
   /** The rule has finished with the mote, or failed on it. */
   readonly exit: () => void;
   /**
+   * The rule threw while it was at a mote, before `exit` is told.
+   * @param mote - The mote.
+   */
+  readonly fail: (mote: unknown) => void;
+  /**
    * The program comes to a statement.
    * @param probe - The statement's number.
    */
@@ -57,6 +62,40 @@ export function rulesOf(document: MotesDocument): readonly TraceableRule[] {
   );
 }
 
+/**
+ * The name of the tier a registered model is drawn on, which draws every layer on one: the tier of the document's first layer, a window being drawn as its ring.
+ * @param document - The document that says what the registered model does.
+ * @returns The name, undefined for a model of one world.
+ */
+function registeredTier(document: MotesDocument): string | undefined {
+  const [layer] = document.layers;
+  const { projection } = document;
+  const id = tiersOf(document).find(({ kinds }) =>
+    kinds.some((kind) => kind.id === layer?.kind),
+  )?.id;
+
+  return projection !== undefined && id === projection.window ? projection.ring : id;
+}
+
+/**
+ * The rules that can come to a mote seen on a tier: the tier's own, and for a ring that a window simulates in detail the window's, whose motes are seen in the ring's segments.
+ * @param document - The document.
+ * @param drawn - The name of the tier, or undefined where the world names none, as in a model of one world and in a registered model.
+ * @returns The rules, in the document's order.
+ */
+export function rulesSeenOn(
+  document: MotesDocument,
+  drawn: string | undefined,
+): readonly TraceableRule[] {
+  const { projection } = document;
+  const tier = drawn ?? registeredTier(document);
+  const window = projection?.ring === tier ? projection?.window : undefined;
+
+  return rulesOf(document).filter(
+    (rule) => rule.tier === tier || (window !== undefined && rule.tier === window),
+  );
+}
+
 /** What a rule ends with, after its body. */
 const RULE_END = "});";
 
@@ -72,6 +111,7 @@ const TELLING = [
   "function _listen(probes) { _probes = probes; }",
   "function _enter(mote) { _probes.enter(mote); }",
   "function _exit() { _probes.exit(); }",
+  "function _fail(mote) { _probes.fail(mote); }",
   "function _statement(probe) { _probes.statement(probe); }",
   "function _expression(probe, value) { _probes.expression(probe, value); return value; }",
   "export { _listen as listen };",
@@ -172,7 +212,10 @@ export function tracedProgram(document: MotesDocument, rule: DocumentPath): Trac
     // Of the calls that open at one place the outermost opens first, and of those that end at one place the innermost ends first; what ends at a place ends before what opens there.
     ...after.toSorted((a, b) => b.depth - a.depth),
     ...before.toSorted((a, b) => a.depth - b.depth),
-    { at: visit.end - RULE_END.length, text: "} finally { _exit(); } " },
+    {
+      at: visit.end - RULE_END.length,
+      text: "} catch (_error) { _fail(me); throw _error; } finally { _exit(); } ",
+    },
     { at: text.length, text: TELLING },
   ].toSorted((a, b) => a.at - b.at);
   let program = "";

@@ -1,6 +1,7 @@
 import { isShownAt, moteIdentity } from "@mearman/motes-wasm";
 import type { ModelWorld, ShownCell } from "@mearman/motes-wasm";
-import type { Trace, TracedStep, TracedVisit } from "@mearman/motes/web";
+import type { FailedMote, Trace, TracedStep, TracedVisit } from "@mearman/motes/web";
+import { failureOf } from "./stage-failure.ts";
 import { loadTracedProgram } from "./printed-model.ts";
 import type { Probes } from "./traced-program.ts";
 
@@ -51,22 +52,24 @@ interface Recorder {
   /** What it has heard so far. */
   readonly heard: () => Pick<
     Extract<Trace, { outcome: "traced" }>,
-    "omitted" | "visited" | "visits"
+    "failedAt" | "omitted" | "visited" | "visits"
   >;
 }
 
 /**
  * Makes the listener.
  * @param cell - The cell.
+ * @param drawn - The cells the picture shows, by entry.
  * @returns The listener.
  */
-function recorderAt(cell: ShownCell): Recorder {
+function recorderAt(cell: ShownCell, drawn: readonly number[]): Recorder {
   const visits: TracedVisit[] = [];
   /** The steps of the visit being made to a mote in the cell, or undefined outside one. */
   let steps: TracedStep[] | undefined;
   let visited = 0;
   let kept = 0;
   let omitted = 0;
+  let failedAt: FailedMote | undefined;
   const keep = (step: TracedStep): void => {
     if (kept === MOST_STEPS) {
       omitted += 1;
@@ -77,7 +80,7 @@ function recorderAt(cell: ShownCell): Recorder {
   };
 
   return {
-    heard: () => ({ omitted, visited, visits }),
+    heard: () => ({ omitted, visited, visits, ...(failedAt === undefined ? {} : { failedAt }) }),
     probes: {
       enter: (mote) => {
         const identity = moteIdentity(mote);
@@ -89,6 +92,16 @@ function recorderAt(cell: ShownCell): Recorder {
       },
       exit: () => {
         steps = undefined;
+      },
+      fail: (mote) => {
+        const identity = moteIdentity(mote);
+        if (identity === undefined) {
+          return;
+        }
+        // Where a mote is can be asked only while the rule is at it, as it is here.
+        const entry = drawn.findIndex((one) => isShownAt(mote, { ...cell, cell: one }));
+        const at = drawn[entry];
+        failedAt = { ...identity, ...(at === undefined ? {} : { shown: { cell: at, entry } }) };
       },
       expression: (probe, value) => {
         if (steps !== undefined) {
@@ -109,15 +122,17 @@ function recorderAt(cell: ShownCell): Recorder {
  * @param program - The traced program (`tracedProgram`).
  * @param world - The world.
  * @param cell - The cell whose motes are followed.
+ * @param drawn - The cells the picture shows, each at the entry it is picked by, among which the cell of a mote the rule fails on is looked for.
  * @returns What the rule did for each mote there, or as much of it as came before the tick failed.
  */
 export async function traceStep(
   program: string,
   world: TracedWorld,
   cell: ShownCell,
+  drawn: readonly number[],
 ): Promise<Trace> {
   const { build, listen } = await loadTracedProgram(program);
-  const { heard, probes } = recorderAt(cell);
+  const { heard, probes } = recorderAt(cell, drawn);
   // The setup may call a routine whose steps are told, so the listener is there before the world is built.
   listen(probes);
   using traced = build(world.seed, world.values);
@@ -127,7 +142,9 @@ export async function traceStep(
   try {
     traced.step();
   } catch (error) {
-    failure = error instanceof Error ? error.message : String(error);
+    // An error on the rule's way through a mote is the rule's; any other says which part of the model threw it.
+    const reason = error instanceof Error ? error.message : String(error);
+    failure = heard().failedAt === undefined ? failureOf(error, undefined).message : reason;
   }
 
   return { ...heard(), outcome: "traced", tick, ...(failure === undefined ? {} : { failure }) };

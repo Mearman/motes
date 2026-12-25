@@ -156,6 +156,8 @@ export interface DrawnSpace {
   readonly axisSizes: readonly number[];
   /** What the space is, with its sizes. */
   readonly space: SpaceKind;
+  /** The name of the tier drawn on it, or `undefined` for a model of one world and for a registered model. */
+  readonly tier?: string | undefined;
   /** The modes the space can be drawn in, the preferred first. */
   readonly modes: readonly ViewMode[];
   /** The triangles of a geodesic sphere's cells for the globe, or `undefined` for any other space. Its typed arrays are transferred. */
@@ -296,6 +298,16 @@ export interface TracedVisit {
   readonly steps: readonly TracedStep[];
 }
 
+/** The mote a traced rule failed on. */
+export interface FailedMote {
+  /** The mote's kind. */
+  readonly kind: string;
+  /** The mote's slot. */
+  readonly slot: number;
+  /** The cell the picture shows it in, with the picture's entry of that cell, which `InspectRequest` picks it by; absent for a mote the picture does not show. */
+  readonly shown?: { readonly cell: number; readonly entry: number } | undefined;
+}
+
 /** What tracing a rule for one tick found: its visits, or why the tick could not be traced. */
 export type Trace =
   | {
@@ -308,8 +320,10 @@ export type Trace =
       readonly visits: readonly TracedVisit[];
       /** How many further steps of those visits were left out of the answer. */
       readonly omitted: number;
-      /** What the tick threw, for one that did not finish. */
+      /** What the tick threw, for one that did not finish; an error of another part of the model than the rule traced names the part. */
       readonly failure?: string | undefined;
+      /** The mote the rule was at when the tick threw, or absent when it was at none, as when another rule failed. */
+      readonly failedAt?: FailedMote | undefined;
     }
   | { readonly outcome: "refused"; readonly reason: string };
 
@@ -755,6 +769,7 @@ function isDrawnSpace(value: unknown): value is DrawnSpace {
     value.modes.every(isViewMode) &&
     (value.globe === undefined || isGlobeMesh(value.globe)) &&
     (value.topopolis === undefined || isTopopolisInfo(value.topopolis)) &&
+    (value.tier === undefined || typeof value.tier === "string") &&
     (value.ringLayer === undefined || typeof value.ringLayer === "number")
   );
 }
@@ -777,6 +792,18 @@ function isTracedVisit(value: unknown): value is TracedVisit {
   );
 }
 
+function isFailedMote(value: unknown): value is FailedMote {
+  return (
+    isRecord(value) &&
+    typeof value.kind === "string" &&
+    typeof value.slot === "number" &&
+    (value.shown === undefined ||
+      (isRecord(value.shown) &&
+        typeof value.shown.cell === "number" &&
+        typeof value.shown.entry === "number"))
+  );
+}
+
 function isTrace(value: unknown): value is Trace {
   if (!isRecord(value)) {
     return false;
@@ -791,6 +818,7 @@ function isTrace(value: unknown): value is Trace {
     typeof value.visited === "number" &&
     typeof value.omitted === "number" &&
     (value.failure === undefined || typeof value.failure === "string") &&
+    (value.failedAt === undefined || isFailedMote(value.failedAt)) &&
     Array.isArray(value.visits) &&
     value.visits.every(isTracedVisit)
   );
