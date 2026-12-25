@@ -15,6 +15,7 @@ import { shownDigest, stateOf } from "./support/life-editing.ts";
 import { PYTHON_START_MS } from "./support/python-budget.ts";
 import { settleColours } from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** Opening a page and building a world on a loaded machine; this only guards against a hang. */
@@ -84,9 +85,7 @@ test("a model of the user's own is searched from its Parameters tab as the libra
   await page.goto(`/${await codeLink("typescript", { source })}`);
   await shownDigest(page);
   await page.getByRole("link", { name: "Search them in an experiment" }).click();
-  await expect(
-    page.getByRole("heading", { exact: true, level: 1, name: `Experiment: ${OWN_TITLE}` }),
-  ).toBeVisible({ timeout: OPEN_MS });
+  await pageReady(page, `Experiment: ${OWN_TITLE}`, OPEN_MS);
   // The command line searches the library's models by name, so it has no command for this one.
   await expect(
     page.getByRole("button", { name: "The same search on the command line" }),
@@ -99,9 +98,7 @@ test("a model of the user's own is searched from its Parameters tab as the libra
   await expect(page.getByLabel("Budget")).toHaveValue("4", { timeout: OPEN_MS });
   await finishShortSearch(page);
   await page.getByRole("link", { name: "Open run 0/0 in the viewer" }).click();
-  await expect(page.getByRole("heading", { exact: true, level: 1, name: OWN_TITLE })).toBeVisible({
-    timeout: OPEN_MS,
-  });
+  await pageReady(page, OWN_TITLE, OPEN_MS);
   const { model, seed, tick, values } = await stateOf(page.url());
   // The run opens the code as it was written, in the three views its page shows.
   expect(model).toEqual({ kind: "source", source });
@@ -120,13 +117,7 @@ for (const language of ["typescript", "python"] as const) {
     const start = language === "python" ? PYTHON_START_MS : OPEN_MS;
     test.setTimeout(start * STARTS);
     await page.goto(`/${await ownExperimentLink(language)}`);
-    await expect(
-      page.getByRole("heading", {
-        exact: true,
-        level: 1,
-        name: "An experiment on a model written as code",
-      }),
-    ).toBeVisible({ timeout: OPEN_MS });
+    await pageReady(page, "An experiment on a model written as code", OPEN_MS);
     // The question shows the whole of the code and nothing it could only know by running it.
     const code = page.getByRole("region", { name: "The model's code" });
     expect((await code.textContent())?.trim()).toBe(CODE_SOURCES[language].trim());
@@ -136,16 +127,12 @@ for (const language of ["typescript", "python"] as const) {
     expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
 
     await page.getByRole("button", { name: "Run the code" }).click();
-    await expect(
-      page.getByRole("heading", { exact: true, level: 1, name: "Experiment: Game of Life" }),
-    ).toBeVisible({ timeout: start });
+    await pageReady(page, "Experiment: Game of Life", start);
     await page.getByLabel("Workers").fill("1");
     await finishShortSearch(page, start);
     await logIsTheLibrarys(page);
     await page.getByRole("link", { name: "Open run 0/0 in the viewer" }).click();
-    await expect(
-      page.getByRole("heading", { exact: true, level: 1, name: CODE_HEADINGS[language] }),
-    ).toBeVisible({ timeout: OPEN_MS });
+    await pageReady(page, CODE_HEADINGS[language], OPEN_MS);
     expect((await stateOf(page.url())).model).toEqual({
       kind: "source",
       source: CODE_SOURCES[language],

@@ -17,12 +17,15 @@ import type { Baseline } from "../test/support/baselines.ts";
 import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
 import type { View } from "./support/views.ts";
 import { pythonBudgetMs, pythonWork } from "./support/python-budget.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 /** The tag that keeps this check out of the engine shards of the rest of the suite, which run it in jobs of their own (`.github/workflows/ci.yml`). */
 const EVERY_MODEL = "@every-model";
 const PREFIX = "#/run/";
 /** How long the address may take to follow the system: it is rewritten after a short pause in changes. */
 const ADDRESS_MS = 10_000;
+/** Opening a model on a loaded machine; this only guards against a hang. */
+const OPEN_MS = 60_000;
 /** The views of a model's document, in the editor's order. */
 const SHOWN: readonly View[] = ["Blocks", "TypeScript", "Python"];
 
@@ -233,7 +236,7 @@ for (const { id, title } of REGISTERED) {
 
       await page.goto(`./#/model/${id}`);
       // The route changes without a page load, so the previous model stays drawn until this one's stage replaces it.
-      await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+      await pageReady(page, title, OPEN_MS);
       const shown = page.getByRole("status", { name: "Snapshot digest" });
       // One step makes the address hold the run, whose state is then moved to the baseline's tick: the link a person shares.
       await page.getByRole("button", { name: "Step", exact: true }).click();

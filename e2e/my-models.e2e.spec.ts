@@ -11,6 +11,7 @@ import { editSalt, NEW_SALT, shownDigest } from "./support/life-editing.ts";
 import { settleColours } from "./support/settle.ts";
 import { diagnosedIn, observe, test } from "./support/stall-diagnostics.ts";
 import { showOnly, showView, viewFrame } from "./support/views.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** Opening a page and building its world on a loaded machine; this only guards against a hang. */
@@ -28,9 +29,7 @@ const COPY_HEADING = "Game of Life, copied from the motes library";
  * @param name - The heading's text.
  */
 async function headed(page: Page, name: string): Promise<void> {
-  await expect(page.getByRole("heading", { exact: true, level: 1, name })).toBeVisible({
-    timeout: OPEN_MS,
-  });
+  await pageReady(page, name, OPEN_MS);
 }
 
 /**

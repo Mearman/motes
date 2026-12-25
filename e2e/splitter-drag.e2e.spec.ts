@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Locator, Page } from "@playwright/test";
+import { pageReady } from "./support/page-ready.ts";
 
 /** A desktop window wide enough for a first visit to a model to dock the source on the right, beside the side panel and the world. */
 const WINDOW = { height: 900, width: 1440 };
@@ -143,9 +144,7 @@ async function paneSize(page: Page, separator: Separator): Promise<number> {
 async function open(page: Page, separator: Separator): Promise<void> {
   await page.setViewportSize(WINDOW);
   await page.goto("/#/model/life");
-  await expect(
-    page.getByRole("heading", { exact: true, level: 1, name: "Game of Life" }),
-  ).toBeVisible({ timeout: OPEN_MS });
+  await pageReady(page, "Game of Life", OPEN_MS);
   await separator.show?.(page);
   await expect(separator.grip(page)).toBeAttached();
 }
@@ -195,9 +194,7 @@ for (const separator of SEPARATORS) {
 
     await expectDrawnAt(page, separator, grown);
     await page.reload();
-    await expect(
-      page.getByRole("heading", { exact: true, level: 1, name: "Game of Life" }),
-    ).toBeVisible({ timeout: OPEN_MS });
+    await pageReady(page, "Game of Life", OPEN_MS);
     await expect(separator.grip(page)).toBeAttached();
     await expectDrawnAt(page, separator, grown);
   });

@@ -19,6 +19,7 @@ import {
 } from "./support/code-links.ts";
 import { settleColours } from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** A window wide enough for the source beside the world. */
@@ -110,9 +111,7 @@ for (const scheme of ["light", "dark"] as const) {
         errors.push(error.message);
       });
       await page.goto(`/${await codeLink(language)}`);
-      await expect(
-        page.getByRole("heading", { exact: true, level: 1, name: CODE_HEADINGS[language] }),
-      ).toBeVisible({ timeout: OPEN_MS });
+      await pageReady(page, CODE_HEADINGS[language], OPEN_MS);
       await codeShown(page, language === "python" ? "Python" : "TypeScript");
       await settleColours(page);
       const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();

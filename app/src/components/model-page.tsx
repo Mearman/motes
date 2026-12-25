@@ -7,6 +7,7 @@ import { creditedCopy } from "../my-models/copies.ts";
 import { myModels } from "../my-models/my-models.ts";
 import { openMyModel } from "../my-models/open-my-model.ts";
 import { openRoute, openTyped } from "../open.ts";
+import { awaitedHeading } from "../page-heading.ts";
 import { headlineOf, printedModel } from "../runtime/printed.ts";
 import type { PrintedModel } from "../runtime/printed.ts";
 import type { MotesDocument } from "@mearman/motes/document";
@@ -260,7 +261,7 @@ export function ModelPage(props: ModelPageProps): ReactElement {
   }, [opened]);
 
   if (opened === undefined) {
-    return <ModelSkeleton />;
+    return <ModelSkeleton heading={awaitedHeading(route)} />;
   }
   if (opened.kind === "problem") {
     return <ProblemState back={opened.back} message={opened.message} title={opened.title} />;
