@@ -14,7 +14,7 @@ import {
 } from "./support/offline.ts";
 import { NEXT_BUILD, NEXT_BUILD_ID } from "./support/next-build.ts";
 import { serveBuild } from "./support/static-server.ts";
-import { typeProblems } from "./support/views.ts";
+import { showView, typeProblems } from "./support/views.ts";
 
 /** The app's build, which the configuration's web server writes before any spec runs: the version deployed first. */
 const DIST = join(import.meta.dirname, "..", "app", "dist");
@@ -85,6 +85,7 @@ test("a redeployment is offered without interrupting a running simulation, and o
     // A mark on this document: a reload, which would end the run, would lose it.
     await page.evaluate("globalThis.motesUpdateMark = true");
     // The editor's palette worker is still loading its modules through the running service worker, which the browser must finish answering before it activates a new version; its type check ending says it has.
+    await showView(page, "TypeScript");
     await typeProblems(page);
 
     server.serve(NEXT_BUILD);

@@ -5,6 +5,7 @@ import type { SpaceKind } from "@mearman/motes-wasm";
 import { deflateCodec, encodeState, ENGINE_MAJOR_VERSION } from "../src/web/index.ts";
 import { diskTemplates } from "../test/support/documents.ts";
 import { TIERED_SOURCE } from "../test/support/tiered-program.ts";
+import { storeLayout } from "./support/dock.ts";
 import { violations } from "./support/axe.ts";
 import { codeLink, RUN_PREFIX } from "./support/code-links.ts";
 import { editedHeavensRiver } from "./support/edited-heavens-river.ts";
@@ -171,6 +172,12 @@ for (const { hash, name, space, views } of Object.values(SPACE_PAGES).flat()) {
       test.setTimeout(SWEEP_MS);
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize(WINDOW);
+      // Below the world the source shows its code. Beside it, it would show its blocks, which are the same in every view of the world and of which a large program has thousands of parts, each read again by every sweep.
+      await storeLayout(page, {
+        active: { bottom: "source" },
+        bottomOpen: true,
+        placement: { source: "bottom" },
+      });
       await page.goto(`/${hash}`);
       await drawn(page);
       await showTab(page, "Layers");
