@@ -1,6 +1,7 @@
 import { createGeodesicSphere, createModelWorld } from "@mearman/motes-wasm";
 import { loadPrintedModel } from "./runtime/printed-model.ts";
 import type { BuildWorld } from "./runtime/printed-model.ts";
+import { failureOf } from "./runtime/stage-failure.ts";
 import { describedLayer, pictureAt, picturesOf } from "./pictures.ts";
 import type { Drawn, Picture, Pictures } from "./pictures.ts";
 import type {
@@ -80,6 +81,8 @@ export type LoadBuild = (source: string) => BuildWorld | Promise<BuildWorld>;
 
 interface Running extends Pictures {
   readonly run: TimeTravel;
+  /** The program that built the world, or undefined for a registered model. */
+  readonly source: string | undefined;
 }
 
 /** What a frame's values are laid out as, and how free motes land on it. */
@@ -656,12 +659,13 @@ export function createRunner(
   let initialised = 0;
 
   /**
-   * Stops the run and answers with the error, for a request or a tick of the playing run that failed.
+   * Stops the run and answers with the error, for a build, a request or a tick of the playing run that failed.
    * @param error - What was thrown.
+   * @param source - The program that threw it; the one whose world is on the stage unless given.
    */
-  function fail(error: unknown): void {
+  function fail(error: unknown, source = current?.source): void {
     stop();
-    emit({ message: error instanceof Error ? error.message : String(error), type: "error" });
+    emit(failureOf(error, source));
   }
 
   /**
@@ -728,7 +732,7 @@ export function createRunner(
               start(request, build(request.seed, request.values));
             }
           } catch (error) {
-            fail(error);
+            fail(error, source);
           }
         },
         (error: unknown) => {
@@ -763,7 +767,7 @@ export function createRunner(
       interval: SNAPSHOT_INTERVAL,
     });
     current?.world[Symbol.dispose]();
-    const state: Running = { ...picturesOf(world), run, world };
+    const state: Running = { ...picturesOf(world), run, source: request.source, world };
     current = state;
     view = fittedTo(state, request.view);
     sliced = undefined;

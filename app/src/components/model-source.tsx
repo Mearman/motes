@@ -16,7 +16,7 @@ import type { PythonRunRequest, PythonRunResult } from "../runtime/python.ts";
 import { togglePlaying } from "../workbench/commands.tsx";
 import { useLayout } from "../workbench/layout.tsx";
 import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
-import { useWorkbenchStatus } from "../workbench/status-store.ts";
+import { useStageFailure, useWorkbenchStatus } from "../workbench/status-store.ts";
 import { SEED_LIMITS } from "../number-entry.ts";
 import { NumberEntryField } from "./number-entry-field.tsx";
 import { pythonField, pythonPanel, sourceHeader, sourcePanel } from "./model-source.css.ts";
@@ -252,6 +252,7 @@ interface DocumentSourceProps {
  */
 export function DocumentSource(props: DocumentSourceProps): ReactElement {
   const layout = useLayout();
+  const failure = useStageFailure();
   // Only the bottom panel is short of height for the blocks: the other docks run the window's height.
   const enlarge =
     layout.placement.source === "bottom"
@@ -274,6 +275,7 @@ export function DocumentSource(props: DocumentSourceProps): ReactElement {
     >
       <DocumentEditor
         document={props.document}
+        failure={failure}
         typed={props.typed}
         opensForBlocks={props.opensForBlocks === true}
         {...(props.onDocument === undefined ? {} : { onDocument: props.onDocument })}

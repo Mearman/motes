@@ -17,6 +17,7 @@ import type { RunnerWatchdog } from "../runtime/runner-watchdog.ts";
 import { RUNNER_STARTED } from "../runtime/runner-started.ts";
 import type { CodeLanguage } from "../document-editor/controller.ts";
 import { setRunState } from "../workbench/status-store.ts";
+import type { StageFailure } from "../workbench/status-store.ts";
 
 /** What the worker last reported. */
 export interface RunnerSnapshot {
@@ -26,12 +27,15 @@ export interface RunnerSnapshot {
   readonly frame: FrameResponse | undefined;
   /** The message of the last failure, cleared when a system is built again. */
   readonly error: string | undefined;
+  /** That failure in full when the running program answered with it. */
+  readonly failure: StageFailure | undefined;
   /** What the worker last said is at the inspected cell, cleared when a system is built again. */
   readonly inspection: InspectionResponse | undefined;
 }
 
 const NOTHING: RunnerSnapshot = {
   error: undefined,
+  failure: undefined,
   frame: undefined,
   inspection: undefined,
   ready: undefined,
@@ -63,6 +67,8 @@ export function useRunner(language: CodeLanguage): {
   const watchdog = useRef<RunnerWatchdog | undefined>(undefined);
   /** The requests numbered so far. It goes on counting over the workers of the page, so an answer never names a request sent to another worker. */
   const numbered = useRef(0);
+  /** The program of the build asked for last. */
+  const source = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     let created: Worker | undefined;
@@ -88,6 +94,7 @@ export function useRunner(language: CodeLanguage): {
             setSnapshot((previous) => ({
               ...previous,
               error: undefined,
+              failure: undefined,
               inspection: undefined,
               ready: response,
             }));
@@ -99,7 +106,11 @@ export function useRunner(language: CodeLanguage): {
             setSnapshot((previous) => ({ ...previous, inspection: response }));
             break;
           case "error":
-            setSnapshot((previous) => ({ ...previous, error: response.message }));
+            {
+              const { callback, message, offset } = response;
+              const failure = { callback, message, offset, source: source.current };
+              setSnapshot((previous) => ({ ...previous, error: message, failure }));
+            }
             break;
         }
       });
@@ -107,7 +118,11 @@ export function useRunner(language: CodeLanguage): {
       // A worker whose script fails to load or throws as it starts answers nothing, and without this the page would show a build in progress until the watchdog's wait for a tick passed.
       next.addEventListener("error", () => {
         watchdog.current?.dispose();
-        setSnapshot((previous) => ({ ...previous, error: RUNNER_FAILED_MESSAGE }));
+        setSnapshot((previous) => ({
+          ...previous,
+          error: RUNNER_FAILED_MESSAGE,
+          failure: undefined,
+        }));
       });
 
       return next;
@@ -120,6 +135,7 @@ export function useRunner(language: CodeLanguage): {
       setSnapshot((previous) => ({
         ...previous,
         error: TICK_STALLED_MESSAGE,
+        failure: undefined,
         frame: previous.frame === undefined ? undefined : { ...previous.frame, playing: false },
       }));
     }, tickWatchdogMs(language));
@@ -140,6 +156,7 @@ export function useRunner(language: CodeLanguage): {
   const send = useCallback((request: WorkerRequest) => {
     if (request.type === "init") {
       setSeed(request.seed);
+      source.current = request.source;
     }
     if (watchdog.current?.accepts(request) === false) {
       return;
@@ -154,10 +171,13 @@ export function useRunner(language: CodeLanguage): {
   }, []);
 
   // The workbench's status bar and command palette read the simulation through the status store, since the viewer that owns this hook is one component among the panes.
-  const { error, frame } = snapshot;
+  const { error, failure, frame } = snapshot;
   useEffect(() => {
-    setRunState({ error, playing: frame?.playing === true, seed, tick: frame?.tick }, send);
-  }, [error, frame, seed, send]);
+    setRunState(
+      { error, failure, playing: frame?.playing === true, seed, tick: frame?.tick },
+      send,
+    );
+  }, [error, failure, frame, seed, send]);
   useEffect(
     () => () => {
       setRunState(undefined, undefined);

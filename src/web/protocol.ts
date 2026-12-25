@@ -1,6 +1,7 @@
 import type {
   AgentLayerSpec,
   LayerSpec,
+  ModelCallback,
   OrbitalFrame,
   PaletteName,
   ParameterValue,
@@ -241,6 +242,10 @@ export interface InspectionResponse {
 export interface ErrorResponse {
   readonly type: "error";
   readonly message: string;
+  /** The rule, setup or other function of the model that threw the error; absent for an error none did. */
+  readonly callback?: ModelCallback | undefined;
+  /** Where in the program the system was built from (`InitRequest.source`) the error was thrown, as a UTF-16 offset; absent when the engine's stack does not say, and for a model of the registry. */
+  readonly offset?: number | undefined;
 }
 
 /** The worker has finished with a request: everything it says to that request came before, except the later frames of a run the request set playing. Every request is answered with exactly one, a request that draws nothing and a build a later one replaced included, so a page knows which of its requests the worker still holds; no other response says which request it belongs to. */
@@ -666,6 +671,33 @@ function isDrawnSpace(value: unknown): value is DrawnSpace {
 }
 
 /**
+ * Reads the callback an error response names.
+ * @param data - What the response holds.
+ * @returns The callback.
+ * @throws TypeError for anything else.
+ */
+function parseCallback(data: unknown): ModelCallback {
+  if (isRecord(data)) {
+    const { kind, name, role, tier } = data;
+    if (tier === undefined || typeof tier === "string") {
+      if (role === "setup") {
+        return { role, tier };
+      }
+      if (role === "rule" && typeof name === "string") {
+        return { name, role, tier };
+      }
+    }
+    if ((role === "coupling" || role === "metric") && typeof name === "string") {
+      return { name, role };
+    }
+    if (role === "field" && typeof name === "string" && typeof kind === "string") {
+      return { kind, name, role };
+    }
+  }
+  throw new TypeError("the error names no callback of a model");
+}
+
+/**
  * Checks a message from the worker.
  * @param data - The `data` of a message event.
  * @returns The response.
@@ -764,7 +796,12 @@ export function parseResponse(data: unknown): WorkerResponse {
         break;
       case "error":
         if (typeof data.message === "string") {
-          return { message: data.message, type: "error" };
+          return {
+            message: data.message,
+            type: "error",
+            ...(data.callback === undefined ? {} : { callback: parseCallback(data.callback) }),
+            ...(typeof data.offset === "number" ? { offset: data.offset } : {}),
+          };
         }
         break;
       default:

@@ -11,6 +11,7 @@ import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { codeView } from "../editor/editor.css.ts";
+import type { CodeMark } from "./stage-findings.ts";
 import { codeTheme } from "../theme/code-theme.ts";
 import type { CodeLanguage } from "./controller.ts";
 import { linkedLines, linkLines } from "./linked-lines.ts";
@@ -28,6 +29,8 @@ export interface DocumentCodeViewProps {
   readonly linked?: readonly Span[];
   /** Why the text is refused, marked in place. */
   readonly diagnostics: readonly ParseDiagnostic[];
+  /** Where the running model failed, marked in place; the text itself is not refused. */
+  readonly failures?: readonly CodeMark[];
   /** What the language service found of types, marked in place beside the parser's findings, for a view that is type checked. */
   readonly typeCheck?: TypeCheck;
   /** Whether the view takes no edits, while another view holds a refused edit. */
@@ -50,17 +53,20 @@ const NO_PROBLEMS: readonly SourceDiagnostic[] = [];
 /** No ranges, for a view that nothing selected elsewhere is marked in. */
 export const UNLINKED: readonly Span[] = [];
 
+/** No failures, for a view of a model that runs. */
+export const UNMARKED: readonly CodeMark[] = [];
+
 /** Marks a change that comes from a new `text` or from the ranges linked to another view rather than from the user, so it is reported neither as an edit nor as a move of the caret. */
 const FROM_PROPS = Annotation.define<boolean>();
 
 /**
- * A code view of the document: CodeMirror with the language's highlighting, the reasons a text is refused marked on the ranges they name, the lines of what is selected in another view marked and scrolled to, and read only while another view holds a refused edit.
+ * A code view of the document: CodeMirror with the language's highlighting, the reasons a text is refused and where the running model failed marked on the ranges they name, the lines of what is selected in another view marked and scrolled to, and read only while another view holds a refused edit.
  * @param props - The view's props.
  * @returns The view.
  */
 export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
   const { dark, diagnostics, language, linked = UNLINKED, onCaret, onEdit, readOnly, text } = props;
-  const { typeCheck } = props;
+  const { failures = UNMARKED, typeCheck } = props;
   const typeProblems = typeCheck?.problems ?? NO_PROBLEMS;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -153,6 +159,13 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
           severity: "error" as const,
           to: Math.min(Math.max(diagnostic.to, diagnostic.from), length),
         })),
+        ...failures.map(({ from, message, to }) => ({
+          from: Math.min(from, length),
+          message,
+          severity: "error" as const,
+          source: "Stage",
+          to: Math.min(to, length),
+        })),
         ...typeProblems.map((problem) => ({
           from: Math.min(problem.start, length),
           message: problem.message,
@@ -162,7 +175,7 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
         })),
       ]),
     );
-  }, [diagnostics, text, typeProblems]);
+  }, [diagnostics, failures, text, typeProblems]);
 
   useEffect(() => {
     view.current?.dispatch({
@@ -177,6 +190,7 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
     <div
       className={codeView}
       data-diagnostics={diagnostics.length}
+      data-failures={failures.length}
       data-type-checked={typeCheck?.checked}
       data-type-problems={typeCheck?.problems.length}
       ref={host}
