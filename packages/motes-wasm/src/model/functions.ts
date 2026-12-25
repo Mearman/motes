@@ -16,6 +16,7 @@ import type { OrbitalSystemSpace, Space, TopopolisSpace } from "../space.ts";
 import type { FieldSpec } from "../world.ts";
 import { checkedCell, current, kindOf, spendWork } from "./frame.ts";
 import { MoteHandle, cellOfHandle, handleOf, isPoint, listOf, moteOf } from "./motes.ts";
+import { COORDINATE, ITEM, noSuch } from "./no-such.ts";
 import { indicesBelow } from "./work.ts";
 import type {
   AgentKind,
@@ -163,21 +164,6 @@ export function lengthOf(list: Readonly<Indexed<unknown>>): number {
 }
 
 /**
- * Checks an index into a list.
- * @param what - The member that takes it.
- * @param index - The index.
- * @param length - The list's length.
- * @throws RangeError unless the index is a whole number from 0 below the length.
- */
-function checkIndex(what: string, index: number, length: number): void {
-  if (!Number.isInteger(index) || index < NONE || index >= length) {
-    throw new RangeError(
-      `${what} takes a whole number from 0 below ${String(length)}, not ${String(index)}`,
-    );
-  }
-}
-
-/**
  * Whether a list is a list of numbers rather than a list of motes.
  * @param list - A list of either.
  * @returns True for a list of numbers.
@@ -215,9 +201,7 @@ export function itemAt<F extends Fields>(
 ): Mote<F> | number {
   const element = Number.isInteger(index) && index >= NONE ? list.at(index) : undefined;
   if (element === undefined) {
-    throw new RangeError(
-      `itemAt takes a whole number from 0 below ${String(list.length)}, not ${String(index)}`,
-    );
+    throw new RangeError(noSuch("itemAt: the list", ITEM, list.length, index));
   }
 
   return element;
@@ -264,7 +248,9 @@ export function withAppended<F extends Fields>(
  * @throws RangeError for any other index.
  */
 export function withItemAt(list: readonly number[], index: number, value: number): number[] {
-  checkIndex("withItemAt", index, list.length);
+  if (!Number.isInteger(index) || index < NONE || index >= list.length) {
+    throw new RangeError(noSuch("withItemAt: the list", ITEM, list.length, index));
+  }
   spendWork(ONE);
 
   return list.map((element, at) => (at === index ? value : element));
@@ -665,9 +651,7 @@ export function fractalNoise(noiseSeed: number, point: readonly number[], octave
 export function coordinate(point: readonly number[], axis: number): number {
   const found = Number.isInteger(axis) && axis >= NONE ? point[axis] : undefined;
   if (found === undefined) {
-    throw new RangeError(
-      `coordinate takes a whole number from 0 below ${String(point.length)}, not ${String(axis)}`,
-    );
+    throw new RangeError(noSuch("coordinate: the position", COORDINATE, point.length, axis));
   }
 
   return found;

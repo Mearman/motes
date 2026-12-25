@@ -219,6 +219,10 @@ _Lattice = (
 )
 HALF = 0.5
 _TORUS_AXES = 2
+# What an index counts, one and many: in a list, in a position and in a space.
+_ITEM = ("item", "items")
+_COORDINATE = ("coordinate", "coordinates")
+_CELL = ("cell", "cells")
 # The most cells whose centres a description of a space holds, as a registered model's has.
 _EAGER_CENTRES = 65_536
 # How far a cell of a ring reaches either side of its centre, which is at its index.
@@ -1474,17 +1478,27 @@ def length_of(items: Sequence[object]) -> float:
     return float(len(items))
 
 
-def _index(what: str, index: float, length: int) -> int:
-    """Return an index into a list as an int.
+def _index(holder: str, counted: tuple[str, str], count: int, index: float) -> int:
+    """Return an index into something that is counted, such as the items of a list, as an int.
+
+    The holder is what a refusal starts with, and `counted` is what the index counts: one and many.
 
     Raises:
-        ValueError: Unless it is a whole number from 0 below the length.
+        ValueError: Unless it is a whole number from 0 below the count.
 
     """
-    if not math.isfinite(index) or index != int(index) or not 0 <= index < length:
-        message = f"{what} takes a whole number from 0 below {length}, not {index}"
-        raise ValueError(message)
-    return int(index)
+    whole = math.isfinite(index) and index == int(index)
+    if whole and 0 <= index < count:
+        return int(index)
+    one, many = counted
+    absent = f"so there is no {one} {int(index) if whole else index}"
+    if count == 0:
+        message = f"{holder} is empty, {absent}"
+    elif count == 1:
+        message = f"{holder} has 1 {one}, {absent} (use 0)"
+    else:
+        message = f"{holder} has {count} {many}, {absent} (use 0 to {count - 1})"
+    raise ValueError(message)
 
 
 @overload
@@ -1503,7 +1517,7 @@ def item_at(items: Sequence[float] | MoteList, index: float) -> float | ModelMot
             does not count from the end, which a list of motes' own `at` does.
 
     """
-    return items[_index("item_at", index, len(items))]
+    return items[_index("item_at: the list", _ITEM, len(items), index)]
 
 
 def empty_motes(kind: _KindMembers) -> MoteList:
@@ -1557,7 +1571,7 @@ def with_item_at(items: Sequence[float], index: float, value: float) -> list[flo
         ValueError: For an index that is not a whole number from 0 below the length.
 
     """
-    at = _index("with_item_at", index, len(items))
+    at = _index("with_item_at: the list", _ITEM, len(items), index)
     _spend_work(1)
     return [float(value) if position == at else element for position, element in enumerate(items)]
 
@@ -1834,7 +1848,7 @@ def coordinate(point: Sequence[float], axis: float) -> float:
         ValueError: For an axis that is not a whole number from 0 below the number of coordinates.
 
     """
-    return point[_index("coordinate", axis, len(point))]
+    return point[_index("coordinate: the position", _COORDINATE, len(point), axis)]
 
 
 def _checked_cell(cell: float, space: _Lattice | None = None) -> int:
@@ -1847,10 +1861,7 @@ def _checked_cell(cell: float, space: _Lattice | None = None) -> int:
 
     """
     count = (_current().space if space is None else space).cell_count
-    if not math.isfinite(cell) or cell != int(cell) or not 0 <= cell < count:
-        message = f"a cell is a whole number from 0 below {count}, not {cell}"
-        raise ValueError(message)
-    return int(cell)
+    return _index("the space", _CELL, count, cell)
 
 
 def cell_of(point: Sequence[float]) -> float:
