@@ -1,12 +1,14 @@
 import { useComputedColorScheme } from "@mantine/core";
-import type { MotesDocument } from "@mearman/motes/document";
-import { useState } from "react";
+import type { DocumentPath, MotesDocument, Span } from "@mearman/motes/document";
+import { useCallback, useMemo, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { DocumentBlocksView } from "../blocks/document-blocks-view.tsx";
 import { editable, editBlocks, editCode, editorState } from "./controller.ts";
 import type { CodeLanguage, EditorState, Pane, TypedCode } from "./controller.ts";
-import { DocumentCodeView } from "./document-code-view.tsx";
+import { DocumentCodeView, UNLINKED } from "./document-code-view.tsx";
 import { PaneEditor } from "./pane-editor.tsx";
+import { pathAtCaret, spansOfPath } from "./selection.ts";
+import type { Selection } from "./selection.ts";
 import { useTypeProblems } from "./type-check.ts";
 
 /** The props of the document editor. */
@@ -33,17 +35,19 @@ export interface DocumentEditorProps {
 /** The props of a code view of the document that is type checked while it is shown. */
 interface CheckedTypeScriptProps {
   readonly dark: boolean;
+  readonly linked: readonly Span[];
+  readonly onCaret: (offset: number) => void;
   readonly state: EditorState;
   readonly onEdit: (text: string) => void;
 }
 
 /**
  * The TypeScript view of the document, with the problems of types the language service finds in it, checked only while the view is shown.
- * @param props - The editor's state and what to do with an edit.
+ * @param props - The editor's state, what is marked in the view, and what to do with an edit and a move of the caret.
  * @returns The view.
  */
 function CheckedTypeScript(props: CheckedTypeScriptProps): ReactElement {
-  const { dark, onEdit, state } = props;
+  const { dark, linked, onCaret, onEdit, state } = props;
   const code = state.code.typescript;
   const typeCheck = useTypeProblems(code.text, true);
 
@@ -52,6 +56,8 @@ function CheckedTypeScript(props: CheckedTypeScriptProps): ReactElement {
       dark={dark}
       diagnostics={code.diagnostics}
       language="typescript"
+      linked={linked}
+      onCaret={onCaret}
       onEdit={onEdit}
       readOnly={!editable(state, "typescript")}
       text={code.text}
@@ -61,7 +67,7 @@ function CheckedTypeScript(props: CheckedTypeScriptProps): ReactElement {
 }
 
 /**
- * The editor of a block model: the document as blocks, TypeScript and Python, in any combination side by side. Each view is editable; an edit in one updates the document and the other two, and an edit refused (outside the dialect, or by the document's rules) is marked where it was made while the document and the other views, read only until it is fixed, stay as they were. The frame measures its own width and keeps the views chosen (`PaneEditor`).
+ * The editor of a block model: the document as blocks, TypeScript and Python, in any combination side by side. Each view is editable; an edit in one updates the document and the other two, and an edit refused (outside the dialect, or by the document's rules) is marked where it was made while the document and the other views, read only until it is fixed, stay as they were. What is selected in one view, the node at a code view's caret or a block, is marked in the others. The frame measures its own width and keeps the views chosen (`PaneEditor`).
  * @param props - The document.
  * @returns The editor.
  */
@@ -69,6 +75,31 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
   const { onDocument, onEnlarge, opensForBlocks = false, pythonTools, renderBar } = props;
   const [state, setState] = useState<EditorState>(() => editorState(props.document, props.typed));
   const dark = useComputedColorScheme("light") === "dark";
+  const [selection, setSelection] = useState<Selection | undefined>(undefined);
+  const selected =
+    selection?.pane === "blocks"
+      ? selection.path
+      : selection === undefined
+        ? undefined
+        : pathAtCaret(state.code[selection.pane], selection.offset);
+  const linked = useMemo(() => {
+    const linkedIn = (language: CodeLanguage): readonly Span[] =>
+      selected === undefined || selection?.pane === language
+        ? UNLINKED
+        : spansOfPath(state.code[language], selected);
+
+    return { python: linkedIn("python"), typescript: linkedIn("typescript") };
+  }, [selected, selection?.pane, state.code]);
+  // A block put down only empties the selection made in the blocks: moving to a code view puts it down too, once the caret there is already the selection.
+  const selectBlock = useCallback((path: DocumentPath | undefined): void => {
+    setSelection((current) => {
+      if (path !== undefined) {
+        return { pane: "blocks", path };
+      }
+
+      return current?.pane === "blocks" ? undefined : current;
+    });
+  }, []);
   const update = (next: EditorState): void => {
     setState(next);
     if (next.document !== state.document) {
@@ -79,8 +110,19 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
     const edit = (text: string): void => {
       update(editCode(state, language, text));
     };
+    const onCaret = (offset: number): void => {
+      setSelection({ offset, pane: language });
+    };
     if (language === "typescript") {
-      return <CheckedTypeScript dark={dark} onEdit={edit} state={state} />;
+      return (
+        <CheckedTypeScript
+          dark={dark}
+          linked={linked.typescript}
+          onCaret={onCaret}
+          onEdit={edit}
+          state={state}
+        />
+      );
     }
     const code = state.code[language];
     const view = (
@@ -88,6 +130,8 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
         dark={dark}
         diagnostics={code.diagnostics}
         language={language}
+        linked={linked[language]}
+        onCaret={onCaret}
         onEdit={edit}
         readOnly={!editable(state, language)}
         text={code.text}
@@ -109,9 +153,11 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
         dark={dark}
         diagnostics={state.blockFindings}
         document={state.document}
+        linked={selection?.pane === "blocks" ? undefined : selected}
         onEdit={(edit) => {
           update(editBlocks(state, edit.result));
         }}
+        onSelect={selectBlock}
         visible
       />
     ) : (

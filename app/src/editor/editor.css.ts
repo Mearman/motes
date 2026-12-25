@@ -3,6 +3,9 @@ import { globalStyle, style } from "@vanilla-extract/css";
 import { page } from "../page.css.ts";
 import { vars, workbench } from "../theme/theme.ts";
 
+/** The width of the outline of the block that shows what is selected in another view, in pixels at the workspace's full scale. */
+const LINKED_OUTLINE_PX = 4;
+
 /** The block view: its tools above the workspace. */
 export const blocksView = style({
   display: "flex",
@@ -83,6 +86,12 @@ globalStyle(`${workspace} .injectionDiv`, { overflow: "clip" });
 
 globalStyle(`${workspace} .blocklyToolbox, ${workspace} .blocklyToolboxDiv`, {
   borderInlineEnd: `${rem(1)} solid ${workbench.divider}`,
+});
+
+// The block of what is selected in another view: a heavy outline in the text's colour, which stands apart from every block colour and from Blockly's own yellow selection, and is told by its weight as well.
+globalStyle(`${workspace} [data-linked] > .blocklyPath`, {
+  stroke: vars.colors.text,
+  strokeWidth: rem(LINKED_OUTLINE_PX),
 });
 
 /** The code view, filling its frame. */

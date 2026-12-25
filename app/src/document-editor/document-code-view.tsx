@@ -5,7 +5,7 @@ import { Annotation, Compartment, EditorState } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { SourceDiagnostic } from "@mearman/motes/blocks";
-import type { ParseDiagnostic } from "@mearman/motes/document";
+import type { ParseDiagnostic, Span } from "@mearman/motes/document";
 import type { TypeCheck } from "./type-check.ts";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
@@ -13,6 +13,7 @@ import type { ReactElement } from "react";
 import { codeView } from "../editor/editor.css.ts";
 import { codeTheme } from "../theme/code-theme.ts";
 import type { CodeLanguage } from "./controller.ts";
+import { linkedLines, linkLines } from "./linked-lines.ts";
 
 /** The props of a code view of the document. */
 export interface DocumentCodeViewProps {
@@ -21,6 +22,10 @@ export interface DocumentCodeViewProps {
   readonly text: string;
   /** Called with the text after each edit the user makes, never for a change of `text`. */
   readonly onEdit: (text: string) => void;
+  /** Called with the caret's offset when the user moves it or comes back to the view, never for a change of `text`. A view shown on its own has no other to tell, and leaves it out. */
+  readonly onCaret?: (offset: number) => void;
+  /** The ranges of the text that print what is selected in another view, whose lines are marked and scrolled to. */
+  readonly linked?: readonly Span[];
   /** Why the text is refused, marked in place. */
   readonly diagnostics: readonly ParseDiagnostic[];
   /** What the language service found of types, marked in place beside the parser's findings, for a view that is type checked. */
@@ -42,16 +47,20 @@ function lockOf(readOnly: boolean): Extension {
 /** No problems of types, for a view that is not type checked. */
 const NO_PROBLEMS: readonly SourceDiagnostic[] = [];
 
-/** Marks a change that comes from a new `text` rather than from the user, so it is not reported as an edit. */
+/** No ranges, for a view that nothing selected elsewhere is marked in. */
+export const UNLINKED: readonly Span[] = [];
+
+/** Marks a change that comes from a new `text` or from the ranges linked to another view rather than from the user, so it is reported neither as an edit nor as a move of the caret. */
 const FROM_PROPS = Annotation.define<boolean>();
 
 /**
- * A code view of the document: CodeMirror with the language's highlighting, the reasons a text is refused marked on the ranges they name, and read only while another view holds a refused edit.
+ * A code view of the document: CodeMirror with the language's highlighting, the reasons a text is refused marked on the ranges they name, the lines of what is selected in another view marked and scrolled to, and read only while another view holds a refused edit.
  * @param props - The view's props.
  * @returns The view.
  */
 export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
-  const { dark, diagnostics, language, onEdit, readOnly, text, typeCheck } = props;
+  const { dark, diagnostics, language, linked = UNLINKED, onCaret, onEdit, readOnly, text } = props;
+  const { typeCheck } = props;
   const typeProblems = typeCheck?.problems ?? NO_PROBLEMS;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -59,9 +68,11 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
   const lock = useRef(new Compartment());
   const initial = useRef({ dark, language, readOnly, text });
   const edit = useRef(onEdit);
+  const caret = useRef(onCaret);
   useEffect(() => {
     edit.current = onEdit;
-  }, [onEdit]);
+    caret.current = onCaret;
+  }, [onCaret, onEdit]);
 
   useEffect(() => {
     const parent = host.current;
@@ -76,6 +87,7 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
         extensions: [
           basicSetup,
           lintGutter(),
+          linkedLines,
           first.language === "python" ? python() : javascript(),
           theme.current.of(codeTheme(first.dark ? "dark" : "light")),
           lock.current.of(lockOf(first.readOnly)),
@@ -90,6 +102,10 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
             );
             if (update.docChanged && !outside) {
               edit.current(update.state.doc.toString());
+            }
+            const returned = update.focusChanged && update.view.hasFocus;
+            if ((update.docChanged || update.selectionSet || returned) && !outside) {
+              caret.current?.(update.state.selection.main.head);
             }
           }),
         ],
@@ -115,6 +131,13 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
       selection: { anchor: head },
     });
   }, [text]);
+
+  useEffect(() => {
+    const editor = view.current;
+    if (editor !== null) {
+      linkLines(editor, linked, FROM_PROPS.of(true));
+    }
+  }, [linked, text]);
 
   useEffect(() => {
     const editor = view.current;

@@ -5,7 +5,13 @@ import {
   printPython,
   printTypeScript,
 } from "@mearman/motes/document";
-import type { Diagnostic, MotesDocument, ParseDiagnostic } from "@mearman/motes/document";
+import type {
+  Diagnostic,
+  MotesDocument,
+  ParseDiagnostic,
+  PrintedProgram,
+  Span,
+} from "@mearman/motes/document";
 
 /** A view of the document: the blocks, the TypeScript or the Python. */
 export type Pane = "blocks" | "python" | "typescript";
@@ -23,6 +29,8 @@ export interface CodeText {
   readonly hash: string;
   /** Why the text is outside the dialect or refused by the document's rules; empty for text that reads as the document. */
   readonly diagnostics: readonly ParseDiagnostic[];
+  /** Where the text prints each node of the document, outermost first; empty for a refused text, whose nodes are not known. */
+  readonly spans: readonly Span[];
 }
 
 /**
@@ -37,9 +45,7 @@ export interface EditorState {
   readonly refused: Pane | undefined;
 }
 
-const PRINTERS: Readonly<
-  Record<CodeLanguage, (document: MotesDocument) => { readonly text: string }>
-> = {
+const PRINTERS: Readonly<Record<CodeLanguage, (document: MotesDocument) => PrintedProgram>> = {
   python: printPython,
   typescript: printTypeScript,
 };
@@ -47,13 +53,25 @@ const PRINTERS: Readonly<
 const PARSERS = { python: parsePython, typescript: parseTypeScript } as const;
 
 function printed(language: CodeLanguage, document: MotesDocument): CodeText {
-  return { diagnostics: [], hash: documentHash(document), text: PRINTERS[language](document).text };
+  return { ...PRINTERS[language](document), diagnostics: [], hash: documentHash(document) };
 }
 
 /** The text a document was read from, in the language it was written in. */
 export interface TypedCode {
   readonly language: CodeLanguage;
   readonly text: string;
+}
+
+/**
+ * What a code view shows for the text a document was read from: the text as written, with the nodes where it writes them.
+ * @param code - What the view shows as printed from the document.
+ * @param typed - The text the document was read from.
+ * @returns What the view shows.
+ */
+function asTyped(code: CodeText, typed: TypedCode): CodeText {
+  const read = PARSERS[typed.language](typed.text);
+
+  return { ...code, spans: read.ok ? read.spans : [], text: typed.text };
 }
 
 /**
@@ -73,7 +91,7 @@ export function editorState(document: MotesDocument, typed?: TypedCode): EditorS
     code:
       typed === undefined
         ? code
-        : { ...code, [typed.language]: { ...code[typed.language], text: typed.text } },
+        : { ...code, [typed.language]: asTyped(code[typed.language], typed) },
     document,
     refused: undefined,
   };
@@ -136,7 +154,10 @@ export function editCode(state: EditorState, language: CodeLanguage, text: strin
 
     return {
       ...state,
-      code: { ...state.code, [language]: { diagnostics: result.diagnostics, hash, text } },
+      code: {
+        ...state.code,
+        [language]: { diagnostics: result.diagnostics, hash, spans: [], text },
+      },
       refused: language,
     };
   }
@@ -149,7 +170,10 @@ export function editCode(state: EditorState, language: CodeLanguage, text: strin
 
   return {
     ...next,
-    code: { ...next.code, [language]: { diagnostics: [], hash: documentHash(document), text } },
+    code: {
+      ...next.code,
+      [language]: { diagnostics: [], hash: documentHash(document), spans: result.spans, text },
+    },
   };
 }
 

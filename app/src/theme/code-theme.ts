@@ -55,6 +55,11 @@ const HIGHLIGHT: Readonly<Record<CodeScheme, HighlightStyle>> = {
   light: highlightOf("light"),
 };
 
+/** The space CodeMirror leaves before a line's text, in pixels, which the rule down a marked line's edge is drawn in, so marking a line does not move its text. */
+const LINE_PAD_PX = 6;
+/** The width of the rule down a marked line's edge, in pixels. */
+const LINKED_RULE_PX = 3;
+
 /**
  * The code view's chrome, from the theme's tokens: the body, panel and divider colours of the workbench, the primary colour for the cursor and the selection, and the monospace face, all as CSS variables, so the same rules follow either scheme.
  * @param scheme - The colour scheme, which CodeMirror's own dark defaults key on.
@@ -107,6 +112,12 @@ function chromeOf(scheme: CodeScheme): Extension {
         borderRight: border,
         color: workbench.quiet,
         fontFamily: vars.fontFamilyMonospace,
+      },
+      // The lines of what is selected in another view: a rule down their edge as well as the tint, so they are not told by colour alone and stay marked in forced colours.
+      ".cm-linkedLine": {
+        backgroundColor: vars.colors.primaryColors.light,
+        borderInlineStart: `${rem(LINKED_RULE_PX)} solid ${vars.colors.primaryColors.filled}`,
+        paddingInlineStart: rem(LINE_PAD_PX - LINKED_RULE_PX),
       },
       ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": {
         backgroundColor: vars.colors.primaryColors.light,
