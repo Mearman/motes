@@ -1,7 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
-import { FAILING_SIDE, failingModel, FAILS_AFTER } from "../test/support/failing-models.ts";
+import {
+  FAILING_SIDE,
+  FAILING_TITLE,
+  failingModel,
+  FAILS_AFTER,
+} from "../test/support/failing-models.ts";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { waitForBlocksWhole } from "./support/blocks-whole.ts";
@@ -11,7 +16,10 @@ import { openPanel, pressCell } from "./support/floating-steps.ts";
 import { READY_MS } from "./support/offline.ts";
 import { settleColours } from "./support/settle.ts";
 import { SCREENSHOT_DIRECTORY } from "./support/screenshots.ts";
-import { VIEWS, showOnly, showView, viewControl } from "./support/views.ts";
+import { pressBlock } from "./support/press-block.ts";
+import { openCommandWarning } from "./support/experiment-search.ts";
+import { VIEWS, showOnly, showView, viewControl, viewFrame } from "./support/views.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 const SCHEMES = ["light", "dark"] as const;
 /** A phone and a wide desktop: the two ends of the layouts a reviewer reads. */
@@ -19,14 +27,17 @@ const WINDOWS = [
   { height: 800, width: 375 },
   { height: 900, width: 1440 },
 ] as const;
-/** The source panel's views a capture shows: TypeScript alone, Python alone, or blocks, TypeScript and Python together (on a phone, which shows one view at a time, the switcher with the blocks). */
-type SourceShown = "python" | "split" | "typescript";
-/** What a page is photographed with beyond its heading: a world (`world: true`) is photographed only once it has drawn a frame, which the heading does not wait for; `source` opens the source panel in those views; `axis` waits for the slider of a hypercube's fourth axis; `stopped: true` waits for the word that the model failed, which stands where its world would; `reach` does what else the page is named for, once all of that has drawn. */
+/** The source panel's views a capture shows: the blocks alone, TypeScript alone, Python alone, or blocks, TypeScript and Python together (on a phone, which shows one view at a time, the switcher with the blocks). */
+type SourceShown = "blocks" | "python" | "split" | "typescript";
+/** The view a capture of one view shows. */
+const ONE_VIEW = { blocks: "Blocks", python: "Python", typescript: "TypeScript" } as const;
+/** What a page is photographed with beyond its heading: a world (`world: true`) is photographed only once it has drawn a frame, which the heading does not wait for; `source` opens the source panel in those views; `axis` waits for the slider of a hypercube's fourth axis; `stopped: true` waits for the word that the model failed, which stands where its world would; `reach` does what else the page is named for, once all of that has drawn; `panes: true` is a view a phone, which shows one pane at a time, does not have. */
 interface Capture {
   readonly axis?: true;
   readonly hash: string;
   readonly heading: string;
   readonly name: string;
+  readonly panes?: true;
   readonly reach?: (page: Page, width: number) => Promise<void>;
   readonly source?: SourceShown;
   readonly stopped?: true;
@@ -36,6 +47,10 @@ interface Capture {
 const PHONE_PX = 768;
 /** The first statement of the Game of Life's rule, as both languages start it. */
 const STATEMENT = "neighbours = me.neighbours()";
+/** The views the Split button shows: the blocks and one code view. */
+const SPLIT_VIEWS = 2;
+/** A lazily loaded page on a loaded machine is slow to show its heading; this only guards against a hang. */
+const PAGE_OPEN_MS = 60_000;
 /** Starting Pyodide and installing the engine in a fresh browser downloads and compiles about fourteen megabytes. */
 const PYTHON_START_MS = 180_000;
 
@@ -116,6 +131,16 @@ async function saveModel(page: Page): Promise<void> {
   await expect(page.getByRole("region", { name: "Saved" }).getByRole("link")).toBeVisible();
 }
 
+/**
+ * Selects the hat the Game of Life's setup hangs from, as a press on it does.
+ * @param page - The model's page, with its blocks shown.
+ */
+async function selectHat(page: Page): Promise<void> {
+  const hat = viewFrame(page, "Blocks").locator('[data-id="b/setup"]');
+  await pressBlock(page, hat);
+  await expect(hat).toHaveClass(/\bblocklySelected\b/u);
+}
+
 /** Every kind of page the address can name, by a route that opens it and the heading that shows it has drawn, and each view of a model that no address opens, by what brings it up. */
 const PAGES: readonly Capture[] = [
   { hash: "#/", heading: "Models", name: "gallery" },
@@ -173,6 +198,23 @@ const PAGES: readonly Capture[] = [
   {
     hash: "#/model/life",
     heading: "Game of Life",
+    name: "model-selected-block",
+    world: true,
+    source: "blocks",
+    reach: selectHat,
+  },
+  {
+    hash: "#/model/life",
+    heading: "Game of Life",
+    name: "model-two-views",
+    panes: true,
+    world: true,
+    source: "blocks",
+    reach: splitViews,
+  },
+  {
+    hash: "#/model/life",
+    heading: "Game of Life",
     name: "model-python-check",
     world: true,
     source: "python",
@@ -180,20 +222,20 @@ const PAGES: readonly Capture[] = [
   },
   {
     hash: await codeLink("typescript", { source: failingModel("rule"), tick: FAILS_AFTER }),
-    heading: "Grass that is grazed by the cows on it",
+    heading: FAILING_TITLE,
     name: "model-rule-trace",
     world: true,
     reach: traceRule,
   },
   {
     hash: await codeLink("typescript", { source: failingModel("rule") }),
-    heading: "Grass that is grazed by the cows on it",
+    heading: FAILING_TITLE,
     name: "model-stage-error",
     stopped: true,
   },
   {
     hash: await codeLink("typescript", { source: failingModel("rule") }),
-    heading: "Grass that is grazed by the cows on it",
+    heading: FAILING_TITLE,
     name: "model-stage-error-source",
     stopped: true,
     source: "typescript",
@@ -207,6 +249,12 @@ const PAGES: readonly Capture[] = [
     heading: "Experiment: Predator and prey",
     name: "worked-example",
   },
+  {
+    hash: "#/experiments/example/predator-prey-coexistence",
+    heading: "Experiment: Predator and prey",
+    name: "worked-example-command",
+    reach: openCommandWarning,
+  },
   { hash: "#/experiments/model/life", heading: "Experiment: Game of Life", name: "new-experiment" },
   {
     hash: await codeLink("typescript"),
@@ -218,21 +266,17 @@ const PAGES: readonly Capture[] = [
 ];
 /** The offline states the status bar stays in: saved, saved but for Python under data saver, unable to save, or an engine without service workers. */
 const OFFLINE_SETTLED = /^(?:deferred|failed|ready|unsupported)$/u;
-/** A lazily loaded page on a loaded machine is slow to show its heading; this only guards against a hang. */
-const PAGE_OPEN_MS = 60_000;
 
 for (const window of WINDOWS) {
   for (const scheme of SCHEMES) {
-    for (const route of PAGES) {
+    for (const route of PAGES.filter((page) => page.panes !== true || window.width >= PHONE_PX)) {
       test(`${route.name} at ${String(window.width)} wide in the ${scheme} scheme is photographed`, async ({
         page,
       }, info) => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize(window);
         await page.goto(`/${route.hash}`);
-        await expect(
-          page.getByRole("heading", { exact: true, level: 1, name: route.heading }),
-        ).toBeVisible({ timeout: PAGE_OPEN_MS });
+        await pageReady(page, route.heading, PAGE_OPEN_MS);
         if (route.world === true) {
           // The heading shows before the world is built and the source's code has loaded; each marks itself when it has, and a page whose marker never appears fails here rather than being photographed as a skeleton.
           await expect(page.locator('[data-world-ready="true"]')).toBeAttached({
@@ -303,8 +347,8 @@ async function openSource(page: Page, shown: SourceShown, width: number): Promis
       .getByText("Source", { exact: true })
       .click();
   }
-  if (shown === "typescript" || shown === "python") {
-    await showOnly(page, shown === "python" ? "Python" : "TypeScript");
+  if (shown !== "split") {
+    await showOnly(page, ONE_VIEW[shown]);
   } else if (phone) {
     // One view at a time: the switcher shows the blocks, with the other two a pick away.
     await showView(page, "Blocks");
@@ -325,5 +369,16 @@ async function openSource(page: Page, shown: SourceShown, width: number): Promis
         .getByRole("button", { pressed: true }),
     ).toHaveText(VIEWS);
   }
+  await waitForBlocksWhole(page, PAGE_OPEN_MS);
+}
+
+/**
+ * Shows the blocks beside the code with the source panel's Split button.
+ * @param page - The model's page, with one view of its source shown.
+ */
+async function splitViews(page: Page): Promise<void> {
+  const editor = page.getByRole("region", { name: "Model editor" });
+  await editor.getByRole("button", { exact: true, name: "Split" }).click();
+  await expect(editor.locator("section")).toHaveCount(SPLIT_VIEWS);
   await waitForBlocksWhole(page, PAGE_OPEN_MS);
 }
