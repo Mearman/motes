@@ -39,13 +39,13 @@ const BLOCK_TONES: Readonly<
 };
 
 /** The opacities of the theme's translucent parts. */
-const OPACITY = { flyout: 1, glow: 0.6, insertion: 0.3, scrollbar: 0.8 } as const;
+const OPACITY = { flyout: 1, insertion: 0.3, scrollbar: 0.8 } as const;
 
 /** A shade of one of the theme's colour scales, or a literal colour constant from the palette. */
 type Swatch =
   { readonly scale: MantineColorsTuple; readonly shade: number } | { readonly literal: string };
 
-/** The parts of the editor around the blocks and the shade each takes in each scheme: the workspace in the scheme's surface colour, the toolbox and flyout in its panel colours, and the cursor, marker and selection in the primary colour. */
+/** The parts of the editor around the blocks and the shade each takes in each scheme: the workspace in the scheme's surface colour, the toolbox and flyout in its panel colours, and the cursor and marker in the primary colour. The selected block is outlined by the editor's own style (`src/editor/editor.css.ts`), not by Blockly's glow. */
 const COMPONENT_SWATCHES: Readonly<
   Record<
     BlocksScheme,
@@ -57,7 +57,6 @@ const COMPONENT_SWATCHES: Readonly<
         | "insertion"
         | "marker"
         | "scrollbar"
-        | "selected"
         | "toolbox"
         | "toolboxText"
         | "workspace",
@@ -73,7 +72,6 @@ const COMPONENT_SWATCHES: Readonly<
     insertion: { scale: charcoal, shade: 0 },
     marker: { scale: moss, shade: 3 },
     scrollbar: { scale: charcoal, shade: 2 },
-    selected: { scale: moss, shade: 4 },
     toolbox: { scale: charcoal, shade: 8 },
     toolboxText: { scale: charcoal, shade: 0 },
     workspace: { scale: charcoal, shade: 7 },
@@ -85,7 +83,6 @@ const COMPONENT_SWATCHES: Readonly<
     insertion: { scale: DEFAULT_THEME.colors.gray, shade: 9 },
     marker: { scale: moss, shade: 8 },
     scrollbar: { scale: DEFAULT_THEME.colors.gray, shade: 7 },
-    selected: { scale: moss, shade: 5 },
     toolbox: { scale: DEFAULT_THEME.colors.gray, shade: 1 },
     toolboxText: { scale: DEFAULT_THEME.colors.gray, shade: 9 },
     workspace: { literal: PURE_WHITE },
@@ -138,8 +135,6 @@ function componentsOf(scheme: BlocksScheme): Blockly.Theme.ComponentStyle {
     markerColour: colour(swatches.marker),
     scrollbarColour: colour(swatches.scrollbar),
     scrollbarOpacity: OPACITY.scrollbar,
-    selectedGlowColour: colour(swatches.selected),
-    selectedGlowOpacity: OPACITY.glow,
     toolboxBackgroundColour: colour(swatches.toolbox),
     toolboxForegroundColour: colour(swatches.toolboxText),
     workspaceBackgroundColour: colour(swatches.workspace),
@@ -147,7 +142,7 @@ function componentsOf(scheme: BlocksScheme): Blockly.Theme.ComponentStyle {
 }
 
 /**
- * The block editor's theme in a colour scheme: its workspace, toolbox, flyout, scrollbars, cursor and glows from the theme's colour scales, the interface face, and a block style and category style for every hue, toned so the blocks' text stays legible in the scheme. Blocks name their style by {@link hueStyle}, so switching the workspace's theme recolours every block in place, keeping the blocks, their selection and the undo history.
+ * The block editor's theme in a colour scheme: its workspace, toolbox, flyout, scrollbars and cursor from the theme's colour scales, the interface face, and a block style and category style for every hue, toned so the blocks' text stays legible in the scheme. Blocks name their style by {@link hueStyle}, so switching the workspace's theme recolours every block in place, keeping the blocks, their selection and the undo history.
  * @param scheme - The colour scheme.
  * @returns The theme.
  */
