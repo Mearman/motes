@@ -178,7 +178,11 @@ export const summaryRow = style({
 });
 
 /** How far the summary's button reaches past its line above and below on a phone, so it is a touch target high and the line keeps its height. */
-const SUMMARY_TOGGLE_REACH = `calc((${rem(TOUCH_TARGET_PX)} - 1lh) / 2)`;
+const SUMMARY_TOGGLE_REACH = `(${rem(TOUCH_TARGET_PX)} - 1lh) / 2`;
+/** How much of that reach the summary's button has below its line rather than above it, in pixels: above it is the button beside the model's name, which reaches down over it, and enough of each must be left to press. */
+const SUMMARY_TOGGLE_DROP_PX = 4;
+const SUMMARY_TOGGLE_ABOVE = `calc(${SUMMARY_TOGGLE_REACH} - ${rem(SUMMARY_TOGGLE_DROP_PX)})`;
+const SUMMARY_TOGGLE_BELOW = `calc(${SUMMARY_TOGGLE_REACH} + ${rem(SUMMARY_TOGGLE_DROP_PX)})`;
 
 /** How far the button beside the model's name reaches past its own height above and below on a phone, so it is a touch target high. */
 const HEADER_ACTION_REACH = `calc((${rem(TOUCH_TARGET_PX)} - var(--button-height)) / 2)`;
@@ -216,8 +220,8 @@ export const summaryToggle = style({
   whiteSpace: "nowrap",
   "@media": {
     [PHONE_QUERY]: {
-      marginBlock: `calc(-1 * ${SUMMARY_TOGGLE_REACH})`,
-      paddingBlock: SUMMARY_TOGGLE_REACH,
+      marginBlock: `calc(-1 * ${SUMMARY_TOGGLE_ABOVE}) calc(-1 * ${SUMMARY_TOGGLE_BELOW})`,
+      paddingBlock: `${SUMMARY_TOGGLE_ABOVE} ${SUMMARY_TOGGLE_BELOW}`,
     },
   },
 });
