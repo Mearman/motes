@@ -12,6 +12,8 @@ import { fieldInView, showOnly, showView, viewFrame } from "./views.ts";
 
 /** Opening a page and building its world on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
+/** How long one request for completions is given to show them before it is made again. */
+const ASK_MS = 2000;
 /** The width below which the workbench collapses its docks to tabs, as `e2e/dock.e2e.spec.ts` reads it. */
 const PHONE_BELOW_PX = 768;
 /** A size other than the Game of Life's own, so the parameter offers its reset. */
@@ -271,6 +273,11 @@ export const OPEN: Readonly<Record<OpenedName, (page: Page) => Promise<void>>> =
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("co");
+    // Completions still being found are dropped by any change of the selection, one the browser reports late included, so they are asked for by their own key until they show.
+    await expect(async () => {
+      await page.keyboard.press("Control+Space");
+      await expect(shown(page, "code completions")).toBeVisible({ timeout: ASK_MS });
+    }).toPass({ timeout: OPEN_MS });
   },
   "the axes and cut": async (page) => {
     await openModel(page, "#/model/life-hypercubic");
