@@ -5,8 +5,8 @@ import { vars, workbench } from "../theme/theme.ts";
 import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
 import { TOUCH_TARGET_PX } from "../workbench/sizes.ts";
 
-/** The width of the outline of the block that shows what is selected in another view, in pixels at the workspace's full scale. */
-const LINKED_OUTLINE_PX = 4;
+/** The width of the outline of the selected block, and of the block that shows what is selected in another view, in pixels at the workspace's full scale. */
+const BLOCK_OUTLINE_PX = 4;
 /** The least side of a button of the block search, in pixels: the WCAG 2.2 least target size. */
 const SEARCH_TARGET_PX = 24;
 
@@ -92,10 +92,18 @@ globalStyle(`${workspace} .blocklyToolbox, ${workspace} .blocklyToolboxDiv`, {
   borderInlineEnd: `${rem(1)} solid ${workbench.divider}`,
 });
 
-// The block of what is selected in another view: a heavy outline in the text's colour, which stands apart from every block colour and from Blockly's own yellow selection, and is told by its weight as well.
+// The selected block, whatever its shape: Blockly draws a second path over the block's own, which it shows only as a faint glow, through a filter that leaves the path itself out. The path is drawn as the outline instead. Blockly's rule names the workspace by two classes, so this one names it by two and an element, wherever the block is drawn as it is dragged.
+globalStyle(`${workspace} .injectionDiv svg .blocklySelected > .blocklyPath.blocklyPathSelected`, {
+  fill: "none",
+  filter: "none",
+  stroke: workbench.selection,
+  strokeWidth: rem(BLOCK_OUTLINE_PX),
+});
+
+// The block of what is selected in another view: a heavy outline in the text's colour, which stands apart from every block colour and from the selected block's outline, and is told by its weight as well.
 globalStyle(`${workspace} [data-linked] > .blocklyPath`, {
   stroke: vars.colors.text,
-  strokeWidth: rem(LINKED_OUTLINE_PX),
+  strokeWidth: rem(BLOCK_OUTLINE_PX),
 });
 
 /** The code view, filling its frame. */

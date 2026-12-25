@@ -140,6 +140,8 @@ const WORKBENCH = {
   quiet: "--motes-quiet",
   /** Thin scrollbar thumb matching the current scheme. */
   scrollbarThumb: "--motes-scrollbar-thumb",
+  /** The outline of the selected block of the block editor. */
+  selection: "--motes-selection",
   /** The area the simulation is drawn on. */
   stage: "--motes-stage",
   /** Elevated card and editor body surface. */
@@ -177,6 +179,7 @@ export const workbench = {
   panel: `var(${WORKBENCH.panel})`,
   quiet: `var(${WORKBENCH.quiet})`,
   scrollbarThumb: `var(${WORKBENCH.scrollbarThumb})`,
+  selection: `var(${WORKBENCH.selection})`,
   stage: `var(${WORKBENCH.stage})`,
   surface: `var(${WORKBENCH.surface})`,
   surfaceSubtle: `var(${WORKBENCH.surfaceSubtle})`,
@@ -223,6 +226,7 @@ export const resolver: CSSVariablesResolver = (whole) => ({
     [WORKBENCH.panel]: "var(--mantine-color-dark-8)",
     [WORKBENCH.quiet]: "var(--mantine-color-dark-1)",
     [WORKBENCH.scrollbarThumb]: "var(--mantine-color-dark-3)",
+    [WORKBENCH.selection]: "var(--mantine-color-moss-4)",
     [WORKBENCH.stage]: "var(--mantine-color-dark-9)",
     [WORKBENCH.surface]: "var(--mantine-color-dark-7)",
     [WORKBENCH.surfaceSubtle]: "var(--mantine-color-dark-6)",
@@ -234,11 +238,11 @@ export const resolver: CSSVariablesResolver = (whole) => ({
   light: {
     "--mantine-color-dimmed": "var(--mantine-color-gray-7)",
     "--mantine-color-error": `var(${WORKBENCH.danger})`,
+    "--mantine-color-yellow-light-color": WARNING_TEXT,
     ...redFills(whole),
     [WORKBENCH.accentTint]: ACCENT_TINT.light,
     [WORKBENCH.borderSubtle]: "var(--mantine-color-gray-2)",
     [WORKBENCH.chrome]: "var(--mantine-color-gray-1)",
-    "--mantine-color-yellow-light-color": WARNING_TEXT,
     [WORKBENCH.danger]: "var(--mantine-color-red-9)",
     [WORKBENCH.divider]: "var(--mantine-color-gray-3)",
     [WORKBENCH.markEdge]: "var(--mantine-color-gray-6)",
@@ -247,6 +251,7 @@ export const resolver: CSSVariablesResolver = (whole) => ({
     [WORKBENCH.panel]: "var(--mantine-color-gray-0)",
     [WORKBENCH.quiet]: "var(--mantine-color-gray-7)",
     [WORKBENCH.scrollbarThumb]: "var(--mantine-color-gray-7)",
+    [WORKBENCH.selection]: "var(--mantine-color-moss-7)",
     [WORKBENCH.stage]: "var(--mantine-color-gray-2)",
     [WORKBENCH.surface]: PURE_WHITE,
     [WORKBENCH.surfaceSubtle]: "var(--mantine-color-gray-1)",
