@@ -47,3 +47,48 @@ test("a toast stays open however long its dismiss button holds the focus, and cl
     await expect(toast).toHaveCount(0, { timeout: TRY_MS });
   }).toPass({ timeout: OPEN_MS });
 });
+
+/** The windows the longest toast is held to: a phone's and a small desktop's. */
+const WINDOWS = [
+  { height: 667, width: 375 },
+  { height: 800, width: 1280 },
+] as const;
+
+/** Has the browser refuse to keep a model, with a reason of several lines at a toast's width. */
+const REFUSE_MODELS = `
+  const keep = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    if (key.startsWith("motes-my-model:")) {
+      throw new Error("The browser refused to keep the entry because everything this site may keep on the device is already in use, so something kept earlier has to be deleted before another can be added.");
+    }
+    keep.call(this, key, value);
+  };
+`;
+
+/** How far the toast shown lies past each edge of the window, in pixels, by the edge's name; none for one wholly inside. */
+const PAST_THE_WINDOW = `(() => {
+  const box = document.querySelector('[role="alert"]').getBoundingClientRect();
+  const past = {
+    bottom: box.bottom - document.documentElement.clientHeight,
+    left: -box.left,
+    right: box.right - document.documentElement.clientWidth,
+    top: -box.top,
+  };
+  return Object.entries(past).filter(([, by]) => by > 0).map(([edge, by]) => edge + " by " + by);
+})()`;
+
+for (const size of WINDOWS) {
+  test(`the toast that says why a model was not saved lies inside a ${String(size.width)} px window`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.addInitScript(REFUSE_MODELS);
+    await page.goto("/#/model/life");
+    await page.getByRole("button", { name: "Copy to My models" }).click({ timeout: OPEN_MS });
+    const toast = page.getByRole("alert").filter({ hasText: "The model was not saved:" });
+    await expect(toast).toBeVisible();
+    // A toast closes itself after a few seconds unless it holds the focus.
+    await toast.getByRole("button", { name: "Dismiss" }).focus();
+    await expect.poll(async () => page.evaluate(PAST_THE_WINDOW)).toEqual([]);
+  });
+}
