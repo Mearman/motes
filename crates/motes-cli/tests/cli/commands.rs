@@ -1117,3 +1117,62 @@ fn the_help_of_a_command_that_merges_points_to_the_help_of_merge() -> TestResult
     }
     Ok(())
 }
+
+#[test]
+fn a_direction_that_is_none_is_refused_with_every_spelling_of_the_two() -> TestResult {
+    let spellings = ["min", "minimise", "max", "maximise"];
+    let help = motes(&["search", "--help"])?;
+    for objective in ["density:minimize", "density:", "density"] {
+        let refused = motes_fails(
+            &["search", "life", "--searcher", "random", "--objective", objective, "--budget", "1"],
+            2,
+        )?;
+        for text in [option_help(&help, "--objective"), refused.as_str()] {
+            let words: Vec<&str> =
+                text.split(|letter: char| !letter.is_ascii_alphanumeric()).collect();
+            for spelling in spellings {
+                assert!(words.contains(&spelling), "{objective}, {spelling}: {text}");
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_searcher_is_listed_under_every_name_it_is_accepted_by() -> TestResult {
+    let help = motes(&["search", "--help"])?;
+    let refused = motes_fails(
+        &["search", "life", "--searcher", "none", "--objective", "density:min", "--budget", "1"],
+        2,
+    )?;
+    for name in ["lhs", "latin-hypercube"] {
+        assert!(option_help(&help, "--searcher").contains(name), "{name}: {help}");
+        assert!(refused.contains(name), "{name}: {refused}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_help_of_every_file_a_command_writes_says_that_it_replaces_one() -> TestResult {
+    for (command, options) in [
+        (&["run"][..], &["--snapshot"][..]),
+        (&["search"][..], &["--out", "--csv"][..]),
+        (&["search", "merge"][..], &["--out"][..]),
+        (&["analyse"][..], &["--out"][..]),
+        (&["analyse", "merge"][..], &["--out"][..]),
+    ] {
+        let help = motes(&[command, &["--help"]].concat())?;
+        for option in options {
+            let text = option_help(&help, option);
+            assert!(text.contains("An existing file is replaced"), "{command:?} {option}: {text}");
+        }
+    }
+    Ok(())
+}
+
+/// What a command's help says of one of its options: from the line that names it to the next option's.
+fn option_help<'a>(help: &'a str, option: &str) -> &'a str {
+    let start = help.find(&format!("      {option} <")).unwrap_or(help.len());
+    let (_, from) = help.split_at(start);
+    from.find("\n      --").map_or(from, |end| from.split_at(end).0)
+}

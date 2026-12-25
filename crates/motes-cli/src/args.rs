@@ -2,6 +2,7 @@
 
 use crate::params::parse_objective;
 use crate::shard::Shard;
+use clap::builder::{PossibleValue, PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use motes::search::objective::ObjectiveSpec;
 use std::path::PathBuf;
@@ -196,7 +197,7 @@ pub struct RunArgs {
     /// How many ticks to run; the model's baseline length when absent. With --resume these are further ticks.
     #[arg(long)]
     pub ticks: Option<u64>,
-    /// Save the final world to this file.
+    /// Save the final world to this file. An existing file is replaced.
     #[arg(long, value_name = "FILE")]
     pub snapshot: Option<PathBuf>,
     /// Also print the metrics at every multiple of this many ticks.
@@ -247,6 +248,9 @@ pub struct LinkArgs {
     pub base_url: Option<String>,
 }
 
+/// The bindings' name of the `lhs` searcher, which the command line takes too.
+const LATIN_HYPERCUBE: &str = "latin-hypercube";
+
 /// A search strategy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum SearcherKind {
@@ -255,7 +259,7 @@ pub enum SearcherKind {
     /// Uniform random points.
     Random,
     /// A Latin hypercube design.
-    #[value(alias = "latin-hypercube")]
+    #[value(alias = LATIN_HYPERCUBE)]
     Lhs,
     /// A scrambled Sobol sequence.
     Sobol,
@@ -269,6 +273,14 @@ pub enum SearcherKind {
     Cmaes,
     /// Bayesian optimisation with a Gaussian process (one objective).
     Bayesian,
+}
+
+/// Reads a searcher's name, with the second name of `lhs` listed beside the others: clap leaves an alias out of the values it lists.
+fn searcher_names() -> impl TypedValueParser<Value = SearcherKind> {
+    let names = SearcherKind::value_variants().iter().filter_map(ValueEnum::to_possible_value);
+    let second = PossibleValue::new(LATIN_HYPERCUBE).help("The same as lhs");
+    PossibleValuesParser::from(names.chain([second]).collect::<Vec<_>>())
+        .try_map(|name| SearcherKind::from_str(&name, false))
 }
 
 impl SearcherKind {
@@ -290,7 +302,7 @@ pub struct MergeArgs {
     /// The shard logs.
     #[arg(required = true, value_name = "SHARD")]
     pub inputs: Vec<PathBuf>,
-    /// Write the merged log here instead of to standard output.
+    /// Write the merged log here instead of to standard output. An existing file is replaced.
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
     /// Fail unless the merged log has exactly this many records.
@@ -309,7 +321,7 @@ pub struct AnalyseMergeArgs {
     /// The shard logs.
     #[arg(required = true, value_name = "SHARD")]
     pub inputs: Vec<PathBuf>,
-    /// Write the indices here instead of to standard output.
+    /// Write the indices here instead of to standard output. An existing file is replaced.
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
 }
@@ -328,9 +340,9 @@ pub struct SearchArgs {
     #[command(flatten)]
     pub model: ModelArgs,
     /// The search strategy.
-    #[arg(long, value_enum)]
+    #[arg(long, value_parser = searcher_names())]
     pub searcher: SearcherKind,
-    /// What to optimise: METRIC:min or METRIC:max. Repeat for several objectives.
+    /// What to optimise: METRIC:min (or METRIC:minimise) or METRIC:max (or METRIC:maximise). Repeat for several objectives.
     #[arg(long, value_name = "METRIC:min|max", required = true, value_parser = parse_objective)]
     pub objective: Vec<ObjectiveSpec>,
     /// The most model runs to spend. A candidate costs --replicates of them.
@@ -351,13 +363,13 @@ pub struct SearchArgs {
     /// Keep the records of shard i of n: i/n, with 1 <= i <= n.
     #[arg(long, value_name = "i/n", value_parser = Shard::parse, default_value = "1/1")]
     pub shard: Shard,
-    /// Write the log here instead of to standard output.
+    /// Write the log here instead of to standard output. An existing file is replaced.
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
     /// Continue from the log of an earlier run with the same flags; only the runs it lacks are evaluated.
     #[arg(long, value_name = "FILE")]
     pub resume: Option<PathBuf>,
-    /// Also write the log as CSV.
+    /// Also write the log to this file as CSV. An existing file is replaced.
     #[arg(long, value_name = "FILE")]
     pub csv: Option<PathBuf>,
     /// How many candidates the searcher proposes at once. Part of what makes a search reproducible: use the same value to resume or to shard.
@@ -428,7 +440,7 @@ pub struct AnalyseArgs {
     /// Run only the model runs of shard i of n, i/n with 1 <= i <= n, and write them as a log for `motes analyse merge`.
     #[arg(long, value_name = "i/n", value_parser = Shard::parse, default_value = "1/1")]
     pub shard: Shard,
-    /// Write the result here instead of to standard output.
+    /// Write the result here instead of to standard output. An existing file is replaced.
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
     /// Put this address before the share link of every run in a shard log.
