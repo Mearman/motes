@@ -1,11 +1,13 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
+import { FAILING_SIDE, failingModel, FAILS_AFTER } from "../test/support/failing-models.ts";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { waitForBlocksWhole } from "./support/blocks-whole.ts";
 import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
 import { moveSource } from "./support/dock.ts";
+import { openPanel, pressCell } from "./support/floating-steps.ts";
 import { READY_MS } from "./support/offline.ts";
 import { settleColours } from "./support/settle.ts";
 import { SCREENSHOT_DIRECTORY } from "./support/screenshots.ts";
@@ -19,16 +21,102 @@ const WINDOWS = [
 ] as const;
 /** The source panel's views a capture shows: TypeScript alone, Python alone, or blocks, TypeScript and Python together (on a phone, which shows one view at a time, the switcher with the blocks). */
 type SourceShown = "python" | "split" | "typescript";
-/** What a page is photographed with beyond its heading: a world (`world: true`) is photographed only once it has drawn a frame, which the heading does not wait for; `source` opens the source panel in those views; `axis` waits for the slider of a hypercube's fourth axis. */
+/** What a page is photographed with beyond its heading: a world (`world: true`) is photographed only once it has drawn a frame, which the heading does not wait for; `source` opens the source panel in those views; `axis` waits for the slider of a hypercube's fourth axis; `stopped: true` waits for the word that the model failed, which stands where its world would; `reach` does what else the page is named for, once all of that has drawn. */
 interface Capture {
   readonly axis?: true;
   readonly hash: string;
   readonly heading: string;
   readonly name: string;
+  readonly reach?: (page: Page, width: number) => Promise<void>;
   readonly source?: SourceShown;
+  readonly stopped?: true;
   readonly world?: true;
 }
-/** Every kind of page the address can name, by a route that opens it and the heading that shows it has drawn. */
+/** The width below which the workbench collapses its docks to tabs, as `e2e/dock.e2e.spec.ts` reads it. */
+const PHONE_PX = 768;
+/** The first statement of the Game of Life's rule, as both languages start it. */
+const STATEMENT = "neighbours = me.neighbours()";
+/** Starting Pyodide and installing the engine in a fresh browser downloads and compiles about fourteen megabytes. */
+const PYTHON_START_MS = 180_000;
+
+/**
+ * Puts the caret in a statement of the TypeScript, which marks the statement in the views beside it, or on a phone, which shows one view at a time, in the view turned to next.
+ * @param page - The model's page, with its source shown.
+ * @param width - The window's width in pixels.
+ */
+async function selectStatement(page: Page, width: number): Promise<void> {
+  if (width < PHONE_PX) {
+    await showView(page, "TypeScript");
+  }
+  const editor = page.getByRole("region", { name: "Model editor" });
+  await editor
+    .getByRole("textbox", { name: "TypeScript" })
+    .locator(".cm-line")
+    .filter({ hasText: STATEMENT })
+    .click();
+  if (width < PHONE_PX) {
+    await showView(page, "Python");
+  }
+  await expect(
+    editor.getByRole("textbox", { name: "Python" }).locator(".cm-linkedLine"),
+  ).toContainText(STATEMENT);
+}
+
+/**
+ * Traces what the failing rule does in the first cell of its world, up to its second step.
+ * @param page - The page of a model whose rule fails at the next tick.
+ */
+async function traceRule(page: Page): Promise<void> {
+  await openPanel(page, "Inspector");
+  await pressCell(page, FAILING_SIDE);
+  const section = page.getByRole("region", { name: "Trace a rule" });
+  await section.getByLabel("Rule").selectOption({ label: "graze" });
+  await section.getByRole("button", { name: "Trace the next tick" }).click();
+  const steps = section.getByRole("listbox", { name: "Steps of graze" });
+  await steps.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(steps.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true");
+  await steps.scrollIntoViewIfNeeded();
+}
+
+/**
+ * Brings into view the line of the source the stage's error is marked on.
+ * @param page - The page of a model that stopped, with its source shown as code.
+ */
+async function showMarkedLine(page: Page): Promise<void> {
+  const marked = page
+    .getByRole("region", { name: "Model editor" })
+    .locator(".cm-lintRange-error")
+    .last();
+  await marked.scrollIntoViewIfNeeded();
+  await expect(marked).toBeInViewport();
+}
+
+/**
+ * Checks the Python of a model against its stage, and waits for the two to be found identical.
+ * @param page - The model's page, with its Python shown.
+ */
+async function checkPython(page: Page): Promise<void> {
+  const form = page.getByRole("form", { name: "Run in Python" });
+  await form.getByRole("button", { name: "Check in Python" }).click();
+  await expect(form.getByRole("status")).toContainText("Identical to the stage", {
+    timeout: PYTHON_START_MS,
+  });
+  await form.scrollIntoViewIfNeeded();
+}
+
+/**
+ * Saves a model of the user's own from a template, and goes back to the list that holds it.
+ * @param page - The page of the user's models.
+ */
+async function saveModel(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Start from Game of Life" }).click();
+  await expect(page).toHaveURL(/#\/mine\/[\da-f-]+/u);
+  await page.goto("/#/mine");
+  await expect(page.getByRole("region", { name: "Saved" }).getByRole("link")).toBeVisible();
+}
+
+/** Every kind of page the address can name, by a route that opens it and the heading that shows it has drawn, and each view of a model that no address opens, by what brings it up. */
 const PAGES: readonly Capture[] = [
   { hash: "#/", heading: "Models", name: "gallery" },
   { hash: "#/model/life", heading: "Game of Life", name: "model-life", world: true },
@@ -68,6 +156,51 @@ const PAGES: readonly Capture[] = [
     world: true,
     source: "split",
   },
+  {
+    hash: "#/model/hex-trails",
+    heading: "Hex trails",
+    name: "model-hexagons",
+    world: true,
+  },
+  {
+    hash: "#/model/life",
+    heading: "Game of Life",
+    name: "model-selection",
+    world: true,
+    source: "split",
+    reach: selectStatement,
+  },
+  {
+    hash: "#/model/life",
+    heading: "Game of Life",
+    name: "model-python-check",
+    world: true,
+    source: "python",
+    reach: checkPython,
+  },
+  {
+    hash: await codeLink("typescript", { source: failingModel("rule"), tick: FAILS_AFTER }),
+    heading: "Grass that is grazed by the cows on it",
+    name: "model-rule-trace",
+    world: true,
+    reach: traceRule,
+  },
+  {
+    hash: await codeLink("typescript", { source: failingModel("rule") }),
+    heading: "Grass that is grazed by the cows on it",
+    name: "model-stage-error",
+    stopped: true,
+  },
+  {
+    hash: await codeLink("typescript", { source: failingModel("rule") }),
+    heading: "Grass that is grazed by the cows on it",
+    name: "model-stage-error-source",
+    stopped: true,
+    source: "typescript",
+    reach: showMarkedLine,
+  },
+  { hash: "#/mine", heading: "My models", name: "my-models", reach: saveModel },
+  { hash: "#/new", heading: "My model", name: "new-model", world: true },
   { hash: "#/experiments", heading: "Experiments", name: "experiments" },
   {
     hash: "#/experiments/example/predator-prey-coexistence",
@@ -87,8 +220,6 @@ const PAGES: readonly Capture[] = [
 const OFFLINE_SETTLED = /^(?:deferred|failed|ready|unsupported)$/u;
 /** A lazily loaded page on a loaded machine is slow to show its heading; this only guards against a hang. */
 const PAGE_OPEN_MS = 60_000;
-/** The width below which the workbench collapses its docks to tabs, as `e2e/dock.e2e.spec.ts` reads it. */
-const PHONE_PX = 768;
 
 for (const window of WINDOWS) {
   for (const scheme of SCHEMES) {
@@ -131,9 +262,15 @@ for (const window of WINDOWS) {
             timeout: PAGE_OPEN_MS,
           });
         }
+        if (route.stopped === true) {
+          await expect(
+            page.getByRole("alert").filter({ hasText: "The model stopped" }),
+          ).toBeVisible({ timeout: PAGE_OPEN_MS });
+        }
         if (route.source !== undefined) {
           await openSource(page, route.source, window.width);
         }
+        await route.reach?.(page, window.width);
         // The status bar tells how far the app is from working offline, which passes through "Preparing offline" and "Saving" while it saves itself; the capture waits for that to settle, so a photograph never records a passing state, and a failure to save fails the capture.
         const offline = page.getByTestId("offline-status");
         await expect(offline).toHaveAttribute("data-offline", OFFLINE_SETTLED, {
