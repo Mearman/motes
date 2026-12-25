@@ -59,7 +59,7 @@ export interface TimeTravel {
   readonly snapshotBytes: number;
   /** The current distance between snapshots, which doubles each time the budget forces thinning. No tick is further than this from a snapshot at or before it, once the run has reached it. */
   readonly spacing: number;
-  /** Computes one tick. */
+  /** Computes one tick. A tick that throws leaves the run at the tick before it, in the state it had. */
   step: () => void;
   /**
    * Computes several ticks.
@@ -132,7 +132,18 @@ export function createTimeTravel(options: Readonly<TimeTravelOptions>): TimeTrav
   }
 
   function step(): void {
-    world.step();
+    const { tick } = world;
+    try {
+      world.step();
+    } catch (error) {
+      // The world is part way through the tick, so the state before it is computed again; those ticks have been computed before, so none of them fails.
+      const [, before] = nearestSnapshotAtOrBefore(tick);
+      world.load(before);
+      while (world.tick < tick) {
+        world.step();
+      }
+      throw error;
+    }
     record();
     if (world.tick % spacing === 0 && !snapshots.has(world.tick)) {
       store(world.tick);

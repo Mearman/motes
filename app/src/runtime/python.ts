@@ -126,9 +126,6 @@ export async function createPythonRuntime(
           type: "digested",
         };
       } catch (error) {
-        // A tick that failed leaves its world part way through it, so the next request builds another.
-        release();
-
         // The world's own errors carry the exception Python raised, whose traceback names the line.
         return error instanceof Error && error.cause !== undefined
           ? failureOf(error.cause)

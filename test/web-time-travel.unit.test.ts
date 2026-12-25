@@ -153,6 +153,48 @@ describe.each([
     expect(run.tick).toBe(here);
   });
 
+  it("stays at the tick before one that throws, in the state it had there", () => {
+    let fails = false;
+    const run = createTimeTravel({
+      budgetBytes: ROOMY_BUDGET,
+      build: () => {
+        const { metrics, world } = build();
+
+        return {
+          metrics,
+          world: {
+            load: (bytes) => {
+              world.load(bytes);
+            },
+            serialise: () => world.serialise(),
+            step: () => {
+              world.step();
+              if (fails) {
+                fails = false;
+                throw new Error("half way");
+              }
+            },
+            get tick() {
+              return world.tick;
+            },
+          },
+        };
+      },
+      interval: INTERVAL,
+    });
+    const here = INTERVAL + 1;
+    run.seek(here);
+    fails = true;
+    expect(() => {
+      run.step();
+    }).toThrow("half way");
+    expect(run.tick).toBe(here);
+    expect(bytesNow(run)).toEqual(reference.bytes[here]);
+    expect(run.history).toHaveLength(here + 1);
+    run.step();
+    expect(bytesNow(run)).toEqual(reference.bytes[here + 1]);
+  });
+
   it("records the metrics of every tick reached, whatever order they were reached in", () => {
     const run = createTimeTravel({ budgetBytes: ROOMY_BUDGET, build, interval: INTERVAL });
     run.seek(FINAL_TICK);
