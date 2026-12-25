@@ -5,6 +5,10 @@ export const STATUS_HEIGHT = 28;
 export const TOUCH_TARGET_PX = 44;
 /** The status bar's height on a phone, in pixels: its buttons are pressed with a finger there, so it holds a touch target. */
 export const PHONE_STATUS_HEIGHT = TOUCH_TARGET_PX;
+/** The room the focus ring of the link past the header takes on each side of it, in pixels: Mantine's ring and its offset. */
+const FOCUS_RING_PX = 4;
+/** The height the header grows by while the link past it has the focus, in pixels: a touch target and its focus ring. */
+export const SKIP_ROW_HEIGHT = TOUCH_TARGET_PX + FOCUS_RING_PX * 2;
 export const ACTIVITY_WIDTH = 76;
 /** The side panel's width in pixels: where it opens, and how narrow and wide it may be dragged. */
 export const SIDE_WIDTH = { initial: 288, max: 560, min: 208 } as const;

@@ -2,7 +2,13 @@ import { em, getDefaultZIndex, rem } from "@mantine/core";
 import { globalStyle, keyframes, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
 import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
-import { ACTIVITY_WIDTH, BOTTOM_HEIGHT, PAGE_MIN_HEIGHT_PX, TOUCH_TARGET_PX } from "./sizes.ts";
+import {
+  ACTIVITY_WIDTH,
+  BOTTOM_HEIGHT,
+  PAGE_MIN_HEIGHT_PX,
+  SKIP_ROW_HEIGHT,
+  TOUCH_TARGET_PX,
+} from "./sizes.ts";
 
 const ACCENT_WIDTH_PX = 3;
 const ACCENT_BAR = rem(ACCENT_WIDTH_PX);
@@ -40,14 +46,22 @@ const playPulse = keyframes({
   "50%": { opacity: 0.55, transform: "scale(0.85)" },
 });
 
-/** The header: the brand, where the user is, the command palette's button and the shortcuts toggle. */
+/** The header: the link past it while that has the focus, above its row of controls. */
 export const header = style({
-  alignItems: "center",
   backgroundColor: workbench.chrome,
   borderBottom: `${rem(1)} solid ${workbench.divider}`,
   display: "flex",
-  gap: vars.spacing.sm,
+  flexDirection: "column",
   paddingInline: vars.spacing.sm,
+});
+
+/** The header's controls: the brand, where the user is, the command palette's button and the shortcuts toggle. */
+export const headerRow = style({
+  alignItems: "center",
+  display: "flex",
+  flex: 1,
+  gap: vars.spacing.sm,
+  minHeight: 0,
 });
 
 /** The brand mark and name, a link home. */
@@ -223,13 +237,15 @@ export const main = style({
   outline: "none",
 });
 
-/** The link past the header, over the window's first corner while it has the focus and out of sight, though still focusable, while it does not. */
-export const skipLink = style({
-  insetBlockStart: vars.spacing.xs,
-  insetInlineStart: vars.spacing.xs,
-  position: "fixed",
-  zIndex: getDefaultZIndex("max"),
-  selectors: { "&:not(:focus)": { clipPath: "inset(50%)" } },
+/** The row of the link past the header: a row of its own above the controls while the link has the focus, so it covers none of them, and out of the layout and out of sight, though its link is still focusable, while it does not. */
+export const skipRow = style({
+  alignItems: "center",
+  display: "flex",
+  flex: "none",
+  height: rem(SKIP_ROW_HEIGHT),
+  selectors: {
+    "&:not([data-shown])": { clipPath: "inset(50%)", position: "absolute" },
+  },
 });
 
 /** The page the address names, scrolling within its own area. */
