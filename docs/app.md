@@ -19,9 +19,14 @@ Each kind of space has its own view:
 
 [`viewer.md`](viewer.md) describes the modes and how they are drawn. A legend switches the patches and each agent layer on and off in every view. Clicking a cell or an agent reads out its coordinates and values in the `inspector` tab.
 
+The world is a picker of cells from the keyboard too. Tab moves the focus to it, and then:
+
+- **In a slice:** the arrow keys move a cursor from cell to cell, ten at a time with Shift, and Enter reads out the cell under it.
+- **In a view that turns** (a box, a globe, the orbital view or the topopolis): the arrow keys turn the view, Shift with an arrow key moves a crosshair, and Enter reads out what the crosshair is on.
+
 A library model opens from the short address `#/model/<id>`. As soon as its world is drawn, the address holds the whole reproducible state, and follows it: model, parameters, seed, tick, what is drawn and from where. A link such as `#/run/3.<payload>` therefore shares a running model as it was shown. Once the model's source is edited in any view, the address also carries the edit relative to the model's template (`#/run/3.<payload>.<edit>`, see [`document.md`](document.md#in-a-link)), so the link reopens the edited world, an edit of the largest template included. An edit too large for a link is not copied: every copy of the link (the stage's button, the status bar's and the palette's) says why instead. A link made from a template another release of the app had opens with a message saying it is from another version.
 
-A link can also carry a model of the user's own, as a document or as TypeScript or Python code, whether or not its name is a library model's. A document, and code that reads as the block dialect of [`document.md`](document.md), opens as blocks, TypeScript and Python, all three editable, and runs on the stage at the link's seed, tick and values. The view of the code's language shows the code exactly as it was written, and the address keeps it so until an edit changes what the document says; from then on the address carries the document. Code outside the dialect opens as code alone with a line saying where it leaves the dialect, and runs only when asked to: once "Run the code" on the stage or Run in the source panel is pressed, code written with the model API of either language runs on the stage at the link's seed, tick and values, TypeScript on the page's engine and Python in Pyodide. Code that builds a `World` with the engine alone has no layers for the stage to draw; its Python runs from the source panel. Once an edit brings it into the dialect, "Show as blocks and code" opens it as the three views.
+A link can also carry a model of the user's own, as a document or as TypeScript or Python code, whether or not its name is a library model's. A document, and code that reads as the block dialect of [`document.md`](document.md), opens as blocks, TypeScript and Python, all three editable, and runs on the stage at the link's seed, tick and values. The view of the code's language shows the code exactly as it was written, and the address keeps it so until an edit changes what the document says; from then on the address carries the document. Code outside the dialect opens as code alone with a line saying where it leaves the dialect, and runs only when asked to: once "Run the code" on the stage or in the source panel is pressed, code written with the model API of either language runs on the stage at the link's seed, tick and values, TypeScript on the page's engine and Python in Pyodide. Code that builds a `World` with the engine alone has no layers for the stage to draw; its Python runs from the source panel. Once an edit brings it into the dialect, "Show as blocks and code" opens it as the three views.
 
 The experiments page at `#/experiments` searches the parameters of a library model or of the user's own, blocks and code alike, on a pool of workers in the browser. It shows live charts, offers downloads identical to `motes search` and writes links that rerun an experiment. See [`experiments.md`](experiments.md).
 
@@ -74,7 +79,7 @@ The layout is one entry in local storage, `motes-layout`, checked against a sche
 
 ### The source panel
 
-The Source panel is a panel like the others, so it docks in any of the four places. Its Run button plays or stops the model. The program shows as blocks, as code, or as blocks and code side by side.
+The Source panel is a panel like the others, so it docks in any of the four places. Its "Run model" button plays or stops the model. The program shows as blocks, as code, or as blocks and code side by side.
 
 ### Resizing and small screens
 
@@ -90,34 +95,35 @@ Every route keeps its address format, so links made before the workbench still o
 
 ## Editing a model as blocks or code
 
-The Source panel shows a model's program and lets you edit it. Open it with the "Source" button in the activity bar or with Ctrl+Shift+E. Every model opens its template document in [`src/models/documents`](../src/models/documents) as blocks, TypeScript and Python, a multi-tier atlas such as `heavens-river` as well: its tiers, couplings, signals and how its ring is drawn are blocks of the dialect.
+The Source panel shows a model's program and lets you edit it. Open it with "Source": in a wide window the button in the activity bar, on a phone the choice in the row under the run controls, and in either Ctrl+Shift+E. Every model opens its template document in [`src/models/documents`](../src/models/documents) as blocks, TypeScript and Python, a multi-tier atlas such as `heavens-river` as well: its tiers, couplings, signals and how its ring is drawn are blocks of the dialect.
 
 The panel has these controls:
 
 - **Blocks, TypeScript and Python:** the view switch. "Blocks" draws the program as blocks, "TypeScript" and "Python" as text in a code editor. A panel wide enough for several views shows a toggle for each and the views that are on sit side by side; a narrower one shows one view at a time. In both, the selected view is the raised one, and the others are flat on the track. The command palette offers the source as blocks, as code and as both side by side. The code is the code view read most recently, the TypeScript before any was. Where the panel is too narrow for two views, the palette widens it into the world, or hides the side panel to do so as the choice a toggle asks does; where neither makes room, the blocks are shown and a message in the events says why.
-- **Run:** plays or stops the model on the stage. It reads "Stop" while the model plays.
+- **Run model:** plays the model on the stage, as "Play" above the world does. It reads "Stop model" while the model plays, and is disabled after a failure until the model is built again, as "Play" is, whose message says so. An edit needs no button: the world is built again from tick 0 as soon as the edit is accepted.
+- **Save to My models:** keeps the model, a model that fails as it runs included.
+
+Under each view is the first problem it marks, in words: the reason an edit is refused, the failure of the running model or an error of types, with its line in the code views. While one view holds an edit that is refused, the others say that they show the last accepted model.
 
 Blocks and code are two views of one document, the format of [`document.md`](document.md), so a change in either view prints back without losing the comments and spacing around it.
 
 What is selected in one view is marked in the others. A caret in the TypeScript or the Python marks the lines of the same node of the document in the other language and outlines its block, and a selected block marks its lines in both. Each view scrolls to its mark, and the keyboard stays where the selection was made. While a view holds an edit that is refused, its text stands for no document, so nothing is marked from it or in it.
 
-A model can still fail as it runs, as a rule that picks from an empty list does. The stage then stops and says which rule, setup, metric, coupling or generated field failed and why, and the source marks that declaration and the step it failed at, in a routine the rule calls as well, in all three views. The place comes from the stack the browser gives the error, mapped from the program that ran to the text the views show ([`app/src/runtime/printed-model.ts`](../app/src/runtime/printed-model.ts)); a browser that gives none leaves the declaration marked alone, and Safari, which takes a routine off the stack as it makes the call the routine returns, marks the step that called the routine. The marks go once a world is built again.
+A model can still fail as it runs, as a rule that picks from an empty list does. The stage then stops and says which rule, setup, metric, coupling or generated field failed and why, and that the model is built again once its source, seed or a parameter changes. The source marks that declaration and the step it failed at, in a routine the rule calls as well, and scrolls each view that is open to the mark. "Show in source" on the stage's message opens the source at the failure. The marks go once a world is built again. [How the failed step is found](source-reference.md#how-a-failed-step-is-found) says what each browser gives.
 
-A block whose words and sockets would run wider than a phone's Source view breaks them onto further lines, and a long text in a block wraps between words, so the blocks' first screen reads whole at a readable scale in the narrowest panel ([`app/src/blocks/renderer.ts`](../app/src/blocks/renderer.ts)). The breaks are drawing only: the program the blocks stand for is the same.
-
-The dialect's parsers read both languages, and the TypeScript view's types are checked by the TypeScript language service in a worker ([`@mearman/motes/blocks`](../src/blocks)) against the library's declarations.
+A block whose words and sockets would run wider than a phone's Source view breaks them onto further lines, and a long text in a block wraps between words, so the blocks' first screen reads whole at a readable scale in the narrowest panel. The breaks are drawing only: the program the blocks stand for is the same.
 
 The Python of a block model can also run in the page. The "Run in Python" form takes a `Seed` and a number of `Ticks`, then runs the module in Pyodide on the motes engine. It reports the world's tick and the digest of its snapshot, which equal the registered model's for the same seed. An exception the module raises is marked on its line.
 
-"Check in Python" compares that module with the stage. It runs the Python at the stage's seed and parameter values to the stage's tick and compares the digests of the two snapshots. The form then says that the worlds are identical or names the tick they part at, which it finds by bisection: they are identical the tick before and differ there ([`app/src/runtime/python-check.ts`](../app/src/runtime/python-check.ts)). The stage keeps its tick and goes on playing. A model that has failed on the stage, or an edit that is refused, leaves nothing to compare, so the button is disabled until there is.
+"Check in Python" ("Check" where the panel is narrow) compares that module with the stage. It runs the Python at the stage's seed and parameter values to the stage's tick. The form then says "Same world as the stage" with the tick and the digest of the snapshot both gave, or names the tick the two worlds part at: they are identical the tick before and differ there. The stage keeps its tick and goes on playing. The result is of the seed, the values and the world it compared, so it goes once any of them changes, and stays while another pane is open. A model that has failed on the stage, or an edit that is refused, leaves nothing to compare, so the button is disabled until there is.
 
 ### Tracing a rule
 
-"Trace a rule", in the `inspector` tab once a cell is picked, lists what one rule does in the next tick for the motes in that cell. Choose the `Rule` and press "Trace the next tick". The steps are listed in the order the rule took them: each statement it came to, and each value its expressions gave, those of the routines it calls included. A number or a word that shows its own value is left out. Where the cell holds several motes the rule visits, `Mote` picks one.
+"Trace a rule", in the `inspector` tab once a cell is picked, lists what one rule does in the next tick for the motes in that cell. Choose the `Rule`, of those that visit the cell's tier, and press "Trace the next tick". The steps are listed in the order the rule took them: each statement it came to, and each value its expressions gave, those of the routines it calls included. Each step is worded as the view of the source shows it: as its block while the blocks are open, and otherwise as its line of the code. A number or a word that shows its own value is left out. Where the cell holds several motes the rule visits, `Mote` picks one. The rule stays chosen as you pick other cells, and the steps of the last cell are cleared.
 
-The step chosen is marked in all three views of the source, as a selection is. A click chooses a step, and so do the arrow keys, `Home` and `End` once the list has the focus.
+The step chosen is marked in all three views of the source, as a selection is. A click chooses a step, and so do the arrow keys, `Home` and `End` once the list has the focus. "Show in source" opens the source at the step where it is hidden.
 
-The tick is computed in a world of its own, which starts from the stage's snapshot, so the stage stays where it is. A tick that fails is traced up to the step it failed at. The program traced is the TypeScript the view shows with a call around each step that passes its value on ([`app/src/runtime/traced-program.ts`](../app/src/runtime/traced-program.ts)), so it computes the same world.
+The stage stays where it is while a rule is traced. A tick that fails is traced up to the step it failed at. Where it failed at another cell, the message says which and whether the rule had reached the cell picked by then, and "Pick cell" goes there. [How a rule is traced](source-reference.md#how-a-rule-is-traced) describes the program that runs.
 
 ## Commands and shortcuts
 
@@ -131,17 +137,18 @@ The command palette opens with Ctrl+K, or Cmd+K on a Mac. It reaches every model
 
 Press `?` to list the keyboard shortcuts:
 
-| Shortcut        | Action                                       |
-| --------------- | -------------------------------------------- |
-| Ctrl+B          | Toggle the side panel                        |
-| Ctrl+J          | Toggle the bottom panel                      |
-| Ctrl+Shift+E    | Toggle the source                            |
-| Ctrl+Shift+L    | Switch the colour scheme                     |
-| Space           | Play or pause, on a model page               |
-| Arrow keys      | Step the model, on a model page              |
-| Alt+Shift+Arrow | Move the focused panel's tab to another dock |
+| Shortcut        | Action                                                     |
+| --------------- | ---------------------------------------------------------- |
+| Ctrl+B          | Toggle the side panel                                      |
+| Ctrl+J          | Toggle the bottom panel                                    |
+| Ctrl+Shift+E    | Toggle the source                                          |
+| Ctrl+Shift+L    | Switch the colour scheme                                   |
+| Space           | Play or pause, on a model page                             |
+| Arrow keys      | Step the model, on a model page                            |
+| Enter           | Read out the cell under the cursor, with the world focused |
+| Alt+Shift+Arrow | Move the focused panel's tab to another dock               |
 
-A `slider`, a field or a separator keeps the arrow keys for itself while it has focus. Tab reaches every control in order.
+A `slider`, a field, a separator or the world keeps the arrow keys for itself while it has focus. Tab reaches every control in order.
 
 A separator between two panes moves the way the arrow points: the arrow along its line (Left and Right for a vertical one, Up and Down for a horizontal one) moves the line by 16 px, so it grows the pane the line moves away from and shrinks the pane it moves towards. Page Up and Page Down grow and shrink the pane by 64 px, and Home and End take it to its least and greatest size. A slider of an integer parameter counts in the parameter's own values: an arrow key steps it by 1, Page Up and Page Down by a tenth of its range (at least 1), Home and End go to its ends. A slider of a real parameter has a thousand steps along its range, which Page Up and Page Down take ten at a time.
 

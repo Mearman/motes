@@ -49,7 +49,7 @@ Drag to turn, and use the wheel or a pinch to zoom. You can also focus the pictu
 
 Nothing turns on its own, so the `prefers-reduced-motion` setting needs nothing switched off. A box can be cut away along any of its drawn axes.
 
-Clicking a cell (or an orbital body) asks the worker for its readout. Looking never changes the run, and neither does [tracing a rule](app.md#tracing-a-rule) in the cell: the world, its snapshot and its random numbers stay as they were. The readout appears in the `inspector` tab of the side panel and with the world: under a slice's picture, over the corner of a box, a globe, the orbital view or the topopolis, and under those too on a narrow screen, where it would hide the drawing.
+Clicking a cell (or an orbital body), or [picking it from the keyboard](app.md#what-the-viewer-shows), asks the worker for its readout. Looking never changes the run, and neither does [tracing a rule](app.md#tracing-a-rule) in the cell: the world, its snapshot and its random numbers stay as they were. The readout appears in the `inspector` tab of the side panel and with the world: under a slice's picture, over the corner of a box, a globe, the orbital view or the topopolis, and under those too on a narrow screen, where it would hide the drawing.
 
 The background, the box's edges and floor grid, the axis gizmo and the outline of agent marks take the theme's colours. They are read from its CSS variables in [`app/src/theme/theme.ts`](../app/src/theme/theme.ts), so they follow the colour scheme.
 
