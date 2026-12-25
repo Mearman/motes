@@ -93,14 +93,16 @@ export async function showView(page: Page, view: View): Promise<void> {
 /**
  * The first editable field that lies in the workspace's view: the blocks are laid out down the workspace, and the first field in the page's order can lie outside it.
  * @param page - The model's page, with the blocks drawn.
+ * @param field - A selector of the kind of field; any kind when left out.
  * @returns The field.
  * @throws Error when no editable field lies in the view.
  */
-export async function fieldInView(page: Page): Promise<Locator> {
+export async function fieldInView(page: Page, field = ".blocklyEditableField"): Promise<Locator> {
+  const fields = `.blocklyWorkspace ${field}`;
   // Page script, as text, since the checks are compiled without the DOM's types.
   const shown: unknown = await page.evaluate(`(() => {
     const view = document.querySelector(".blocklySvg").getBoundingClientRect();
-    return [...document.querySelectorAll(".blocklyWorkspace .blocklyEditableField")].findIndex((field) => {
+    return [...document.querySelectorAll(${JSON.stringify(fields)})].findIndex((field) => {
       const box = field.getBoundingClientRect();
       return box.width > 0 && box.top >= view.top && box.bottom <= view.bottom && box.left >= view.left && box.right <= view.right;
     });
@@ -109,7 +111,7 @@ export async function fieldInView(page: Page): Promise<Locator> {
     throw new Error("no editable field lies in the workspace's view");
   }
 
-  return page.locator(".blocklyWorkspace .blocklyEditableField").nth(shown);
+  return page.locator(fields).nth(shown);
 }
 
 /**
