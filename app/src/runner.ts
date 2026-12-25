@@ -108,7 +108,7 @@ interface Drawing {
  * @returns One description a tier, in the order of the system's spaces.
  */
 function describedSpaces(state: Readonly<Running>): readonly DrawnSpace[] {
-  const { pictures, spaces } = state;
+  const { pictures, spaces, world } = state;
 
   return spaces.map(({ ring, shape, space, topopolis, view }): DrawnSpace => {
     const modes = viewModes(shape);
@@ -124,6 +124,7 @@ function describedSpaces(state: Readonly<Running>): readonly DrawnSpace[] {
       modes,
       ...(ringLayer < 0 ? {} : { ringLayer }),
       space: space.spaceKind,
+      tier: world.tierViews().find((one) => one === view)?.name,
       ...(topopolis === undefined ? {} : { topopolis }),
     };
   });
@@ -670,6 +671,21 @@ export function createRunner(
     });
   }
 
+  /**
+   * The cells the picture shows, by the entry each is picked by.
+   * @returns The cells; none for a picture of bodies.
+   */
+  function cellsDrawn(): readonly number[] {
+    const mode = view.world?.mode;
+    if (mode === "orbital") {
+      return [];
+    }
+
+    return mode === "topopolis"
+      ? Array.from(lastSegmentFrame?.values ?? [], (_, cell) => cell)
+      : Array.from(sliced?.layout.cells ?? []);
+  }
+
   /** The build asked for last, while its program loads and after. */
   let building: Promise<void> | undefined;
 
@@ -702,7 +718,7 @@ export function createRunner(
       const { seed, values } = current.world;
       const snapshot = current.world.serialise();
       try {
-        trace = await traceStep(request.program, { seed, snapshot, values }, cell);
+        trace = await traceStep(request.program, { seed, snapshot, values }, cell, cellsDrawn());
       } catch (error) {
         trace = {
           outcome: "refused",

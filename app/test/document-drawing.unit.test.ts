@@ -254,7 +254,12 @@ describe("a registered model and its document show the same", () => {
       async () => {
         const registered = await drawn(model, undefined);
         const edited = await drawn(model, await printedTemplate(model));
-        expect(edited.ready).toStrictEqual(registered.ready);
+        // Only a program names the tiers it is drawn on.
+        const { spaces, ...rest } = edited.ready;
+        expect({
+          ...rest,
+          spaces: spaces.map((space) => ({ ...space, tier: undefined })),
+        }).toStrictEqual(registered.ready);
         expect(differences(registered.answers, edited.answers)).toEqual([]);
       },
     );

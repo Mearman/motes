@@ -62,6 +62,7 @@ export type {
   DigestResponse,
   DrawnSpace,
   ErrorResponse,
+  FailedMote,
   FrameResponse,
   GlobeMesh,
   InitRequest,

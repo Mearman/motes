@@ -5,7 +5,12 @@ import type { MotesDocument } from "@mearman/motes/document";
 import { fnv1a64 } from "@mearman/motes/web";
 import { describe, expect, it } from "vitest";
 import { templateOf } from "../../test/support/documents.ts";
-import { FAILING_STEPS, failingModel, FAILS_AFTER } from "../../test/support/failing-models.ts";
+import {
+  FAILING_SIDE,
+  FAILING_STEPS,
+  failingModel,
+  FAILS_AFTER,
+} from "../../test/support/failing-models.ts";
 import { MS_PER_TICK, msPerTick } from "../../test/support/model-costs.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 import { loadPrintedModel, loadTracedProgram } from "../src/runtime/printed-model.ts";
@@ -89,6 +94,7 @@ async function worldAt(
     enter: () => undefined,
     exit: () => undefined,
     expression: () => undefined,
+    fail: () => undefined,
     statement: () => undefined,
   });
   using world = build(SEED);
@@ -101,6 +107,11 @@ async function worldAt(
 const RULED = Object.keys(MS_PER_TICK).filter((id) => rulesOf(templateOf(id)).length > 0);
 
 const at = (cell: number): ShownCell => ({ cell, tier: 0 });
+/** The cells of a picture that shows them from the last to the first, so a cell and its entry are told apart. */
+const DRAWN = Array.from(
+  { length: FAILING_SIDE ** 2 },
+  (_, entry) => FAILING_SIDE ** 2 - 1 - entry,
+);
 
 describe("a traced program", () => {
   describe.each(RULED)("of %s", (id) => {
@@ -129,6 +140,7 @@ describe("a traced program", () => {
               expression: (probe) => {
                 told.add(probe);
               },
+              fail: () => undefined,
               statement: (probe) => {
                 told.add(probe);
               },
@@ -148,7 +160,7 @@ describe("a traced program", () => {
     const { probes, program } = ruleOf(HERDING, "grow");
     const world = await worldAt(HERDING, 0);
     const stepsAt = async (cell: number): Promise<readonly string[]> => {
-      const trace = await traceStep(program, world, at(cell));
+      const trace = await traceStep(program, world, at(cell), DRAWN);
       if (trace.outcome !== "traced") {
         throw new Error(trace.reason);
       }
@@ -195,7 +207,9 @@ describe("a traced program", () => {
   it("tells of a rule with no steps that it visited", async () => {
     const { probes, program } = ruleOf(HERDING, "idle");
     expect(probes.filter(({ path }) => path[0] === "rules")).toEqual([]);
-    await expect(traceStep(program, await worldAt(HERDING, 0), at(PICKED))).resolves.toMatchObject({
+    await expect(
+      traceStep(program, await worldAt(HERDING, 0), at(PICKED), DRAWN),
+    ).resolves.toMatchObject({
       visits: [{ kind: "cell", slot: PICKED, steps: [] }],
     });
   });
@@ -203,7 +217,7 @@ describe("a traced program", () => {
   it("starts from the world's own tick and values, and tells what a failing tick did before it failed", async () => {
     const document = documentOf(failingModel("rule"));
     const { probes, program } = ruleOf(document, "graze");
-    const trace = await traceStep(program, await worldAt(document, FAILS_AFTER), at(0));
+    const trace = await traceStep(program, await worldAt(document, FAILS_AFTER), at(0), DRAWN);
     if (trace.outcome !== "traced") {
       throw new Error(trace.reason);
     }
@@ -212,6 +226,30 @@ describe("a traced program", () => {
     const texts = trace.visits[0]?.steps.map(({ probe }) => probes[probe]?.text);
     expect(texts?.at(LAST_STATEMENT)).toBe(FAILING_STEPS.rule);
     expect(texts?.at(-1)).toBe("me.occupants(cow)");
+  });
+
+  it("names the cell the rule failed at, and the entry of the picture it is picked by, when another is followed", async () => {
+    const document = documentOf(failingModel("rule"));
+    const { program } = ruleOf(document, "graze");
+    const world = await worldAt(document, FAILS_AFTER);
+    await expect(traceStep(program, world, at(PICKED), DRAWN)).resolves.toMatchObject({
+      failedAt: { kind: "cell", shown: { cell: 0, entry: DRAWN.indexOf(0) }, slot: 0 },
+      failure: "pick needs a non-empty list",
+      visits: [],
+    });
+    await expect(traceStep(program, world, at(PICKED), [PICKED])).resolves.toMatchObject({
+      failedAt: { kind: "cell", slot: 0 },
+    });
+  });
+
+  it("says which part of the model failed when it was not the rule followed", async () => {
+    const document = documentOf(failingModel("rule"));
+    const { program } = ruleOf(document, "grow");
+    const trace = await traceStep(program, await worldAt(document, FAILS_AFTER), at(0), DRAWN);
+    expect(trace).toMatchObject({
+      failure: 'The rule "graze" failed: pick needs a non-empty list',
+    });
+    expect(trace).not.toHaveProperty("failedAt");
   });
 
   it("leaves out the steps past the most an answer holds, and counts them", async () => {
@@ -238,7 +276,7 @@ describe("a traced program", () => {
       ].join("\n"),
     );
     const { program } = ruleOf(long, "count");
-    const trace = await traceStep(program, await worldAt(long, 0), at(1));
+    const trace = await traceStep(program, await worldAt(long, 0), at(1), DRAWN);
     if (trace.outcome !== "traced") {
       throw new Error(trace.reason);
     }

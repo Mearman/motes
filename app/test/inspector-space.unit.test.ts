@@ -1,5 +1,5 @@
+// @vitest-environment jsdom
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { SpaceKind, Values } from "@mearman/motes-wasm";
 import { parseResponse } from "@mearman/motes/web";
@@ -9,7 +9,8 @@ import { InspectorPanel } from "../src/components/model-panels.tsx";
 import { drawnSpace } from "../src/components/world-view/view-model.ts";
 import { createRunner } from "../src/runner.ts";
 import { loadPrintedModel } from "../src/runtime/printed-model.ts";
-import { themed } from "./themed.ts";
+import { LayoutProvider } from "../src/workbench/layout.tsx";
+import { mount } from "./support/mount.ts";
 
 const SEED = 1;
 /** The registered model whose page the panel is drawn for; the panel takes only its title and summary. */
@@ -95,7 +96,7 @@ function textOf(markup: string): string {
 }
 
 /**
- * What the worker says of a world once it has built it, as the page reads it: checked by the page's parser after a structured clone.
+ * What the worker says of a world once it has built it, as the page reads it: checked by the page's parser. It is not cloned on the way, as a message is, since the typed arrays of a clone made under jsdom are of another realm than the parser's.
  * @param world - The registered model or the program.
  * @returns The response.
  * @throws Error when the worker built nothing.
@@ -125,7 +126,7 @@ async function readyOf(world: ExampleWorld): Promise<ReadyResponse> {
   if (first === undefined) {
     throw new Error("the worker answered nothing");
   }
-  const parsed = parseResponse(structuredClone(first));
+  const parsed = parseResponse(first);
   if (parsed.type !== "ready") {
     throw new Error(`the worker answered ${JSON.stringify(parsed)}`);
   }
@@ -145,21 +146,29 @@ function inspectorMarkup(drawn: DrawnSpace | undefined): string {
     throw new Error(`no model ${SHOWN}`);
   }
 
-  return renderToStaticMarkup(
-    themed(
+  const page = mount(
+    createElement(
+      LayoutProvider,
+      null,
       createElement(InspectorPanel, {
         trace: async () => Promise.reject(new Error("nothing is traced here")),
         agentLayers: [],
         frame: undefined,
         model,
+        onPickCell: () => undefined,
         readout: undefined,
         seed: SEED,
         shownLayer: undefined,
+        tier: drawn?.tier,
         space: drawn?.space,
         topopolis: drawn?.topopolis,
       }),
     ),
   );
+  const markup = page.container.innerHTML;
+  page.unmount();
+
+  return markup;
 }
 
 /**

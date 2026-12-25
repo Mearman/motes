@@ -614,11 +614,13 @@ export function Viewer(props: ViewerProps): ReactElement {
           frame={frame}
           model={model}
           onClearReadout={clearReadout}
+          onPickCell={pickCell}
           readout={readout}
           renderWork={world === undefined ? undefined : renderWork}
           seed={seed}
           shownLayer={layer?.label}
           space={shownSpace?.space}
+          tier={shownSpace?.tier}
           topopolis={shownSpace?.topopolis}
           trace={trace}
         />
