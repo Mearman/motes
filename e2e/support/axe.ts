@@ -40,3 +40,24 @@ export async function violations(page: Page, within?: string): Promise<string[]>
 export async function bestPracticeViolations(page: Page): Promise<string[]> {
   return found(page, ["best-practice"]);
 }
+
+/** How many characters of the reasons axe gives a finding shows. */
+const REASON_SHOWN = 240;
+
+/**
+ * The targets axe finds too small to press, or too much covered by another (WCAG 2.2 SC 2.5.8 Target Size).
+ * @param page - The page.
+ * @param within - A selector of the one part of the page to check; the whole page when left out.
+ * @returns One line for each such target: the start of its markup and why.
+ */
+export async function undersizedTargets(page: Page, within?: string): Promise<string[]> {
+  const builder = new AxeBuilder({ page }).withRules(["target-size"]);
+  const results = await (within === undefined ? builder : builder.include(within)).analyze();
+
+  return results.violations.flatMap((violation) =>
+    violation.nodes.map(
+      (node) =>
+        `${node.html.slice(0, HTML_SHOWN)}: ${(node.failureSummary ?? "").slice(0, REASON_SHOWN)}`,
+    ),
+  );
+}
