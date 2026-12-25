@@ -251,11 +251,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { engine: chromium, shard: 1, shards: 5 }
-          - { engine: chromium, shard: 2, shards: 5 }
-          - { engine: chromium, shard: 3, shards: 5 }
-          - { engine: chromium, shard: 4, shards: 5 }
-          - { engine: chromium, shard: 5, shards: 5 }
+          - { engine: chromium, shard: 1, shards: 4 }
+          - { engine: chromium, shard: 2, shards: 4 }
+          - { engine: chromium, shard: 3, shards: 4 }
+          - { engine: chromium, shard: 4, shards: 4 }
           - { engine: firefox, shard: 1, shards: 7 }
           - { engine: firefox, shard: 2, shards: 7 }
           - { engine: firefox, shard: 3, shards: 7 }
