@@ -2,9 +2,15 @@
 
 The [motes](https://github.com/Mearman/motes) engine compiled to WebAssembly: agent-based modelling with one primitive for agents and environment, deterministic to the last bit in Node and in every browser. The engine is the Rust crate `motes`; behaviours are TypeScript functions it calls once per mote, and the API builds and runs worlds through `createCubicLattice`, `createWorld`, `restoreWorld`, `world.step`, `run`, `spawn`, `read`, `write` and `serialise`. The TypeScript package [`@mearman/motes`](https://www.npmjs.com/package/@mearman/motes) re-exports this surface beside the renderers and the block editor's model.
 
+In an empty folder, with Node 24 or later:
+
 ```sh
+npm init -y
+npm pkg set type=module
 npm install @mearman/motes-wasm
 ```
+
+Save this as `heat.ts` and run `node heat.ts`:
 
 ```ts
 import {
@@ -62,9 +68,16 @@ restored.run(TICKS);
 world.run(TICKS);
 
 // The total is exactly the 100 put in.
-export const total = world.total("cell", "heat");
+const total = world.total("cell", "heat");
 // The restored world matches the original byte for byte.
-export const identical = restored.serialise().join() === world.serialise().join();
+const identical = restored.serialise().join() === world.serialise().join();
+console.log({ total, identical });
+```
+
+It prints:
+
+```text
+{ total: 100, identical: true }
 ```
 
 The same import works in Node 24 and later (the module is read from disk synchronously), in Vite and other bundlers, and in a Web Worker (the module is fetched from beside the entry with top-level `await`). In the Vite development server, list the package in `optimizeDeps.exclude` so the WebAssembly file is served from the package rather than the dependency cache.
@@ -81,6 +94,8 @@ Every mote holds a pen, up by default, in colour 0 and of width 1. A behaviour l
 
 The models the engine registers (`motes::model`) and its search and sensitivity analysis (`motes::search`) are the Rust library's own, so a search here gives the same records as the Rust crate and the Python package, and makes the same runs, to the bit, as the `motes` command line, whose log adds each run's `index` and `link` and names its `values` `parameters`. Every result is plain, structured-cloneable data, ready to post between a page and its workers; numbers keep their bits across the boundary, `-0` included. New models appear in `listModels()` as soon as the engine registers them.
 
+Save this as `models.ts` and run `node models.ts`:
+
 ```ts
 import { createModelWorld, evaluateModel, listModels } from "@mearman/motes-wasm";
 
@@ -89,21 +104,29 @@ const SEED = 7;
 const TICKS = 20;
 
 // Every registered model, with its parameters, defaults and layers, as plain data.
-export const ids = listModels().map((model) => model.id);
+const ids = listModels().map((model) => model.id);
 
 // A model's world: step it, read its metrics and draw a layer from typed arrays.
 using world = createModelWorld("life", VALUES, SEED);
 world.run(TICKS);
 const [layer] = world.layers;
-export const cells =
-  layer === undefined ? 0 : world.layerData(layer.kind, layer.field).values.length;
-export const { density } = world.metrics();
+const cells = layer === undefined ? 0 : world.layerData(layer.kind, layer.field).values.length;
+const { density } = world.metrics();
 
 // The same run in one call, as a search evaluates it.
-export const same = evaluateModel("life", VALUES, SEED, TICKS).density === density;
+const same = evaluateModel("life", VALUES, SEED, TICKS).density === density;
+console.log({ registered: ids.includes("life"), cells, density, same });
+```
+
+It prints:
+
+```text
+{ registered: true, cells: 1024, density: 0.1787109375, same: true }
 ```
 
 `listModels()` gives each model's `id`, `title`, `summary`, `category`, `parameters` (each with its `kind`, `min` and `max` or `choices`, `scale` and `unit`), `defaults`, `baselineTicks`, `layers` (the cell layers a renderer offers) and `agentLayers` (the layers of free motes drawn over the cells: each names a `kind`, a `label`, its `colour`, either `{ by: "field", field, palette, range }` or one categorical `{ by: "class", class }`, and optionally a `size` field over a range and the `heading` fields, one per coordinate). `createModelWorld(id, values, seed)` returns a world with `step(n)`, `run(n)`, `tick`, `metrics()`, `serialise()`, `restore(bytes)`, `space()` (dimensions, cell count, every cell's centre as a `Float64Array` and a lattice's axis sizes), `cellContaining(point)` (the cell a point falls in: the nearest on a sphere, the cell at integer coordinates on a lattice), `layerData(kind, field)` (slots as a `Uint32Array`, values and free motes' positions as `Float64Array`s), `layerBytes(kind, field)`, `agentLayers` and `agentData(index)` (an agent layer's living motes as typed arrays aligned by mote: `slots`, `positions` in the space's embedding, and the `colour`, `size` and `heading` fields the layer draws, each empty when it draws none). Dispose of it (`using`, or `world[Symbol.dispose]()`) to free its memory at once.
+
+Save this as `search.ts` and run `node search.ts`:
 
 ```ts
 import { createSearch, evaluateRun, mergeLogs, runSearch } from "@mearman/motes-wasm";
@@ -136,14 +159,21 @@ while (!search.done) {
   const runs = [...search.ask()].reverse();
   search.tell(runs.map((run) => evaluateRun(options, run)));
 }
-export const identical = JSON.stringify(search.outcome()) === JSON.stringify(sequential);
+const identical = JSON.stringify(search.outcome()) === JSON.stringify(sequential);
 
 // Shards of the log, run apart and merged, give the log of the whole search.
 const shards = Array.from(
   { length: SHARDS },
   (_, index) => runSearch({ ...options, shard: { count: SHARDS, index: index + 1 } }).log,
 );
-export const shardsMerge = JSON.stringify(mergeLogs(shards)) === JSON.stringify(sequential.log);
+const shardsMerge = JSON.stringify(mergeLogs(shards)) === JSON.stringify(sequential.log);
+console.log({ runs: sequential.log.length, identical, shardsMerge });
+```
+
+It prints:
+
+```text
+{ runs: 16, identical: true, shardsMerge: true }
 ```
 
 `SearchOptions` is the Rust `SearchOptions` as data: a `model` with fixed `values`, narrower `ranges` and `ticks` (or a `space` whose runs the caller evaluates), the `objectives`, the `searcher` by name with its settings (`grid`, `random`, `latin-hypercube`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes`, `bayesian`), the `budget`, `replicates`, `seed`, `batchSize` and a `shard` (`{ index, count }`, counted from one, numbered as the command line's `--shard i/n`). `runSearch(options, { evaluate, onBatch })` runs it in this thread, with `evaluate(values, seed)` performing each run when the search is over a space, and `onBatch` receiving the records as they are told.
@@ -157,6 +187,8 @@ WebAssembly in a browser runs on one thread, so a search can also be driven a st
 ## Declaring a model
 
 `@mearman/motes-wasm/model` declares a model once, with parameters, a space, kinds, a setup, rules, metrics and layers, and builds worlds from it with the surface of a registered model's world. The Python package has the same members as `motes.model`.
+
+Save this as `life.ts` and run `node life.ts`:
 
 ```ts
 import { chance, count, model, total, u8 } from "@mearman/motes-wasm/model";
@@ -185,7 +217,13 @@ life.layer(cell.alive, "Alive", "binary", [0, 1]);
 
 using world = life.build(7, { size: 32 });
 world.run(20);
-export const alive = world.metrics().alive;
+console.log(world.metrics());
+```
+
+It prints:
+
+```text
+{ alive: 183, density: 0.1787109375 }
 ```
 
 `life.definition()` is the declaration as plain data, as an entry of `listModels()` is for a registered model. A world has `values`, `layers`, `agentLayers`, `tick`, `step`, `run`, `metrics`, `serialise`, `restore`, `space`, `cellContaining`, `layerData`, `layerBytes` and `agentData`. See [Declaring models](https://github.com/Mearman/motes/blob/main/docs/model-api.md) for every member.

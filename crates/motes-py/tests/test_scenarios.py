@@ -670,7 +670,7 @@ def test_the_readme_models_example_runs_as_it_says() -> None:
     example = Path(__file__).with_name("readme_models_example.py").read_text(encoding="utf-8")
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     body = example.split('"""', 2)[2].lstrip("\n")
-    expect.true(f"```python\n{body}```" in readme, "the README to hold the example verbatim")
+    expect.true(f"```python\n{body}print(" in readme, "the README to hold and print the example")
     module = importlib.import_module(".readme_models_example", __package__)
     expect.equal(module.ids, [model["id"] for model in motes.models.list()])
     expect.equal(module.cells, README_CELLS)

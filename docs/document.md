@@ -4,9 +4,13 @@
 
 A block model is a document, and nothing else is stored. The block editor and the TypeScript and Python views are all projections of it, so everything that decides whether a model is well formed lives here once. The design is in [issue 110](https://github.com/Mearman/motes/issues/110), sections A and B.
 
+This checks a document and prints its hash, or what is wrong with it. In a folder where `@mearman/motes` is installed, save this as `check.ts` beside a document such as [`life.json`](../src/models/documents/life.json) and run `node check.ts life.json`:
+
 ```ts
+import { readFileSync } from "node:fs";
 import { checkDocument, documentHash } from "@mearman/motes/document";
 
+const text = readFileSync(process.argv[2], "utf8");
 const result = checkDocument(JSON.parse(text));
 if (result.ok) {
   console.log(documentHash(result.document));
@@ -15,6 +19,12 @@ if (result.ok) {
     console.log(finding.path.join("."), finding.rule, finding.message);
   }
 }
+```
+
+It prints:
+
+```text
+760c14f9bc6abf31
 ```
 
 ## What a document holds
@@ -349,17 +359,53 @@ Three tests, one per engine binding (`crates/motes/tests/model_documents.rs`, `t
 
 `parseTypeScript` and `parsePython` read a program into a document: the inverse of the printers. They accept exactly the dialect the printers write, in any formatting the dialect allows, keep its comments and blank lines as trivia, and refuse everything else with a diagnostic. The grammars are Lezer's (`@lezer/javascript` and `@lezer/python`), which run in the browser and in Node with no WebAssembly, so the app needs neither the TypeScript compiler nor tree-sitter to read a program.
 
+This prints a small program in Python. Save it as `to-python.ts` and run `node to-python.ts`:
+
 ```ts
 import { parseTypeScript, printPython } from "@mearman/motes/document";
 
+const text = `import { chance, model, total, u8 } from "@mearman/motes-wasm/model";
+
+const heads = model("heads");
+heads.torus([8, 8], "moore");
+const cell = heads.patches("cell", { up: u8(0) });
+
+heads.setup(1, () => {
+  for (const each of cell.all()) {
+    each.set(cell.up, chance(0.5) ? 1 : 0);
+  }
+});
+
+heads.metric("up", () => total(cell.up));
+
+export const build = heads.build;
+`;
 const result = parseTypeScript(text);
 if (result.ok) {
-  console.log(printPython(result.document).text);
+  process.stdout.write(printPython(result.document).text);
 } else {
   for (const finding of result.diagnostics) {
     console.log(`${finding.line}:${finding.column}`, finding.construct, finding.reason);
   }
 }
+```
+
+It prints:
+
+```text
+from motes.model import chance, model, total, u8
+
+heads = model("heads")
+heads.torus([8, 8], "moore")
+cell = heads.patches("cell", up=u8(0))
+
+@heads.setup(0x1)
+def setup():
+    for each in cell.all():
+        each.set(cell.up, 1.0 if chance(0.5) else 0.0)
+
+heads.metric("up", lambda: total(cell.up))
+build = heads.build
 ```
 
 ### What a parse gives
