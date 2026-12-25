@@ -1,6 +1,8 @@
 /** The height of the header and of the status bar, and the width of the activity bar, in pixels: wide enough for the longest activity name at the label size, with room for a wider font. */
 export const HEADER_HEIGHT = 44;
 export const STATUS_HEIGHT = 28;
+/** The side of an icon in the status bar, in pixels. */
+export const STATUS_ICON_PX = 14;
 /** The least side of a control pressed with a finger, in pixels: WCAG 2.2's enhanced target size (2.5.5) and Apple's guidance. */
 export const TOUCH_TARGET_PX = 44;
 /** The status bar's height on a phone, in pixels: its buttons are pressed with a finger there, so it holds a touch target. */

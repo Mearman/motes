@@ -9,6 +9,7 @@ import {
   PHONE_STATUS_HEIGHT,
   SKIP_ROW_HEIGHT,
   STATUS_HEIGHT,
+  STATUS_ICON_PX,
   TOUCH_TARGET_PX,
 } from "./sizes.ts";
 
@@ -398,11 +399,42 @@ export const statusButton = style([
   },
 ]);
 
+/** An item of the status bar that gives way when the bar runs short: its first column, which holds a {@link sheddingLabel} that starts with an icon, narrows down to that icon, and what follows it keeps its width. */
+export const sheddingItem = style([
+  statusItem,
+  {
+    display: "inline-grid",
+    gridAutoColumns: "max-content",
+    gridAutoFlow: "column",
+    gridTemplateColumns: `minmax(${rem(STATUS_ICON_PX)}, max-content)`,
+    minWidth: "min-content",
+  },
+]);
+
+/** Parts of the bar in a row, of which those there is not the width for go whole, the last first: they wrap to a second line, which the box, one line high, does not show. */
+export const sheddingLabel = style({
+  alignContent: "flex-start",
+  columnGap: rem(STATUS_GAP_PX),
+  display: "flex",
+  flexWrap: "wrap",
+  height: rem(STATUS_TARGET_PX),
+  minWidth: 0,
+  overflow: "hidden",
+});
+
+/** The {@link sheddingLabel} that has only the width the bar's other items leave, so it gives up every part before they give up any of theirs, and that sets the items after it at the bar's right end. */
+export const leftoverWidth = style({ flex: "1 1 0" });
+
+/** A part of a {@link sheddingLabel}, as high as its one line and never narrowed. */
+export const sheddingPart = style({
+  alignItems: "center",
+  display: "inline-flex",
+  flex: "none",
+  height: rem(STATUS_TARGET_PX),
+});
+
 /** A status bar item that keeps its whole width when the bar runs short. */
 export const keep = style({ flexShrink: 0 });
-
-/** Pushes the status bar's last items to its right end. */
-export const statusSpacer = style({ flex: 1 });
 
 /** An item of the status bar that only fits on a wide screen. */
 export const wideOnly = style({
@@ -417,11 +449,6 @@ export const phoneOnly = style({
 /** Words shown only in a window wider than a phone, which a phone replaces with shorter ones ({@link phoneOnly}). */
 export const widerThanPhone = style({
   "@media": { [PHONE_QUERY]: { display: "none" } },
-});
-
-/** Secondary text inside a status badge hidden on tiny phones (icon + VisuallyHidden text remain). */
-export const compactStatusLabel = style({
-  "@media": { [`(max-width: ${em(TINY_STATUS_PX)})`]: { display: "none" } },
 });
 
 /** The dot that shows whether the simulation runs or stopped with an error. */
