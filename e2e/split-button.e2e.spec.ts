@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { storeLayout } from "./support/dock.ts";
+import { hoverUntilShown } from "./support/hover.ts";
 import { test } from "./support/stall-diagnostics.ts";
 import { viewFrame } from "./support/views.ts";
 import type { View } from "./support/views.ts";
@@ -82,8 +83,11 @@ test("Split says why it cannot be pressed where the source has no room for two v
   const split = await open(page, LAPTOP);
   await expect(split).toHaveAttribute("aria-disabled", "true");
   await expect(split).toHaveAccessibleDescription(/too narrow/u);
-  await split.hover();
-  await expect(page.getByRole("tooltip")).toContainText("Move it to the main area");
+  await hoverUntilShown(
+    page,
+    split,
+    page.getByRole("tooltip").filter({ hasText: "Move it to the main area" }),
+  );
   await page.getByRole("button", { name: "Move Source" }).click();
   await page.getByRole("menuitem", { name: "Move to the main area" }).click();
   await expect(split).toHaveAttribute("aria-disabled", "false");
