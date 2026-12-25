@@ -159,11 +159,11 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
           severity: "error" as const,
           to: Math.min(Math.max(diagnostic.to, diagnostic.from), length),
         })),
-        ...failures.map(({ from, message, to }) => ({
+        ...failures.map(({ from, message, source, to }) => ({
           from: Math.min(from, length),
           message,
           severity: "error" as const,
-          source: "Stage",
+          source,
           to: Math.min(to, length),
         })),
         ...typeProblems.map((problem) => ({

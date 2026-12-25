@@ -84,12 +84,14 @@ export const CODE_HEADINGS = {
 interface CodeLinkOptions {
   /** The code, the Game of Life's as written unless given. */
   readonly source?: string;
+  /** The tick the link holds, {@link CODE_TICKS} unless given. */
+  readonly tick?: number;
   /** The parameter values the link holds; those it leaves out are the model's own. */
   readonly values?: ViewerState["values"];
 }
 
 /**
- * The fragment of a link that carries a model's code at the seed and tick above, with the plane's first layer and the model's own values unless others are given, as a link made elsewhere would hold them.
+ * The fragment of a link that carries a model's code at the seed above, with the plane's first layer and the model's own values unless others are given, as a link made elsewhere would hold them.
  * @param language - The language of the Game of Life's code the link carries.
  * @param options - What the link carries instead of the Game of Life at its own values.
  * @returns The fragment, starting with `#`.
@@ -98,12 +100,12 @@ export async function codeLink(
   language: keyof typeof CODE_SOURCES,
   options: CodeLinkOptions = {},
 ): Promise<string> {
-  const { source = CODE_SOURCES[language], values = {} } = options;
+  const { source = CODE_SOURCES[language], tick = CODE_TICKS, values = {} } = options;
   const state: ViewerState = {
     engine: ENGINE_MAJOR_VERSION,
     model: { kind: "source", source },
     seed: CODE_SEED,
-    tick: CODE_TICKS,
+    tick,
     values,
     view: { axes: [0, 1], cells: true, fixed: [0, 0], hiddenAgents: [], layer: 0 },
   };

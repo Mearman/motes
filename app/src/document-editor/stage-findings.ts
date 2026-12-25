@@ -113,6 +113,8 @@ export function stageFindings(
 export interface CodeMark {
   readonly from: number;
   readonly message: string;
+  /** What ran the model and failed. */
+  readonly source: "Python" | "Stage";
   readonly to: number;
 }
 
@@ -134,8 +136,36 @@ export function marksOf(code: CodeText, findings: readonly StageFinding[]): read
       {
         from: span.start,
         message,
+        source: "Stage",
         to: newline === -1 ? span.end : Math.min(newline, span.end),
       },
     ];
   });
+}
+
+/** An exception Python code raised at a line of it. */
+export interface Raised {
+  /** The line, counted from 1. */
+  readonly line: number;
+  readonly message: string;
+}
+
+/**
+ * Where an exception falls in the code that raised it: its whole line.
+ * @param text - The code.
+ * @param raised - The exception.
+ * @returns The range.
+ */
+export function markOfRaised(text: string, raised: Raised): CodeMark {
+  const lines = text.split("\n");
+  const from = lines
+    .slice(0, raised.line - 1)
+    .reduce((offset, line) => offset + line.length + 1, 0);
+
+  return {
+    from,
+    message: raised.message,
+    source: "Python",
+    to: from + (lines[raised.line - 1]?.length ?? 0),
+  };
 }

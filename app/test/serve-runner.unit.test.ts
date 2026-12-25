@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModelWorld } from "@mearman/motes-wasm";
-import type { SentRequest, ViewSelection, WorkerRequest, WorkerResponse } from "@mearman/motes/web";
+import type {
+  FrameResponse,
+  SentRequest,
+  ViewSelection,
+  WorkerRequest,
+  WorkerResponse,
+} from "@mearman/motes/web";
+import { msPerTick } from "../../test/support/model-costs.ts";
+import { budgetFor } from "../../test/support/test-budget.ts";
 import { TICK_WATCHDOG_MS, createRunnerWatchdog } from "../src/runtime/runner-watchdog.ts";
 import type { BuildWorld } from "../src/runtime/printed-model.ts";
 import { serveRunner } from "../src/worker/serve-runner.ts";
@@ -20,6 +28,7 @@ const REQUESTS: {
   readonly [Type in WorkerRequest["type"]]: Extract<WorkerRequest, { type: Type }>;
 } = {
   back: { type: "back" },
+  digest: { key: 1, tick: TICK, type: "digest" },
   init: BUILD,
   inspect: { entry: 0, type: "inspect" },
   pause: { type: "pause" },
@@ -83,6 +92,11 @@ function said(received: readonly WorkerResponse[]): readonly (number | string)[]
   return received.map((response) => (response.type === "answered" ? response.id : response.type));
 }
 
+/** The last frame drawn. */
+function frameOf(received: readonly WorkerResponse[]): FrameResponse | undefined {
+  return received.findLast((response) => response.type === "frame");
+}
+
 /** Lets every program that has loaded be built, and its build be answered. */
 async function settle(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
@@ -136,6 +150,57 @@ describe("the served runner", () => {
     loading.get("a")?.finish(buildLife);
     await settle();
     expect(said(received)).toEqual([view, "ready", "frame", build]);
+  });
+
+  it(
+    "gives the digest of a tick that is not the stage's, and leaves the stage where it is",
+    { timeout: budgetFor(TICK + 1, msPerTick("life")) },
+    () => {
+      const { received, send } = served();
+      send(BUILD);
+      const digests = Array.from({ length: TICK + 1 }, (_, tick) => {
+        received.length = 0;
+        send({ tick, type: "seek" });
+
+        return frameOf(received)?.digest;
+      });
+      send({ tick: 1, type: "seek" });
+      for (const [tick, digest] of digests.entries()) {
+        received.length = 0;
+        send({ key: tick, tick, type: "digest" });
+        expect(received[0]).toEqual({ digest, key: tick, type: "digest" });
+      }
+      received.length = 0;
+      send(REQUESTS.view);
+      expect(frameOf(received)).toMatchObject({ digest: digests[1], tick: 1 });
+    },
+  );
+
+  it("gives no digest without a system, and waits for the build asked for before it", async () => {
+    const { loading, received, send } = served();
+    const before = send(REQUESTS.digest);
+    expect(received).toEqual([
+      { digest: undefined, key: REQUESTS.digest.key, type: "digest" },
+      { id: before, type: "answered" },
+    ]);
+    received.length = 0;
+    const build = send({ ...BUILD, source: "a" });
+    await settle();
+    const digest = send(REQUESTS.digest);
+    expect(received).toEqual([]);
+    loading.get("a")?.finish(buildLife);
+    await settle();
+    expect(said(received)).toEqual(["ready", "frame", build, "digest", digest]);
+  });
+
+  it("goes on playing after a digest", async () => {
+    const { received, send } = served();
+    send(BUILD);
+    send({ ticksPerSecond: 1, type: "play" });
+    send(REQUESTS.digest);
+    received.length = 0;
+    await vi.advanceTimersByTimeAsync(TICK_WATCHDOG_MS);
+    expect(frameOf(received)?.playing).toBe(true);
   });
 
   it("answers a build whose program fails to load, or fails to build", async () => {

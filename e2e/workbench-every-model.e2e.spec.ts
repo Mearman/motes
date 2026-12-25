@@ -81,7 +81,7 @@ async function stateOf(url: string): Promise<ViewerState | undefined> {
 }
 
 /**
- * The digest the Python form reports for a run of a registered model from its defaults, computed in Node by the WebAssembly engine. The form reads no metrics before its snapshot, and reading a generated field for a metric realises its chunks, which the snapshot records, so this digest is of a world whose metrics were not read: the stored baseline's digest is taken after them, and the stage's is compared with that.
+ * The digest the Python form reports for a run of a registered model from its defaults, computed in Node by the WebAssembly engine.
  * @param id - The model.
  * @param baseline - The baseline whose seed and ticks the run uses.
  * @returns The digest.

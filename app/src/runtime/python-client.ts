@@ -1,5 +1,10 @@
 import type { DescribeResult } from "./describe-protocol.ts";
-import type { PythonRunRequest, PythonRunResult } from "./python.ts";
+import type {
+  PythonDigestRequest,
+  PythonDigestResult,
+  PythonRunRequest,
+  PythonRunResult,
+} from "./python.ts";
 import { isPythonResponse } from "./python-protocol.ts";
 import type { PythonRequest, PythonResponse } from "./python-protocol.ts";
 
@@ -17,12 +22,19 @@ export interface PythonClient {
    * @returns The definition, or why the model gave none.
    */
   readonly describe: (source: string) => Promise<DescribeResult>;
+  /**
+   * The digest of a model's world at a tick, starting Pyodide on first use as a run does.
+   * @param request - The model's source, the seed, the values and the tick.
+   * @returns The digest, the exception the model raised, or why Python did not run.
+   */
+  readonly digest: (request: PythonDigestRequest) => Promise<PythonDigestResult>;
   /** Ends the worker; a later run starts another. */
   readonly stop: () => void;
 }
 
 /** A request as the client's callers give it, before it is numbered. */
 type Asked =
+  | (PythonDigestRequest & { readonly type: "digest" })
   | (PythonRunRequest & { readonly type: "run" })
   | { readonly source: string; readonly type: "describe" };
 
@@ -83,19 +95,24 @@ export function createPythonClient(): PythonClient {
   return {
     describe: async (source) => {
       const result = await ask({ source, type: "describe" });
-      if (result.type === "ran") {
-        throw new TypeError("the Python worker answered a description with a run");
+      if (result.type === "described" || result.type === "failed") {
+        return result;
       }
-
-      return result;
+      throw new TypeError(`the Python worker answered a description with ${result.type}`);
+    },
+    digest: async (request) => {
+      const result = await ask({ ...request, type: "digest" });
+      if (result.type === "digested" || result.type === "failed") {
+        return result;
+      }
+      throw new TypeError(`the Python worker answered a digest with ${result.type}`);
     },
     run: async (request) => {
       const result = await ask({ ...request, type: "run" });
-      if (result.type === "described") {
-        throw new TypeError("the Python worker answered a run with a description");
+      if (result.type === "ran" || result.type === "failed") {
+        return result;
       }
-
-      return result;
+      throw new TypeError(`the Python worker answered a run with ${result.type}`);
     },
     stop: () => {
       worker?.terminate();
@@ -119,4 +136,13 @@ const shared = createPythonClient();
  */
 export async function runPythonModel(request: PythonRunRequest): Promise<PythonRunResult> {
   return shared.run(request);
+}
+
+/**
+ * The digest of a Python model's world at a tick, in the worker the editor's models share (`createPythonClient`).
+ * @param request - The model's source, the seed, the values and the tick.
+ * @returns The digest, the exception the model raised, or why Python did not run.
+ */
+export async function digestPythonModel(request: PythonDigestRequest): Promise<PythonDigestResult> {
+  return shared.digest(request);
 }

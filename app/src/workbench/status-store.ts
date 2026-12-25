@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { Values } from "@mearman/motes-wasm";
 import type { ErrorResponse, WorkerRequest } from "@mearman/motes/web";
 
 /** The model the main area shows, as the status bar and the command palette describe it. */
@@ -25,10 +26,20 @@ export interface RunState {
   readonly playing: boolean;
   /** The seed of the system built last, or undefined before the first build. */
   readonly seed: number | undefined;
+  /** The value of each parameter of the system built last, or undefined before the first build. */
+  readonly values: Values | undefined;
   /** The message of the last failure. */
   readonly error: string | undefined;
   /** The last failure in full, for the source to mark where it happened; undefined for one that is not the model's, as a worker that did not start. */
   readonly failure: StageFailure | undefined;
+}
+
+/** What the page can ask of the running simulation. */
+export interface StageAsks {
+  /** Sends the simulation's worker a request. */
+  readonly send: (request: WorkerRequest) => void;
+  /** The digest of the world at a tick, or a rejection when the stage no longer has that world. */
+  readonly digestAt: (tick: number) => Promise<string>;
 }
 
 /** What the workbench knows of the page in its main area. */
@@ -42,7 +53,7 @@ export interface WorkbenchStatus {
 }
 
 let status: WorkbenchStatus = { experiment: undefined, model: undefined, run: undefined };
-let runner: ((request: WorkerRequest) => void) | undefined;
+let runner: StageAsks | undefined;
 const listeners = new Set<() => void>();
 
 function update(next: WorkbenchStatus): void {
@@ -77,15 +88,12 @@ export function setExperimentHash(experiment: string | undefined): void {
 }
 
 /**
- * Records the simulation's latest state and the function that sends it requests; called by the runner hook as it hears from its worker.
+ * Records the simulation's latest state and what asks it for more; called by the runner hook as it hears from its worker.
  * @param run - The state, or undefined when the simulation stops.
- * @param send - Sends the running worker a request, or undefined with no simulation.
+ * @param asks - What the page asks the running simulation with, or undefined with no simulation.
  */
-export function setRunState(
-  run: RunState | undefined,
-  send: ((request: WorkerRequest) => void) | undefined,
-): void {
-  runner = send;
+export function setRunState(run: RunState | undefined, asks: StageAsks | undefined): void {
+  runner = asks;
   update({ ...status, run });
 }
 
@@ -98,9 +106,45 @@ export function sendToRunner(request: WorkerRequest): boolean {
   if (runner === undefined) {
     return false;
   }
-  runner(request);
+  runner.send(request);
 
   return true;
+}
+
+/** The run on the stage: what its world was built from, the tick drawn last and its digest at any tick. */
+export interface StageRun {
+  readonly seed: number;
+  readonly tick: number;
+  readonly values: Values;
+  readonly digestAt: StageAsks["digestAt"];
+}
+
+/**
+ * The run on the stage as it is now.
+ * @returns The run, or undefined while no world is drawn or the model has failed.
+ */
+export function stageRun(): StageRun | undefined {
+  const { run } = status;
+  if (
+    runner === undefined ||
+    run === undefined ||
+    run.error !== undefined ||
+    run.seed === undefined ||
+    run.tick === undefined ||
+    run.values === undefined
+  ) {
+    return undefined;
+  }
+
+  return { digestAt: runner.digestAt, seed: run.seed, tick: run.tick, values: run.values };
+}
+
+/**
+ * Whether the stage has a run (`stageRun`), re-rendering the caller only when that changes and not with each frame drawn.
+ * @returns Whether it has.
+ */
+export function useStageRuns(): boolean {
+  return useSyncExternalStore(subscribe, () => stageRun() !== undefined);
 }
 
 /**

@@ -11,7 +11,8 @@ import { DocumentCodeView } from "../document-editor/document-code-view.tsx";
 import { codePane } from "./code-model-source.css.ts";
 import { failureText } from "./pages.css.ts";
 import { sourceHeader, sourcePanel } from "./model-source.css.ts";
-import { PythonRunForm, SourceHeader } from "./model-source.tsx";
+import { SourceHeader } from "./model-source.tsx";
+import { PythonRunForm } from "./python-run-form.tsx";
 
 const ICON = 14;
 /** The code view's findings: none, since code outside the dialect is not read as a document and is not type checked. */

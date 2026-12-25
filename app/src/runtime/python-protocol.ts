@@ -1,21 +1,27 @@
 import type { DescribeResult } from "./describe-protocol.ts";
-import type { PythonRunRequest, PythonRunResult } from "./python.ts";
+import type {
+  PythonDigestRequest,
+  PythonDigestResult,
+  PythonRunRequest,
+  PythonRunResult,
+} from "./python.ts";
 
-/** A request to the Python worker, numbered so its answer can be matched: to run a model, or to read the definition of one written with the model API. */
+/** A request to the Python worker, numbered so its answer can be matched: to run a model, to read the definition of one written with the model API, or to give the digest of its world at a tick. */
 export type PythonRequest =
+  | (PythonDigestRequest & { readonly id: number; readonly type: "digest" })
   | (PythonRunRequest & { readonly id: number; readonly type: "run" })
   | { readonly id: number; readonly source: string; readonly type: "describe" };
 
-/** The worker's answer to a request: a run's to a run, a description's to a description, or a failure to either. */
+/** The worker's answer to a request: a run's to a run, a description's to a description, a digest's to a digest, or a failure to any. */
 export interface PythonResponse {
   readonly id: number;
-  readonly result: DescribeResult | PythonRunResult;
+  readonly result: DescribeResult | PythonDigestResult | PythonRunResult;
 }
 
 /**
  * Whether a message is a request to the Python worker.
  * @param value - The message.
- * @returns Whether it has a number id and a source, and for a run a seed and ticks.
+ * @returns Whether it has a number id and a source, and for a run a seed and ticks, for a digest a seed, values and a tick.
  */
 export function isPythonRequest(value: unknown): value is PythonRequest {
   return (
@@ -27,6 +33,14 @@ export function isPythonRequest(value: unknown): value is PythonRequest {
     typeof value.source === "string" &&
     "type" in value &&
     (value.type === "describe" ||
+      (value.type === "digest" &&
+        "seed" in value &&
+        typeof value.seed === "number" &&
+        "tick" in value &&
+        typeof value.tick === "number" &&
+        "values" in value &&
+        typeof value.values === "object" &&
+        value.values !== null) ||
       (value.type === "run" &&
         "seed" in value &&
         typeof value.seed === "number" &&

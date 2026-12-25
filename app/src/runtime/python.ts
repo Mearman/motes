@@ -1,8 +1,12 @@
+import type { ModelWorld, Values } from "@mearman/motes-wasm";
+import { fnv1a64 } from "@mearman/motes/web";
+import type { TimeTravel } from "@mearman/motes/web";
 import type { PyodideAPI } from "pyodide";
 import { definitionOf } from "./definition.ts";
 import type { DescribeResult } from "./describe-protocol.ts";
 import { failureOf, HOME, MODEL_FILE, MODULE } from "./python-module.ts";
 import { createPythonPrograms } from "./python-program.ts";
+import { travelThrough } from "./world-travel.ts";
 
 /** A model to run: its Python source, which defines `build(seed)` returning a `motes.World`, the seed and how many ticks to run. */
 export interface PythonRunRequest {
@@ -16,6 +20,19 @@ export type PythonRunResult =
   | { readonly type: "failed"; readonly message: string; readonly line?: number | undefined }
   | { readonly type: "ran"; readonly tick: number; readonly snapshot: Uint8Array };
 
+/** A model to compare with another run of it: its Python source, the seed and the value of each of its parameters, and the tick to compare at. */
+export interface PythonDigestRequest {
+  readonly source: string;
+  readonly seed: number;
+  readonly values: Values;
+  readonly tick: number;
+}
+
+/** What comparing asks for: the digest of the world's snapshot at the tick, or the exception the model raised on the way there. */
+export type PythonDigestResult =
+  | { readonly type: "digested"; readonly digest: string }
+  | { readonly type: "failed"; readonly message: string; readonly line?: number | undefined };
+
 /** Runs Python models on the motes engine inside one Pyodide. */
 export interface PythonRuntime {
   /**
@@ -24,6 +41,12 @@ export interface PythonRuntime {
    * @returns The result.
    */
   readonly run: (request: PythonRunRequest) => PythonRunResult;
+  /**
+   * The digest of a model's world at a tick. The world is kept until another model, seed or values are asked about, so asking about one tick after another replays only from the nearest snapshot.
+   * @param request - The model, the seed, the values and the tick.
+   * @returns The digest, or the exception.
+   */
+  readonly digest: (request: PythonDigestRequest) => PythonDigestResult;
   /**
    * Reads the definition of a model written with the model API, loading its module anew.
    * @param source - The model's source.
@@ -59,6 +82,14 @@ function bytesOfHex(hex: string): Uint8Array {
   return Uint8Array.from(hex.match(HEX_PAIR) ?? [], (pair) => Number.parseInt(pair, HEX_BASE));
 }
 
+/** The world the digests were asked of last. */
+interface Held {
+  /** What it was built from. */
+  readonly key: string;
+  readonly run: TimeTravel;
+  readonly world: ModelWorld;
+}
+
 /**
  * Installs the motes engine into a Pyodide and returns a runner of models on it.
  * @param pyodide - A loaded Pyodide.
@@ -71,8 +102,39 @@ export async function createPythonRuntime(
 ): Promise<PythonRuntime> {
   await pyodide.loadPackage(wheel);
   const load = createPythonPrograms(pyodide);
+  let held: Held | undefined;
+  const release = (): void => {
+    held?.world[Symbol.dispose]();
+    held = undefined;
+  };
+  const runOf = ({ seed, source, values }: PythonDigestRequest): TimeTravel => {
+    const key = JSON.stringify([source, seed, values]);
+    if (held?.key !== key) {
+      release();
+      const world = load(source).build(seed, values);
+      held = { key, run: travelThrough(world, () => ({})), world };
+    }
+
+    return held.run;
+  };
 
   return {
+    digest: (request) => {
+      try {
+        return {
+          digest: fnv1a64(runOf(request).snapshotAt(request.tick)),
+          type: "digested",
+        };
+      } catch (error) {
+        // A tick that failed leaves its world part way through it, so the next request builds another.
+        release();
+
+        // The world's own errors carry the exception Python raised, whose traceback names the line.
+        return error instanceof Error && error.cause !== undefined
+          ? failureOf(error.cause)
+          : failureOf(error);
+      }
+    },
     describe: (source) => {
       try {
         return { definition: definitionOf(load(source)), type: "described" };
