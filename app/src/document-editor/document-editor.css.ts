@@ -47,6 +47,18 @@ export const viewToggle = style({
   },
 });
 
+/** The width of the source panel, in pixels, below which its header has no room for a button that cannot be pressed beside the one that runs the model and the control that picks the views. */
+const SPLIT_HIDE_PX = 440;
+
+/** The button that shows the blocks beside the code. */
+export const splitButton = style({
+  "@container": {
+    [`(max-width: ${String(SPLIT_HIDE_PX)}px)`]: {
+      selectors: { "&[data-disabled]": { display: "none" } },
+    },
+  },
+});
+
 /** The space above and below what a view says under itself, in pixels. */
 const NOTE_PADDING_PX = 4;
 
