@@ -2,9 +2,13 @@ import { rem } from "@mantine/core";
 import { globalStyle, style } from "@vanilla-extract/css";
 import { page } from "../page.css.ts";
 import { vars, workbench } from "../theme/theme.ts";
+import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
+import { TOUCH_TARGET_PX } from "../workbench/sizes.ts";
 
 /** The width of the outline of the block that shows what is selected in another view, in pixels at the workspace's full scale. */
 const LINKED_OUTLINE_PX = 4;
+/** The least side of a button of the block search, in pixels: the WCAG 2.2 least target size. */
+const SEARCH_TARGET_PX = 24;
 
 /** The block view: its tools above the workspace. */
 export const blocksView = style({
@@ -129,6 +133,14 @@ globalStyle(`${page} .blocklyMenuItemContent .blocklyShortcutContainer .blocklyS
 
 globalStyle(`${page} .blocklyMenuItemHighlight, ${page} .blocklyMenuItem:hover`, {
   backgroundColor: vars.colors.defaultHover,
+});
+
+// The block search's own buttons are as large as their icons.
+globalStyle(`${page} .blockly-ws-search button`, {
+  backgroundPosition: "center",
+  minHeight: rem(SEARCH_TARGET_PX),
+  minWidth: rem(SEARCH_TARGET_PX),
+  "@media": { [PHONE_QUERY]: { minHeight: rem(TOUCH_TARGET_PX), minWidth: rem(TOUCH_TARGET_PX) } },
 });
 
 globalStyle(`${page} .blocklyTooltipDiv`, {
