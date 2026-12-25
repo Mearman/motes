@@ -55,6 +55,10 @@ export interface DocumentBlocksViewProps {
   readonly onEdit: (edit: BlocksEdit) => void;
   /** Findings to mark on the blocks they fall in, by their paths. */
   readonly diagnostics: readonly Diagnostic[];
+  /** Called with the path of the block the user selects, and with undefined when it is put down; never for `linked`. A view shown on its own has no other to tell, and leaves it out. */
+  readonly onSelect?: (path: DocumentPath | undefined) => void;
+  /** The path of what is selected in another view, whose block is outlined and scrolled to; undefined outlines none. */
+  readonly linked?: DocumentPath | undefined;
   /** Whether the view is drawn in the dark scheme; a change swaps the theme in place, keeping the blocks and the undo history. */
   readonly dark: boolean;
   /** Whether the view is shown, so it can fit itself to its box when it reappears. */
@@ -257,6 +261,12 @@ class DocumentSession {
 
   private marked: readonly string[] = [];
 
+  /** The path of what is selected in another view, whose block is outlined, again after the block is drawn afresh. */
+  private linked: DocumentPath | undefined;
+
+  /** The block outlined for it. */
+  private outlined: SVGGElement | undefined;
+
   public constructor(
     workspace: Blockly.WorkspaceSvg,
     search: WorkspaceSearch,
@@ -327,6 +337,7 @@ class DocumentSession {
         this.gate.drew(document);
         this.mark(this.diagnostics);
         this.framed = frameFirstScreen(this.workspace);
+        this.link(this.linked);
         // Names the document the workspace has drawn, so a check that opens another model waits for this one's blocks and not the previous model's, which stay on the page until the route changes.
         this.host.dataset.document = document.name;
         this.host.dataset.ready = "true";
@@ -400,15 +411,35 @@ class DocumentSession {
     }
     this.marked = [...messages.keys()];
   }
+
+  /**
+   * Outlines the block that shows what is selected in another view and scrolls to it, without selecting it: a selection would take the keyboard focus from the view being typed in.
+   * @param path - What is selected, or undefined to outline nothing.
+   */
+  public link(path: DocumentPath | undefined): void {
+    this.linked = path;
+    delete this.outlined?.dataset.linked;
+    this.outlined = undefined;
+    // A document drawn in steps outlines its block once it is whole.
+    const block =
+      path === undefined || this.loading
+        ? undefined
+        : markedBlock(this.workspace, this.paths, path);
+    if (block instanceof Blockly.BlockSvg) {
+      this.outlined = block.getSvgRoot();
+      this.outlined.dataset.linked = "true";
+      this.workspace.scrollBoundsIntoView(block.getBoundingRectangleWithoutChildren());
+    }
+  }
 }
 
 /**
- * The block view of a document: its model, setup, rules, routines and outputs as Scratch-style blocks on a Blockly workspace, with the toolbox of the block language by category, undo and redo, zoom, search, comments on blocks and keyboard navigation. Each edit is read back into a document and reported with what checking it found; the document stays the source of truth, so a new `document` from outside is drawn afresh unless it is the one the view last reported. Findings are marked on the blocks they fall in.
+ * The block view of a document: its model, setup, rules, routines and outputs as Scratch-style blocks on a Blockly workspace, with the toolbox of the block language by category, undo and redo, zoom, search, comments on blocks and keyboard navigation. Each edit is read back into a document and reported with what checking it found; the document stays the source of truth, so a new `document` from outside is drawn afresh unless it is the one the view last reported. Findings are marked on the blocks they fall in, and the block of what is selected in another view is outlined.
  * @param props - The view's props.
  * @returns The view.
  */
 export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement {
-  const { dark, diagnostics, document, onEdit, visible } = props;
+  const { dark, diagnostics, document, linked, onEdit, onSelect, visible } = props;
   const host = useRef<HTMLDivElement>(null);
   const session = useRef<DocumentSession | null>(null);
   const initial = useRef({ dark, document });
@@ -418,9 +449,11 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
   // The toolbox of categories takes a third of a phone's width, so a phone starts with the workspace alone and a button brings the categories in; a wider window starts with them shown.
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
   const [categories, setCategories] = useState(!narrow);
+  const select = useRef(onSelect);
   useEffect(() => {
     edit.current = onEdit;
-  }, [onEdit]);
+    select.current = onSelect;
+  }, [onEdit, onSelect]);
 
   useEffect(() => {
     const parent = host.current;
@@ -476,6 +509,13 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
       }, EDIT_SETTLE_MS);
     };
     workspace.addChangeListener(listener);
+    const chosen = (event: Blockly.Events.Abstract): void => {
+      if (event instanceof Blockly.Events.Selected) {
+        const id = event.newElementId;
+        select.current?.(id === undefined ? undefined : current.paths.get(id));
+      }
+    };
+    workspace.addChangeListener(chosen);
     const cue = (): void => {
       setMore(blocksPastRight(workspace));
     };
@@ -513,6 +553,10 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
   useEffect(() => {
     session.current?.mark(diagnostics);
   }, [diagnostics, document]);
+
+  useEffect(() => {
+    session.current?.link(linked);
+  }, [document, linked]);
 
   useEffect(() => {
     session.current?.workspace.setTheme(BLOCKS_THEMES[dark ? "dark" : "light"]);

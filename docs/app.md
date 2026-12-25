@@ -99,6 +99,8 @@ The panel has these controls:
 
 Blocks and code are two views of one document, the format of [`document.md`](document.md), so a change in either view prints back without losing the comments and spacing around it.
 
+What is selected in one view is marked in the others. A caret in the TypeScript or the Python marks the lines of the same node of the document in the other language and outlines its block, and a selected block marks its lines in both. Each view scrolls to its mark, and the keyboard stays where the selection was made. While a view holds an edit that is refused, its text stands for no document, so nothing is marked from it or in it.
+
 A block whose words and sockets would run wider than a phone's Source view breaks them onto further lines, and a long text in a block wraps between words, so the blocks' first screen reads whole at a readable scale in the narrowest panel ([`app/src/blocks/renderer.ts`](../app/src/blocks/renderer.ts)). The breaks are drawing only: the program the blocks stand for is the same.
 
 The dialect's parsers read both languages, and the TypeScript view's types are checked by the TypeScript language service in a worker ([`@mearman/motes/blocks`](../src/blocks)) against the library's declarations.

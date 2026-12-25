@@ -4414,6 +4414,16 @@
     "firefox": 4.8,
     "webkit": 3.8
   },
+  "view-selection.e2e.spec.ts › keeps the statement being typed marked in the other views as they are drawn again": {
+    "chromium": 3.1,
+    "firefox": 11.5,
+    "webkit": 11.8
+  },
+  "view-selection.e2e.spec.ts › marks what is selected in one view of a block model in the others, from any of the three": {
+    "chromium": 8,
+    "firefox": 19.3,
+    "webkit": 26.8
+  },
   "view-switcher-look.e2e.spec.ts › the selected view is the raised one, in the dark scheme at 1440 px": {
     "chromium": 2,
     "firefox": 4.1,
