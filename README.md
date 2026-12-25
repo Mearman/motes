@@ -12,9 +12,9 @@ The web app is at <https://mearman.uk/motes/>. It installs from the browser as a
 
 1. Open the URL. The page lists the models under the heading "Models".
 2. Under "Lattices", click the card "Game of Life". The model page opens with the grid drawn at tick 0.
-3. Press "Play" in the run controls above the grid. The grid animates, the `Tick` counter below it rises, and the `alive` and `density` metrics update. Press "Pause" to stop.
+3. Press "Play" in the run controls above the grid. The grid animates, the `Tick` counter rises, and the `alive` and `density` metrics update. Press "Pause" to stop.
 
-From there you can change the parameters in the side panel, and press the "Copy link" button in the run controls above the grid to share the run. The Source panel, with the model as blocks and code, is open on a first visit, and the "Source" button in the activity bar on the far left hides or shows it. [`docs/app.md`](docs/app.md) describes the workbench.
+From there you can change the parameters, and press the "Copy link" button in the run controls above the grid to share the run. In a wide window the parameters are in the side panel, and the Source panel, with the model as blocks and code, is open on a first visit: the "Source" button in the activity bar on the far left hides or shows it. On a phone the parameters are under the grid, and "Source" in the row under the run controls shows the model as blocks and code in place of the grid. [`docs/app.md`](docs/app.md) describes the workbench.
 
 ### Make your own model
 
@@ -25,14 +25,6 @@ The "My models" button above the list of models opens the models you make, which
 - Paste TypeScript or Python into the field "A model's code" and press "Open the code", or press "Import a file". Code that the blocks can show opens as blocks and code and is kept in "My models". Other code opens as code alone, kept in its address.
 
 [My models](docs/app.md#my-models) covers templates, saving and sharing.
-
-### Share a run by link
-
-A model you have just opened has a short address, `#/model/<id>`. Once you run it or change it, the address holds the whole state of what you are looking at: the model, its parameters, the seed, the tick, and what is drawn and from where. Copy that address, or press "Copy link" at any time, and whoever opens it sees the model as you left it.
-
-A link starts with `#/run/3.`. The `3` is the link format's major version, which is not the release version. A shared link opens paused, at the tick it was copied at, so press "Play" to run it on. The app refuses a link with another major version and says so. Any other link opens, and it rebuilds the same run because the engine is deterministic. GitHub Pages serves the latest build only, so there is no per-version address to pin.
-
-The command line writes the same links. `motes link life --seed 7 --tick 50 --base-url https://mearman.uk/motes/` prints a whole URL. Here `--tick` is the position the link opens at, while `--ticks` on `motes run` and `motes search` is how many ticks to run. Without `--base-url` it prints only the fragment that follows the app's address.
 
 ## Requirements
 
@@ -61,7 +53,7 @@ Two of these are npm packages, so choose between them:
 - `@mearman/motes` is the facade: a package that re-exports the engine and adds the models, search, the editor's TypeScript type checker, the block document format and the web viewer. It depends on `@mearman/motes-wasm` at the same version.
 - `@mearman/motes-wasm` is the engine alone, for code that needs no renderer, block editor or model helpers beyond the engine's own.
 
-Each snippet below runs the registered `life` model on a grid 16 cells a side, with the starting density 0.4 and the seed 7, for 20 ticks. CI runs the TypeScript, Python and Rust snippets as written and compares what they print with what is shown, and the command line's tests check the command's output. The expected result is the same everywhere:
+Each snippet below runs the registered `life` model on a grid 16 cells a side, with the starting density 0.4 and the seed 7, for 20 ticks. CI runs every program this documentation shows, as written, and compares what it prints with what is shown, and the command line's tests check the command's output. The expected result is the same everywhere:
 
 ```text
 {"tick":20,"metrics":{"alive":24.0,"density":0.09375}}
@@ -88,7 +80,7 @@ It prints:
 { alive: 24, density: 0.09375 }
 ```
 
-The arguments are the model id, the parameters, the seed and the number of ticks. For the engine alone, import `evaluateModel` from `@mearman/motes-wasm` instead. The call is the same. The facade also exports the renderers (`@mearman/motes/web`), the editor's TypeScript type checker (`@mearman/motes/blocks`), the block document format (`@mearman/motes/document`, see [`docs/document.md`](docs/document.md)) and search (`@mearman/motes/search`).
+The arguments are the model id, the parameters, the seed and the number of ticks. For the engine alone, run `npm install @mearman/motes-wasm` instead and import `evaluateModel` from it. The call is the same. The facade also exports the renderers (`@mearman/motes/web`), the editor's TypeScript type checker (`@mearman/motes/blocks`), the block document format (`@mearman/motes/document`, see [`docs/document.md`](docs/document.md)) and search (`@mearman/motes/search`).
 
 The type checker, `@mearman/motes/blocks`, also needs TypeScript. It is an optional peer dependency, so nothing else installs it:
 
@@ -151,7 +143,7 @@ motes models list
 motes run life --param size=16 --param density=0.4 --seed 7 --ticks 20
 ```
 
-`motes models list` prints the id of every model with its category and summary (including `heavens-river`, a full-scale 3-strand `(3, 2)` torus-knot topopolis of `1,800,000 × 560`-mile segments in Eta Leporis). `motes run` prints the final metrics as one JSON line, the line under "Each snippet below". Add `--metrics-every 10` to print a line every ten ticks, or `--tier N` / `--segment S` to project multi-scale topopolis states purely. Add `--drawing` to print the strokes the pens of a model such as `trails` drew, which its snapshot and `motes digest` hold too.
+`motes models list` prints the id of every model with its category and summary. `motes run` prints the final metrics as one JSON line, the expected result shown above. Add `--metrics-every 10` to print a line every ten ticks. The [command line README](crates/motes-cli/README.md#running-a-model) describes its other flags.
 
 `motes link` prints the share link of a run. It carries the parameters you set with `--param`, and any parameter you leave out takes the model's default:
 
@@ -160,6 +152,14 @@ motes link life --param size=16 --param density=0.4 --seed 7 --tick 50
 ```
 
 The link is `#/run/3.` followed by the run's state encoded as text. Decoded, that state holds `"m":"life"`, `"p":{"density":0.4,"size":16}`, `"s":7` and `"t":50`, so the link opens the app on exactly that run.
+
+## Share a run by link
+
+A model opens from a short address, `#/model/<id>`. As soon as its world is drawn, the address holds the whole state of what you are looking at, and follows it as you run and change it: the model, its parameters, the seed, the tick, and what is drawn and from where. Copy that address, or press "Copy link" at any time, and whoever opens it sees the model as you left it.
+
+A link starts with `#/run/3.`. The `3` is the link format's major version, which is not the release version. A shared link opens paused, at the tick it was copied at, so press "Play" to run it on. The app refuses a link with another major version and says so. Any other link opens, and it rebuilds the same run because the engine is deterministic. GitHub Pages serves the latest build only, so there is no per-version address to pin.
+
+The command line writes the same links. `motes link life --seed 7 --tick 50 --base-url https://mearman.uk/motes/` prints a whole URL. Here `--tick` is the position the link opens at, while `--ticks` on `motes run` and `motes search` is how many ticks to run. Without `--base-url` it prints only the fragment that follows the app's address.
 
 ## The ideas
 
@@ -201,7 +201,7 @@ It prints three lines, here with each `link` cut short:
 {"index":2,"candidate":2,"replicate":0,"seed":3815847871,"parameters":{"density":0.3755946296965703},"metrics":{"alive":47.0,"density":0.18359375},"link":"#/run/3.eyJtIjoi..."}
 ```
 
-The `--objective` flag takes `METRIC:min` to minimise a metric and `METRIC:max` to maximise it. The fields of each line are:
+The `--objective` flag takes `METRIC:min` or `METRIC:minimise` to minimise a metric, and `METRIC:max` or `METRIC:maximise` to maximise it. The fields of each line are:
 
 | Field        | Meaning                                                                                                       |
 | ------------ | ------------------------------------------------------------------------------------------------------------- |
@@ -239,15 +239,14 @@ The file holds 24 lines. The run with the highest `density` metric is index 17:
 
 Append a `link` to the app's address to watch that run. The log depends only on the flags, never on the number of threads.
 
-Three flags help with long searches:
+Two flags help with long searches:
 
-- `--shard i/n` runs only shard `i` of `n`, so a search can be split across machines.
+- `--shard i/n` runs only shard `i` of `n`, so a search can be split across machines. `motes search merge` joins the shards' logs into the whole log.
 - `--resume FILE` continues from the log of an earlier run with the same flags and evaluates only the runs it lacks.
-- `motes search merge shard1.jsonl shard2.jsonl --out merged.jsonl` joins the shard logs into the whole log.
 
-`motes analyse` takes `--shard i/n` too, and `motes analyse merge shard1.jsonl shard2.jsonl` prints the indices of the whole analysis from the shards' logs.
+The command line README shows a search [resumed](crates/motes-cli/README.md#resuming) and one [split into shards](crates/motes-cli/README.md#sharding), and [an analysis split the same way](crates/motes-cli/README.md#sharding-an-analysis).
 
-The nine searchers are `grid`, `random`, `lhs`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes` and `bayesian`. `motes analyse` runs Morris and Sobol sensitivity analysis. The [reference](crates/motes-cli/README.md#reference) in the command line README lists every command and flag.
+The nine searchers are `grid`, `random`, `lhs` (also accepted as `latin-hypercube`), `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes` and `bayesian`. `motes analyse` runs Morris and Sobol sensitivity analysis. The [reference](crates/motes-cli/README.md#reference) in the command line README lists every command and flag.
 
 The app's experiments page runs the same search in the browser and writes the same log.
 

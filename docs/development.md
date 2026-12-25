@@ -4,11 +4,26 @@
 
 ## Setup
 
-The repository needs Node 24 or later and pnpm. Install, build the engine's WebAssembly package, then run the checks:
+The repository needs these tools:
+
+- Node 24 or later, and pnpm, which `corepack enable` provides at the version `package.json` names.
+- Rust through [rustup](https://rustup.rs/), which installs the version `rust-toolchain.toml` pins when it is first used in the repository.
+- The WebAssembly target, and `wasm-bindgen` at the version the engine's bindings pin:
+
+  ```sh
+  rustup target add wasm32-unknown-unknown
+  cargo install wasm-bindgen-cli --locked --version "$(sed -n 's/^wasm-bindgen = "=\(.*\)"$/\1/p' crates/motes-wasm/Cargo.toml)"
+  ```
+
+- `wasm-opt`, from Binaryen: `brew install binaryen`, or an archive from [its releases](https://github.com/WebAssembly/binaryen/releases). CI uses the version in [`.github/actions/wasm-toolchain/action.yml`](../.github/actions/wasm-toolchain/action.yml), and another may write other bytes for the same engine.
+- [uv](https://docs.astral.sh/uv/), to build the Python package the app runs in the browser.
+
+Install the packages, build the engine for the library and for the app, then run the checks and start the app:
 
 ```sh
 pnpm install
 pnpm build:wasm
+pnpm build:pyodide
 pnpm lint
 pnpm typecheck
 pnpm test
@@ -16,9 +31,7 @@ pnpm build
 pnpm --filter motes-app dev
 ```
 
-The library, the renderers and the app run on the engine's WebAssembly package. `pnpm build:wasm` therefore comes before the checks. See [Building the packages](#building-the-packages).
-
-`pnpm --filter motes-app dev` starts the app's development server.
+The library, the renderers and the app run on the engine's WebAssembly package. `pnpm build:wasm` therefore comes before the checks. The app also serves the Python package built for the browser, from `pnpm build:pyodide`. `pnpm build` compiles the library, and `pnpm --filter motes-app dev` starts the app's development server. See [Building the packages](#building-the-packages).
 
 ## Determinism
 
@@ -62,13 +75,7 @@ A search can be driven a step at a time. A pool of workers then performs its run
 
 ## Building the packages
 
-`pnpm build:wasm` builds the npm package into `packages/motes-wasm/pkg`. It needs:
-
-- The `wasm32-unknown-unknown` target.
-- `wasm-bindgen` at the version `crates/motes-wasm/Cargo.toml` pins.
-- Binaryen's `wasm-opt`.
-
-`pnpm test:wasm` tests the package.
+`pnpm build:wasm` builds the npm package into `packages/motes-wasm/pkg`, with the tools [Setup](#setup) lists. `pnpm test:wasm` tests the package.
 
 To build a native Python wheel, run this in `crates/motes-py`:
 
@@ -103,3 +110,5 @@ Local build wrappers (`pnpm build:wasm`, `pnpm build:pyodide`, and `pnpm --filte
 All three packages reproduce every golden world, baseline, search golden, and primitive entry in `v3_manifest.json` bit for bit.
 
 CI checks the wheel on Linux, macOS and Windows. It checks the WebAssembly package under Node and in Chromium, Firefox and WebKit.
+
+CI also runs the programs these pages show. A block fenced as `ts`, `js`, `python` or `rust` follows a sentence that names the file to save it as and the command that runs it, and a `text` block after "It prints:" holds its output. `test/doc-examples.unit.test.ts` fails for a program that lacks any of them, and `scripts/run-doc-examples.ts`, which `scripts/consumer-smoke.sh` runs in projects the packages are installed in, fails when a program prints anything else.
