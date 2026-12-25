@@ -7,7 +7,7 @@ import { FIRST_FRAME } from "../app/src/editor/framing.ts";
 import {
   BLOCKS_MIN_PX,
   BOTTOM_BLOCKS_HEIGHT,
-  THREE_COLUMNS_PX,
+  SOURCE_BESIDE_PX,
 } from "../app/src/workbench/sizes.ts";
 import { layoutEntry } from "./support/dock.ts";
 import { settleBox } from "./support/settle.ts";
@@ -701,11 +701,14 @@ for (const size of [SIZES[1], SIZES[2]]) {
   });
 }
 
-for (const size of [SIZES[1], SIZES[2]]) {
-  test(`a first visit at ${size.name}, narrower than three columns, opens the source below the stage with room for its first blocks`, async ({
+/** Windows too narrow for the source beside the stage: tablets held sideways. */
+const SOURCE_BELOW = [{ height: 820, name: "1180x820", width: 1180 }, SIZES[2]] as const;
+
+for (const size of SOURCE_BELOW) {
+  test(`a first visit at ${size.name}, too narrow for the source beside the stage, opens it below with room for its first blocks`, async ({
     page,
   }) => {
-    expect(size.width).toBeLessThan(THREE_COLUMNS_PX);
+    expect(size.width).toBeLessThan(SOURCE_BESIDE_PX);
     await page.setViewportSize(size);
     await page.goto("/#/model/flocking");
     const source = page.getByRole("region", { name: "Model source" });

@@ -20,13 +20,16 @@ import {
 
 /** A window wide enough for three columns, with a model open. */
 const WIDE: Env = {
-  belowThreeColumns: false,
-  modelOpen: true,
   firstSourceWidth: SOURCE_TWO_VIEWS_PX,
+  modelOpen: true,
+  narrowSide: false,
+  sourceBelow: false,
   windowHeight: 900,
 };
-/** A window that shows the panes but is too narrow for three columns. */
-const MIDDLE: Env = { ...WIDE, belowThreeColumns: true, firstSourceWidth: SOURCE_WIDTH.initial };
+/** A window that has three columns only with the side panel at its least width. */
+const MIDDLE: Env = { ...WIDE, firstSourceWidth: SOURCE_WIDTH.initial, narrowSide: true };
+/** A window that shows the panes but is too narrow for the source beside the stage. */
+const SMALL: Env = { ...MIDDLE, sourceBelow: true };
 
 /** Applies actions to a layout in order. */
 function apply(actions: readonly Action[], from: Stored = EMPTY): Stored {
@@ -64,15 +67,21 @@ describe("the dock layout's defaults", () => {
     expect(resolveLayout(apply([{ side: "models", type: "side" }]), WIDE).side).toBe("models");
   });
 
-  it("docks the source below the stage, open, in a window too narrow for three columns, until the user chooses a dock", () => {
-    const first = resolveLayout(EMPTY, MIDDLE);
+  it("keeps the source beside the stage, and the side panel at its least width, in a window with just the width for the three", () => {
+    expect(resolveLayout(EMPTY, MIDDLE)).toMatchObject({
+      bottomOpen: false,
+      placement: { source: "right" },
+      rightWidth: SOURCE_WIDTH.initial,
+      sideWidth: SIDE_WIDTH.min,
+    });
+  });
+
+  it("docks the source below the stage, open, in a window too narrow for it beside, until the user chooses a dock", () => {
+    const first = resolveLayout(EMPTY, SMALL);
     expect(first.placement.source).toBe("bottom");
     expect(first).toMatchObject({ active: { bottom: "source" }, bottomOpen: true });
     expect(first.sideWidth).toBe(SIDE_WIDTH.min);
-    const chosen = resolveLayout(
-      apply([{ dock: "right", panel: "source", type: "place" }]),
-      MIDDLE,
-    );
+    const chosen = resolveLayout(apply([{ dock: "right", panel: "source", type: "place" }]), SMALL);
     expect(chosen.placement.source).toBe("right");
     expect(chosen.bottomOpen).toBe(false);
   });

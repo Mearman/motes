@@ -27,9 +27,10 @@ const OPEN_RIGHT: DropGeometry = {
 const BARE: DropGeometry = { docks: [], main: MAIN, strips: [] };
 
 const WIDE: Env = {
-  belowThreeColumns: false,
-  modelOpen: true,
   firstSourceWidth: SOURCE_TWO_VIEWS_PX,
+  modelOpen: true,
+  narrowSide: false,
+  sourceBelow: false,
   windowHeight: 900,
 };
 

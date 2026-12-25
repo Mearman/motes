@@ -6,9 +6,10 @@ import { storeLayout } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";
 
 const SCHEMES = ["light", "dark"] as const;
-/** The windows a first visit's source docks below the world in, and the model whose blocks are the tallest of the library's first screens. */
+/** Windows a first visit's source has the least height for the blocks in, docked beside the world or below it, and the model whose blocks are the tallest of the library's first screens. */
 const WINDOWS = [
   { height: 720, width: 1280 },
+  { height: 820, width: 1180 },
   { height: 768, width: 1024 },
   { height: 800, width: 1280 },
 ] as const;

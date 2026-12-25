@@ -32,6 +32,7 @@ import { useWorkbenchStatus } from "./status-store.ts";
 import {
   BOTTOM_BLOCKS_HEIGHT,
   PANES_PX,
+  SOURCE_BESIDE_PX,
   SOURCE_THREE_VIEWS_PX,
   SOURCE_TWO_VIEWS_PX,
   SOURCE_WIDTH,
@@ -43,8 +44,11 @@ import {
 /** The width below which the workbench shows one pane at a time: Mantine's `sm` breakpoint. */
 export const NARROW_QUERY = "(max-width: 47.99em)";
 
-/** Matches a window that shows the panes but is too narrow for three columns. */
-export const BELOW_THREE_COLUMNS_QUERY = `(min-width: ${em(PANES_PX)}) and (max-width: ${em(THREE_COLUMNS_PX - 1)})`;
+/** Matches a window that shows the panes but is too narrow for three columns unless the side panel is at its least width. */
+export const NARROW_SIDE_QUERY = `(min-width: ${em(PANES_PX)}) and (max-width: ${em(THREE_COLUMNS_PX - 1)})`;
+
+/** Matches a window that shows the panes but is too narrow for the source beside the stage. */
+export const SOURCE_BELOW_QUERY = `(min-width: ${em(PANES_PX)}) and (max-width: ${em(SOURCE_BESIDE_PX - 1)})`;
 
 /** Matches a window wide enough for a first visit to give the source the width for the blocks and a code view beside a world that keeps its comfortable width. */
 export const TWO_VIEWS_QUERY = `(min-width: ${em(TWO_VIEWS_PX)})`;
@@ -129,9 +133,8 @@ interface LayoutProviderProps {
 export function LayoutProvider(props: LayoutProviderProps): ReactElement {
   const [loaded] = useState(readStored);
   const [stored, dispatch] = useReducer(layoutReducer, loaded.stored);
-  const belowThreeColumns = useMediaQuery(BELOW_THREE_COLUMNS_QUERY, false, {
-    getInitialValueInEffect: false,
-  });
+  const narrowSide = useMediaQuery(NARROW_SIDE_QUERY, false, { getInitialValueInEffect: false });
+  const sourceBelow = useMediaQuery(SOURCE_BELOW_QUERY, false, { getInitialValueInEffect: false });
   const roomForTwoViews = useMediaQuery(TWO_VIEWS_QUERY, false, { getInitialValueInEffect: false });
   const roomForThreeViews = useMediaQuery(THREE_VIEWS_QUERY, false, {
     getInitialValueInEffect: false,
@@ -146,8 +149,9 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
   const windowHeight = useSyncExternalStore(subscribeToResize, readWindowHeight);
   const modelOpen = model !== undefined;
   const resolved = useMemo(
-    () => resolveLayout(stored, { belowThreeColumns, firstSourceWidth, modelOpen, windowHeight }),
-    [belowThreeColumns, firstSourceWidth, modelOpen, stored, windowHeight],
+    () =>
+      resolveLayout(stored, { firstSourceWidth, modelOpen, narrowSide, sourceBelow, windowHeight }),
+    [firstSourceWidth, modelOpen, narrowSide, sourceBelow, stored, windowHeight],
   );
 
   useEffect(() => {
