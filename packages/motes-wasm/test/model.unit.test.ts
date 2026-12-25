@@ -378,7 +378,7 @@ const CASES: Readonly<Record<string, () => void>> = {
 
       return 0;
     });
-    expect(() => probe.m.build(SEED).metrics()).toThrow(Error);
+    expect(() => probe.m.build(SEED).metrics()).toThrow("pick needs a non-empty list");
   },
   "module.random": () => {
     const probe = declare();

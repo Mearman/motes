@@ -1423,6 +1423,9 @@ def pick(items: Sequence[T]) -> T:
         ValueError: For an empty sequence.
 
     """
+    if len(items) == 0:
+        message = "pick needs a non-empty list"
+        raise ValueError(message)
     return items[_current().access.rng().next_int(len(items))]
 
 

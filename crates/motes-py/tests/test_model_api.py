@@ -799,7 +799,8 @@ def case_module_pick() -> None:
     rng = motes.Rng((SEED ^ SALT) & MASK)
     expect.equal(cells(probe.m.build(SEED), "heat"), [PICKS[rng.next_int(3)] for _ in range(CELLS)])
     probe.metric_of("empty", lambda: float(api.pick([])))
-    raises(Exception, lambda: probe.m.build(SEED).metrics())
+    with pytest.raises(ValueError, match="pick needs a non-empty list"):
+        probe.m.build(SEED).metrics()
 
 
 def case_module_random() -> None:
