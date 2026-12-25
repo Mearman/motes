@@ -126,6 +126,8 @@ export type {
   TierFieldRef,
   WatermarkEntry,
 } from "./atlas.ts";
+export { callbackOf } from "./model/callbacks.ts";
+export type { ModelCallback } from "./model/callbacks.ts";
 export { createModelWorld, evaluateModel, listModels } from "./models.ts";
 export type {
   AgentColour,

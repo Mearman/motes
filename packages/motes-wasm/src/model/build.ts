@@ -25,6 +25,8 @@ import {
   worldStore,
 } from "./access.ts";
 import type { TierStore, Visit } from "./access.ts";
+import { asCallback } from "./callbacks.ts";
+import type { ModelCallback } from "./callbacks.ts";
 import { inFrame, kindOf, withValues } from "./frame.ts";
 import type {
   CouplingDeclaration,
@@ -193,7 +195,9 @@ function generatedFields(
                 generate: (cell, space, given) => {
                   generating.work.reset();
 
-                  return inFrame(generating, () => generator.generate(cell, space, given));
+                  return asCallback({ kind: kind.name, name, role: "field" }, () =>
+                    inFrame(generating, () => generator.generate(cell, space, given)),
+                  );
                 },
                 seed,
               },
@@ -266,19 +270,25 @@ function tierSpec(declaration: Readonly<Declaration>, parts: Readonly<TierParts>
       }),
     seed: frame.seed,
     space: frame.space,
-    systems: tier.rules.map((rule): SystemSpec => ({
-      kind: rule.kind,
-      mode: rule.mode,
-      name: rule.name,
-      period: rule.period,
-      ...(rule.halo === undefined ? {} : { scope: { halo: rule.halo, mode: "active" } }),
-      run: (mote, context) => {
-        visiting({ context, kind: rule.kind, mote });
-        inFrame(frame, () => {
-          rule.run(handleOf(declaration, rule.kind, mote.slot));
-        });
-      },
-    })),
+    systems: tier.rules.map((rule): SystemSpec => {
+      const callback: ModelCallback = { name: rule.name, role: "rule", tier: tier.name };
+
+      return {
+        kind: rule.kind,
+        mode: rule.mode,
+        name: rule.name,
+        period: rule.period,
+        ...(rule.halo === undefined ? {} : { scope: { halo: rule.halo, mode: "active" } }),
+        run: (mote, context) => {
+          visiting({ context, kind: rule.kind, mote });
+          asCallback(callback, () => {
+            inFrame(frame, () => {
+              rule.run(handleOf(declaration, rule.kind, mote.slot));
+            });
+          });
+        },
+      };
+    }),
   };
 }
 
@@ -331,10 +341,12 @@ export function buildWorld(
     if (setup !== undefined) {
       const stream = createRng((seed32 ^ setup.salt) >>> 0);
       work.reset();
-      inFrame(
-        { ...frameOf(index), access: worldAccess(declaration, engine, stream, index) },
-        setup.run,
-      );
+      asCallback({ role: "setup", tier: tier.name }, () => {
+        inFrame(
+          { ...frameOf(index), access: worldAccess(declaration, engine, stream, index) },
+          setup.run,
+        );
+      });
     }
   }
   const readFrame: Frame = {
@@ -492,7 +504,12 @@ export function buildWorld(
     layers,
     metrics: () =>
       reading(() =>
-        Object.fromEntries([...declaration.metrics].map(([name, report]) => [name, report()])),
+        Object.fromEntries(
+          [...declaration.metrics].map(([name, report]) => [
+            name,
+            asCallback({ name, role: "metric" }, report),
+          ]),
+        ),
       ),
     orbitalFrame: primary.orbitalFrame,
     restore: (bytes) => {
@@ -561,7 +578,9 @@ function engineOf(
       : (access, tick) => {
           const frame = frameOf(coupling.child);
           frame.work.reset();
-          inFrame({ ...frame, access: couplingAccess(declaration, access, tick) }, run);
+          asCallback({ name: coupling.name, role: "coupling" }, () => {
+            inFrame({ ...frame, access: couplingAccess(declaration, access, tick) }, run);
+          });
         };
   const couplings = declaration.couplings.map((coupling): TierCouplingSpec => {
     const [down, up] = [hook(coupling, coupling.down), hook(coupling, coupling.up)];
