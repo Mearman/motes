@@ -1127,7 +1127,7 @@ fn a_direction_that_is_none_is_refused_with_every_spelling_of_the_two() -> TestR
             &["search", "life", "--searcher", "random", "--objective", objective, "--budget", "1"],
             2,
         )?;
-        for text in [option_help(&help, "--objective"), refused.as_str()] {
+        for text in [option_help(&help, "--objective")?, refused.as_str()] {
             let words: Vec<&str> =
                 text.split(|letter: char| !letter.is_ascii_alphanumeric()).collect();
             for spelling in spellings {
@@ -1146,7 +1146,7 @@ fn a_searcher_is_listed_under_every_name_it_is_accepted_by() -> TestResult {
         2,
     )?;
     for name in ["lhs", "latin-hypercube"] {
-        assert!(option_help(&help, "--searcher").contains(name), "{name}: {help}");
+        assert!(option_help(&help, "--searcher")?.contains(name), "{name}: {help}");
         assert!(refused.contains(name), "{name}: {refused}");
     }
     Ok(())
@@ -1163,15 +1163,17 @@ fn the_help_of_every_file_a_command_writes_says_that_it_replaces_one() -> TestRe
     ] {
         let help = motes(&[command, &["--help"]].concat())?;
         for option in options {
-            let text = option_help(&help, option).ok_or(format!("{command:?} has no {option}"))?;
+            let text = option_help(&help, option)?;
             assert!(text.contains("An existing file is replaced"), "{command:?} {option}: {text}");
         }
     }
     Ok(())
 }
 
-/// What a command's help says of one of its options, from the line that names it to the next option's; `None` for an option it does not list.
-fn option_help<'a>(help: &'a str, option: &str) -> Option<&'a str> {
-    let (_, from) = help.split_once(&format!("      {option} <"))?;
-    Some(from.find("\n      --").map_or(from, |end| from.split_at(end).0))
+/// What a command's help says of one of its options, from the line that names it to the next option's; an error for an option it does not list.
+fn option_help<'a>(help: &'a str, option: &str) -> Result<&'a str, String> {
+    let (_, from) = help
+        .split_once(&format!("      {option} <"))
+        .ok_or_else(|| format!("the help has no {option}: {help}"))?;
+    Ok(from.find("\n      --").map_or(from, |end| from.split_at(end).0))
 }
