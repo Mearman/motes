@@ -15,6 +15,8 @@ import type { CodeMark } from "./stage-findings.ts";
 import { codeTheme } from "../theme/code-theme.ts";
 import type { CodeLanguage } from "./controller.ts";
 import { linkedLines, linkLines } from "./linked-lines.ts";
+import { onceShown, scrollToLine } from "./reveal.ts";
+import type { CodeTarget } from "./reveal.ts";
 
 /** The props of a code view of the document. */
 export interface DocumentCodeViewProps {
@@ -31,6 +33,8 @@ export interface DocumentCodeViewProps {
   readonly diagnostics: readonly ParseDiagnostic[];
   /** Where the running model failed, marked in place; the text itself is not refused. */
   readonly failures?: readonly CodeMark[];
+  /** A place to scroll to, once the view is shown and again for each new object; the user is not taken away from text being typed unless they asked. */
+  readonly reveal?: CodeTarget | undefined;
   /** What the language service found of types, marked in place beside the parser's findings, for a view that is type checked. */
   readonly typeCheck?: TypeCheck;
   /** Whether the view takes no edits, while another view holds a refused edit. */
@@ -60,13 +64,13 @@ export const UNMARKED: readonly CodeMark[] = [];
 const FROM_PROPS = Annotation.define<boolean>();
 
 /**
- * A code view of the document: CodeMirror with the language's highlighting, the reasons a text is refused and where the running model failed marked on the ranges they name, the lines of what is selected in another view marked and scrolled to, and read only while another view holds a refused edit.
+ * A code view of the document: CodeMirror with the language's highlighting, the reasons a text is refused and where the running model failed marked on the ranges they name, the lines of what is selected in another view marked and scrolled to, a failure to bring into view scrolled to, and read only while another view holds a refused edit.
  * @param props - The view's props.
  * @returns The view.
  */
 export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
   const { dark, diagnostics, language, linked = UNLINKED, onCaret, onEdit, readOnly, text } = props;
-  const { failures = UNMARKED, typeCheck } = props;
+  const { failures = UNMARKED, reveal, typeCheck } = props;
   const typeProblems = typeCheck?.problems ?? NO_PROBLEMS;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -140,9 +144,18 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
 
   useEffect(() => {
     const editor = view.current;
-    if (editor !== null) {
-      linkLines(editor, linked, FROM_PROPS.of(true));
+    const parent = host.current;
+    if (editor === null || parent === null) {
+      return undefined;
     }
+    linkLines(editor, linked, FROM_PROPS.of(true));
+    const [first] = linked;
+
+    return first === undefined
+      ? undefined
+      : onceShown(parent, () => {
+          scrollToLine(editor, first.start);
+        });
   }, [linked, text]);
 
   useEffect(() => {
@@ -176,6 +189,20 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
       ]),
     );
   }, [diagnostics, failures, text, typeProblems]);
+
+  useEffect(() => {
+    const editor = view.current;
+    const parent = host.current;
+    if (editor === null || parent === null || reveal === undefined) {
+      return undefined;
+    }
+
+    return onceShown(parent, () => {
+      if (reveal.asked || !editor.hasFocus) {
+        scrollToLine(editor, Math.min(reveal.from, editor.state.doc.length));
+      }
+    });
+  }, [reveal]);
 
   useEffect(() => {
     view.current?.dispatch({

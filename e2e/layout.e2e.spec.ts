@@ -441,7 +441,7 @@ test("the Source panel's header keeps to one row beside the world at 1024x768, a
   await arrange(page, { dock: "right", scheme: "light" });
   await page.goto("/#/model/flocking");
   const source = page.getByRole("region", { name: "Model source" });
-  const run = source.getByRole("button", { exact: true, name: "Run" });
+  const run = source.getByRole("button", { exact: true, name: "Run model" });
   await expect(run).toBeVisible({ timeout: DRAW_MS });
   const controls = [run, viewControl(page)];
   // The editor picks its view control from its own width, which it measures after it is first drawn, so the row is read once the control has settled.
@@ -718,8 +718,10 @@ for (const size of [SIZES[1], SIZES[2]]) {
       await expect(page.locator(SOURCE_SHOWN).first()).toBeVisible({ timeout: ENLARGE_TRY_MS });
     }).toPass({ timeout: DRAW_MS });
     await expect(page.getByRole("tab", { name: "Source" })).toBeVisible();
-    await expect(source.getByRole("button", { exact: true, name: "Run" })).toContainText("Run");
-    await expect(source.getByRole("button", { exact: true, name: "Run" })).toBeVisible();
+    await expect(source.getByRole("button", { exact: true, name: "Run model" })).toContainText(
+      "Run model",
+    );
+    await expect(source.getByRole("button", { exact: true, name: "Run model" })).toBeVisible();
     const framed = await framing(page);
     expect(framed.visible[1] - framed.visible[0]).toBeGreaterThanOrEqual(BLOCKS_MIN_PX);
     // A statement the least scale cannot fit ends past the workspace, and the view says there is more to scroll to.

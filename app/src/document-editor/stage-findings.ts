@@ -143,6 +143,22 @@ export function marksOf(code: CodeText, findings: readonly StageFinding[]): read
   });
 }
 
+/**
+ * Where the stage stopped in code it runs as it was written: the line the error was thrown at.
+ * @param text - The code the view shows.
+ * @param failure - What stopped the stage.
+ * @returns The range; none when the stage ran other code, as it does until an edit is built, or does not say where it stopped.
+ */
+export function failureMarks(text: string, failure: StageFailure): readonly CodeMark[] {
+  const { message, offset, source } = failure;
+  if (offset === undefined || source !== text) {
+    return [];
+  }
+  const newline = text.indexOf("\n", offset);
+
+  return [{ from: offset, message, source: "Stage", to: newline === -1 ? text.length : newline }];
+}
+
 /** An exception Python code raised at a line of it. */
 export interface Raised {
   /** The line, counted from 1. */

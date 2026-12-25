@@ -25,6 +25,7 @@ import {
   workspaceFrame,
 } from "../editor/editor.css.ts";
 import { FIRST_FRAME, frameFirstScreen } from "../editor/framing.ts";
+import type { BlockTarget } from "../document-editor/reveal.ts";
 import { NARROW_QUERY } from "../workbench/layout.tsx";
 import { hatKey } from "./convert.ts";
 import { EditGate } from "./edit-gate.ts";
@@ -62,6 +63,8 @@ export interface DocumentBlocksViewProps {
   readonly onSelect?: (path: DocumentPath | undefined) => void;
   /** The path of what is selected in another view, whose block is outlined and scrolled to; undefined outlines none. */
   readonly linked?: DocumentPath | undefined;
+  /** A node whose block to scroll to, once the blocks are drawn and on screen and again for each new object; the user is not taken away from blocks being worked on unless they asked. */
+  readonly reveal?: BlockTarget | undefined;
   /** Whether the view is drawn in the dark scheme; a change swaps the theme in place, keeping the blocks and the undo history. */
   readonly dark: boolean;
   /** Whether the view is shown, so it can fit itself to its box when it reappears. */
@@ -267,6 +270,12 @@ class DocumentSession {
   /** The path of what is selected in another view, whose block is outlined, again after the block is drawn afresh. */
   private linked: DocumentPath | undefined;
 
+  /** What to bring into view, until it is: once the blocks are drawn, framed and on screen. */
+  private revealing: BlockTarget | undefined;
+
+  /** Whether that block is still to be scrolled to, as {@link revealing} is. */
+  private linkWaits = false;
+
   /** The block outlined for it. */
   private outlined: SVGGElement | undefined;
 
@@ -341,6 +350,7 @@ class DocumentSession {
         this.mark(this.diagnostics);
         this.framed = frameFirstScreen(this.workspace);
         this.link(this.linked);
+        this.revealWaiting();
         // Names the document the workspace has drawn, so a check that opens another model waits for this one's blocks and not the previous model's, which stay on the page until the route changes.
         this.host.dataset.document = document.name;
         this.host.dataset.ready = "true";
@@ -416,6 +426,39 @@ class DocumentSession {
   }
 
   /**
+   * Scrolls to the block that shows a node of the document, as soon as the blocks are drawn and on screen.
+   * @param target - The node, or undefined to give up on the last one.
+   */
+  public reveal(target: BlockTarget | undefined): void {
+    this.revealing = target;
+    this.revealWaiting();
+  }
+
+  /** Scrolls to what waits to be brought into view, once it can be: where the model stopped before what is selected in another view. Blocks being worked on are not scrolled away from unless the user asked. */
+  public revealWaiting(): void {
+    const { linked, linkWaits, revealing } = this;
+    const target = linkWaits && linked !== undefined ? { asked: true, path: linked } : undefined;
+    const next = revealing ?? target;
+    if (
+      next === undefined ||
+      this.loading ||
+      !this.framed ||
+      this.workspace.getMetricsManager().getViewMetrics().width <= 0
+    ) {
+      return;
+    }
+    this.revealing = undefined;
+    this.linkWaits = false;
+    if (!next.asked && this.host.contains(this.host.ownerDocument.activeElement)) {
+      return;
+    }
+    const block = markedBlock(this.workspace, this.paths, next.path);
+    if (block instanceof Blockly.BlockSvg) {
+      this.workspace.scrollBoundsIntoView(block.getBoundingRectangleWithoutChildren());
+    }
+  }
+
+  /**
    * Outlines the block that shows what is selected in another view and scrolls to it, without selecting it: a selection would take the keyboard focus from the view being typed in.
    * @param path - What is selected, or undefined to outline nothing.
    */
@@ -431,8 +474,9 @@ class DocumentSession {
     if (block instanceof Blockly.BlockSvg) {
       this.outlined = block.getSvgRoot();
       this.outlined.dataset.linked = "true";
-      this.workspace.scrollBoundsIntoView(block.getBoundingRectangleWithoutChildren());
     }
+    this.linkWaits = path !== undefined;
+    this.revealWaiting();
   }
 }
 
@@ -442,7 +486,7 @@ class DocumentSession {
  * @returns The view.
  */
 export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement {
-  const { dark, diagnostics, document, linked, onEdit, onSelect, visible } = props;
+  const { dark, diagnostics, document, linked, onEdit, onSelect, reveal, visible } = props;
   const host = useRef<HTMLDivElement>(null);
   const session = useRef<DocumentSession | null>(null);
   const initial = useRef({ dark, document });
@@ -530,6 +574,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
       if (!current.framed) {
         current.framed = frameFirstScreen(workspace);
       }
+      current.revealWaiting();
       cue();
     });
     resize.observe(parent);
@@ -556,6 +601,10 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
   useEffect(() => {
     session.current?.mark(diagnostics);
   }, [diagnostics, document]);
+
+  useEffect(() => {
+    session.current?.reveal(reveal);
+  }, [reveal]);
 
   useEffect(() => {
     session.current?.link(linked);

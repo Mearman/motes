@@ -35,12 +35,27 @@ export function pathAtCaret(code: CodeText, offset: number): DocumentPath | unde
 }
 
 /**
+ * What a code view shows for a node of the document: the first line of the text that prints it.
+ * @param code - The text, with where it prints each node.
+ * @param path - The node's path.
+ * @returns The line, or undefined for a node the text prints nothing of.
+ */
+export function firstLineOf(
+  code: Pick<CodeText, "spans" | "text">,
+  path: DocumentPath,
+): string | undefined {
+  const [span] = spansOfPath(code, path);
+
+  return span === undefined ? undefined : code.text.slice(span.start, span.end).split("\n", 1)[0];
+}
+
+/**
  * The ranges of a code view's text that print a node of the document, or the nearest node holding it when the language prints nothing for the node itself. The model itself is its own lines (its imports, its name and title, and its export) and not the whole program.
  * @param code - What the code view shows.
  * @param path - The node's path.
  * @returns The ranges; none for a node the text prints nothing of, or in text that is refused.
  */
-export function spansOfPath(code: CodeText, path: DocumentPath): readonly Span[] {
+export function spansOfPath(code: Pick<CodeText, "spans">, path: DocumentPath): readonly Span[] {
   if (path.length === 0) {
     return code.spans.filter((span) => MODEL_PARTS.some((part) => samePath(part, span.path)));
   }

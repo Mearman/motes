@@ -47,11 +47,23 @@ export const viewToggle = style({
   },
 });
 
+/** The space above and below what a view says under itself, in pixels. */
+const NOTE_PADDING_PX = 4;
+
 /** The views side by side, each scrolling inside itself, with a separator between each two. */
 export const paneRow = style({
   display: "flex",
   flex: 1,
   minHeight: 0,
+});
+
+/** What a view says under itself, whole however long. */
+export const paneNote = style({
+  borderTop: `${rem(1)} solid ${workbench.divider}`,
+  flex: "none",
+  overflowWrap: "anywhere",
+  paddingBlock: rem(NOTE_PADDING_PX),
+  paddingInline: vars.spacing.xs,
 });
 
 /** One view's frame: its least width and a share of the width left over, both set where it is drawn. */

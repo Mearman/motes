@@ -7,7 +7,7 @@ import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
 const FIELD_PX = 92;
 /** The least width of the row in pixels, inside the form's padding, that holds both fields and both buttons with their icons and words. */
 const WIDE_ROW_PX = 500;
-/** Under a row too narrow for every word: the buttons stand closer, the run button is its words alone and the check button its icon alone, which its name and its tooltip spell out. */
+/** Under a row too narrow for every word: the buttons stand closer, the buttons are their words alone, the check button's the first of them, which its name and its tooltip spell out, and the fields give up what width is lacking. */
 const NARROW = `(max-width: ${String(WIDE_ROW_PX - 1)}px)`;
 /** The space beside a narrow row's words, in pixels. */
 const NARROW_PADDING_PX = 8;
@@ -22,7 +22,11 @@ export const pythonRow = style({
 });
 
 /** A field of the form. */
-export const pythonField = style({ flex: "none", width: rem(FIELD_PX) });
+export const pythonField = style({
+  flex: "none",
+  width: rem(FIELD_PX),
+  "@container": { [NARROW]: { selectors: { [OUTRANK]: { flexShrink: 1, minWidth: 0 } } } },
+});
 
 /** A button of the form. */
 export const pythonButton = style({
@@ -32,7 +36,7 @@ export const pythonButton = style({
   },
 });
 
-/** What a button of the form draws beside its words, or its words beside its icon, only where the row is wide enough for both. */
+/** What a button of the form draws beside its words, or the words past its first, only where the row is wide enough for them. */
 export const wideOnly = style({ "@container": { [NARROW]: { display: "none" } } });
 
 /** The icon and the words of a button. */

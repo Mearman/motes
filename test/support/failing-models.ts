@@ -17,9 +17,10 @@ export const FAILING_STEPS: Readonly<Record<FailingPlace, string>> = {
 /**
  * A model of the block dialect, as its TypeScript view prints it, that fails as it runs: something is picked from an empty list, or read past a list's end, which no check of the document can see.
  * @param place - Where it fails.
+ * @param before - How many rules that do nothing stand before the one that fails, which put it far down the program.
  * @returns The program.
  */
-export function failingModel(place: FailingPlace): string {
+export function failingModel(place: FailingPlace, before = 0): string {
   const setup =
     place === "setup"
       ? [`  ${FAILING_STEPS.setup}`, "  stray.set(cow.energy, 2);"]
@@ -48,6 +49,10 @@ export function failingModel(place: FailingPlace): string {
     'grazing.rule("grow", cell, "synchronous", (me) => {',
     "  me.set(cell.grass, 1);",
     "});",
+    ...Array.from({ length: before }, (_, index) => [
+      `grazing.rule("rest${String(index)}", cell, "synchronous", (me) => {`,
+      "});",
+    ]).flat(),
     'grazing.rule("graze", cell, "synchronous", (me) => {',
     `  if (tick() >= ${String(FAILS_AFTER)}) {`,
     ...rule,

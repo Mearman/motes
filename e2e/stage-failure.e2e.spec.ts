@@ -2,12 +2,13 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { FAILING_STEPS, failingModel, FAILS_AFTER } from "../test/support/failing-models.ts";
 import { codeLink } from "./support/code-links.ts";
 import { moveSource } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
+import { showOnly, viewFrame, VIEWS } from "./support/views.ts";
 
 const SCREENSHOTS = join(import.meta.dirname, "screenshots");
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -17,6 +18,10 @@ const WIDE = { height: 1080, width: 1920 };
 const OPEN_MS = 60_000;
 /** A tick past the one the link opens at, which the failing statement is put off to. */
 const LATER = 99;
+/** A phone, where the world and the source are shown one at a time. */
+const PHONE = { height: 812, width: 375 };
+/** How many rules stand before the one that fails, enough that no view opens with it in sight. */
+const FAR = 60;
 
 /** What a model that fails in each place says and shows: its message, the first line of the declaration at fault and of the step in each language, and the blocks of the two. */
 const PLACES = [
@@ -108,3 +113,82 @@ for (const { blocks, message, place, python, typescript } of PLACES) {
     await expect(drawn.locator(".blocklyWarningIcon")).toHaveCount(0);
   });
 }
+
+/**
+ * Expects a view to show the step the rule failed at, scrolled to.
+ * @param page - The page.
+ * @param view - The view.
+ */
+async function expectInSight(page: Page, view: (typeof VIEWS)[number]): Promise<void> {
+  const frame = viewFrame(page, view);
+  await expect(
+    view === "Blocks"
+      ? frame.locator(`[data-id="b/rules/${String(FAR + 1)}/body/0/clauses/0/body/0"]`)
+      : frame
+          .locator(".cm-line:has(.cm-lintRange-error)")
+          .filter({ hasText: "pick(me.occupants(cow))" }),
+  ).toBeInViewport({ timeout: OPEN_MS });
+}
+
+for (const view of VIEWS) {
+  test(`scrolls the ${view} view to where the model failed as it is shown, and again when the alert's button asks`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(`/${await codeLink("typescript", { source: failingModel("rule", FAR) })}`);
+    const alert = page.getByRole("alert").filter({ hasText: "The model stopped" });
+    await expect(alert).toBeVisible({ timeout: OPEN_MS });
+    const show = page.getByRole("radiogroup", { name: "Show" });
+    await show.getByText("Source", { exact: true }).click();
+    await showOnly(page, view);
+    await expectInSight(page, view);
+    // The first problem is said in words under the view, not by a mark in its margin alone.
+    await expect(viewFrame(page, view).locator('[data-note="problem"]')).toContainText(
+      "pick needs a non-empty list",
+    );
+
+    await show.getByText("World", { exact: true }).click();
+    await alert.getByRole("button", { name: "Show in source" }).click();
+    await expect(show.getByRole("radio", { name: "Source" })).toBeChecked();
+    await expectInSight(page, view);
+  });
+}
+
+test("a model that stopped cannot be played, says why, and names the tick it stopped after", async ({
+  page,
+}) => {
+  await page.goto(`/${await codeLink("typescript", { source: failingModel("rule") })}`);
+  const alert = page.getByRole("alert").filter({ hasText: "The model stopped" });
+  await expect(alert).toContainText(`The model stopped after tick ${String(FAILS_AFTER)}`, {
+    timeout: OPEN_MS,
+  });
+  const play = page.getByRole("button", { name: "Play" });
+  await expect(play).toBeDisabled();
+  await expect(play).toHaveAccessibleDescription(/another seed or another parameter value/u);
+  await expect(page.getByRole("button", { name: "Run model" })).toBeDisabled();
+
+  // The same for a model that ran, until it came to the tick it fails in.
+  await page.goto(`/${await codeLink("typescript", { source: failingModel("rule"), tick: 0 })}`);
+  await expect(alert).toHaveCount(0, { timeout: OPEN_MS });
+  await expect(play).toBeEnabled({ timeout: OPEN_MS });
+  await play.click();
+  await expect(alert).toContainText(`The model stopped after tick ${String(FAILS_AFTER)}`, {
+    timeout: OPEN_MS,
+  });
+  await expect(play).toBeDisabled();
+});
+
+test("a model that did not build can be kept in My models", async ({ page }) => {
+  await page.goto(`/${await codeLink("typescript", { source: failingModel("setup") })}`);
+  await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toBeVisible({
+    timeout: OPEN_MS,
+  });
+  const save = page.getByRole("button", { name: "Save to My models" });
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(page).toHaveURL(/#\/mine\/[\da-f-]+/u);
+  await page.reload();
+  await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toBeVisible({
+    timeout: OPEN_MS,
+  });
+});

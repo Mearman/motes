@@ -24,6 +24,7 @@ import { DOCKS, EVENTS_TAB, PANELS } from "./dock-layout.ts";
 import { NARROW_QUERY, useLayout } from "./layout.tsx";
 import { announce } from "./output-log.ts";
 import { sendToRunner, useWorkbenchStatus } from "./status-store.ts";
+import { askForSource } from "./trace-store.ts";
 
 /** The groups commands are listed under in the palette and the shortcuts dialog. */
 export type CommandGroup = "Go to" | "Run" | "View" | "Appearance" | "Experiments" | "Help";
@@ -330,7 +331,7 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
           keys: FORWARD_KEY,
           label: "Step forward",
           run: () => {
-            sendToRunner({ type: "step" });
+            pressViewerKey(FORWARD_KEY);
           },
         },
         {
@@ -373,11 +374,13 @@ export function useCommands(openShortcuts: () => void): readonly Command[] {
             showSourceViews(
               asked,
               chosenViews,
-              layout.shown.has("source")
-                ? undefined
-                : () => {
-                    layout.show("source");
-                  },
+              narrow
+                ? askForSource
+                : layout.shown.has("source")
+                  ? undefined
+                  : () => {
+                      layout.show("source");
+                    },
             );
           },
         })),

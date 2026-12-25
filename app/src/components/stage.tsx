@@ -13,6 +13,7 @@ import {
   VisuallyHidden,
 } from "@mantine/core";
 import IconAlertTriangle from "@tabler/icons-react/icons/IconAlertTriangle";
+import IconCode from "@tabler/icons-react/icons/IconCode";
 import IconCopy from "@tabler/icons-react/icons/IconCopy";
 import IconCrosshair from "@tabler/icons-react/icons/IconCrosshair";
 import IconDice5 from "@tabler/icons-react/icons/IconDice5";
@@ -34,11 +35,13 @@ import { SEED_LIMITS } from "../number-entry.ts";
 import { useLayout } from "../workbench/layout.tsx";
 import { announce } from "../workbench/output-log.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
+import { askForFailure, useFailureMarked } from "../workbench/trace-store.ts";
 import { touchTarget } from "../workbench/workbench.css.ts";
 import { AgentCanvas } from "./agent-canvas.tsx";
 import { CellPicker } from "./cell-picker.tsx";
 import { MetricsPlot } from "./metrics-plot.tsx";
 import { NumberEntryField } from "./number-entry-field.tsx";
+import { failureText } from "./pages.css.ts";
 import { plotHeight, STAGE_PLOT_CHROME_PX } from "./plot-sizes.ts";
 import { HexCanvas } from "./hex-canvas.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
@@ -94,6 +97,10 @@ const PENDING_DIGEST = "0".repeat(DIGEST_LENGTH);
 /** The words of the play button, which holds the room of the wider whichever it shows. */
 const PLAY_WORDS = ["Play", "Pause"] as const;
 
+/** What builds a stopped model again, and so gives Play and Step back. */
+const REBUILD =
+  "Play and Step come back once the model is built again, which an edit of its source, another seed or another parameter value does at once.";
+
 const ICON = 18;
 const SMALL_ICON = 14;
 /** The lines the model's summary takes under its name, with a button that shows it whole when they cut it short; the whole of it is also the inspector's first line. */
@@ -137,6 +144,10 @@ export interface StageState {
   readonly agentLayers: readonly AgentLayerSpec[];
   readonly view: ViewOptions;
   readonly error: string | undefined;
+  /** The tick the run stopped at with that error, or undefined for a model that did not build or a worker that failed. */
+  readonly stoppedAt: number | undefined;
+  /** Whether the run can go no further than the tick shown, since it stopped there or was never built. */
+  readonly stuck: boolean;
   /** What the stage waits for before the first frame. */
   readonly waiting: string;
   readonly playing: boolean;
@@ -189,18 +200,22 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
   const furthest = Math.max(state.frame?.ticks.at(-1) ?? 0, tick, 1);
   // Until the worker has sent the first frame there is no model to play, step or seek, and a click goes to a worker that drops it: the controls that act on the model are disabled and say why, rather than looking usable.
   const idle = state.frame === undefined;
+  // A model that did not build has no other tick to go to either, though the frame drawn before the edit that broke it stays.
+  const unbuilt = idle || (state.error !== undefined && state.stoppedAt === undefined);
   const reasonId = useId();
-  const describedBy = idle ? reasonId : undefined;
+  const describedBy = unbuilt || state.stuck ? reasonId : undefined;
+  let reason: string | undefined;
+  if (state.error !== undefined && (unbuilt || state.stuck)) {
+    reason = unbuilt
+      ? `The run controls are unavailable because the model did not start. ${REBUILD}`
+      : `The model stopped at this tick and cannot go on. ${REBUILD}`;
+  } else if (idle) {
+    reason = "The run controls are unavailable until the model is built.";
+  }
 
   return (
     <div aria-label="Run controls" className={toolbar} role="toolbar">
-      {idle ? (
-        <VisuallyHidden id={reasonId}>
-          {state.error === undefined
-            ? "The run controls are unavailable until the model is built."
-            : "The run controls are unavailable because the model did not start."}
-        </VisuallyHidden>
-      ) : undefined}
+      {reason === undefined ? undefined : <VisuallyHidden id={reasonId}>{reason}</VisuallyHidden>}
       <Group gap={4} wrap="nowrap">
         <Button
           leftSection={
@@ -213,7 +228,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
           aria-describedby={describedBy}
           aria-label={state.playing ? "Pause" : "Play"}
           className={playButton}
-          disabled={idle}
+          disabled={idle || state.stuck}
           onClick={actions.togglePlay}
           size="sm"
           variant={state.playing ? "light" : "filled"}
@@ -236,7 +251,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
             aria-describedby={describedBy}
             aria-label="Back to tick 0"
             color="gray"
-            disabled={idle}
+            disabled={unbuilt}
             onClick={() => {
               actions.seek(0);
             }}
@@ -250,7 +265,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
             aria-describedby={describedBy}
             aria-label="Back one tick"
             color="gray"
-            disabled={idle}
+            disabled={unbuilt}
             onClick={actions.back}
             size="lg"
           >
@@ -262,7 +277,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
             aria-describedby={describedBy}
             aria-label="Step"
             color="gray"
-            disabled={idle}
+            disabled={idle || state.stuck}
             onClick={actions.step}
             size="lg"
           >
@@ -308,7 +323,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
         </Text>
         <Slider
           className={tickSlider}
-          disabled={idle}
+          disabled={unbuilt}
           label={(value) => `Tick ${String(value)}`}
           max={furthest}
           min={0}
@@ -316,7 +331,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
           onKeyDown={keepKey}
           size="sm"
           thumbLabel="Tick"
-          {...(idle ? { thumbProps: { "aria-describedby": reasonId } } : {})}
+          {...(unbuilt ? { thumbProps: { "aria-describedby": reasonId } } : {})}
           value={tick}
         />
       </div>
@@ -466,6 +481,8 @@ function pictureLabel(layer: LayerInfo, frame: FrameResponse, view: ViewOptions)
 export function Stage(props: StageProps): ReactElement {
   const { actions, cells, state } = props;
   const { agentLayers, frame, hexagonal, layer, model, view } = state;
+  const layout = useLayout();
+  const marked = useFailureMarked();
   const columns = frame?.width;
   const rows = frame?.height;
   const shape = useMemo(() => {
@@ -495,10 +512,34 @@ export function Stage(props: StageProps): ReactElement {
           color="red"
           icon={<IconAlertTriangle aria-hidden size={ICON} />}
           role="alert"
-          title="The model stopped"
+          title={
+            state.stoppedAt === undefined
+              ? "The model stopped"
+              : `The model stopped after tick ${String(state.stoppedAt)}`
+          }
           variant="light"
         >
-          {state.error}
+          <Text className={failureText} size="sm">
+            {state.error}
+          </Text>
+          <Text c="dimmed" mt="xs" size="xs">
+            {REBUILD}
+          </Text>
+          {marked ? (
+            <Button
+              color="red"
+              leftSection={<IconCode aria-hidden size={SMALL_ICON} />}
+              mt="xs"
+              onClick={() => {
+                askForFailure();
+                layout.show("source");
+              }}
+              size="compact-sm"
+              variant="light"
+            >
+              Show in source
+            </Button>
+          ) : undefined}
         </Alert>
       )}
       {state.fallback === undefined ? undefined : (

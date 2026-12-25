@@ -66,6 +66,8 @@ const MILLISECONDS_PER_SECOND = 1000;
 /** The most frames drawn per second while playing; faster speeds compute several ticks per frame instead. */
 const MAX_FRAMES_PER_SECOND = 60;
 const HALF = 0.5;
+/** The requests that compute ticks, whose failure is a tick's. */
+const TICKS: ReadonlySet<WorkerRequest["type"]> = new Set(["back", "seek", "step"]);
 const XYZ = 3;
 const BITS_PER_BYTE = 8;
 const RED_SHIFT = BITS_PER_BYTE * 2;
@@ -75,6 +77,14 @@ const CELL_KIND = "cell";
 
 /** Loads a program the stage runs in place of a registered model and gives the function that builds its world. */
 export type LoadBuild = (source: string) => BuildWorld | Promise<BuildWorld>;
+
+/** Where an error the runner answers with was thrown. */
+interface ThrownAt {
+  /** The program that threw it; the one whose world is on the stage unless given. */
+  readonly source?: string | undefined;
+  /** The last tick the run computed whole, when it threw on the way to another. */
+  readonly tick?: number | undefined;
+}
 
 interface Running extends Pictures {
   readonly run: TimeTravel;
@@ -709,11 +719,12 @@ export function createRunner(
   /**
    * Stops the run and answers with the error, for a build, a request or a tick of the playing run that failed.
    * @param error - What was thrown.
-   * @param source - The program that threw it; the one whose world is on the stage unless given.
+   * @param at - Where it was thrown.
    */
-  function fail(error: unknown, source = current?.source): void {
+  function fail(error: unknown, at: ThrownAt = {}): void {
+    const { source = current?.source, tick } = at;
     stop();
-    emit(failureOf(error, source));
+    emit({ ...failureOf(error, source), ...(tick === undefined ? {} : { tick }) });
   }
 
   /**
@@ -737,7 +748,7 @@ export function createRunner(
       }
       timer = setTimeout(tickLoop, frameMs / ticksPerFrame);
     } catch (error) {
-      fail(error);
+      fail(error, { tick: current?.run.tick });
     }
   }
 
@@ -780,7 +791,7 @@ export function createRunner(
               start(request, build(request.seed, request.values));
             }
           } catch (error) {
-            fail(error, source);
+            fail(error, { source });
           }
         },
         (error: unknown) => {
@@ -811,7 +822,13 @@ export function createRunner(
       spaces: describedSpaces(state),
       type: "ready",
     });
-    run.seek(request.tick);
+    try {
+      run.seek(request.tick);
+    } catch (error) {
+      fail(error, { source: request.source, tick: run.tick });
+
+      return;
+    }
     frame();
   }
 
@@ -869,7 +886,7 @@ export function createRunner(
           break;
       }
     } catch (error) {
-      fail(error);
+      fail(error, { tick: TICKS.has(request.type) ? current?.run.tick : undefined });
     }
     if (loading === undefined) {
       answered?.();

@@ -265,6 +265,8 @@ export interface ErrorResponse {
   readonly callback?: ModelCallback | undefined;
   /** Where in the program the system was built from (`InitRequest.source`) the error was thrown, as a UTF-16 offset; absent when the engine's stack does not say, and for a model of the registry. */
   readonly offset?: number | undefined;
+  /** The last tick the run computed whole, for an error thrown on the way to the next; absent for a system that did not build and for an error of no tick. */
+  readonly tick?: number | undefined;
 }
 
 /** The digest of the system's world at a tick. */
@@ -938,6 +940,7 @@ export function parseResponse(data: unknown): WorkerResponse {
             type: "error",
             ...(data.callback === undefined ? {} : { callback: parseCallback(data.callback) }),
             ...(typeof data.offset === "number" ? { offset: data.offset } : {}),
+            ...(typeof data.tick === "number" ? { tick: data.tick } : {}),
           };
         }
         break;

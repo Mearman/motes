@@ -54,6 +54,8 @@ export interface WorkbenchStatus {
 
 let status: WorkbenchStatus = { experiment: undefined, model: undefined, run: undefined };
 let runner: StageAsks | undefined;
+/** How many worlds the stage has been asked to build since the page opened. */
+let builds = 0;
 const listeners = new Set<() => void>();
 
 function update(next: WorkbenchStatus): void {
@@ -111,6 +113,28 @@ export function sendToRunner(request: WorkerRequest): boolean {
   return true;
 }
 
+/** Counts a world the stage is asked to build, in place of the one it had; called by the runner hook before it asks. */
+export function countStageBuild(): void {
+  builds += 1;
+  update(status);
+}
+
+/**
+ * How many worlds the stage has been asked to build, which tells whether the world it has is still the one it had.
+ * @returns The count.
+ */
+export function stageBuilds(): number {
+  return builds;
+}
+
+/**
+ * How many worlds the stage has been asked to build (`stageBuilds`), re-rendering the caller when it is asked for another and not with each frame drawn.
+ * @returns The count.
+ */
+export function useStageBuilds(): number {
+  return useSyncExternalStore(subscribe, stageBuilds);
+}
+
 /** The run on the stage: what its world was built from, the tick drawn last and its digest at any tick. */
 export interface StageRun {
   readonly seed: number;
@@ -145,6 +169,20 @@ export function stageRun(): StageRun | undefined {
  */
 export function useStageRuns(): boolean {
   return useSyncExternalStore(subscribe, () => stageRun() !== undefined);
+}
+
+/**
+ * Whether a run can go no further than the tick drawn: it stopped there with an error, or was never built. A run taken back to an earlier tick can go on, as far as the tick it stopped at.
+ * @param run - The run.
+ * @returns Whether playing or stepping it does nothing.
+ */
+export function isStuck(run: Pick<RunState, "error" | "failure" | "tick">): boolean {
+  const reached = run.failure?.tick;
+
+  return (
+    run.error !== undefined &&
+    (reached === undefined || run.tick === undefined || run.tick >= reached)
+  );
 }
 
 /**

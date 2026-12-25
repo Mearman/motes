@@ -129,7 +129,11 @@ describe("the runner's play loop", () => {
       for (let tick = 0; tick < FAILING_TICK; tick++) {
         vi.advanceTimersToNextTimer();
       }
-      expect(received.at(-1)).toEqual({ message: FAILURE, type: "error" });
+      expect(received.at(-1)).toEqual({
+        message: FAILURE,
+        tick: FAILING_TICK - 1,
+        type: "error",
+      });
       const answered = received.length;
       vi.advanceTimersByTime(LONG_AFTER_MS);
       expect(received).toHaveLength(answered);
