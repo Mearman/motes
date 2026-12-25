@@ -4,6 +4,9 @@ export const FAILS_AFTER = 2;
 /** The side of the lattice of a failing model, in cells. */
 export const FAILING_SIDE = 4;
 
+/** The heading of a failing model's page: the comment over its program. */
+export const FAILING_TITLE = "Grass that is grazed by the cows on it";
+
 /** Where a model of {@link failingModel} fails: in its rule, in a routine its rule calls, or in its setup. */
 export type FailingPlace = "routine" | "rule" | "setup";
 
@@ -33,7 +36,7 @@ export function failingModel(place: FailingPlace, before = 0): string {
   return [
     'import { f64, itemAt, model, pick, tick, u8 } from "@mearman/motes-wasm/model";',
     "",
-    "// Grass that is grazed by the cows on it.",
+    `// ${FAILING_TITLE}.`,
     'const grazing = model("grazing");',
     `grazing.torus([${String(FAILING_SIDE)}, ${String(FAILING_SIDE)}], "moore");`,
     'const cell = grazing.patches("cell", { grass: u8(0) });',

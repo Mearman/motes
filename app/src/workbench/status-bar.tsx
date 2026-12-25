@@ -17,23 +17,24 @@ import { copyLink, HOTKEYS } from "./commands.tsx";
 import { useLayout } from "./layout.tsx";
 import { useOutputLog } from "./output-log.ts";
 import { hotkeyParts } from "./shortcut-keys.tsx";
+import { STATUS_ICON_PX } from "./sizes.ts";
 import { useWorkbenchStatus } from "./status-store.ts";
 import type { RunState } from "./status-store.ts";
 import {
   keep,
+  leftoverWidth,
   problemBadge,
   problemDot,
   runDot,
+  sheddingLabel,
+  sheddingPart,
   statusBar,
   statusButton,
   statusDivider,
   statusItem,
-  statusSpacer,
   touchTarget,
   wideOnly,
 } from "./workbench.css.ts";
-
-const ICON = 14;
 
 /** The run state in a word. */
 function describeRun(run: RunState | undefined): string {
@@ -59,6 +60,16 @@ export function StatusBar(): ReactElement {
   const scheme = useComputedColorScheme("dark");
   const other = scheme === "dark" ? "light" : "dark";
   const runText = describeRun(run);
+  // What the bar says of the model, from what a reader needs most to what they need least: the last goes first where the bar runs short.
+  const facts = [
+    { name: "model", text: model?.title },
+    {
+      name: "tick",
+      text: run?.tick === undefined ? undefined : `Tick ${run.tick.toLocaleString("en-GB")}`,
+    },
+    { name: "seed", text: run?.seed === undefined ? undefined : `Seed ${String(run.seed)}` },
+    { name: "engine", text: model === undefined ? undefined : `Engine v${String(model.engine)}` },
+  ];
   const hasProblem = events.some((entry) => entry.level === "problem");
 
   return (
@@ -72,33 +83,18 @@ export function StatusBar(): ReactElement {
         />
         <span>{runText}</span>
       </span>
-      {model === undefined ? undefined : (
-        <>
-          <span aria-hidden className={`${statusDivider} ${wideOnly}`} />
-          <span className={`${statusItem} ${wideOnly}`}>{model.title}</span>
-        </>
-      )}
-      {run?.tick === undefined ? undefined : (
-        <>
-          <span aria-hidden className={`${statusDivider} ${wideOnly}`} />
-          <span className={`${statusItem} ${wideOnly}`}>
-            Tick {run.tick.toLocaleString("en-GB")}
-          </span>
-        </>
-      )}
-      {run?.seed === undefined ? undefined : (
-        <>
-          <span aria-hidden className={`${statusDivider} ${wideOnly}`} />
-          <span className={`${statusItem} ${wideOnly}`}>Seed {run.seed}</span>
-        </>
-      )}
-      {model === undefined ? undefined : (
-        <>
-          <span aria-hidden className={`${statusDivider} ${wideOnly}`} />
-          <span className={`${statusItem} ${wideOnly}`}>Engine v{model.engine}</span>
-        </>
-      )}
-      <span className={statusSpacer} />
+      <span className={`${sheddingLabel} ${leftoverWidth}`}>
+        {/* The items wrap after this, so the first of them goes too when it does not fit. */}
+        <span aria-hidden className={sheddingPart} />
+        {facts.map(({ name, text }) =>
+          text === undefined ? undefined : (
+            <span className={`${sheddingPart} ${wideOnly}`} key={name}>
+              <span aria-hidden className={statusDivider} />
+              <span className={statusItem}>{text}</span>
+            </span>
+          ),
+        )}
+      </span>
       <OfflineStatus />
       <UpdateStatus />
       <span aria-hidden className={statusDivider} />
@@ -112,7 +108,7 @@ export function StatusBar(): ReactElement {
           size="sm"
           variant={layout.bottomOpen ? "light" : "subtle"}
         >
-          <IconTerminal2 aria-hidden size={ICON} />
+          <IconTerminal2 aria-hidden size={STATUS_ICON_PX} />
           {hasProblem ? <span aria-hidden className={problemDot} /> : undefined}
         </ActionIcon>
       </Tooltip>
@@ -127,9 +123,9 @@ export function StatusBar(): ReactElement {
           size="sm"
         >
           {scheme === "dark" ? (
-            <IconSun aria-hidden size={ICON} />
+            <IconSun aria-hidden size={STATUS_ICON_PX} />
           ) : (
-            <IconMoon aria-hidden size={ICON} />
+            <IconMoon aria-hidden size={STATUS_ICON_PX} />
           )}
         </ActionIcon>
       </Tooltip>
@@ -143,7 +139,7 @@ export function StatusBar(): ReactElement {
           }}
           size="sm"
         >
-          <IconLink aria-hidden size={ICON} />
+          <IconLink aria-hidden size={STATUS_ICON_PX} />
         </ActionIcon>
       </Tooltip>
       <UnstyledButton className={`${statusButton} ${keep} ${wideOnly}`} onClick={spotlight.open}>

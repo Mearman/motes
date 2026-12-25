@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Progress, Tooltip, VisuallyHidden } from "@mantine/core";
+import { ActionIcon, Button, Progress, Tooltip, VisuallyHidden } from "@mantine/core";
 import IconCloud from "@tabler/icons-react/icons/IconCloud";
 import IconCloudCheck from "@tabler/icons-react/icons/IconCloudCheck";
 import IconCloudDownload from "@tabler/icons-react/icons/IconCloudDownload";
@@ -9,17 +9,18 @@ import { useEffect } from "react";
 import type { ReactElement } from "react";
 import { log } from "../workbench/output-log.ts";
 import {
-  compactStatusLabel,
   phoneOnly,
-  statusItem,
+  sheddingItem,
+  sheddingLabel,
+  sheddingPart,
   widerThanPhone,
 } from "../workbench/workbench.css.ts";
+import { STATUS_ICON_PX } from "../workbench/sizes.ts";
 import type { OfflineState } from "./offline-cache.ts";
 import { startOffline, useOfflineState } from "./offline-store.ts";
 
 const BYTES_PER_MEGABYTE = 1_000_000;
 const PERCENT = 100;
-const ICON = 14;
 /** The width of the progress bar in the status bar, in pixels. */
 const PROGRESS_WIDTH = 56;
 /** The words of the states that carry nothing to show. */
@@ -111,21 +112,21 @@ function phoneOfflineLabel(state: OfflineState): string | undefined {
 function OfflineIcon(props: { readonly kind: OfflineState["kind"] }): ReactElement {
   switch (props.kind) {
     case "ready":
-      return <IconCloudCheck aria-hidden size={ICON} />;
+      return <IconCloudCheck aria-hidden size={STATUS_ICON_PX} />;
     case "caching":
     case "installing":
     case "retrying":
-      return <IconCloudDownload aria-hidden size={ICON} />;
+      return <IconCloudDownload aria-hidden size={STATUS_ICON_PX} />;
     case "failed":
     case "unsupported":
-      return <IconCloudOff aria-hidden size={ICON} />;
+      return <IconCloudOff aria-hidden size={STATUS_ICON_PX} />;
     case "deferred":
-      return <IconCloud aria-hidden size={ICON} />;
+      return <IconCloud aria-hidden size={STATUS_ICON_PX} />;
   }
 }
 
 /**
- * The status bar's word on whether the app works offline: preparing, saving the Python runtime with its progress, ready with the space the app stores, or what stopped it, with a way to go on. Starts the background caching when it first shows, and notes in the output log when the app is ready.
+ * The status bar's word on whether the app works offline: preparing, saving the Python runtime with its progress, ready with the space the app stores, or what stopped it, with a way to go on. Where the bar has no room for the words the icon stands alone, and the tooltip and the text for assistive technology say them. Starts the background caching when it first shows, and notes in the output log when the app is ready.
  * @returns The status.
  */
 export function OfflineStatus(): ReactElement {
@@ -145,24 +146,24 @@ export function OfflineStatus(): ReactElement {
   };
 
   return (
-    <Group
-      className={statusItem}
+    <div
+      className={sheddingItem}
       data-build={__MOTES_BUILD_ID__}
       data-offline={state.kind}
       data-testid="offline-status"
-      gap={4}
       role="status"
-      wrap="nowrap"
     >
       <Tooltip label={fullText}>
-        <Group component="span" gap={4} wrap="nowrap">
-          <OfflineIcon kind={state.kind} />
-          <span aria-hidden className={compactStatusLabel}>
+        <span className={sheddingLabel}>
+          <span className={sheddingPart}>
+            <OfflineIcon kind={state.kind} />
+          </span>
+          <span aria-hidden className={sheddingPart}>
             <span className={widerThanPhone}>{compactOfflineLabel(state)}</span>
             <span className={phoneOnly}>{phoneOfflineLabel(state)}</span>
           </span>
           <VisuallyHidden>{fullText}</VisuallyHidden>
-        </Group>
+        </span>
       </Tooltip>
       {state.kind === "caching" ? (
         <Progress.Root w={PROGRESS_WIDTH}>
@@ -184,15 +185,15 @@ export function OfflineStatus(): ReactElement {
             <Tooltip label={ACTION_LABELS[state.kind]}>
               <ActionIcon aria-label={ACTION_LABELS[state.kind]} color="gray" onClick={retry}>
                 {state.kind === "deferred" ? (
-                  <IconDownload aria-hidden size={ICON} />
+                  <IconDownload aria-hidden size={STATUS_ICON_PX} />
                 ) : (
-                  <IconRefresh aria-hidden size={ICON} />
+                  <IconRefresh aria-hidden size={STATUS_ICON_PX} />
                 )}
               </ActionIcon>
             </Tooltip>
           </span>
         </>
       ) : undefined}
-    </Group>
+    </div>
   );
 }

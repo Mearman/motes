@@ -52,7 +52,7 @@ The workbench has these parts:
 - **Main area:** on a model page the world runs on the stage, drawn as large as the area allows while keeping its shape. The run controls sit above it: play, step back and forward, back to tick 0, the tick scrubber, the speed, the seed and the link.
 - **Side panel:** its model view is the `left` dock, which holds the panels docked there as tabs: `parameters`, `layers` and `inspector` until they are moved.
 - **Bottom panel:** the `bottom` dock, which holds the `plots` and `table` panels until they are moved, and the `events` tab, which stays.
-- **Status bar:** shows the run state, the model, its tick, seed and engine version. It holds the bottom panel's toggle, the colour scheme toggle and the link copier.
+- **Status bar:** shows the run state, the model, its tick, seed and engine version. A window too narrow for all of them leaves out whole items, the engine version first, and draws the offline state as its icon, whose words are still read out. It holds the bottom panel's toggle, the colour scheme toggle and the link copier.
 
 An open model has six panels: `parameters`, `layers`, `inspector`, `plots`, `table` and `source`. The first three are:
 
