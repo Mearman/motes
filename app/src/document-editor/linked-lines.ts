@@ -37,7 +37,7 @@ export const linkedLines = StateField.define<DecorationSet>({
 });
 
 /**
- * Marks the lines of ranges of a code view's text, in place of those marked before, and scrolls the view, and nothing around it, so the first shows.
+ * Marks the lines of ranges of a code view's text, in place of those marked before.
  * @param editor - The code view, with {@link linkedLines} among its extensions.
  * @param spans - The ranges, each of at least one character, in the text the view shows now.
  * @param annotation - What marks the change as the view's own rather than the user's.
@@ -47,28 +47,7 @@ export function linkLines(
   spans: readonly Span[],
   annotation: Annotation<boolean>,
 ): void {
-  if (spans.length === 0 && editor.state.field(linkedLines).size === 0) {
-    return;
+  if (spans.length > 0 || editor.state.field(linkedLines).size > 0) {
+    editor.dispatch({ annotations: annotation, effects: setLinked.of(spans) });
   }
-  editor.dispatch({ annotations: annotation, effects: setLinked.of(spans) });
-  const [first] = spans;
-  if (first === undefined) {
-    return;
-  }
-  const { scrollDOM } = editor;
-  editor.requestMeasure({
-    read: () => {
-      const { clientHeight, scrollTop } = scrollDOM;
-      const line = editor.lineBlockAt(first.start);
-
-      return line.top < scrollTop || line.bottom > scrollTop + clientHeight
-        ? line.top - (clientHeight - line.height) / 2
-        : undefined;
-    },
-    write: (top) => {
-      if (top !== undefined) {
-        scrollDOM.scrollTop = top;
-      }
-    },
-  });
 }

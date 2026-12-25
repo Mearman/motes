@@ -21,7 +21,7 @@ import { RUNNER_STARTED } from "../runtime/runner-started.ts";
 import { createStageAnswers } from "../runtime/stage-answers.ts";
 import { createStageDigests, NO_STAGE_WORLD, STAGE_REBUILT } from "../runtime/stage-digests.ts";
 import type { CodeLanguage } from "../document-editor/controller.ts";
-import { setRunState } from "../workbench/status-store.ts";
+import { countStageBuild, setRunState } from "../workbench/status-store.ts";
 import type { StageFailure } from "../workbench/status-store.ts";
 
 /** What the worker last reported. */
@@ -140,8 +140,8 @@ export function useRunner(language: CodeLanguage): {
             break;
           case "error":
             {
-              const { callback, message, offset } = response;
-              const failure = { callback, message, offset, source: source.current };
+              const { callback, message, offset, tick } = response;
+              const failure = { callback, message, offset, source: source.current, tick };
               cancelAsked(message);
               setSnapshot((previous) => ({ ...previous, error: message, failure }));
             }
@@ -197,6 +197,7 @@ export function useRunner(language: CodeLanguage): {
         setSeed(request.seed);
         setValues(request.values);
         source.current = request.source;
+        countStageBuild();
         // The world asked about makes way for the one this builds.
         cancelAsked(STAGE_REBUILT);
       }
@@ -221,7 +222,14 @@ export function useRunner(language: CodeLanguage): {
   const { error, failure, frame } = snapshot;
   useEffect(() => {
     setRunState(
-      { error, failure, playing: frame?.playing === true, seed, tick: frame?.tick, values },
+      {
+        error,
+        failure,
+        playing: frame?.playing === true && error === undefined,
+        seed,
+        tick: frame?.tick,
+        values,
+      },
       { digestAt: digests.at, send },
     );
   }, [digests, error, failure, frame, seed, send, values]);

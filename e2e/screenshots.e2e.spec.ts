@@ -99,7 +99,7 @@ async function showMarkedLine(page: Page): Promise<void> {
 async function checkPython(page: Page): Promise<void> {
   const form = page.getByRole("form", { name: "Run in Python" });
   await form.getByRole("button", { name: "Check in Python" }).click();
-  await expect(form.getByRole("status")).toContainText("Identical to the stage", {
+  await expect(form.getByRole("status")).toContainText("Same world as the stage", {
     timeout: PYTHON_START_MS,
   });
   await form.scrollIntoViewIfNeeded();

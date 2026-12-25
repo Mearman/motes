@@ -182,7 +182,7 @@ test("TypeScript that builds a World with the engine alone opens as code, saying
   });
   await expect(source.locator(".blocklySvg")).toHaveCount(0);
   await expect(source.getByText(NO_BLOCKS)).toBeVisible();
-  await expect(source.getByRole("button", { exact: true, name: "Run" })).toHaveCount(0);
+  await expect(source.getByRole("button", { exact: true, name: "Run the code" })).toHaveCount(0);
   await expect(page.getByText(/gives the stage no layers or metrics to draw/u)).toBeVisible();
 });
 
@@ -249,7 +249,7 @@ test("Python that builds a World with the engine alone opens as code, saying why
   await expect(page.getByText(/gives the stage no layers or metrics to draw/u)).toBeVisible({
     timeout: OPEN_MS,
   });
-  await expect(page.getByRole("button", { exact: true, name: "Run" })).toHaveCount(0);
+  await expect(page.getByRole("button", { exact: true, name: "Run the code" })).toHaveCount(0);
   const outcome = await runForm();
   await expect
     .poll(async () => (await stateOf(page.url()))?.model, { timeout: OPEN_MS })

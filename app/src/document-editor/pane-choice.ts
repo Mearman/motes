@@ -81,11 +81,19 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
+ * The views the editor on the page shows, re-rendering the caller when they change.
+ * @returns The views, or undefined while no editor is on screen.
+ */
+export function useShownPanes(): ShownPanes | undefined {
+  return useSyncExternalStore(subscribe, () => published);
+}
+
+/**
  * The views the editor on the page shows, as a link's `o` key: none while no editor is drawn, or while it shows what the first visit's choice would at its width, so a link of the default view stays as an earlier revision wrote it.
  * @returns The key's letters, or undefined to leave the key out.
  */
 export function useLinkPanes(): string | undefined {
-  const shown = useSyncExternalStore(subscribe, () => published);
+  const shown = useShownPanes();
 
   return shown === undefined ? undefined : linkLetters(shown);
 }

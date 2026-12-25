@@ -65,7 +65,7 @@ for (const scheme of SCHEMES) {
       await page.goto(`/${await codeLink("typescript", { source })}`);
       await page
         .getByRole("region", { name: "Model source" })
-        .getByRole("button", { exact: true, name: "Run" })
+        .getByRole("button", { exact: true, name: "Run the code" })
         .click({ timeout: DRAW_MS });
       const picture = page.getByRole("img", {
         exact: true,

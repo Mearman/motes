@@ -15,6 +15,7 @@ import { GrowContext } from "../document-editor/grow.ts";
 import type { Grow } from "../document-editor/grow.ts";
 import { SOURCE_WIDTH, STAGE_MIN_PX } from "../workbench/sizes.ts";
 import { Splitter } from "../workbench/splitter.tsx";
+import { useSourceAsked } from "../workbench/trace-store.ts";
 import { Docked, RUN_SLOT, Slot } from "../workbench/slots.tsx";
 import { tabPanel } from "../workbench/workbench.css.ts";
 import {
@@ -201,6 +202,13 @@ export function ModelLayout(props: ModelParts): ReactElement {
   const layout = useLayout();
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
   const [narrowPane, setNarrowPane] = useState<NarrowPane>(props.opensOn ?? "stage");
+  // A narrow screen brings the source forward when it is asked for from the world.
+  const sourceAsked = useSourceAsked();
+  const [sourceShown, setSourceShown] = useState(sourceAsked);
+  if (sourceAsked !== sourceShown) {
+    setSourceShown(sourceAsked);
+    setNarrowPane("source");
+  }
   const rightId = useId();
   const { ref: panesRef, width: panesWidth } = useElementSize();
   const narrowTabsRef = useRef<HTMLDivElement>(null);

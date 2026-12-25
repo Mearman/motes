@@ -590,7 +590,7 @@ function offlineRoutes(links: StateLinks): Readonly<Record<Route["kind"], readon
       link("a model written in TypeScript, from its link", links.code.typescript, async (page) => {
         await headed(page, CODE_HEADINGS.typescript);
         const source = page.getByRole("region", { name: "Model source" });
-        await source.getByRole("button", { exact: true, name: "Run" }).click();
+        await source.getByRole("button", { exact: true, name: "Run the code" }).click();
         await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(CODE_TICKS)}`, {
           timeout: VIEW_MS,
         });
@@ -601,7 +601,7 @@ function offlineRoutes(links: StateLinks): Readonly<Record<Route["kind"], readon
       link("a model written in Python, from its link", links.code.python, async (page) => {
         await headed(page, CODE_HEADINGS.python);
         const source = page.getByRole("region", { name: "Model source" });
-        await source.getByRole("button", { exact: true, name: "Run" }).click();
+        await source.getByRole("button", { exact: true, name: "Run the code" }).click();
         await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(CODE_TICKS)}`, {
           timeout: READY_MS,
         });

@@ -18,6 +18,7 @@ import type { PrintedModel, ViewedModel } from "../runtime/printed.ts";
 import { copyLink, provideLink } from "../workbench/commands.tsx";
 import type { LinkReadiness } from "../workbench/commands.tsx";
 import { log } from "../workbench/output-log.ts";
+import { isStuck } from "../workbench/status-store.ts";
 import { NARROW_QUERY } from "../workbench/layout.tsx";
 import { InSlot } from "../workbench/slots.tsx";
 import {
@@ -179,7 +180,7 @@ export function Viewer(props: ViewerProps): ReactElement {
   const speedNow = useRef<number>(SPEED.default);
   const viewNow = useRef(initial.view);
   const cells = useRef<HTMLCanvasElement>(null);
-  const { error, frame, inspection, ready } = snapshot;
+  const { error, failure, frame, inspection, ready } = snapshot;
   // What the last system built offers. A rebuild that puts the layer shown on another kind of space, or on another number of lattice axes (a model's dimensions changed in its parameters, or restored by Reset defaults), shows the new space as a link to it opens, not the old space's axes and coordinates clamped into it; the first build keeps the view of the link, unless it named none.
   const [built, setBuilt] = useState<ReadyResponse | undefined>();
   if (ready !== undefined && ready !== built) {
@@ -342,27 +343,34 @@ export function Viewer(props: ViewerProps): ReactElement {
     }
   }, [ready, send]);
 
-  const playing = frame?.playing === true;
+  // A run an error stopped sends no frame that says so.
+  const playing = frame?.playing === true && error === undefined;
+  const stuck = isStuck({ error, failure, tick: frame?.tick });
+  // A run stopped by an error goes on once an edit mends the model, as an edit of a playing model does.
+  const wasDrawnPlaying = frame?.playing === true;
   useEffect(() => {
-    wasPlaying.current = playing;
-  }, [playing]);
+    wasPlaying.current = wasDrawnPlaying;
+  }, [wasDrawnPlaying]);
 
   const tick = frame?.tick;
   const panes = useLinkPanes();
   const engine = initial.engine;
-  const snapshotOfState = useMemo((): ViewerState | undefined => {
-    return tick === undefined
+  // A model whose program does not build draws no frame to read the tick from, and is still a model to keep: it is kept at the tick it was opened at.
+  const keptTick = tick ?? (error === undefined ? undefined : initial.tick);
+  const keepable = useMemo((): ViewerState | undefined => {
+    return keptTick === undefined
       ? undefined
       : {
           engine,
           model: link,
           seed,
-          tick,
+          tick: keptTick,
           values: linkValues,
           // The editor's views ride in the link when they are not what the first visit shows at the editor's width.
           view: panes === undefined ? linkView : { ...linkView, panes },
         };
-  }, [engine, link, linkValues, linkView, panes, seed, tick]);
+  }, [engine, keptTick, link, linkValues, linkView, panes, seed]);
+  const snapshotOfState = tick === undefined && saved === undefined ? undefined : keepable;
   const addressState = useDebounced(snapshotOfState, ADDRESS_DELAY_MS);
   // An edit too large for a link is said in the events when the state first outgrows a link, not again on each change while it stays too large.
   const tooLarge = useRef(false);
@@ -398,8 +406,11 @@ export function Viewer(props: ViewerProps): ReactElement {
   );
 
   const togglePlay = useCallback(() => {
+    if (stuck) {
+      return;
+    }
     send(playing ? { type: "pause" } : { ticksPerSecond: speed, type: "play" });
-  }, [playing, send, speed]);
+  }, [playing, send, speed, stuck]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -411,7 +422,9 @@ export function Viewer(props: ViewerProps): ReactElement {
         togglePlay();
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
-        send({ type: "step" });
+        if (!stuck) {
+          send({ type: "step" });
+        }
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
         send({ type: "back" });
@@ -422,7 +435,7 @@ export function Viewer(props: ViewerProps): ReactElement {
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [send, togglePlay]);
+  }, [send, stuck, togglePlay]);
 
   // The button that keeps the model goes once it is kept, and with it the focus it held, which what takes its place is given.
   const kept = useRef<HTMLDivElement>(null);
@@ -438,13 +451,13 @@ export function Viewer(props: ViewerProps): ReactElement {
     beside = (
       <Button
         className={headerAction}
-        // The state to keep is read from the worker's first frame, so there is nothing to keep before it.
-        disabled={snapshotOfState === undefined}
+        // The state to keep is read from the worker's first frame or its first failure, so there is nothing to keep before it.
+        disabled={keepable === undefined}
         leftSection={<IconDeviceFloppy aria-hidden size={KEEP_ICON} />}
         onClick={() => {
-          if (snapshotOfState !== undefined) {
+          if (keepable !== undefined) {
             keeping.current = true;
-            keep.onKeep(snapshotOfState);
+            keep.onKeep(keepable);
           }
         }}
         size="compact-xs"
@@ -531,6 +544,8 @@ export function Viewer(props: ViewerProps): ReactElement {
           readout: readoutBelow ? readout : undefined,
           seed,
           speed,
+          stoppedAt: failure?.tick,
+          stuck,
           view,
           waiting: BUILDING[printed?.language ?? "typescript"],
           worldControls:

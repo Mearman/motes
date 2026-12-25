@@ -3,17 +3,24 @@ import { documentHash } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import type { TypedCode } from "../document-editor/controller.ts";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
-import { Button, Group, Skeleton, Stack } from "@mantine/core";
+import { Button, Group, Skeleton, Stack, VisuallyHidden } from "@mantine/core";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconPlayerStop from "@tabler/icons-react/icons/IconPlayerStop";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
+import { stageFindings } from "../document-editor/stage-findings.ts";
+import { usePythonRun } from "../hooks/use-python-run.ts";
 import { templateLoader } from "../templates.ts";
 import { togglePlaying } from "../workbench/commands.tsx";
 import { useLayout } from "../workbench/layout.tsx";
 import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
-import { useStageFailure, useWorkbenchStatus } from "../workbench/status-store.ts";
-import { setSourceDocument, useShownStep } from "../workbench/trace-store.ts";
+import { isStuck, useStageFailure, useWorkbenchStatus } from "../workbench/status-store.ts";
+import {
+  setFailureMarked,
+  setSourceDocument,
+  useFailureAsked,
+  useShownStep,
+} from "../workbench/trace-store.ts";
 import { PythonRunForm } from "./python-run-form.tsx";
 import { sourceHeader, sourcePanel } from "./model-source.css.ts";
 import { LoadingLabel } from "./states.tsx";
@@ -24,12 +31,12 @@ const EDITOR_PLACEHOLDER_PX = 420;
 
 /** The props of {@link SourceHeader}. */
 interface SourceHeaderProps {
-  /** What the view of the source adds to the header, between the Run button and the dock menu. */
+  /** What the view of the source adds to the header, between the button that runs the model and the dock menu. */
   readonly children?: ReactNode;
 }
 
 /**
- * The source panel's header: the Run button and what the view of the source adds. The dock the source is in names it and moves it.
+ * The source panel's header: the button that runs or stops the model on the stage, as Play does, and what the view of the source adds. The dock the source is in names it and moves it.
  * @param props - What the view of the source adds to the header.
  * @returns The header.
  */
@@ -37,12 +44,22 @@ export function SourceHeader(props: SourceHeaderProps): ReactElement {
   const { children } = props;
   const { run: simulation } = useWorkbenchStatus();
   const running = simulation?.playing === true;
+  const stuck = simulation !== undefined && isStuck(simulation);
+  const reasonId = useId();
 
   return (
-    // The header wraps: the Run button, the switcher of views and the prompt to enlarge the panel are each whole and share a row only while they fit, since in a row that cannot wrap they shrink, and cut their words, in a source panel narrower than the three of them.
+    // The header wraps: the button that runs the model, the switcher of views and the prompt to enlarge the panel are each whole and share a row only while they fit, since in a row that cannot wrap they shrink, and cut their words, in a source panel narrower than the three of them.
     <Group className={sourceHeader} gap="xs" justify="space-between" wrap="wrap">
+      {stuck ? (
+        <VisuallyHidden id={reasonId}>
+          The model stopped with an error, and is built again when its source, its seed or a
+          parameter changes.
+        </VisuallyHidden>
+      ) : undefined}
       <Button
+        aria-describedby={stuck ? reasonId : undefined}
         color={running ? "red" : "moss"}
+        disabled={stuck}
         leftSection={
           running ? (
             <IconPlayerStop aria-hidden size={ICON} />
@@ -54,7 +71,7 @@ export function SourceHeader(props: SourceHeaderProps): ReactElement {
         size="compact-sm"
         variant={running ? "light" : "filled"}
       >
-        {running ? "Stop" : "Run"}
+        {running ? "Stop model" : "Run model"}
       </Button>
       {children}
     </Group>
@@ -104,6 +121,8 @@ export function DocumentSource(props: DocumentSourceProps): ReactElement {
   const layout = useLayout();
   const failure = useStageFailure();
   const traced = useShownStep();
+  const asked = useFailureAsked();
+  const python = usePythonRun();
   const [document, setDocument] = useState(props.document);
   useEffect(() => {
     setSourceDocument(document);
@@ -112,6 +131,17 @@ export function DocumentSource(props: DocumentSourceProps): ReactElement {
       setSourceDocument(undefined);
     };
   }, [document]);
+  const marked = useMemo(
+    () => failure !== undefined && stageFindings(document, failure).length > 0,
+    [document, failure],
+  );
+  useEffect(() => {
+    setFailureMarked(marked);
+
+    return () => {
+      setFailureMarked(false);
+    };
+  }, [marked]);
   // Only the bottom panel is short of height for the blocks: the other docks run the window's height.
   const enlarge =
     layout.placement.source === "bottom"
@@ -133,6 +163,7 @@ export function DocumentSource(props: DocumentSourceProps): ReactElement {
       p="xs"
     >
       <DocumentEditor
+        asked={asked}
         document={props.document}
         failure={failure}
         typed={props.typed}
@@ -143,9 +174,10 @@ export function DocumentSource(props: DocumentSourceProps): ReactElement {
         }}
         traced={traced}
         {...(enlarge === undefined ? {} : { onEnlarge: enlarge })}
-        pythonTools={({ accepted, onRaised, text }) => (
-          <PythonRunForm checkable={accepted} onRaised={onRaised} source={text} />
+        pythonTools={({ accepted, text }) => (
+          <PythonRunForm checkable={accepted} python={python} source={text} />
         )}
+        raised={python.raised}
         renderBar={(control) => <SourceHeader>{control}</SourceHeader>}
       />
     </Stack>

@@ -1,13 +1,19 @@
 import { Button, Group, Stack, Text, useComputedColorScheme } from "@mantine/core";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconPuzzle from "@tabler/icons-react/icons/IconPuzzle";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type { ReactElement } from "react";
 import type { CodeLanguage } from "../document-editor/controller.ts";
 import { LANGUAGE_NAMES } from "../runtime/code-language.ts";
 import { readDialect } from "../runtime/dialect.ts";
 import type { PythonRunRequest, PythonRunResult } from "../runtime/python.ts";
-import { DocumentCodeView } from "../document-editor/document-code-view.tsx";
+import { paneNote } from "../document-editor/document-editor.css.ts";
+import { DocumentCodeView, UNMARKED } from "../document-editor/document-code-view.tsx";
+import { atLine } from "../document-editor/pane-note.ts";
+import { failureMarks } from "../document-editor/stage-findings.ts";
+import { usePythonRun } from "../hooks/use-python-run.ts";
+import { useStageFailure } from "../workbench/status-store.ts";
+import { setFailureMarked, useFailureAsked } from "../workbench/trace-store.ts";
 import { codePane } from "./code-model-source.css.ts";
 import { failureText } from "./pages.css.ts";
 import { sourceHeader, sourcePanel } from "./model-source.css.ts";
@@ -20,7 +26,7 @@ const NO_DIAGNOSTICS: readonly [] = [];
 
 /** How the stage runs a model written with the model API. */
 interface StageRun {
-  /** Whether the stage holds the world the code builds, after which the header's Run plays it. */
+  /** Whether the stage holds the world the code builds, after which the header's button runs it. */
   readonly built: boolean;
   /** Whether the code is being loaded and its world built. */
   readonly building: boolean;
@@ -40,6 +46,23 @@ interface PythonRun {
   readonly run: (request: PythonRunRequest) => Promise<PythonRunResult>;
 }
 
+/** The properties of {@link CodeRunForm}. */
+interface CodeRunFormProps {
+  readonly python: PythonRun;
+  readonly source: string;
+}
+
+/**
+ * The run form of a model written as code, whose run is held for as long as the code can only be run from it.
+ * @param props - How the code runs, and the code.
+ * @returns The form.
+ */
+function CodeRunForm(props: CodeRunFormProps): ReactElement {
+  const run = usePythonRun(props.python);
+
+  return <PythonRunForm python={run} source={props.source} />;
+}
+
 /** The properties of {@link CodeModelSource}. */
 export interface CodeModelSourceProps {
   readonly language: CodeLanguage;
@@ -49,14 +72,14 @@ export interface CodeModelSourceProps {
   readonly onEdit: (text: string) => void;
   /** Called with the code to show it as its three views, offered while it reads as the block dialect. */
   readonly onDialect: (text: string) => void;
-  /** The stage's run, or undefined for code the stage cannot run, which has no Run. */
+  /** The stage's run, or undefined for code the stage cannot run, which has no button for it. */
   readonly stage: StageRun | undefined;
   /** The run form, or undefined for code that has none. */
   readonly python: PythonRun | undefined;
 }
 
 /**
- * The source panel of a model written as code outside the block dialect: its one language in a code view, editable, with a line in place of the blocks saying why there are none, and the way it runs: on the stage from the header's Run, or in Pyodide from the form under the code.
+ * The source panel of a model written as code outside the block dialect: its one language in a code view, editable, with a line in place of the blocks saying why there are none, and the way it runs: on the stage from the header's button, or in Pyodide from the form under the code.
  * @param props - The language, the code and how it runs.
  * @returns The section.
  */
@@ -64,6 +87,25 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
   const { language, onDialect, onEdit, python, stage, text } = props;
   const dark = useComputedColorScheme("light") === "dark";
   const name = LANGUAGE_NAMES[language];
+  const asked = useFailureAsked();
+  const stopped = useStageFailure();
+  // Where the code on the stage stopped, while the view still shows that code.
+  const failures = useMemo(
+    () => (stopped === undefined ? UNMARKED : failureMarks(text, stopped)),
+    [stopped, text],
+  );
+  const from = failures[0]?.from;
+  const reveal = useMemo(
+    () => (from === undefined ? undefined : { asked: asked !== undefined, from }),
+    [asked, from],
+  );
+  useEffect(() => {
+    setFailureMarked(from !== undefined);
+
+    return () => {
+      setFailureMarked(false);
+    };
+  }, [from]);
   const read = useMemo(() => readDialect(language, text), [language, text]);
   const label = (
     <Text c="dimmed" component="span" size="xs">
@@ -89,7 +131,7 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
           onClick={stage.onRun}
           size="compact-sm"
         >
-          Run
+          Run the code
         </Button>
         {label}
       </Group>
@@ -138,20 +180,22 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
         <DocumentCodeView
           dark={dark}
           diagnostics={NO_DIAGNOSTICS}
+          failures={failures}
           language={language}
           onEdit={onEdit}
           readOnly={false}
+          reveal={reveal}
           text={text}
         />
+        <div aria-live="polite">
+          {failures.map((mark) => (
+            <Text c="red" className={paneNote} component="p" key={mark.from} size="xs">
+              {atLine(text, mark.from, mark.message)}
+            </Text>
+          ))}
+        </div>
       </section>
-      {python === undefined ? undefined : (
-        <PythonRunForm
-          initial={python.initial}
-          onRan={python.onRan}
-          run={python.run}
-          source={text}
-        />
-      )}
+      {python === undefined ? undefined : <CodeRunForm python={python} source={text} />}
     </Stack>
   );
 }

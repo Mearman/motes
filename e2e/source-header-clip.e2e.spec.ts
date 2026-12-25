@@ -61,7 +61,7 @@ for (const scheme of SCHEMES) {
       await expect(
         page
           .getByRole("region", { name: "Model source" })
-          .getByRole("button", { exact: true, name: "Run" }),
+          .getByRole("button", { exact: true, name: "Run model" }),
       ).toBeVisible();
       const clipped: unknown = await page.evaluate(CLIPPED);
       expect(clipped).toEqual([]);

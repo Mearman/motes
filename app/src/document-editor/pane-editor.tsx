@@ -28,6 +28,7 @@ import {
   withoutBlocks,
 } from "./panes.ts";
 import { GrowContext } from "./grow.ts";
+import { PANE_TITLES } from "./pane-note.ts";
 import {
   DEFAULT_CHOSEN,
   PANE_KEYS,
@@ -37,13 +38,6 @@ import {
   usePaneChoice,
 } from "./pane-choice.ts";
 import type { ViewsOutcome } from "./pane-choice.ts";
-
-/** The name each view is shown by. */
-const PANE_TITLES: Readonly<Record<Pane, string>> = {
-  blocks: "Blocks",
-  python: "Python",
-  typescript: "TypeScript",
-};
 
 /** The size of the enlarge button's icon, in pixels. */
 const ENLARGE_ICON = 14;
