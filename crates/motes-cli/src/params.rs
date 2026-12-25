@@ -187,18 +187,24 @@ pub fn search_space(
     Ok(space)
 }
 
+/// The directions an objective takes, under every spelling [`parse_objective`] reads.
+const DIRECTIONS: &str = "min, minimise, max or maximise";
+
 /// Reads an `--objective METRIC:min` or `METRIC:max` flag.
 ///
 /// # Errors
 ///
 /// A message for clap when the flag is not a metric name and a direction.
 pub fn parse_objective(text: &str) -> core::result::Result<ObjectiveSpec, String> {
-    let (name, direction) =
-        text.rsplit_once(':').ok_or_else(|| format!("{text:?} is not METRIC:min or METRIC:max"))?;
+    let (name, direction) = text.rsplit_once(':').ok_or_else(|| {
+        format!(
+            "{text:?} has no direction: give METRIC:DIRECTION, where the direction is {DIRECTIONS}"
+        )
+    })?;
     let direction = match direction {
         "min" | "minimise" => Direction::Minimise,
         "max" | "maximise" => Direction::Maximise,
-        other => return Err(format!("{other:?} is not min or max")),
+        other => return Err(format!("{other:?} is not a direction: use {DIRECTIONS}")),
     };
     if name.is_empty() {
         return Err("the metric name is empty".to_owned());
