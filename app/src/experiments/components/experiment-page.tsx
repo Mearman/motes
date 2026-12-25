@@ -23,6 +23,7 @@ import { mergeLogs } from "@mearman/motes-wasm";
 import type { EvaluationRecord } from "@mearman/motes-wasm";
 import { DocumentSkeleton, ProblemState } from "../../components/states.tsx";
 import { documentPage } from "../../components/pages.css.ts";
+import { awaitedHeading } from "../../page-heading.ts";
 import { experimentHash, experimentsHash } from "../../route.ts";
 import { codeLanguageOf } from "../../runtime/code-language.ts";
 import { approveCode } from "../../runtime/run-approval.ts";
@@ -215,7 +216,7 @@ export function ExperimentPage(props: ExperimentPageProps): ReactElement {
   }, [allowed, route]);
 
   if (opened === undefined) {
-    return <DocumentSkeleton label={waiting} />;
+    return <DocumentSkeleton heading={awaitedHeading(route)} label={waiting} />;
   }
   if (opened.kind === "problem") {
     return (

@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
 import { showOnly } from "./support/views.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 /** A phone. */
 const PHONE = { height: 812, width: 375 } as const;
@@ -68,52 +69,52 @@ test("the side panel's hide button in the phone's drawer is a touch target of at
 
 /** The pages and states a phone visitor works in, each with what shows it is ready and how it is reached from the address. */
 const PHONE_STATES = [
-  { hash: "#/", name: "the gallery", ready: { level: 1, name: "Models" } },
+  { hash: "#/", name: "the gallery", heading: "Models" },
   {
     drawer: true,
     hash: "#/",
     name: "the side panel's drawer",
-    ready: { level: 1, name: "Models" },
+    heading: "Models",
   },
-  { hash: "#/model/life", name: "a model's world", ready: { level: 1, name: "Game of Life" } },
+  { hash: "#/model/life", name: "a model's world", heading: "Game of Life" },
   {
     hash: "#/model/life",
     name: "a model's source as Python",
-    ready: { level: 1, name: "Game of Life" },
+    heading: "Game of Life",
     view: "Python",
   },
   {
     hash: "#/model/life",
     name: "a model's source as TypeScript",
-    ready: { level: 1, name: "Game of Life" },
+    heading: "Game of Life",
     view: "TypeScript",
   },
   {
     hash: "#/model/life",
     name: "a model's source as blocks",
-    ready: { level: 1, name: "Game of Life" },
+    heading: "Game of Life",
     view: "Blocks",
   },
-  { hash: "#/experiments", name: "the experiments", ready: { level: 1, name: "Experiments" } },
+  { hash: "#/experiments", name: "the experiments", heading: "Experiments" },
   {
     hash: "#/experiments/model/life",
     name: "a new experiment",
-    ready: { level: 1, name: "Experiment: Game of Life" },
+    heading: "Experiment: Game of Life",
   },
   {
     hash: "#/experiments/example/predator-prey-coexistence",
     name: "a worked example",
-    ready: { level: 1, name: "Experiment: Predator and prey" },
+    heading: "Experiment: Predator and prey",
   },
   {
     hash: await codeLink("typescript"),
     name: "a model written in TypeScript",
-    ready: { level: 1, name: CODE_HEADINGS.typescript },
+    heading: CODE_HEADINGS.typescript,
   },
   {
     hash: await codeLink("python"),
     name: "a model written in Python",
-    ready: { level: 1, name: CODE_HEADINGS.python },
+    heading: CODE_HEADINGS.python,
   },
 ] as const;
 
@@ -165,9 +166,7 @@ for (const state of PHONE_STATES) {
   test(`every control on ${state.name} is at least 44 px high on a phone`, async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto(`/${state.hash}`);
-    await expect(page.getByRole("heading", { exact: true, ...state.ready })).toBeVisible({
-      timeout: OPEN_MS,
-    });
+    await pageReady(page, state.heading, OPEN_MS);
     if ("drawer" in state) {
       await page.getByRole("button", { exact: true, name: "Open the side panel" }).click();
       await expect(

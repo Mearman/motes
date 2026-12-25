@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
 import { settleColours } from "./support/settle.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 const SCHEMES = ["light", "dark"] as const;
 /** A phone and a desktop: the overlays are laid out differently at each. */
@@ -40,11 +41,7 @@ for (const window of WINDOWS) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize(window);
       await page.goto("/#/model/life");
-      await expect(
-        page.getByRole("heading", { exact: true, level: 1, name: "Game of Life" }),
-      ).toBeVisible({
-        timeout: OPEN_MS,
-      });
+      await pageReady(page, "Game of Life", OPEN_MS);
       await page.keyboard.press("ControlOrMeta+K");
       const search = page.getByRole("textbox", { name: "Search commands and models" });
       await expect(search).toBeFocused();

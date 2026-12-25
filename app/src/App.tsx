@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo } from "react";
 import type { ReactElement } from "react";
-import { findModel } from "./catalogue.ts";
 import { Gallery } from "./components/gallery.tsx";
 import { ModelPage } from "./components/model-page.tsx";
 import { DocumentSkeleton, PageErrorBoundary, ProblemState } from "./components/states.tsx";
 import { useUpdateNotice } from "./components/update-prompt.tsx";
 import { findPreset } from "./experiments/presets.ts";
 import { useHash } from "./hooks/use-hash.ts";
+import { awaitedHeading } from "./page-heading.ts";
 import { parseRoute } from "./route.ts";
 import type { Route } from "./route.ts";
 import { LayoutProvider } from "./workbench/layout.tsx";
@@ -31,57 +31,38 @@ const MyModelsPage = lazy(async () => {
   return { default: module.MyModelsPage };
 });
 
-/** The title of the document on each kind of page, so history and tabs say where they lead. */
-const DOCUMENT_TITLES: Readonly<Record<Route["kind"], string>> = {
-  experiment: "Experiment · motes",
-  experiments: "Experiments · motes",
-  gallery: "motes",
-  model: "Model · motes",
-  "my-model": "Model · motes",
-  "my-models": "My models · motes",
-  "new-experiment": "Experiment · motes",
-  "new-model": "New block model · motes",
-  "new-own-experiment": "Experiment · motes",
-  preset: "Experiment · motes",
-  run: "Model · motes",
-  unknown: "Page not found · motes",
-};
+/** What every title of the document ends with, and the whole title of the gallery. */
+const APP = "motes";
 
+/**
+ * The title of the document on a page, so history and tabs say where they lead.
+ * @param route - The page's route.
+ * @param openModelTitle - The title of the model that is open, or undefined while none is.
+ * @returns The title.
+ */
 function titleFor(route: Route, openModelTitle: string | undefined): string {
   switch (route.kind) {
-    case "model": {
-      const model = findModel(route.id);
-
-      return model === undefined ? DOCUMENT_TITLES.model : `${model.title} · motes`;
-    }
+    case "gallery":
+      return APP;
+    case "unknown":
+      return `Page not found · ${APP}`;
     case "my-model":
-    case "new-model":
     case "run":
-      return openModelTitle === undefined
-        ? DOCUMENT_TITLES[route.kind]
-        : `${openModelTitle} · motes`;
-    case "new-experiment": {
-      const model = findModel(route.model);
-
-      return model === undefined
-        ? DOCUMENT_TITLES["new-experiment"]
-        : `Experiment: ${model.title} · motes`;
-    }
-    case "preset": {
-      const preset = findPreset(route.id);
-
-      return preset === undefined ? DOCUMENT_TITLES.preset : `${preset.title} · motes`;
-    }
+      return `${openModelTitle ?? awaitedHeading(route)} · ${APP}`;
+    case "new-model":
+      return `${openModelTitle ?? "New block model"} · ${APP}`;
+    case "preset":
+      return `${findPreset(route.id)?.title ?? awaitedHeading(route)} · ${APP}`;
     case "experiment":
     case "experiments":
-    case "gallery":
+    case "model":
     case "my-models":
+    case "new-experiment":
     case "new-own-experiment":
-    case "unknown":
-      break;
+      return `${awaitedHeading(route)} · ${APP}`;
+    default:
+      throw new Error(`Unknown route ${JSON.stringify(route satisfies never)}`);
   }
-
-  return DOCUMENT_TITLES[route.kind];
 }
 
 function Page(props: { readonly route: Route }): ReactElement {
@@ -96,13 +77,19 @@ function Page(props: { readonly route: Route }): ReactElement {
       return <ModelPage route={route} />;
     case "my-models":
       return (
-        <Suspense fallback={<DocumentSkeleton label="Loading my models" />}>
+        <Suspense
+          fallback={<DocumentSkeleton heading={awaitedHeading(route)} label="Loading my models" />}
+        >
           <MyModelsPage />
         </Suspense>
       );
     case "experiments":
       return (
-        <Suspense fallback={<DocumentSkeleton label="Loading the experiments" />}>
+        <Suspense
+          fallback={
+            <DocumentSkeleton heading={awaitedHeading(route)} label="Loading the experiments" />
+          }
+        >
           <ExperimentsIndex />
         </Suspense>
       );
@@ -111,7 +98,11 @@ function Page(props: { readonly route: Route }): ReactElement {
     case "new-own-experiment":
     case "preset":
       return (
-        <Suspense fallback={<DocumentSkeleton label="Loading the experiment" />}>
+        <Suspense
+          fallback={
+            <DocumentSkeleton heading={awaitedHeading(route)} label="Loading the experiment" />
+          }
+        >
           <ExperimentPage route={route} />
         </Suspense>
       );

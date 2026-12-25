@@ -15,6 +15,7 @@ import type { RoutePage } from "./support/route-pages.ts";
 import { settleColours } from "./support/settle.ts";
 import { showOnly, showView, VIEWS } from "./support/views.ts";
 import type { View } from "./support/views.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 /** A page the checks open, and what is done on it once it shows its heading and before the checks of that page alone read it, for a state the page reaches only by use: an experiment's search run to its end. The checks that open every page in turn read each page as it opens. */
 interface RouteCase extends RoutePage {
@@ -128,9 +129,7 @@ async function eachRoute(check: (route: RouteCase) => Promise<void>): Promise<vo
  */
 async function open(page: Page, route: RouteCase): Promise<void> {
   await page.goto(`/${route.hash}`);
-  await expect(
-    page.getByRole("heading", { exact: true, level: 1, name: route.heading }),
-  ).toBeVisible({ timeout: PAGE_OPEN_MS });
+  await pageReady(page, route.heading, PAGE_OPEN_MS);
 }
 
 /**
@@ -261,7 +260,7 @@ test("the command palette opens with Ctrl+K and runs a command", async ({ page }
   await expect(search).toBeFocused();
   await search.fill("Game of Life");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "Game of Life" })).toBeVisible();
+  await pageReady(page, "Game of Life", PAGE_OPEN_MS);
   expect(new URL(page.url()).hash).toMatch(/^#\/(?:model\/life|run\/)/u);
 
   await page.keyboard.press("Control+K");

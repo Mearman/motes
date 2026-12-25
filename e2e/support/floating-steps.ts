@@ -9,6 +9,7 @@ import { POPUPS } from "./floating-sites.ts";
 import type { HoverName, OpenedName, TooltipState } from "./floating-sites.ts";
 import { READY_MS } from "./offline.ts";
 import { fieldInView, showOnly, showView, viewFrame } from "./views.ts";
+import { pageReady } from "./page-ready.ts";
 
 /** Opening a page and building its world on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
@@ -52,9 +53,7 @@ export async function openModel(page: Page, hash: string): Promise<void> {
  */
 async function openPage(page: Page, hash: string, heading: string): Promise<void> {
   await page.goto(`/${hash}`);
-  await expect(page.getByRole("heading", { exact: true, level: 1, name: heading })).toBeVisible({
-    timeout: OPEN_MS,
-  });
+  await pageReady(page, heading, OPEN_MS);
 }
 
 /** The panels of a model by their names on a desktop, and the shorter names of their tabs on a phone. */

@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 /** A phone. */
 const PHONE = { height: 812, width: 375 } as const;
@@ -67,8 +68,7 @@ test("the model's summary, cut to a line on a phone, can be opened to read whole
 }) => {
   await page.setViewportSize(PHONE);
   await page.goto("/#/model/life");
-  const heading = page.getByRole("heading", { level: 1, name: "Game of Life" });
-  await expect(heading).toBeVisible({ timeout: OPEN_MS });
+  await pageReady(page, "Game of Life", OPEN_MS);
   // Page script, as text: the summary is the only paragraph of the header that holds the page's heading.
   const cutShort = `(() => { const summary = document.querySelector("h1").closest("header").querySelector("p"); return summary.scrollHeight > summary.clientHeight; })()`;
   const clipped = await page.evaluate<boolean>(cutShort);

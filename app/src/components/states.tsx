@@ -9,10 +9,19 @@ import { centred, documentPage, skeletonFill, skeletonPage } from "./pages.css.t
 
 const ICON = 18;
 
-/** The properties of a skeleton that says what loads. */
+/** The properties of a line that says what loads. */
 interface LoadingStateProps {
   readonly label: string;
 }
+
+/** The properties of a page that is loading. */
+interface LoadingPageProps extends LoadingStateProps {
+  /** The page's heading while it loads: a page is headed from the first thing it draws, so a reader who moves by headings, or hears the page's name, is told where they are before it is whole. */
+  readonly heading: string;
+}
+
+/** The mark of a page that is loading, whose heading is the one the open page may have too: a check that reads the open page waits for the mark to go. */
+const LOADING_PAGE = { "data-page-loading": true } as const;
 
 /** What a model's stage waits for before its first frame, by the language its program runs in: Python is started, and on the first visit downloaded, before any model of it is built. */
 export const BUILDING = {
@@ -20,10 +29,8 @@ export const BUILDING = {
   typescript: "Building the model",
 } as const;
 
-/** The heights of the parts of a skeleton, in pixels: a title, a bar of controls and a line of text. */
-const SKELETON = { bar: 40, block: 160, line: 12, title: 22 } as const;
-/** The width of a skeleton's title, as a share of its row. */
-const TITLE_SHARE = "40%";
+/** The heights of the parts of a skeleton, in pixels: a bar of controls, a block, a line of text and the editor's switch of views. */
+const SKELETON = { bar: 40, block: 160, line: 12, views: 22 } as const;
 
 /**
  * What a skeleton stands for, in words on the screen: grey shapes alone look the same whether the page works or has stopped.
@@ -39,17 +46,22 @@ export function LoadingLabel(props: LoadingStateProps): ReactElement {
 }
 
 /**
- * The model page while it opens, in the shape it opens to: the model's name, the run controls and the world, under a line that says so.
+ * The model page while it opens, in the shape it opens to: its heading, a line that says it is opening, the run controls and the world.
+ * @param props - The page's heading.
  * @returns The skeleton.
  */
-export function ModelSkeleton(): ReactElement {
+export function ModelSkeleton(props: Pick<LoadingPageProps, "heading">): ReactElement {
   return (
-    <Stack className={skeletonPage} gap="xs" p="sm" role="status">
-      <LoadingLabel label="Opening the model" />
-      <Skeleton h={SKELETON.title} w={TITLE_SHARE} />
-      <Skeleton h={SKELETON.bar} radius="md" />
-      <Skeleton className={skeletonFill} radius="md" />
-      <Skeleton h={SKELETON.line} w="60%" />
+    <Stack className={skeletonPage} gap="xs" p="sm" {...LOADING_PAGE}>
+      <Title order={1} size="h4">
+        {props.heading}
+      </Title>
+      <Stack className={skeletonPage} gap="xs" role="status">
+        <LoadingLabel label="Opening the model" />
+        <Skeleton h={SKELETON.bar} radius="md" />
+        <Skeleton className={skeletonFill} radius="md" />
+        <Skeleton h={SKELETON.line} w="60%" />
+      </Stack>
     </Stack>
   );
 }
@@ -63,8 +75,8 @@ export function EditorSkeleton(): ReactElement {
     <Stack className={skeletonPage} gap="xs" p="xs" role="status">
       <LoadingLabel label="Loading the editor" />
       <Group gap="xs">
-        <Skeleton h={SKELETON.title} w={180} />
-        <Skeleton h={SKELETON.title} w={120} />
+        <Skeleton h={SKELETON.views} w={180} />
+        <Skeleton h={SKELETON.views} w={120} />
       </Group>
       <Skeleton className={skeletonFill} radius="md" />
     </Stack>
@@ -72,18 +84,20 @@ export function EditorSkeleton(): ReactElement {
 }
 
 /**
- * A document page while its code loads: a title and the first lines of its content.
- * @param props - What is loading.
+ * A document page while what it shows loads: its heading, a line that says what is loading and the first of its content.
+ * @param props - The page's heading and what is loading.
  * @returns The skeleton.
  */
-export function DocumentSkeleton(props: LoadingStateProps): ReactElement {
+export function DocumentSkeleton(props: LoadingPageProps): ReactElement {
   return (
-    <Stack className={documentPage} gap="sm" role="status">
-      <LoadingLabel label={props.label} />
-      <Skeleton h={SKELETON.title * 2} w={TITLE_SHARE} />
-      <Skeleton h={SKELETON.line} w="70%" />
-      <Skeleton h={SKELETON.block} radius="md" />
-      <Skeleton h={SKELETON.block} radius="md" />
+    <Stack className={documentPage} gap="sm" {...LOADING_PAGE}>
+      <Title order={1}>{props.heading}</Title>
+      <Stack gap="sm" role="status">
+        <LoadingLabel label={props.label} />
+        <Skeleton h={SKELETON.line} w="70%" />
+        <Skeleton h={SKELETON.block} radius="md" />
+        <Skeleton h={SKELETON.block} radius="md" />
+      </Stack>
     </Stack>
   );
 }

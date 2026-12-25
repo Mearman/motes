@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 const DESKTOP = { height: 900, width: 1440 } as const;
 const PHONE = { height: 812, width: 375 } as const;
@@ -60,8 +61,7 @@ for (const window of [PHONE, DESKTOP]) {
     }) => {
       await page.setViewportSize(window);
       await page.goto(`/${titled.hash}`);
-      const heading = page.getByRole("heading", { exact: true, level: 1, name: titled.heading });
-      await expect(heading).toBeVisible({ timeout: OPEN_MS });
+      await pageReady(page, titled.heading, OPEN_MS);
       // The lead paragraph is the first paragraph after the heading in the page's order. Page script, as text: the checks are compiled without the DOM's types.
       const sizes = await page.evaluate<{
         readonly body: number;

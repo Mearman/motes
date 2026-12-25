@@ -3,6 +3,7 @@ import { test } from "./support/stall-diagnostics.ts";
 import { violations } from "./support/axe.ts";
 import { ROUTE_PAGES } from "./support/route-pages.ts";
 import { settleColours } from "./support/settle.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 /** The window widths the interface is held to, from a phone to a wide desktop; the height is a typical one for each. */
 const WINDOWS = [
@@ -27,9 +28,7 @@ for (const window of WINDOWS) {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize(window);
         await page.goto(`/${route.hash}`);
-        await expect(
-          page.getByRole("heading", { exact: true, level: 1, name: route.heading }),
-        ).toBeVisible({ timeout: PAGE_OPEN_MS });
+        await pageReady(page, route.heading, PAGE_OPEN_MS);
         await settleColours(page);
         expect(await violations(page)).toEqual([]);
         expect(

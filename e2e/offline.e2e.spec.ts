@@ -48,6 +48,7 @@ import { pageTo, showOnly, showView, typeProblems, viewFrame } from "./support/v
 import type { FaultWatch } from "./support/offline.ts";
 import { serveBuild } from "./support/static-server.ts";
 import type { BuildServer } from "./support/static-server.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 /** The deployed site to check instead of a local build, at the address Pages serves it from (the Pages API's `html_url`, not an address that redirects there, whose target would count as another origin); CI sets it after each Pages deployment. */
 const DEPLOYED = process.env.MOTES_DEPLOYED_URL;
@@ -458,9 +459,7 @@ function link(name: string, hash: string, check: (page: Page) => Promise<void>):
  * @param name - The heading's text.
  */
 async function headed(page: Page, name: string): Promise<void> {
-  await expect(page.getByRole("heading", { exact: true, level: 1, name })).toBeVisible({
-    timeout: VIEW_MS,
-  });
+  await pageReady(page, name, VIEW_MS);
 }
 
 /**
@@ -677,9 +676,7 @@ function offlineRoutes(links: StateLinks): Readonly<Record<Route["kind"], readon
         links.experiments[language],
         async (page) => {
           await page.getByRole("button", { name: "Run the code" }).click({ timeout: VIEW_MS });
-          await expect(
-            page.getByRole("heading", { level: 1, name: `Experiment: ${titleOf("life")}` }),
-          ).toBeVisible({ timeout: READY_MS });
+          await pageReady(page, `Experiment: ${titleOf("life")}`, READY_MS);
           await expect(page).toHaveURL(EXPERIMENT_LINK);
         },
       ),

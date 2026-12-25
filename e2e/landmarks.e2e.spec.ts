@@ -5,6 +5,7 @@ import { ROUTE_PAGES } from "./support/route-pages.ts";
 import { settleColours } from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
 import { fieldInView, showView } from "./support/views.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 /** A phone and a desktop, which lay the landmarks out differently. Their structure does not depend on the colour scheme, so one scheme is checked. */
 const PHONE = { height: 800, width: 375 } as const;
@@ -25,9 +26,7 @@ const PAGES = Object.values(ROUTE_PAGES).flat();
  */
 async function open(page: Page, hash: string, heading: string): Promise<void> {
   await page.goto(`/${hash}`);
-  await expect(page.getByRole("heading", { exact: true, level: 1, name: heading })).toBeVisible({
-    timeout: OPEN_MS,
-  });
+  await pageReady(page, heading, OPEN_MS);
 }
 
 /**
