@@ -1,8 +1,19 @@
-import { Button, Group, Popover, SegmentedControl, Stack, Text } from "@mantine/core";
+import {
+  Button,
+  Group,
+  Popover,
+  SegmentedControl,
+  Stack,
+  Text,
+  Tooltip,
+  VisuallyHidden,
+} from "@mantine/core";
 import IconArrowsVertical from "@tabler/icons-react/icons/IconArrowsVertical";
-import { useElementSize, useLocalStorage } from "@mantine/hooks";
+import IconLayoutColumns from "@tabler/icons-react/icons/IconLayoutColumns";
+import { useElementSize, useLocalStorage, useMediaQuery } from "@mantine/hooks";
 import { Fragment, useContext, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
+import { NARROW_QUERY } from "../workbench/layout.tsx";
 import { BLOCKS_PANE_MIN_PX } from "../workbench/sizes.ts";
 import { Splitter } from "../workbench/splitter.tsx";
 import { PANES } from "./controller.ts";
@@ -12,6 +23,7 @@ import {
   paneBar,
   paneFrame,
   paneRow,
+  splitButton,
   viewToggle,
   viewToggles,
 } from "./document-editor.css.ts";
@@ -25,6 +37,7 @@ import {
   shownPanes,
   toggleShownPane,
   turningOn,
+  viewsFor,
   withoutBlocks,
 } from "./panes.ts";
 import { GrowContext } from "./grow.ts";
@@ -39,8 +52,14 @@ import {
 } from "./pane-choice.ts";
 import type { ViewsOutcome } from "./pane-choice.ts";
 
-/** The size of the enlarge button's icon, in pixels. */
-const ENLARGE_ICON = 14;
+/** The size of the icons of the bar's buttons, in pixels. */
+const BUTTON_ICON = 14;
+/** What the button that shows the blocks beside the code does, and why it cannot where the editor's place has no room for both. */
+const SPLIT = {
+  does: "Show the blocks and the code side by side",
+  narrow:
+    "The source is too narrow here for the blocks and the code side by side. Move it to the main area for more room.",
+} as const;
 /** The widest the choice asked when a view turned on does not fit is drawn, in pixels, so its sentence wraps rather than running across the window. */
 const CHOICE_WIDTH_PX = 320;
 
@@ -89,7 +108,7 @@ export interface PaneEditorProps {
 }
 
 /**
- * The frame of a model's three views, blocks, TypeScript and Python, in any combination side by side: the control that picks them, their widths and which of them fit. The editor measures its own width: the views chosen that fit are shown, dropping the least recently chosen; when the editor is too narrow for two views side by side it shows a switcher across all three views in fixed order, and otherwise toggle buttons. The views chosen and their widths are kept between visits. What each view shows is the caller's.
+ * The frame of a model's three views, blocks, TypeScript and Python, in any combination side by side: the control that picks them, their widths and which of them fit. The editor measures its own width: the views chosen that fit are shown, dropping the least recently chosen, and a button beside the control shows the blocks beside the code, making the room for both where the editor's place can give it; when the editor is too narrow for two views side by side it shows a switcher across all three views in fixed order, and otherwise toggle buttons. The views chosen and their widths are kept between visits. What each view shows is the caller's.
  * @param props - How to draw a view and where to put the control.
  * @returns The editor.
  */
@@ -176,7 +195,7 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     setGrown({ from: width, to: width + pixels });
     choose(toggleShownPane(chosen, shown, pane));
   };
-  // Shows the views a command of the palette asks for, side by side where the editor's place can be made wide enough (widened, or with the side panel hidden as the choice offers) and as many of them as fit where it cannot, which it says.
+  // Shows the views a command of the palette asks for, side by side where the editor's place can be made wide enough (widened, or with the side panel hidden as the choice offers) and as many of them as fit where it cannot, which it says. Blocks asked for in a panel too short for them get the height they need.
   const showViews = (wanted: readonly Pane[]): ViewsOutcome => {
     // An editor in a source that is hidden is mounted but has no size to say what fits, so the request waits for it to be shown.
     if (width === 0) {
@@ -190,6 +209,9 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     } else if (room.kind === "make") {
       grow?.makeRoom?.make(room.pixels);
       setGrown({ from: width, to: width + room.pixels });
+    }
+    if (short && wanted.includes("blocks")) {
+      onEnlarge?.(BLOCKS_PANE_MIN_PX - height);
     }
     choose(wanted);
 
@@ -336,10 +358,43 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     />
   );
 
+  // A phone shows one view at a time whatever its width, so there is nothing to split.
+  const phone = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
+  const isSplit = shown.includes("blocks") && shown.length > 1;
+  const splitViews = viewsFor("split", chosen);
+  // Until the editor and its place are measured there is no saying what fits, so the button does not say it is unavailable.
+  const measured = width > 0 && grow?.measured !== false;
+  const splitFits =
+    isSplit ||
+    !measured ||
+    roomFor(splitViews, width, grow?.room ?? 0, grow?.makeRoom?.room ?? 0).kind !== "narrow";
+  const split = phone ? undefined : (
+    <Tooltip label={splitFits ? SPLIT.does : SPLIT.narrow}>
+      <Button
+        aria-disabled={!splitFits}
+        aria-pressed={isSplit}
+        className={splitButton}
+        leftSection={<IconLayoutColumns aria-hidden size={BUTTON_ICON} />}
+        onClick={() => {
+          if (isSplit) {
+            // Back to one view: of those shown, the one chosen most recently.
+            choose(chosen.filter((pane) => shown.includes(pane)).slice(-1));
+          } else if (splitFits) {
+            showViews(splitViews);
+          }
+        }}
+        size="compact-sm"
+        {...(splitFits ? {} : { "aria-describedby": `${ids}-narrow`, "data-disabled": true })}
+        variant={isSplit ? "light" : "default"}
+      >
+        Split
+      </Button>
+    </Tooltip>
+  );
   const enlarge =
     blocksHeld && chosen.includes("blocks") && onEnlarge !== undefined ? (
       <Button
-        leftSection={<IconArrowsVertical aria-hidden size={ENLARGE_ICON} />}
+        leftSection={<IconArrowsVertical aria-hidden size={BUTTON_ICON} />}
         onClick={() => {
           onEnlarge(BLOCKS_PANE_MIN_PX - height);
         }}
@@ -352,6 +407,10 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
   const bar = (
     <>
       {control}
+      {split}
+      {split === undefined || splitFits ? undefined : (
+        <VisuallyHidden id={`${ids}-narrow`}>{SPLIT.narrow}</VisuallyHidden>
+      )}
       {enlarge}
     </>
   );

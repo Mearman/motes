@@ -8,6 +8,7 @@ import { PaneEditor } from "../src/document-editor/pane-editor.tsx";
 import { GrowContext } from "../src/document-editor/grow.ts";
 import type { Grow } from "../src/document-editor/grow.ts";
 import { PANE_MIN_PX } from "../src/document-editor/panes.ts";
+import { NARROW_QUERY } from "../src/workbench/layout.tsx";
 import { BLOCKS_PANE_MIN_PX } from "../src/workbench/sizes.ts";
 import { stubMatchMedia, themed } from "./themed.ts";
 
@@ -296,6 +297,117 @@ describe("the pane editor's view controls", () => {
 
     clickToggle("TypeScript");
     expect(shownPaneNames()).toEqual(["Blocks", "TypeScript", "Python"]);
+  });
+});
+
+/** The button that shows the blocks beside the code, or undefined where there is none. */
+function splitButton(): HTMLButtonElement | undefined {
+  return [...container.querySelectorAll("button")].find((button) => button.textContent === "Split");
+}
+
+function pressSplit(): void {
+  const button = splitButton();
+  if (button === undefined) {
+    throw new Error("there is no Split button");
+  }
+  act(() => {
+    button.click();
+  });
+}
+
+describe("the pane editor's Split button", () => {
+  /** A place that cannot be widened at all. */
+  const FIXED: Grow = {
+    makeRoom: undefined,
+    measured: true,
+    room: 0,
+    widen: vi.fn<(pixels: number) => void>(),
+  };
+
+  function renderIn(grow: Grow, width: number, height?: number): readonly number[] {
+    const enlargements: number[] = [];
+    act(() => {
+      root.render(
+        themed(
+          createElement(
+            GrowContext,
+            { value: grow },
+            createElement(PaneEditor, {
+              blocksNeedHeight: true,
+              onEnlarge: (lacking) => {
+                enlargements.push(lacking);
+              },
+              renderPane: (pane) => createElement("div", { "data-pane": pane }, pane),
+            }),
+          ),
+        ),
+      );
+    });
+    resizeTo(width, height);
+
+    return enlargements;
+  }
+
+  it("shows the blocks beside the code read last, and goes back to one view", () => {
+    window.localStorage.setItem(PANE_KEYS.panes, "python");
+    renderIn(FIXED, TWO_VIEW_WIDTH_PX);
+    expect(shownPaneNames()).toEqual(["Python"]);
+    expect(splitButton()?.getAttribute("aria-pressed")).toBe("false");
+
+    pressSplit();
+    expect(shownPaneNames()).toEqual(["Blocks", "Python"]);
+    expect(splitButton()?.getAttribute("aria-pressed")).toBe("true");
+
+    pressSplit();
+    expect(shownPaneNames()).toEqual(["Blocks"]);
+    expect(splitButton()?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("widens its place, or makes the wider change it offers, for the two views", () => {
+    const widen = vi.fn<(pixels: number) => void>();
+    renderIn({ ...FIXED, room: ALL_VIEWS_WIDTH_PX, widen }, NARROW_WIDTH_PX);
+    pressSplit();
+    const lacking = PANE_MIN_PX.blocks + PANE_MIN_PX.typescript - NARROW_WIDTH_PX;
+    expect(widen).toHaveBeenCalledWith(lacking);
+    expect(shownPaneNames()).toEqual(["Blocks", "TypeScript"]);
+    pressSplit();
+
+    const make = vi.fn<(pixels: number) => void>();
+    const makeRoom = { label: "Hide the side panel", make, room: ALL_VIEWS_WIDTH_PX };
+    renderIn({ ...FIXED, makeRoom }, NARROW_WIDTH_PX - 1);
+    pressSplit();
+    expect(make).toHaveBeenCalledWith(lacking + 1);
+  });
+
+  it("says why it cannot show both where nothing gives them the width, and changes nothing", () => {
+    renderIn(FIXED, MID_WIDTH_PX);
+    const button = splitButton();
+    expect(button?.getAttribute("aria-disabled")).toBe("true");
+    const reason = button?.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(reason)?.textContent).toMatch(/too narrow/u);
+    pressSplit();
+    expect(shownPaneNames()).toEqual(["Blocks"]);
+  });
+
+  it("asks for the height the blocks lack in a panel too short for them", () => {
+    const height = BLOCKS_PANE_MIN_PX - 1;
+    const enlargements = renderIn(FIXED, TWO_VIEW_WIDTH_PX, height);
+    expect(shownPaneNames()).not.toContain("Blocks");
+    pressSplit();
+    expect(enlargements).toEqual([BLOCKS_PANE_MIN_PX - height]);
+    resizeTo(TWO_VIEW_WIDTH_PX, BLOCKS_PANE_MIN_PX);
+    expect(shownPaneNames()).toEqual(["Blocks", "TypeScript"]);
+  });
+
+  it("is not offered on a phone, which shows one view at a time", () => {
+    stubMatchMedia([NARROW_QUERY]);
+    // The stub replaces the observer that measures, which the editor needs to say what fits.
+    Object.defineProperty(window, "ResizeObserver", {
+      configurable: true,
+      value: MeasuredResizeObserver,
+    });
+    renderIn(FIXED, NARROW_WIDTH_PX);
+    expect(splitButton()).toBeUndefined();
   });
 });
 
