@@ -64,7 +64,7 @@ The gallery at `#/` filters its models by name or topic and by category. The `pl
 
 ### Docking panels
 
-Each panel docks in any of four places: the `left` (the side panel's model view), the `right` of the world, the `bottom` panel, or the `main` area as a tab beside the world. A first visit opens `parameters`, `layers` and `inspector` on the left, `plots` and `table` at the bottom and the source on the right (below the world in a window too narrow for three columns). A dock shows its panels as tabs, one for each panel docked there, and holds none while it is empty.
+Each panel docks in any of four places: the `left` (the side panel's model view), the `right` of the world, the `bottom` panel, or the `main` area as a tab beside the world. A first visit opens `parameters`, `layers` and `inspector` on the left, `plots` and `table` at the bottom and the source on the right (below the world in a window too narrow for it beside a usable stage). A dock shows its panels as tabs, one for each panel docked there, and holds none while it is empty.
 
 A panel moves:
 

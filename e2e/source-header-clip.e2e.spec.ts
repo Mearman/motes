@@ -1,13 +1,15 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 
-/** The widths of a window, in pixels, from the narrowest one that shows the workbench's panes (a tablet held upright) up to where the first visit docks the source beside the world: the source is below the world for all of them, in a panel narrower than the window. */
+/** The widths of a window, in pixels, from the narrowest one that shows the workbench's panes (a tablet held upright) up to a common laptop: a first visit has the source below the world in the narrower ones and in a pane of its own beside it in the others. */
 const WINDOWS = [
   { height: 1024, width: 768 },
   { height: 1024, width: 800 },
   { height: 1024, width: 832 },
   { height: 1024, width: 896 },
   { height: 1024, width: 1024 },
+  { height: 800, width: 1280 },
+  { height: 900, width: 1440 },
 ] as const;
 const SCHEMES = ["light", "dark"] as const;
 /** Opening the model page and drawing its source on a loaded machine; this only guards against a hang. */

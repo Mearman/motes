@@ -7,9 +7,9 @@ import {
   WORLD_STAGE_SHARE,
 } from "../app/src/workbench/sizes.ts";
 
-/** The windows narrower than three columns that a first visit opens the source below the stage in: a small laptop and a tablet held sideways. */
-const BELOW_THREE_COLUMNS = [
-  { height: 720, name: "1280x720", width: 1280 },
+/** Windows too narrow for the source beside the stage, which a first visit opens it below the stage in: tablets held sideways. */
+const SOURCE_BELOW = [
+  { height: 820, name: "1180x820", width: 1180 },
   { height: 768, name: "1024x768", width: 1024 },
 ] as const;
 /** How long the model may take to build and draw its first frame: this only guards against a hang. */
@@ -19,7 +19,7 @@ const EDGE_PX = 1;
 /** The world as drawn, named by its layer and tick. */
 const WORLD = / at tick \d+$/u;
 
-for (const size of BELOW_THREE_COLUMNS) {
+for (const size of SOURCE_BELOW) {
   test(`a first visit at ${size.name} gives the world its share of the stage above the source`, async ({
     page,
   }) => {

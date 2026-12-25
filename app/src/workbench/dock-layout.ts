@@ -219,8 +219,10 @@ export function layoutReducer(state: Stored, action: Action): Stored {
 
 /** What the window decides about a first visit's defaults. */
 export interface Env {
-  /** Whether the window shows the panes but is too narrow for three columns. */
-  readonly belowThreeColumns: boolean;
+  /** Whether the window shows the panes but is too narrow for three columns with the side panel as wide as it first opens in a wider one. */
+  readonly narrowSide: boolean;
+  /** Whether the window shows the panes but is too narrow for the source beside the stage, whatever the side panel gives up. */
+  readonly sourceBelow: boolean;
   /** The width a first visit gives the source docked on the right, in pixels: room for as many of the program's views side by side as the window has beside a comfortable world. */
   readonly firstSourceWidth: number;
   /** The window's height in pixels. */
@@ -297,8 +299,8 @@ function firstRightWidth(source: Dock, env: Env): number {
  */
 export function resolveLayout(stored: Stored, env: Env): Layout {
   const sourceChosen = stored.placement?.source !== undefined;
-  // A visitor who has not chosen where the source docks, in a window too narrow for three columns, finds it below the stage.
-  const sourceBelowFirst = env.belowThreeColumns && !sourceChosen;
+  // A visitor who has not chosen where the source docks, in a window too narrow for it beside the stage, finds it below.
+  const sourceBelowFirst = env.sourceBelow && !sourceChosen;
   const placement: Record<Panel, Dock> = {
     ...DEFAULT_PLACEMENT,
     ...(sourceBelowFirst ? { source: "bottom" as const } : {}),
@@ -362,7 +364,7 @@ export function resolveLayout(stored: Stored, env: Env): Layout {
     shown,
     side,
     sideWidth: clamp(
-      sizes.left ?? (env.belowThreeColumns ? SIDE_WIDTH.min : SIDE_WIDTH.initial),
+      sizes.left ?? (env.narrowSide ? SIDE_WIDTH.min : SIDE_WIDTH.initial),
       SIDE_WIDTH,
     ),
   };

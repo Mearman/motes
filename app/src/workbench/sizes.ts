@@ -46,9 +46,11 @@ export const STAGE_COMFORT_PX = 640;
 export const SOURCE_WIDTH = { initial: SOURCE_USABLE_PX, max: 1400, min: 280 } as const;
 /** The least width the world's pane keeps beside the source, in pixels, so its run controls and the world stay usable; the source gives way first, down to its own least width. */
 export const STAGE_MIN_PX = 400;
-/** The least window width in pixels that holds the activity bar, the side panel as it first opens, the stage at its least width and a usable source pane side by side; a first visit to a narrower window docks the source below the stage instead. */
+/** The least window width in pixels that holds the activity bar, the side panel as it first opens, the stage at its least width and a usable source pane side by side; a first visit to a narrower window opens the side panel at its least width. */
 export const THREE_COLUMNS_PX =
   ACTIVITY_WIDTH + SIDE_WIDTH.initial + STAGE_MIN_PX + SOURCE_USABLE_PX;
+/** The least window width in pixels that holds the same three columns with the side panel at its least width; a first visit to a narrower window docks the source below the stage. Beside the stage the source has the window's height, where below it a window of a laptop's height leaves it a few lines, so it goes below only where there is no width for it. */
+export const SOURCE_BESIDE_PX = ACTIVITY_WIDTH + SIDE_WIDTH.min + STAGE_MIN_PX + SOURCE_USABLE_PX;
 /** The least window width in pixels at which a first visit docks the source beside the world wide enough for the blocks and a code view, leaving the world its comfortable width. */
 export const TWO_VIEWS_PX =
   ACTIVITY_WIDTH + SIDE_WIDTH.initial + STAGE_COMFORT_PX + SOURCE_TWO_VIEWS_PX;
@@ -57,8 +59,8 @@ export const THREE_VIEWS_PX =
   ACTIVITY_WIDTH + SIDE_WIDTH.initial + STAGE_COMFORT_PX + SOURCE_THREE_VIEWS_PX;
 /** The least width of a window that shows the workbench's panes rather than one at a time, in pixels: Mantine's `sm` breakpoint, as the workbench's. */
 export const PANES_PX = 768;
-/** The share of the main area's height the bottom panel takes when a first visit opens the source below the stage, so the stage keeps the larger part for the world. */
-export const SOURCE_BELOW_SHARE = 0.33;
+/** The share of the main area's height the bottom panel takes when a first visit opens the source below the stage: as much as leaves the world {@link WORLD_STAGE_SHARE} of the stage on a tablet held sideways, whose code then shows a rule of a program at once. */
+export const SOURCE_BELOW_SHARE = 0.4;
 /** The least share of the stage's height the world's drawn side takes when the source is below the stage: the rest is the model's name, its run controls and the stage's padding. */
 export const WORLD_STAGE_SHARE = 0.6;
 /** The least height of the blocks' workspace, in pixels, for the blocks to be usable: the toolbox's categories and a few statements show without a scrollbar across them. A shorter workspace shows the code instead, with a way to give the blocks the height. */
