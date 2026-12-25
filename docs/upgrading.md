@@ -2,6 +2,20 @@
 
 > What to change in code written against an earlier release. It is for users of the packages. The [GitHub releases](https://github.com/Mearman/motes/releases) list every change.
 
+## To 6.2
+
+### The validator refuses more documents the engine could not run
+
+`checkDocument` in `@mearman/motes/document` now refuses a document that breaks one of these rules. The engine already refused each of them when the world was built or ticked, so no model that ran is affected. A program that checks, prints or keeps documents without running them sees the finding earlier.
+
+| Rule           | What it newly refuses                                                                                                                                                  | Since |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `read-place`   | A rule that counts a kind, totals a field over one or lists all its agents, and a coupling that reads anything but fields and totals, also through a routine it calls. | 6.1.0 |
+| `effect-place` | An agent removed or a conserved field transferred anywhere but in a rule, also through a routine it calls.                                                             | 6.1.0 |
+| `space-size`   | A topopolis that can never have three segments, or whose cells around the tube can be neither one nor a multiple of four.                                              | 6.2.0 |
+
+[What the validator checks](document.md#what-the-validator-checks) says what each place may do instead.
+
 ## To 6.0
 
 ### Python 3.9 is no longer supported
