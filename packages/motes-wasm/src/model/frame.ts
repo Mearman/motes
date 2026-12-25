@@ -20,6 +20,7 @@ import type {
   SegmentReporter,
 } from "./types.ts";
 import type { Neighbourhood } from "../space.ts";
+import { CELL, noSuch } from "./no-such.ts";
 import type { Work } from "./work.ts";
 
 /** A kind as declared. */
@@ -375,9 +376,7 @@ export function checkedCell(
 ): number {
   const { cellCount } = space;
   if (!Number.isInteger(cell) || cell < 0 || cell >= cellCount) {
-    throw new RangeError(
-      `a cell is a whole number from 0 below ${String(cellCount)}, not ${String(cell)}`,
-    );
+    throw new RangeError(noSuch("the space", CELL, cellCount, cell));
   }
 
   return cell;
