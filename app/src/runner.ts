@@ -2,6 +2,7 @@ import { createGeodesicSphere, createModelWorld } from "@mearman/motes-wasm";
 import { loadPrintedModel } from "./runtime/printed-model.ts";
 import type { BuildWorld } from "./runtime/printed-model.ts";
 import { failureOf } from "./runtime/stage-failure.ts";
+import { NOTHING_INSPECTED, traceStep } from "./runtime/trace-step.ts";
 import { travelThrough } from "./runtime/world-travel.ts";
 import { describedLayer, pictureAt, picturesOf } from "./pictures.ts";
 import type { Drawn, Picture, Pictures } from "./pictures.ts";
@@ -10,6 +11,7 @@ import type {
   LayerSpec,
   ModelWorld,
   SegmentFrame,
+  ShownCell,
   SpaceDescription,
   SpaceView,
 } from "@mearman/motes-wasm";
@@ -51,6 +53,7 @@ import type {
   SliceLayout,
   TimeTravel,
   TopopolisInfo,
+  Trace,
   ViewMode,
   ViewSelection,
   WorkerRequest,
@@ -403,6 +406,8 @@ export function createRunner(
   let undrawn = 0;
   let lastSegmentFrame: SegmentFrame | undefined;
   let lastSegment = 0;
+  /** The cell inspected last in the system built, which a trace follows the motes of. */
+  let inspected: ShownCell | undefined;
 
   function running(): Running {
     if (current === undefined) {
@@ -610,6 +615,11 @@ export function createRunner(
         throw new RangeError(`the picture has no entry ${String(entry)}`);
       }
       const coords = topopolisCellCoords(cell, segment);
+      inspected = {
+        cell,
+        segment: lastSegment,
+        tier: world.tierViews().findIndex((one) => one === tier),
+      };
       const centre = [lastSegment, coords.axial, coords.circ, coords.shell];
       if (centre.length !== INSPECT_COORD_PARTS) {
         throw new RangeError("invalid topopolis inspection coordinates");
@@ -636,6 +646,7 @@ export function createRunner(
     if (cell === undefined) {
       throw new RangeError(`the picture has no entry ${String(entry)}`);
     }
+    inspected = { cell, tier: world.tierViews().findIndex((one) => one === tier) };
     const one = { cells: Int32Array.of(cell), height: 1, width: 1 };
     emit({
       cell,
@@ -666,6 +677,30 @@ export function createRunner(
     } catch (error) {
       fail(error);
     }
+  }
+
+  /**
+   * Answers with what a rule does in the cell inspected last, in the tick after the stage's, which the stage's own tick, drawing and run are untouched by. A program that does not load, or a world it does not build, refuses the trace and stops nothing.
+   * @param request - The traced program, and what the page knows the answer by.
+   */
+  async function answerTrace(request: Extract<WorkerRequest, { type: "trace" }>): Promise<void> {
+    const cell = inspected;
+    let trace: Trace;
+    if (current === undefined || cell === undefined) {
+      trace = { outcome: "refused", reason: NOTHING_INSPECTED };
+    } else {
+      const { seed, values } = current.world;
+      const snapshot = current.world.serialise();
+      try {
+        trace = await traceStep(request.program, { seed, snapshot, values }, cell);
+      } catch (error) {
+        trace = {
+          outcome: "refused",
+          reason: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }
+    emit({ key: request.key, trace, type: "trace" });
   }
 
   /** How many builds were asked for, so a program that loads after a later request is not started. */
@@ -769,6 +804,7 @@ export function createRunner(
     layoutKey = "";
     lastSegmentFrame = undefined;
     lastSegment = 0;
+    inspected = undefined;
     emit({
       agentLayers: world.agentLayers,
       layers: state.pictures.map((picture) => describedLayer(state, picture)),
@@ -824,6 +860,9 @@ export function createRunner(
               answerDigest(request);
             });
           }
+          break;
+        case "trace":
+          loading = (building ?? Promise.resolve()).then(async () => answerTrace(request));
           break;
         case "inspect":
           inspect(request.entry);

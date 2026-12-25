@@ -1,6 +1,9 @@
 /** The tick a failing rule starts to fail at, so its world is built, drawn and stepped before then. */
 export const FAILS_AFTER = 2;
 
+/** The side of the lattice of a failing model, in cells. */
+export const FAILING_SIDE = 4;
+
 /** Where a model of {@link failingModel} fails: in its rule, in a routine its rule calls, or in its setup. */
 export type FailingPlace = "routine" | "rule" | "setup";
 
@@ -31,7 +34,7 @@ export function failingModel(place: FailingPlace): string {
     "",
     "// Grass that is grazed by the cows on it.",
     'const grazing = model("grazing");',
-    'grazing.torus([4, 4], "moore");',
+    `grazing.torus([${String(FAILING_SIDE)}, ${String(FAILING_SIDE)}], "moore");`,
     'const cell = grazing.patches("cell", { grass: u8(0) });',
     'const cow = grazing.agents("cow", { energy: f64(1) });',
     "// A number seen before.",

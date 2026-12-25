@@ -109,6 +109,9 @@ describe("the digests asked of the stage", () => {
   } {
     const sent: DigestRequest[] = [];
     const digests = createStageDigests((request) => {
+      if (request.type !== "digest") {
+        throw new Error(`a digest was asked for with a ${request.type} request`);
+      }
       sent.push(request);
 
       return accepts;

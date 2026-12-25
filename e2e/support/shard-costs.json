@@ -2320,14 +2320,14 @@
     "webkit": 4.4
   },
   "python-check.e2e.spec.ts › checks a model's Python against the stage at its seed, values and tick, and again after an edit": {
-    "chromium": 25,
-    "firefox": 35,
-    "webkit": 35
+    "chromium": 13.5,
+    "firefox": 16,
+    "webkit": 12.5
   },
   "python-check.e2e.spec.ts › marks the line of an exception a model raises when it is run in Python": {
-    "chromium": 25,
-    "firefox": 35,
-    "webkit": 35
+    "chromium": 9.2,
+    "firefox": 9.6,
+    "webkit": 8.1
   },
   "python.e2e.spec.ts › opens the flocking model's Python, switches it with the blocks without a change, and runs it in Pyodide to the registered model's world": {
     "chromium": 15.3,
@@ -3638,6 +3638,11 @@
     "chromium": 1.3,
     "firefox": 2.9,
     "webkit": 3.4
+  },
+  "trace-rule.e2e.spec.ts › steps through what a rule computed for the motes in a cell, each step marked in the three views, up to the one that fails": {
+    "chromium": 5.6,
+    "firefox": 8,
+    "webkit": 14.8
   },
   "update-first-visit.e2e.spec.ts › a page opened while the service worker installs for the first time offers no new version": {
     "chromium": 7.1,

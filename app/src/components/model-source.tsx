@@ -13,6 +13,7 @@ import { togglePlaying } from "../workbench/commands.tsx";
 import { useLayout } from "../workbench/layout.tsx";
 import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
 import { useStageFailure, useWorkbenchStatus } from "../workbench/status-store.ts";
+import { setSourceDocument, useShownStep } from "../workbench/trace-store.ts";
 import { PythonRunForm } from "./python-run-form.tsx";
 import { sourceHeader, sourcePanel } from "./model-source.css.ts";
 import { LoadingLabel } from "./states.tsx";
@@ -102,6 +103,15 @@ interface DocumentSourceProps {
 export function DocumentSource(props: DocumentSourceProps): ReactElement {
   const layout = useLayout();
   const failure = useStageFailure();
+  const traced = useShownStep();
+  const [document, setDocument] = useState(props.document);
+  useEffect(() => {
+    setSourceDocument(document);
+
+    return () => {
+      setSourceDocument(undefined);
+    };
+  }, [document]);
   // Only the bottom panel is short of height for the blocks: the other docks run the window's height.
   const enlarge =
     layout.placement.source === "bottom"
@@ -127,7 +137,11 @@ export function DocumentSource(props: DocumentSourceProps): ReactElement {
         failure={failure}
         typed={props.typed}
         opensForBlocks={props.opensForBlocks === true}
-        {...(props.onDocument === undefined ? {} : { onDocument: props.onDocument })}
+        onDocument={(next) => {
+          setDocument(next);
+          props.onDocument?.(next);
+        }}
+        traced={traced}
         {...(enlarge === undefined ? {} : { onEnlarge: enlarge })}
         pythonTools={({ accepted, onRaised, text }) => (
           <PythonRunForm checkable={accepted} onRaised={onRaised} source={text} />

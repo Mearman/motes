@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { parseTypeScript, printPython, printTypeScript } from "@mearman/motes/document";
-import type { MotesDocument } from "@mearman/motes/document";
 import { defaultCamera } from "@mearman/motes/web";
 import type { ViewSelection, WorkerRequest, WorkerResponse } from "@mearman/motes/web";
 import { listModels } from "@mearman/motes-wasm";
@@ -17,7 +16,7 @@ import { createPythonPrograms } from "../src/runtime/python-program.ts";
 import { createPythonRuntime } from "../src/runtime/python.ts";
 import type { PythonRuntime } from "../src/runtime/python.ts";
 import { defaultState } from "../src/viewer-state.ts";
-import { diskTemplates } from "../../test/support/documents.ts";
+import { templateOf } from "../../test/support/documents.ts";
 import { msPerTick } from "../../test/support/model-costs.ts";
 import { pyodideWheel } from "../../test/support/pyodide-wheel.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
@@ -36,15 +35,6 @@ const BOTH_LANGUAGES = 10;
 const CELL = 1;
 const SPARSE = 0.1;
 const SMALL = 16;
-
-async function template(id: string): Promise<MotesDocument> {
-  const document = await diskTemplates(id);
-  if (document === undefined) {
-    throw new Error(`${id} has no template`);
-  }
-
-  return document;
-}
 
 function example(name: string): string {
   return readFileSync(join(ROOT, "examples", "python", "model", name), "utf8");
@@ -125,7 +115,7 @@ describe("a model written in Python on the stage", () => {
         timeout: budgetFor(1, MS_TO_BUILD + TICKS * BOTH_LANGUAGES * msPerTick(model.id)),
       },
       async () => {
-        const document = await template(model.id);
+        const document = templateOf(model.id);
         const typescript = await answers(
           loadPrintedModel,
           requestsFor(model, printTypeScript(document).text, model.defaults),
@@ -260,7 +250,7 @@ describe("a model written in Python on the stage", () => {
     if (life === undefined) {
       throw new Error("the engine registers no life model");
     }
-    const document = await template("life");
+    const document = templateOf("life");
     const values = { ...life.defaults, density: SPARSE, size: SMALL };
     const python = await answers(
       (source) => load(source).build,

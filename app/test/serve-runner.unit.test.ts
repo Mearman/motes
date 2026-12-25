@@ -3,24 +3,32 @@ import { createModelWorld } from "@mearman/motes-wasm";
 import type {
   FrameResponse,
   SentRequest,
+  Trace,
   ViewSelection,
   WorkerRequest,
   WorkerResponse,
 } from "@mearman/motes/web";
+import { templateOf } from "../../test/support/documents.ts";
 import { msPerTick } from "../../test/support/model-costs.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 import { TICK_WATCHDOG_MS, createRunnerWatchdog } from "../src/runtime/runner-watchdog.ts";
 import type { BuildWorld } from "../src/runtime/printed-model.ts";
+import { NOTHING_INSPECTED } from "../src/runtime/trace-step.ts";
+import { rulesOf, tracedProgram } from "../src/runtime/traced-program.ts";
 import { serveRunner } from "../src/worker/serve-runner.ts";
 
 const VIEW: ViewSelection = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 };
 const TICK = 2;
+/** The side of the lattice built, in cells. */
+const SIZE = 8;
+/** A picture entry other than the first. */
+const INSPECTED = 9;
 const BUILD: Extract<WorkerRequest, { type: "init" }> = {
   model: "life",
   seed: 1,
   tick: 0,
   type: "init",
-  values: { size: 8 },
+  values: { size: SIZE },
   view: VIEW,
 };
 /** A request of every type. Keyed by the types of `WorkerRequest`, so a type added to it fails to compile until its answer is checked. */
@@ -35,6 +43,7 @@ const REQUESTS: {
   play: { ticksPerSecond: 1, type: "play" },
   seek: { tick: TICK, type: "seek" },
   step: { type: "step" },
+  trace: { key: 1, program: "", type: "trace" },
   view: { type: "view", view: VIEW },
 };
 
@@ -112,19 +121,23 @@ afterEach(() => {
 
 describe("the served runner", () => {
   for (const [type, request] of Object.entries(REQUESTS)) {
-    it(`answers a ${type} request by its number, once and after what it has to say to it`, () => {
+    it(`answers a ${type} request by its number, once and after what it has to say to it`, async () => {
       const { received, send } = served();
       send(BUILD);
       received.length = 0;
       const id = send(request);
-      expect(said(received).at(-1)).toBe(id);
-      expect(said(received).filter((entry) => typeof entry === "number")).toEqual([id]);
-      expect(received.length).toBeGreaterThan(1);
+      await settle();
+      const heard = said(received);
+      expect(heard.filter((entry) => typeof entry === "number")).toEqual([id]);
+      expect(heard.indexOf(id)).toBeGreaterThan(0);
+      // A run that has begun goes on to draw as time passes.
+      expect(heard.slice(heard.indexOf(id) + 1)).toEqual(type === "play" ? ["frame"] : []);
     });
 
-    it(`answers a ${type} request sent before any system is built`, () => {
+    it(`answers a ${type} request sent before any system is built`, async () => {
       const { received, send } = served();
       const id = send(request);
+      await settle();
       expect(said(received).at(-1)).toBe(id);
       expect(said(received).filter((entry) => typeof entry === "number")).toEqual([id]);
     });
@@ -201,6 +214,75 @@ describe("the served runner", () => {
     received.length = 0;
     await vi.advanceTimersByTimeAsync(TICK_WATCHDOG_MS);
     expect(frameOf(received)?.playing).toBe(true);
+  });
+
+  describe("asked to trace a rule", () => {
+    /** The template of the system built, which has a compiled model of its own. */
+    const document = templateOf("life");
+    const [rule] = rulesOf(document);
+    if (rule === undefined) {
+      throw new Error("life has a rule");
+    }
+    const { probes, program } = tracedProgram(document, rule.path);
+    const trace = { key: 1, program, type: "trace" } as const;
+    const traceIn = (received: readonly WorkerResponse[]): Trace | undefined =>
+      received.find((response) => response.type === "trace")?.trace;
+
+    it.each([0, INSPECTED])(
+      "tells what it does in the cell of entry %i, inspected, in the tick after the stage's, and leaves the stage where it is",
+      { timeout: budgetFor(TICK + 1, msPerTick("life")) },
+      async (entry) => {
+        const { received, send } = served();
+        send(BUILD);
+        send(REQUESTS.seek);
+        const before = frameOf(received);
+        send({ entry, type: "inspect" });
+        received.length = 0;
+        send(trace);
+        await vi.waitUntil(() => traceIn(received) !== undefined);
+        const told = traceIn(received);
+        if (told?.outcome !== "traced") {
+          throw new Error(told?.reason);
+        }
+        expect(told).toMatchObject({ omitted: 0, tick: TICK, visited: SIZE * SIZE });
+        expect(told.visits.map(({ slot }) => slot)).toEqual([entry]);
+        const steps = told.visits[0]?.steps ?? [];
+        expect(steps.length).toBeGreaterThan(0);
+        expect(steps.every(({ probe }) => probes[probe] !== undefined)).toBe(true);
+        received.length = 0;
+        send(REQUESTS.view);
+        expect(frameOf(received)?.digest).toBe(before?.digest);
+        expect(frameOf(received)?.tick).toBe(TICK);
+      },
+    );
+
+    it("refuses it without a cell inspected in the system on the stage, and for a program that does not load", async () => {
+      const { received, send } = served();
+      const refusals: string[] = [];
+      const ask = async (asked: WorkerRequest): Promise<void> => {
+        received.length = 0;
+        send(asked);
+        await vi.waitUntil(() => traceIn(received) !== undefined);
+        const told = traceIn(received);
+        refusals.push(told?.outcome === "refused" ? told.reason : "traced");
+      };
+      await ask(trace);
+      send(BUILD);
+      await ask(trace);
+      send(REQUESTS.inspect);
+      await ask(REQUESTS.trace);
+      send(BUILD);
+      await ask(trace);
+      expect(refusals).toEqual([
+        NOTHING_INSPECTED,
+        NOTHING_INSPECTED,
+        "the program has no import of the model API",
+        NOTHING_INSPECTED,
+      ]);
+      received.length = 0;
+      send(REQUESTS.step);
+      expect(frameOf(received)?.tick).toBe(1);
+    });
   });
 
   it("answers a build whose program fails to load, or fails to build", async () => {

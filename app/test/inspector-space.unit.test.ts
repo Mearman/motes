@@ -148,6 +148,7 @@ function inspectorMarkup(drawn: DrawnSpace | undefined): string {
   return renderToStaticMarkup(
     themed(
       createElement(InspectorPanel, {
+        trace: async () => Promise.reject(new Error("nothing is traced here")),
         agentLayers: [],
         frame: undefined,
         model,

@@ -1,10 +1,10 @@
 import type { DocumentPath, Span } from "@mearman/motes/document";
 import type { CodeLanguage, CodeText } from "./controller.ts";
 
-/** What the user has selected in the editor, in the view it was selected in: a caret in a code view, or a block. */
+/** What the user has selected in the editor, in the view it was selected in: a caret in a code view, or a block. A step of a traced rule is chosen in the inspector, in none of the views. */
 export type Selection =
   | { readonly offset: number; readonly pane: CodeLanguage }
-  | { readonly pane: "blocks"; readonly path: DocumentPath };
+  | { readonly pane: "blocks" | "trace"; readonly path: DocumentPath };
 
 /** The parts of the document that the model's own block shows and a line of the program's own prints: the imports and the export, and the model's name and title. */
 const MODEL_PARTS: readonly DocumentPath[] = [[], ["name"], ["title"]];

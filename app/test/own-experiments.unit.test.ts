@@ -31,7 +31,7 @@ import { documentModel } from "../src/runtime/printed.ts";
 import { templates } from "../src/templates.ts";
 import { libraryAnalysis, librarySearch } from "./support/library-experiments.ts";
 import type { LibraryExperiment } from "./support/library-experiments.ts";
-import { diskTemplates } from "../../test/support/documents.ts";
+import { templateOf } from "../../test/support/documents.ts";
 import { msPerTick } from "../../test/support/model-costs.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 
@@ -75,15 +75,6 @@ const COMPARED = 3;
 
 /** Performs one run of an experiment. */
 type Perform = (run: RunRequest) => EvaluationRecord;
-
-async function template(id: string): Promise<MotesDocument> {
-  const document = await diskTemplates(id);
-  if (document === undefined) {
-    throw new Error(`${id} has no template`);
-  }
-
-  return document;
-}
 
 function searched(document: MotesDocument): SearchedModel {
   const { defaults, parameters } = documentModel(document);
@@ -135,7 +126,7 @@ describe("an experiment on a model of the user's own", () => {
     "writes the log of the same search of the registered model, and gives its analysis the same indices, before and after a link",
     { timeout: budgetFor(COMPARED * RUNS * TICKS, msPerTick(MODEL)) },
     async () => {
-      const document = await template(MODEL);
+      const document = templateOf(MODEL);
       const own: Experiment = { ...LIBRARY, model: { document, kind: "document" } };
       const linked = await decodeExperiment(await encodeExperiment(own));
       expect(linked).toEqual(own);
@@ -157,7 +148,7 @@ describe("an experiment on a model of the user's own", () => {
   );
 
   it("runs an edited library model as edited, not as the library has it", async () => {
-    const original = await template(MODEL);
+    const original = templateOf(MODEL);
     const document: MotesDocument = {
       ...original,
       params: original.params.map((parameter) =>
@@ -183,7 +174,7 @@ describe("an experiment on a model of the user's own", () => {
     "links each run to the model it ran, at the run's values, seed and tick",
     { timeout: budgetFor(TICKS, msPerTick(MODEL)) },
     async () => {
-      const document = { ...(await template(MODEL)), title: "Mine." };
+      const document = { ...templateOf(MODEL), title: "Mine." };
       const target = await targetOf(document);
       const own: Experiment = { ...LIBRARY, model: { document, kind: "document" } };
       const values = { initial_sheep: 20, sheep_gain: 2, wolf_reproduction: 0.1 };
@@ -205,7 +196,7 @@ describe("an experiment on a model of the user's own", () => {
     "starts from the first numeric parameters over the model API's baseline, and has no command line",
     { timeout: budgetFor(DEFAULT_BASELINE_TICKS, msPerTick(MODEL)) },
     async () => {
-      const target = await targetOf(await template(MODEL));
+      const target = await targetOf(templateOf(MODEL));
       const started = defaultExperiment(target, target.metrics({}));
       expect(Object.keys(started.ranges)).toEqual(["size", "initial_sheep"]);
       expect(started.ticks).toBe(DEFAULT_BASELINE_TICKS);
@@ -214,8 +205,8 @@ describe("an experiment on a model of the user's own", () => {
     },
   );
 
-  it("searches the parameters in the order the model declares and refuses what it does not declare", async () => {
-    const { parameters } = searched(await template(MODEL));
+  it("searches the parameters in the order the model declares and refuses what it does not declare", () => {
+    const { parameters } = searched(templateOf(MODEL));
     expect(Object.keys(searchedSpace(LIBRARY, parameters))).toEqual([
       "initial_sheep",
       "sheep_gain",
@@ -246,7 +237,7 @@ describe("an experiment on a model of the user's own", () => {
     const source = "import motes\n# caf\u00E9\n";
     const own: Experiment = { ...LIBRARY, model: { kind: "source", source } };
     expect(await decodeExperiment(await encodeExperiment(own))).toEqual(own);
-    const document = { ...(await template(MODEL)), name: "" };
+    const document = { ...templateOf(MODEL), name: "" };
     const broken: Experiment = { ...LIBRARY, model: { document, kind: "document" } };
     await expect(decodeExperiment(await encodeExperiment(broken))).rejects.toThrow(
       /document is no model/u,
@@ -255,8 +246,8 @@ describe("an experiment on a model of the user's own", () => {
 });
 
 describe("the code an experiment is on", () => {
-  it("is run as the document it reads as in either language, or as it was written outside the block dialect", async () => {
-    const document = await template(MODEL);
+  it("is run as the document it reads as in either language, or as it was written outside the block dialect", () => {
+    const document = templateOf(MODEL);
     for (const { text } of [printTypeScript(document), printPython(document)]) {
       expect(readCode(text)).toEqual({ document, kind: "document" });
     }
@@ -273,7 +264,7 @@ describe("a worker that runs programs", () => {
     "answers a run, an opening and a description with the program, and a failure with its message",
     { timeout: budgetFor(TICKS * EVALUATIONS, msPerTick(MODEL)) },
     async () => {
-      const source = printTypeScript(await template(MODEL)).text;
+      const source = printTypeScript(templateOf(MODEL)).text;
       const run: RunRequest = { candidate: { id: 0, values: {} }, replicate: 0, seed: SEED };
       const settings = { ticks: TICKS, values: { size: HELD_SIZE } };
       expect(

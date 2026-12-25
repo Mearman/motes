@@ -33,14 +33,20 @@ export function tickWatchdogMs(language: CodeLanguage): number {
   return language === "python" ? TICK_WATCHDOG_MS * PYTHON_SLOWDOWN : TICK_WATCHDOG_MS;
 }
 
+/** What a trace takes of the runner: building a world, which counts as a tick, and one tick. */
+const TRACED_TICKS = 2;
+
 /**
- * How many ticks a request makes the runner compute before it answers, which its wait is multiplied by: a build computes up to the tick it opens at (and builds the world, which counts as one more), a seek or a digest at most the tick it goes to, and a frame of a playing run as many as the speed asks for in a frame.
+ * How many ticks a request makes the runner compute before it answers, which its wait is multiplied by: a build computes up to the tick it opens at (and builds the world, which counts as one more), a seek or a digest at most the tick it goes to, a trace the world it builds and the one tick it computes there, and a frame of a playing run as many as the speed asks for in a frame.
  * @param request - The request.
  * @returns At least 1.
  */
 function ticksOf(request: WorkerRequest): number {
   if (request.type === "digest" || request.type === "init" || request.type === "seek") {
     return request.tick + 1;
+  }
+  if (request.type === "trace") {
+    return TRACED_TICKS;
   }
 
   return request.type === "play"
