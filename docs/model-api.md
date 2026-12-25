@@ -70,6 +70,8 @@ build = life.build
 
 An error a rule, the setup, a metric, a coupling or a generated field throws reaches the caller of `build`, `step`, `run` or `metrics` unchanged. In TypeScript `callbackOf(error)`, from `@mearman/motes-wasm`, says which of them threw it, by the name it was declared with and its tier.
 
+A debugger that watches a callback run can ask two things of the values in it, from the same package: `moteIdentity(value)` gives the kind and slot of a mote and nothing for any other value, and `isShownAt(mote, shown)` says whether a mote is in a cell that one of the world's views shows.
+
 ## What a model declares
 
 A model is declared with `model(id)`, then given its parts in any order:

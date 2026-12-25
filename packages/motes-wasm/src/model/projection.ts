@@ -11,8 +11,14 @@ import type {
 import { spaceHandle } from "../space.ts";
 import type { Space, TopopolisCoord, TopopolisSpace } from "../space.ts";
 import type { TierStore } from "./access.ts";
-import { kindOf } from "./frame.ts";
-import type { Declaration, KindDeclaration, ProjectionDeclaration } from "./frame.ts";
+import { current, kindOf } from "./frame.ts";
+import type {
+  Declaration,
+  KindDeclaration,
+  ProjectionDeclaration,
+  WindowDeclaration,
+} from "./frame.ts";
+import { placeOfMote } from "./motes.ts";
 import { isTopopolis } from "./spaces.ts";
 import type { FieldRef } from "./types.ts";
 import { indicesBelow } from "./work.ts";
@@ -419,6 +425,67 @@ function overlaps(
   );
 }
 
+/**
+ * The segment of the window that simulates a segment of the ring.
+ * @param declared - The window, or undefined for a ring that is its own.
+ * @param window - The window's space.
+ * @param segment - The ring's segment.
+ * @returns The window's segment, or undefined for a segment outside the window.
+ */
+function windowSegment(
+  declared: WindowDeclaration | undefined,
+  window: Readonly<TopopolisSpace>,
+  segment: number,
+): number | undefined {
+  return declared === undefined
+    ? segment
+    : indicesBelow(window.spec.segments).find((local) => declared.segment(local) === segment);
+}
+
+/** A cell of a world as a view of it shows the cell. */
+export interface ShownCell {
+  /** The index, in `ModelWorld.tierViews`, of the view. */
+  readonly tier: number;
+  /** The segment shown, for a view of a topopolis ring; absent for any other. */
+  readonly segment?: number | undefined;
+  /** The cell of the view's space, or of the segment as `inspectSegmentCell` takes it. */
+  readonly cell: number;
+}
+
+/**
+ * Whether a mote is in a cell that a view shows, asked by a callback that may read the mote's position. A ring whose window has a finer grid shows a cell of the ring as several cells of the segment, and its motes are in each of them.
+ * @param mote - A mote of the running world.
+ * @param shown - The cell.
+ * @returns Whether it is there; false for a mote of a tier the view is not of.
+ * @throws Error for something that is not a mote of a world, and outside a callback.
+ */
+export function isShownAt(mote: unknown, shown: Readonly<ShownCell>): boolean {
+  const { declaration, tierSpaces } = current();
+  const { cell, kind } = placeOfMote(mote);
+  const drawn = drawnTier(declaration, kind.name);
+  if (drawnTiers(declaration)[shown.tier] !== drawn) {
+    return false;
+  }
+  const { segment } = shown;
+  if (segment === undefined) {
+    return cell === shown.cell;
+  }
+  const declared = projectionFor(declaration, drawn)?.window;
+  const windowTier = declared?.tier ?? drawn;
+  const window = tierSpaces[windowTier];
+  const ring = tierSpaces[drawn];
+  if (!isTopopolis(window) || !isTopopolis(ring)) {
+    throw new RangeError(`the view ${String(shown.tier)} has no segments`);
+  }
+  if (kind.tier === windowTier) {
+    const local = windowSegment(declared, window, segment);
+
+    return local !== undefined && cell === local * window.segmentStride + shown.cell;
+  }
+
+  return cell === ring.cellId({ ...rescaled(window.decode(shown.cell), window, ring), segment });
+}
+
 function segmentViews(
   source: Readonly<ProjectionSource>,
   ring: Readonly<TopopolisTier>,
@@ -439,10 +506,7 @@ function segmentViews(
 
     return segment;
   };
-  const localOf = (segment: number): number | undefined =>
-    declared === undefined
-      ? segment
-      : indicesBelow(window.spec.segments).find((local) => declared.segment(local) === segment);
+  const localOf = (segment: number): number | undefined => windowSegment(declared, window, segment);
   // The motes of a kind in one segment of its own tier.
   const within = (
     kind: string,
