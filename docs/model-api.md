@@ -68,6 +68,8 @@ build = life.build
 
 `build(seed, values)` returns a world at tick 0. Its `values` are the defaults with whatever you chose over them, each checked against the parameter's range.
 
+An error a rule, the setup, a metric, a coupling or a generated field throws reaches the caller of `build`, `step`, `run` or `metrics` unchanged. In TypeScript `callbackOf(error)`, from `@mearman/motes-wasm`, says which of them threw it, by the name it was declared with and its tier.
+
 ## What a model declares
 
 A model is declared with `model(id)`, then given its parts in any order:
