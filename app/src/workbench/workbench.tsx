@@ -36,6 +36,7 @@ import {
   PAGE_MIN_HEIGHT_PX,
   SIDE_WIDTH,
   PHONE_STATUS_HEIGHT,
+  SKIP_ROW_HEIGHT,
   STATUS_HEIGHT,
 } from "./sizes.ts";
 import type { SideView } from "./dock-layout.ts";
@@ -60,6 +61,7 @@ import {
   brand,
   header,
   headerCrumb,
+  headerRow,
   headerSep,
   main,
   navbar,
@@ -140,6 +142,9 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   const layout = useLayout();
   const status = useWorkbenchStatus();
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
+  const [skipLinkShown, skipLink] = useDisclosure(false);
+  // The link past the header takes a row of the header's while it has the focus, so it covers none of the controls it goes past.
+  const headerHeight = HEADER_HEIGHT + (skipLinkShown ? SKIP_ROW_HEIGHT : 0);
   const { height: mainHeight, ref: mainRef } = useElementSize();
   // The panel is as tall as the user set it, shortened while the area (the main element's border box, which holds the header's and the status bar's room as padding) cannot also hold the page at its least height; the height is set in CSS (`bottomPanel`) so it is right from the first paint, and the measurement only bounds the separator.
   const bottomMax = Math.max(
@@ -148,7 +153,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
       BOTTOM_HEIGHT.max,
       mainHeight === 0
         ? BOTTOM_HEIGHT.max
-        : mainHeight - HEADER_HEIGHT - STATUS_HEIGHT - PAGE_MIN_HEIGHT_PX,
+        : mainHeight - headerHeight - STATUS_HEIGHT - PAGE_MIN_HEIGHT_PX,
     ),
   );
   const bottomHeight = Math.min(layout.bottomHeight, bottomMax);
@@ -314,7 +319,7 @@ export function Workbench(props: WorkbenchProps): ReactElement {
   return (
     <AppShell
       footer={{ height: { base: PHONE_STATUS_HEIGHT, sm: STATUS_HEIGHT } }}
-      header={{ height: HEADER_HEIGHT }}
+      header={{ height: headerHeight }}
       navbar={{
         breakpoint: "sm",
         collapsed: { desktop: false, mobile: !navOpen },
@@ -323,71 +328,73 @@ export function Workbench(props: WorkbenchProps): ReactElement {
       padding={0}
       resize={resize}
     >
-      <SkipLink />
       <AppShell.Header className={header}>
-        <Burger
-          aria-label={navOpen ? "Close the side panel" : "Open the side panel"}
-          className={touchTarget}
-          hiddenFrom="sm"
-          onClick={nav.toggle}
-          opened={navOpen}
-          size="sm"
-        />
-        <Group component="span" gap={6} wrap="nowrap">
-          <a className={brand} href="#/">
-            <svg aria-hidden height="22" viewBox="0 0 24 24" width="22">
-              <circle cx="7" cy="8" fill="var(--mantine-primary-color-filled)" r="3.5" />
-              <circle cx="16.5" cy="7" fill="var(--mantine-color-orange-5)" r="2.5" />
-              <circle cx="12" cy="16" fill="var(--mantine-color-cyan-5)" r="4" />
-            </svg>
-            <span>motes</span>
-          </a>
-          {crumb === undefined ? undefined : (
-            <Group component="span" gap={6} visibleFrom="sm" wrap="nowrap">
-              <span aria-hidden className={headerSep}>
-                /
-              </span>
-              <Text className={headerCrumb} component="span" size="sm" truncate>
-                {crumb}
-              </Text>
-            </Group>
-          )}
-        </Group>
-        <Tooltip label={withKeys("Search commands and models", HOTKEYS.palette)}>
-          <Button
-            aria-keyshortcuts="Control+K Meta+K"
-            className={paletteButton}
-            color="gray"
-            justify="space-between"
-            leftSection={<IconSearch aria-hidden size={SMALL_ICON} />}
-            onClick={spotlight.open}
-            rightSection={
-              <Box visibleFrom="sm">
-                <ShortcutKeys hotkey={HOTKEYS.palette} />
-              </Box>
-            }
-            size="xs"
-            variant="default"
-          >
-            <Text c="dimmed" inherit truncate visibleFrom="sm">
-              Search commands and models
-            </Text>
-            <Text c="dimmed" hiddenFrom="sm" inherit truncate>
-              Search<VisuallyHidden> commands and models</VisuallyHidden>
-            </Text>
-          </Button>
-        </Tooltip>
-        <Tooltip label={withKeys("Keyboard shortcuts", HOTKEYS.shortcuts)}>
-          <ActionIcon
-            aria-label="Keyboard shortcuts"
+        <SkipLink onBlur={skipLink.close} onFocus={skipLink.open} shown={skipLinkShown} />
+        <div className={headerRow}>
+          <Burger
+            aria-label={navOpen ? "Close the side panel" : "Open the side panel"}
             className={touchTarget}
-            color="gray"
-            onClick={shortcuts.open}
-            size="lg"
-          >
-            <IconKeyboard aria-hidden size={SMALL_ICON + 2} stroke={1.5} />
-          </ActionIcon>
-        </Tooltip>
+            hiddenFrom="sm"
+            onClick={nav.toggle}
+            opened={navOpen}
+            size="sm"
+          />
+          <Group component="span" gap={6} wrap="nowrap">
+            <a className={brand} href="#/">
+              <svg aria-hidden height="22" viewBox="0 0 24 24" width="22">
+                <circle cx="7" cy="8" fill="var(--mantine-primary-color-filled)" r="3.5" />
+                <circle cx="16.5" cy="7" fill="var(--mantine-color-orange-5)" r="2.5" />
+                <circle cx="12" cy="16" fill="var(--mantine-color-cyan-5)" r="4" />
+              </svg>
+              <span>motes</span>
+            </a>
+            {crumb === undefined ? undefined : (
+              <Group component="span" gap={6} visibleFrom="sm" wrap="nowrap">
+                <span aria-hidden className={headerSep}>
+                  /
+                </span>
+                <Text className={headerCrumb} component="span" size="sm" truncate>
+                  {crumb}
+                </Text>
+              </Group>
+            )}
+          </Group>
+          <Tooltip label={withKeys("Search commands and models", HOTKEYS.palette)}>
+            <Button
+              aria-keyshortcuts="Control+K Meta+K"
+              className={paletteButton}
+              color="gray"
+              justify="space-between"
+              leftSection={<IconSearch aria-hidden size={SMALL_ICON} />}
+              onClick={spotlight.open}
+              rightSection={
+                <Box visibleFrom="sm">
+                  <ShortcutKeys hotkey={HOTKEYS.palette} />
+                </Box>
+              }
+              size="xs"
+              variant="default"
+            >
+              <Text c="dimmed" inherit truncate visibleFrom="sm">
+                Search commands and models
+              </Text>
+              <Text c="dimmed" hiddenFrom="sm" inherit truncate>
+                Search<VisuallyHidden> commands and models</VisuallyHidden>
+              </Text>
+            </Button>
+          </Tooltip>
+          <Tooltip label={withKeys("Keyboard shortcuts", HOTKEYS.shortcuts)}>
+            <ActionIcon
+              aria-label="Keyboard shortcuts"
+              className={touchTarget}
+              color="gray"
+              onClick={shortcuts.open}
+              size="lg"
+            >
+              <IconKeyboard aria-hidden size={SMALL_ICON + 2} stroke={1.5} />
+            </ActionIcon>
+          </Tooltip>
+        </div>
       </AppShell.Header>
 
       <AppShell.Navbar
