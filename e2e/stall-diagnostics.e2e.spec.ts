@@ -109,7 +109,14 @@ test("a page's diagnostics say when its service worker ran and stopped, where th
   const session = await context.newCDPSession(page);
   await session.send("ServiceWorker.enable");
   await session.send("ServiceWorker.stopAllWorkers");
-  await expect.poll(async () => (await ran()).at(-1)).toBe("stopped");
+  // A worker is also stopped before it first runs, and one that a request of the page needs is started again at once, so the stop is looked for anywhere after the first run.
+  await expect
+    .poll(async () => {
+      const runs = await ran();
+
+      return runs.slice(runs.indexOf("running"));
+    })
+    .toContain("stopped");
 });
 
 test("a test that failed carries the diagnostics as an attachment, and one that passed carries none", async ({
