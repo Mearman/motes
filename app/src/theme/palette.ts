@@ -41,6 +41,9 @@ export const ACCENT_TINT = {
   light: "#e8f8f0",
 } as const;
 
+/** The words and icon of a warning on a yellow notice's tint in the light scheme: a brown dark enough to be read there, which no shade of Mantine's yellow is. */
+export const WARNING_TEXT = "#8a4b00";
+
 /** The colour the browser paints its own chrome in, per scheme: the activity bar's colour, so the title bar of an installed app continues the workbench. */
 export const BROWSER_CHROME = { dark: "#111216", light: "#f1f3f5" } as const;
 

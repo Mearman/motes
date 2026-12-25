@@ -65,6 +65,11 @@ function sources(): readonly { readonly path: string; readonly text: string }[] 
     .map((path) => ({ path, text: readFileSync(join(APP, path), "utf8") }));
 }
 
+/** A notice, from its opening tag to its closing one. */
+const NOTICE = /<Alert\b[\s\S]*?<\/Alert>/gu;
+/** A notice that names the colour of an error or of a warning, ahead of the elements it holds. */
+const COLOURED_NOTICE = /^<Alert\b[^<>]*\bcolor="(?:red|yellow)"/u;
+
 const CODE = /\.(?:ts|tsx)$/u;
 
 describe("styling guard", () => {
@@ -126,6 +131,20 @@ describe("styling guard", () => {
           .map((body) => `${source.path}: style={{${body}}}`),
       );
     expect(flagged).toEqual([]);
+  });
+
+  it("draws every notice that carries the warning triangle in the colour of an error or a warning, never the accent's", () => {
+    const warnings = sources()
+      .filter((source) => source.path.endsWith(".tsx"))
+      .flatMap((source) =>
+        [...source.text.matchAll(NOTICE)]
+          .map(([notice]) => ({ notice, path: source.path }))
+          .filter(({ notice }) => notice.includes("IconAlertTriangle")),
+      );
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(
+      warnings.filter(({ notice }) => !COLOURED_NOTICE.test(notice)).map(({ path }) => path),
+    ).toEqual([]);
   });
 
   it("proves every global style's selector starts from one of the app's own classes", () => {
