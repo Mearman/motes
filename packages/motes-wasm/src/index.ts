@@ -128,6 +128,9 @@ export type {
 } from "./atlas.ts";
 export { callbackOf } from "./model/callbacks.ts";
 export type { ModelCallback } from "./model/callbacks.ts";
+export { moteIdentity } from "./model/motes.ts";
+export { isShownAt } from "./model/projection.ts";
+export type { ShownCell } from "./model/projection.ts";
 export { createModelWorld, evaluateModel, listModels } from "./models.ts";
 export type {
   AgentColour,

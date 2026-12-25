@@ -195,6 +195,34 @@ export function cellOfHandle(mote: MoteHandle): number {
   return cell;
 }
 
+/**
+ * Which mote a value is, for a reader of what a callback computed, which holds motes among numbers and lists.
+ * @param value - Any value of a callback.
+ * @returns The mote's kind and slot, or undefined for a value that is not a mote of a world.
+ */
+export function moteIdentity(
+  value: unknown,
+): { readonly kind: string; readonly slot: number } | undefined {
+  return value instanceof MoteHandle ? { kind: value[KIND], slot: value[SLOT] } : undefined;
+}
+
+/**
+ * The kind of a mote of the running world and the cell it is in, in the space of its kind's tier.
+ * @param mote - The mote.
+ * @returns The kind and the cell.
+ * @throws Error for something that is not a mote of a world, and outside a callback.
+ */
+export function placeOfMote(mote: unknown): {
+  readonly cell: number;
+  readonly kind: KindDeclaration;
+} {
+  if (!(mote instanceof MoteHandle)) {
+    throw new Error("only a mote of a world is in a cell");
+  }
+
+  return { cell: cellOfHandle(mote), kind: kindOf(current().declaration, mote[KIND]) };
+}
+
 /** A handle class: `new` makes the handle of a mote. */
 export type HandleClass = new (kind: string, slot: number) => MoteHandle;
 
