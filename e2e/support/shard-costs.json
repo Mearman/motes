@@ -3229,6 +3229,21 @@
     "firefox": 3.7,
     "webkit": 4.2
   },
+  "stage-failure.e2e.spec.ts › says which part of a model failed on the stage and marks it in the three views: a failure in its routine": {
+    "chromium": 8,
+    "firefox": 14,
+    "webkit": 10
+  },
+  "stage-failure.e2e.spec.ts › says which part of a model failed on the stage and marks it in the three views: a failure in its rule": {
+    "chromium": 8,
+    "firefox": 14,
+    "webkit": 10
+  },
+  "stage-failure.e2e.spec.ts › says which part of a model failed on the stage and marks it in the three views: a failure in its setup": {
+    "chromium": 8,
+    "firefox": 14,
+    "webkit": 10
+  },
   "stage-from-print.e2e.spec.ts › an edit in the blocks rebuilds the stage from the program the document prints": {
     "chromium": 4.1,
     "firefox": 6.8,
