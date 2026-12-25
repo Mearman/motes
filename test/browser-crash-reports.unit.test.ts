@@ -41,8 +41,8 @@ describe("the crash reports of the browser jobs", () => {
         ...["r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"],
       ].toSorted(),
     );
-    // The arguments end with the last command, the program and its core.
-    expect(reads).not.toContain(args.at(-3));
+    const stacks = args.findIndex((argument) => argument.startsWith("thread apply all "));
+    expect(reads.every((read) => args.indexOf(read) < stacks)).toBe(true);
   });
 
   it("tells whose crash a macOS report is of, even one still being written", () => {
