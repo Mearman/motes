@@ -439,6 +439,11 @@
     "firefox": 7.2,
     "webkit": 11.7
   },
+  "chunk-retry.e2e.spec.ts › a model's template whose request fails once is loaded by the source panel's Try again": {
+    "chromium": 4.1,
+    "firefox": 5.4,
+    "webkit": 8.4
+  },
   "clipped-text.e2e.spec.ts › no text of the life-cubic depth view is cut off at 375 wide in the dark scheme": {
     "chromium": 1.8,
     "firefox": 3.9,
@@ -3294,10 +3299,20 @@
     "firefox": 4.5,
     "webkit": 7.2
   },
+  "stall-diagnostics.e2e.spec.ts › a page's diagnostics keep each request that failed, with the browser's reason, once it is no longer in flight": {
+    "chromium": 0.2,
+    "firefox": 0.8,
+    "webkit": 0.7
+  },
   "stall-diagnostics.e2e.spec.ts › a page's diagnostics name a stalled main thread, a request that never answered and the service worker": {
     "chromium": 1.1,
     "firefox": 1.6,
     "webkit": 1.6
+  },
+  "stall-diagnostics.e2e.spec.ts › a page's diagnostics say when its service worker ran and stopped, where the browser tells": {
+    "chromium": 5.9,
+    "firefox": 3.9,
+    "webkit": 6.2
   },
   "stall-diagnostics.e2e.spec.ts › a test that failed carries the diagnostics as an attachment, and one that passed carries none": {
     "chromium": 0.1,
