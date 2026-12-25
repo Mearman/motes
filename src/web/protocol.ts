@@ -99,6 +99,15 @@ export interface DigestRequest {
   readonly tick: number;
 }
 
+/** Asks what a rule computes for the motes in the cell inspected last, in the tick after the system's own, which leaves the system at its own tick and a run playing. It waits for a build that was asked for before it. */
+export interface TraceRequest {
+  readonly type: "trace";
+  /** A number the page knows the answer by. */
+  readonly key: number;
+  /** The program of the system's model with the rule's steps recorded, which builds the world the tick is computed in. */
+  readonly program: string;
+}
+
 /**
  * What the page asks of the worker.
  */
@@ -111,6 +120,7 @@ export type WorkerRequest =
   | PlayRequest
   | SeekRequest
   | StepRequest
+  | TraceRequest
   | ViewRequest;
 
 /** A request as the page posts it: numbered, so the worker's `AnsweredResponse` says which request it has finished with. */
@@ -266,6 +276,49 @@ export interface DigestResponse {
   readonly digest: string | undefined;
 }
 
+/** One step of a traced rule: a statement it came to, or an expression it computed. */
+export interface TracedStep {
+  /** The number the traced program gives the statement or expression. */
+  readonly probe: number;
+  /** What the expression gave, as text; absent for a statement. */
+  readonly value?: string | undefined;
+}
+
+/** A traced rule's visit to one mote. */
+export interface TracedVisit {
+  /** The mote's kind. */
+  readonly kind: string;
+  /** The mote's slot. */
+  readonly slot: number;
+  /** What the rule did, in order. */
+  readonly steps: readonly TracedStep[];
+}
+
+/** What tracing a rule for one tick found: its visits, or why the tick could not be traced. */
+export type Trace =
+  | {
+      readonly outcome: "traced";
+      /** The tick the step started from. */
+      readonly tick: number;
+      /** How many motes the rule visited, wherever they were. */
+      readonly visited: number;
+      /** The visits to the motes in the cell, in the order the rule made them. */
+      readonly visits: readonly TracedVisit[];
+      /** How many further steps of those visits were left out of the answer. */
+      readonly omitted: number;
+      /** What the tick threw, for one that did not finish. */
+      readonly failure?: string | undefined;
+    }
+  | { readonly outcome: "refused"; readonly reason: string };
+
+/** What a rule did in the cell inspected. */
+export interface TraceResponse {
+  readonly type: "trace";
+  /** The key of the request. */
+  readonly key: number;
+  readonly trace: Trace;
+}
+
 /** The worker has finished with a request: everything it says to that request came before, except the later frames of a run the request set playing. Every request is answered with exactly one, a request that draws nothing and a build a later one replaced included, so a page knows which of its requests the worker still holds; no other response says which request it belongs to. */
 export interface AnsweredResponse {
   readonly type: "answered";
@@ -282,7 +335,8 @@ export type WorkerResponse =
   | ErrorResponse
   | FrameResponse
   | InspectionResponse
-  | ReadyResponse;
+  | ReadyResponse
+  | TraceResponse;
 
 function uniqueArrayBuffers(candidates: readonly ArrayBufferLike[]): ArrayBuffer[] {
   const seen = new Set<ArrayBuffer>();
@@ -468,6 +522,11 @@ export function parseRequest(data: unknown): WorkerRequest {
       case "digest":
         if (typeof data.key === "number" && typeof data.tick === "number") {
           return { key: data.key, tick: data.tick, type: "digest" };
+        }
+        break;
+      case "trace":
+        if (typeof data.key === "number" && typeof data.program === "string") {
+          return { key: data.key, program: data.program, type: "trace" };
         }
         break;
       case "inspect":
@@ -698,6 +757,43 @@ function isDrawnSpace(value: unknown): value is DrawnSpace {
   );
 }
 
+function isTracedStep(value: unknown): value is TracedStep {
+  return (
+    isRecord(value) &&
+    typeof value.probe === "number" &&
+    (value.value === undefined || typeof value.value === "string")
+  );
+}
+
+function isTracedVisit(value: unknown): value is TracedVisit {
+  return (
+    isRecord(value) &&
+    typeof value.kind === "string" &&
+    typeof value.slot === "number" &&
+    Array.isArray(value.steps) &&
+    value.steps.every(isTracedStep)
+  );
+}
+
+function isTrace(value: unknown): value is Trace {
+  if (!isRecord(value)) {
+    return false;
+  }
+  if (value.outcome === "refused") {
+    return typeof value.reason === "string";
+  }
+
+  return (
+    value.outcome === "traced" &&
+    typeof value.tick === "number" &&
+    typeof value.visited === "number" &&
+    typeof value.omitted === "number" &&
+    (value.failure === undefined || typeof value.failure === "string") &&
+    Array.isArray(value.visits) &&
+    value.visits.every(isTracedVisit)
+  );
+}
+
 /**
  * Reads the callback an error response names.
  * @param data - What the response holds.
@@ -823,6 +919,11 @@ export function parseResponse(data: unknown): WorkerResponse {
           (data.digest === undefined || typeof data.digest === "string")
         ) {
           return { digest: data.digest, key: data.key, type: "digest" };
+        }
+        break;
+      case "trace":
+        if (typeof data.key === "number" && isTrace(data.trace)) {
+          return { key: data.key, trace: data.trace, type: "trace" };
         }
         break;
       case "answered":

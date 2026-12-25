@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { DocumentBlocksView } from "../blocks/document-blocks-view.tsx";
 import type { StageFailure } from "../workbench/status-store.ts";
+import type { ShownStep } from "../workbench/trace-store.ts";
 import { editable, editBlocks, editCode, editorState } from "./controller.ts";
 import type { CodeLanguage, EditorState, Pane, TypedCode } from "./controller.ts";
 import { DocumentCodeView, UNLINKED, UNMARKED } from "./document-code-view.tsx";
@@ -37,6 +38,8 @@ export interface DocumentEditorProps {
   readonly onDocument?: (document: MotesDocument) => void;
   /** What stopped the running model, marked where it happened in each view while the editor shows the document that ran. */
   readonly failure?: StageFailure | undefined;
+  /** The step of a traced rule to select, or undefined for none; a step chosen anew is selected over what was selected in the views since. */
+  readonly traced?: ShownStep | undefined;
   /** What the Python view shows under its code: what runs it in Pyodide. */
   readonly pythonTools?: (tools: PythonTools) => ReactNode;
   /** Places the control that picks the views, as the source panel puts it in its header's row; the editor draws it on a bar of its own without this. */
@@ -95,16 +98,31 @@ function CheckedTypeScript(props: CheckedTypeScriptProps): ReactElement {
  * @returns The editor.
  */
 export function DocumentEditor(props: DocumentEditorProps): ReactElement {
-  const { failure, onDocument, onEnlarge, opensForBlocks = false, pythonTools, renderBar } = props;
+  const {
+    failure,
+    onDocument,
+    onEnlarge,
+    opensForBlocks = false,
+    pythonTools,
+    renderBar,
+    traced,
+  } = props;
   const [state, setState] = useState<EditorState>(() => editorState(props.document, props.typed));
   const dark = useComputedColorScheme("light") === "dark";
   const [selection, setSelection] = useState<Selection | undefined>(undefined);
+  const [followed, setFollowed] = useState(traced);
+  if (traced !== followed) {
+    setFollowed(traced);
+    if (traced !== undefined) {
+      setSelection({ pane: "trace", path: traced.path });
+    } else if (selection?.pane === "trace") {
+      setSelection(undefined);
+    }
+  }
   const selected =
-    selection?.pane === "blocks"
-      ? selection.path
-      : selection === undefined
-        ? undefined
-        : pathAtCaret(state.code[selection.pane], selection.offset);
+    selection === undefined || "path" in selection
+      ? selection?.path
+      : pathAtCaret(state.code[selection.pane], selection.offset);
   const linked = useMemo(() => {
     const linkedIn = (language: CodeLanguage): readonly Span[] =>
       selected === undefined || selection?.pane === language

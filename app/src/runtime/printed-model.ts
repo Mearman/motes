@@ -2,6 +2,7 @@ import { typescriptLanguage } from "@codemirror/lang-javascript";
 import * as api from "@mearman/motes-wasm/model";
 import type { ModelDefinition, ModelWorld, Values } from "@mearman/motes-wasm";
 import { TYPESCRIPT_MODEL_IMPORT as IMPORT } from "./code-language.ts";
+import type { Probes } from "./traced-program.ts";
 
 /** What a printed program exports: the function that builds its world from a seed and the parameters' values. */
 export type BuildWorld = (seed: number, values?: Values) => ModelWorld;
@@ -12,10 +13,16 @@ export interface LoadedProgram {
   readonly definition: (() => ModelDefinition) | undefined;
 }
 
+/** What a traced program (`tracedProgram`) exports: its `build`, and what sets the listener its steps are told to. */
+export interface LoadedTrace {
+  readonly build: BuildWorld;
+  readonly listen: (probes: Probes) => void;
+}
+
 /** The name the model API is published under while a program is loaded, which its rewritten import reads; the program's one import of the API's functions cannot be resolved by its package name from a module loaded from text. */
 const API_GLOBAL = "motesModelApi";
 
-const loaded = new Map<string, Promise<LoadedProgram>>();
+const loaded = new Map<string, Promise<object>>();
 
 /** A node of the tree the TypeScript grammar parses a program to. */
 type SyntaxNode = ReturnType<typeof typescriptLanguage.parser.parse>["topNode"];
@@ -233,39 +240,79 @@ function isBuild(value: unknown): value is BuildWorld {
   return typeof value === "function";
 }
 
+function isListen(value: unknown): value is LoadedTrace["listen"] {
+  return typeof value === "function";
+}
+
 function isDefinition(value: unknown): value is () => ModelDefinition {
   return typeof value === "function";
 }
 
 /**
- * Loads a program written with the model API as a module and gives its exports, so the stage runs exactly what the code shows: generated code or code written by hand, not an interpreter. Its import of the model API is read from the API this bundle carries, and its type annotations are taken out (`withoutTypes`). A text loaded once is not loaded again.
+ * Loads a program written with the model API as a module, so the stage runs exactly what the code shows: generated code or code written by hand, not an interpreter. Its import of the model API is read from the API this bundle carries, and its type annotations are taken out (`withoutTypes`). A text loaded once is not loaded again.
  * @param source - The program.
- * @returns The program's `build`, and its `definition` when it exports one.
- * @throws Error when the text has no import of the model API or exports no `build`, or the error loading the module raised.
+ * @returns The module's exports.
+ * @throws Error when the text has no import of the model API, or the error loading the module raised.
  */
-export async function loadProgram(source: string): Promise<LoadedProgram> {
+async function moduleOf(source: string): Promise<object> {
   const known = loaded.get(source);
   if (known !== undefined) {
     return known;
   }
-  const loading = (async (): Promise<LoadedProgram> => {
+  const loading = (async (): Promise<object> => {
     const { address } = loadableOf(source);
     Reflect.set(globalThis, API_GLOBAL, api);
     const module: unknown = await import(/* @vite-ignore */ address);
     if (typeof module !== "object" || module === null) {
       throw new Error("the program is not a module");
     }
-    const build: unknown = Reflect.get(module, "build");
-    if (!isBuild(build)) {
-      throw new Error("the program exports no build");
-    }
-    const definition: unknown = Reflect.get(module, "definition");
 
-    return { build, definition: isDefinition(definition) ? definition : undefined };
+    return module;
   })();
   loaded.set(source, loading);
 
   return loading;
+}
+
+function buildOf(module: object): BuildWorld {
+  const build: unknown = Reflect.get(module, "build");
+  if (!isBuild(build)) {
+    throw new Error("the program exports no build");
+  }
+
+  return build;
+}
+
+/**
+ * Loads a program written with the model API (`moduleOf`) and gives its exports.
+ * @param source - The program.
+ * @returns The program's `build`, and its `definition` when it exports one.
+ * @throws Error when the text has no import of the model API or exports no `build`, or the error loading the module raised.
+ */
+export async function loadProgram(source: string): Promise<LoadedProgram> {
+  const module = await moduleOf(source);
+  const definition: unknown = Reflect.get(module, "definition");
+
+  return {
+    build: buildOf(module),
+    definition: isDefinition(definition) ? definition : undefined,
+  };
+}
+
+/**
+ * Loads a traced program (`tracedProgram`).
+ * @param source - The program.
+ * @returns The program's `build` and `listen`.
+ * @throws Error when the text is no traced program, or the error loading the module raised.
+ */
+export async function loadTracedProgram(source: string): Promise<LoadedTrace> {
+  const module = await moduleOf(source);
+  const listen: unknown = Reflect.get(module, "listen");
+  if (!isListen(listen)) {
+    throw new Error("the program tells of no steps");
+  }
+
+  return { build: buildOf(module), listen };
 }
 
 /**

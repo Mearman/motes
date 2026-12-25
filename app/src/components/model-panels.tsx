@@ -25,6 +25,7 @@ import type {
   FrameResponse,
   LayerInfo,
   TopopolisInfo,
+  Trace,
   ViewMode,
   ViewOptions,
 } from "@mearman/motes/web";
@@ -47,6 +48,7 @@ import {
   searchButton,
   stickyTableHead,
 } from "./stage.css.ts";
+import { TracePanel } from "./trace-panel.tsx";
 import type { RenderWork } from "./world-view/renderer.ts";
 import { SegmentNavigator } from "./world-view/segment-navigator.tsx";
 import { absentValueText, spaceName } from "./world-view/view-model.ts";
@@ -220,6 +222,8 @@ interface InspectorPanelProps {
   /** What the last pick on the world found: a cell and every layer's value there, an orbital body, or an agent. */
   readonly readout: Readout | undefined;
   readonly onClearReadout?: (() => void) | undefined;
+  /** Traces a rule for the motes in the cell inspected: runs a traced program and gives what it told. */
+  readonly trace: (program: string) => Promise<Trace>;
   readonly renderWork?: RenderWork | undefined;
   /** Multi-scale topopolis metadata when active. */
   readonly topopolis?: TopopolisInfo | undefined;
@@ -286,6 +290,7 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
     shownLayer,
     space,
     topopolis,
+    trace,
   } = props;
   const metrics = Object.entries(frame?.metrics ?? {}).map(
     ([name, value]) => [name, formatMetric(value)] as const,
@@ -385,6 +390,7 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
           />
         </Paper>
       )}
+      {readout?.kind === "cell" ? <TracePanel key={readoutCaption} trace={trace} /> : undefined}
       <Facts caption="World" rows={worldRows} />
       {metrics.length === 0 ? undefined : <Facts caption="Metrics" rows={metrics} />}
       {agentLayers.length === 0 || shownLayer === undefined ? undefined : (

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseRequest, parseResponse, transferablesOf } from "../src/web/protocol.ts";
 import { sampleHistory } from "../src/web/series.ts";
 import type { SpaceKind } from "@mearman/motes-wasm";
-import type { ReadyResponse, WorkerRequest, WorkerResponse } from "../src/web/protocol.ts";
+import type { ReadyResponse, Trace, WorkerRequest, WorkerResponse } from "../src/web/protocol.ts";
 import { budgetFor } from "./support/test-budget.ts";
 
 const SIZE = 3;
@@ -58,7 +58,18 @@ const REQUESTS: readonly WorkerRequest[] = [
   { type: "view", view: VIEW },
   { key: INSPECTED, tick: TICK, type: "digest" },
   { entry: INSPECTED, type: "inspect" },
+  { key: INSPECTED, program: "export {};", type: "trace" },
 ];
+
+/** What a trace of a rule that failed found: a visit whose steps are a statement and an expression. */
+const TRACE: Trace = {
+  failure: "boom",
+  omitted: 1,
+  outcome: "traced",
+  tick: TICK,
+  visited: SIZE,
+  visits: [{ kind: "cell", slot: SIZE, steps: [{ probe: 0 }, { probe: 1, value: "true" }] }],
+};
 
 function frame(): WorkerResponse {
   return {
@@ -195,6 +206,7 @@ function responses(): readonly WorkerResponse[] {
     { message: "boom", type: "error" },
     { id: INSPECTED, type: "answered" },
     { digest: "0123456789abcdef", key: INSPECTED, type: "digest" },
+    { key: INSPECTED, trace: TRACE, type: "trace" },
   ];
 }
 
@@ -255,6 +267,13 @@ describe("worker protocol", () => {
     }
     const none: WorkerResponse = { digest: undefined, key: INSPECTED, type: "digest" };
     expect(parseResponse(structuredClone(none))).toEqual(none);
+    for (const trace of [
+      { outcome: "refused", reason: "no cell" },
+      { omitted: 0, outcome: "traced", tick: TICK, visited: 0, visits: [] },
+    ] as const) {
+      const said: WorkerResponse = { key: INSPECTED, trace, type: "trace" };
+      expect(parseResponse(structuredClone(said))).toEqual(said);
+    }
     const sent = frame();
     const buffers = transferablesOf(sent);
     expect(buffers).toHaveLength(SIZE + MARK_ARRAYS + STROKE_ARRAYS);
@@ -299,6 +318,8 @@ describe("worker protocol", () => {
       { type: "digest", key: 1 },
       { type: "digest", key: "1", tick: 1 },
       { type: "init", model: "life" },
+      { type: "trace", key: 1 },
+      { type: "trace", program: "" },
     ]) {
       expect(() => parseRequest(data)).toThrow(TypeError);
     }
@@ -319,6 +340,17 @@ describe("worker protocol", () => {
       { type: "answered" },
       { type: "digest", digest: "0" },
       { type: "digest", digest: 0, key: 1 },
+      ...[
+        undefined,
+        { outcome: "refused" },
+        { ...TRACE, outcome: "guessed" },
+        { ...TRACE, failure: 1 },
+        { ...TRACE, tick: "1" },
+        { ...TRACE, visits: [{ kind: "cell", slot: 1 }] },
+        { ...TRACE, visits: [{ kind: "cell", slot: 1, steps: [{ value: "1" }] }] },
+        { ...TRACE, visits: [{ kind: "cell", slot: 1, steps: [{ probe: 1, value: 1 }] }] },
+      ].map((trace) => ({ key: 1, trace, type: "trace" })),
+      { type: "trace", trace: TRACE },
     ]) {
       expect(() => parseResponse(data)).toThrow(TypeError);
     }

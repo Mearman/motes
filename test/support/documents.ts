@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkDocument, DOCUMENT_VERSION } from "../../src/document/index.ts";
+import type { MotesDocument } from "../../src/document/index.ts";
 import type { TemplateSource } from "../../src/web/index.ts";
 
 /** The directory of document fixtures: one subdirectory per format version that is no longer the current one, each holding documents written by that version of the library. */
@@ -133,24 +134,33 @@ export function readAt(root: unknown, path: readonly Step[]): unknown {
   }, root);
 }
 
+function templateFile(id: string): string {
+  return join(TEMPLATES, `${id}.json`);
+}
+
 /**
- * A template document by its model's id, read from `src/models/documents` and checked, as the app's own template source finds it.
+ * The template document of a model that has one, read from `src/models/documents` and checked.
  * @param id - The model's id.
- * @returns The template, or undefined when no model of that id has one.
- * @throws Error when the template is not a valid document.
+ * @returns The template.
+ * @throws Error when no model of that id has one, or it is not a valid document.
  */
-export const diskTemplates: TemplateSource = async (id) => {
-  const file = join(TEMPLATES, `${id}.json`);
-  if (!existsSync(file)) {
-    return Promise.resolve(undefined);
-  }
-  const checked = checkDocument(parseJson(readFileSync(file, "utf8")));
+export function templateOf(id: string): MotesDocument {
+  const checked = checkDocument(parseJson(readFileSync(templateFile(id), "utf8")));
   if (!checked.ok) {
     throw new Error(`the template ${id} is not valid: ${JSON.stringify(checked.diagnostics)}`);
   }
 
-  return Promise.resolve(checked.document);
-};
+  return checked.document;
+}
+
+/**
+ * A template document by its model's id, as the app's own template source finds it.
+ * @param id - The model's id.
+ * @returns The template, or undefined when no model of that id has one.
+ * @throws Error when the template is not a valid document.
+ */
+export const diskTemplates: TemplateSource = async (id) =>
+  Promise.resolve(existsSync(templateFile(id)) ? templateOf(id) : undefined);
 
 /**
  * A source that has no templates, so an edited document is linked whole, as a link of a model with no template is.

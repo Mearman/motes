@@ -66,6 +66,7 @@ const REQUESTS: {
   play: { ticksPerSecond: 10, type: "play" },
   seek: { tick: SEEK_TICK, type: "seek" },
   step: { type: "step" },
+  trace: { key: 1, program: "", type: "trace" },
   view: { type: "view", view: VIEW },
 };
 

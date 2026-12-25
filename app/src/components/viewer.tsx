@@ -167,7 +167,7 @@ async function wholeLink(state: ViewerState): Promise<LinkReadiness> {
  */
 export function Viewer(props: ViewerProps): ReactElement {
   const { initial, keep, link, model, printed, saved, unviewed = false } = props;
-  const { clearInspection, send, snapshot } = useRunner(printed?.language ?? "typescript");
+  const { clearInspection, send, snapshot, trace } = useRunner(printed?.language ?? "typescript");
   const [build, setBuild] = useState({ seed: initial.seed, values: initial.values });
   const [rawView, setRawView] = useState<ViewOptions>(initial.view);
   const [speed, setSpeed] = useState<number>(SPEED.default);
@@ -605,6 +605,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           shownLayer={layer?.label}
           space={shownSpace?.space}
           topopolis={shownSpace?.topopolis}
+          trace={trace}
         />
       </InSlot>
       <InSlot name="plots">

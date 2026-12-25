@@ -53,7 +53,7 @@ An open model has six panels: `parameters`, `layers`, `inspector`, `plots`, `tab
 
 - **`parameters`:** a filter and collapsible groups appear when there are many parameters. A parameter changed from its default is marked, and can be reset on its own or with "Reset defaults".
 - **`layers`:** each layer is a card with its swatch, its count and its switch, and a colour bar with the range of its palette. A lattice of more than two dimensions gets its slice here, and topopolis models display **Segment navigator** for jumping segments (`0..1,799,999`), strands, cutaway modes, docks, and promoting a viewed segment to simulation focus.
-- **`inspector`:** the cell under the pointer with every layer's value there, the world's tick, seed, kind of space with its sizes, segment count (for a topopolis) and digest (which can be copied), the metrics and the agents drawn. A selection can be dismissed, and a 3D view adds how it was rendered.
+- **`inspector`:** the cell under the pointer with every layer's value there, the world's tick, seed, kind of space with its sizes, segment count (for a topopolis) and digest (which can be copied), the metrics and the agents drawn. A selection can be dismissed, and a 3D view adds how it was rendered. With a cell of a block model picked, "Trace a rule" explains what a rule does there ([Tracing a rule](#tracing-a-rule)).
 
 The gallery at `#/` filters its models by name or topic and by category. The `plots` tab draws a crosshair that reads out every series at the pointer, and its legend switches series on and off. The `table` tab exports its runs as CSV.
 
@@ -110,6 +110,14 @@ The dialect's parsers read both languages, and the TypeScript view's types are c
 The Python of a block model can also run in the page. The "Run in Python" form takes a `Seed` and a number of `Ticks`, then runs the module in Pyodide on the motes engine. It reports the world's tick and the digest of its snapshot, which equal the registered model's for the same seed. An exception the module raises is marked on its line.
 
 "Check in Python" compares that module with the stage. It runs the Python at the stage's seed and parameter values to the stage's tick and compares the digests of the two snapshots. The form then says that the worlds are identical or names the tick they part at, which it finds by bisection: they are identical the tick before and differ there ([`app/src/runtime/python-check.ts`](../app/src/runtime/python-check.ts)). The stage keeps its tick and goes on playing. A model that has failed on the stage, or an edit that is refused, leaves nothing to compare, so the button is disabled until there is.
+
+### Tracing a rule
+
+"Trace a rule", in the `inspector` tab once a cell is picked, lists what one rule does in the next tick for the motes in that cell. Choose the `Rule` and press "Trace the next tick". The steps are listed in the order the rule took them: each statement it came to, and each value its expressions gave, those of the routines it calls included. A number or a word that shows its own value is left out. Where the cell holds several motes the rule visits, `Mote` picks one.
+
+The step chosen is marked in all three views of the source, as a selection is. A click chooses a step, and so do the arrow keys, `Home` and `End` once the list has the focus.
+
+The tick is computed in a world of its own, which starts from the stage's snapshot, so the stage stays where it is. A tick that fails is traced up to the step it failed at. The program traced is the TypeScript the view shows with a call around each step that passes its value on ([`app/src/runtime/traced-program.ts`](../app/src/runtime/traced-program.ts)), so it computes the same world.
 
 ## Commands and shortcuts
 

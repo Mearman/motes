@@ -6,6 +6,8 @@ import type {
   InspectionResponse,
   ReadyResponse,
   SentRequest,
+  Trace,
+  TraceResponse,
   WorkerRequest,
 } from "@mearman/motes/web";
 import {
@@ -16,6 +18,7 @@ import {
 } from "../runtime/runner-watchdog.ts";
 import type { RunnerWatchdog } from "../runtime/runner-watchdog.ts";
 import { RUNNER_STARTED } from "../runtime/runner-started.ts";
+import { createStageAnswers } from "../runtime/stage-answers.ts";
 import { createStageDigests, NO_STAGE_WORLD, STAGE_REBUILT } from "../runtime/stage-digests.ts";
 import type { CodeLanguage } from "../document-editor/controller.ts";
 import { setRunState } from "../workbench/status-store.ts";
@@ -57,12 +60,13 @@ function startWorker(language: CodeLanguage): Worker {
 /**
  * Runs the simulation in a module worker for as long as the component lives.
  * @param language - The language of the programs it runs; a registered model runs in the TypeScript one.
- * @returns The latest state the worker reported, and a function that sends it a request.
+ * @returns The latest state the worker reported, and functions that send it a request, clear the inspected cell and trace a rule there: the traced program's steps for the motes in that cell, rejected when the world goes before it answers.
  */
 export function useRunner(language: CodeLanguage): {
   clearInspection: () => void;
   send: (request: WorkerRequest) => void;
   snapshot: RunnerSnapshot;
+  trace: (program: string) => Promise<Trace>;
 } {
   const [snapshot, setSnapshot] = useState<RunnerSnapshot>(NOTHING);
   const worker = useRef<Worker | undefined>(undefined);
@@ -84,6 +88,14 @@ export function useRunner(language: CodeLanguage): {
     return true;
   }, []);
   const [digests] = useState(() => createStageDigests(post));
+  const [traces] = useState(() => createStageAnswers<TraceResponse>(post, NO_STAGE_WORLD));
+  const cancelAsked = useCallback(
+    (reason: string) => {
+      digests.cancel(reason);
+      traces.cancel(reason);
+    },
+    [digests, traces],
+  );
 
   useEffect(() => {
     let created: Worker | undefined;
@@ -108,6 +120,9 @@ export function useRunner(language: CodeLanguage): {
           case "digest":
             digests.received(response);
             break;
+          case "trace":
+            traces.received(response);
+            break;
           case "ready":
             setSnapshot((previous) => ({
               ...previous,
@@ -127,7 +142,7 @@ export function useRunner(language: CodeLanguage): {
             {
               const { callback, message, offset } = response;
               const failure = { callback, message, offset, source: source.current };
-              digests.cancel(message);
+              cancelAsked(message);
               setSnapshot((previous) => ({ ...previous, error: message, failure }));
             }
             break;
@@ -137,7 +152,7 @@ export function useRunner(language: CodeLanguage): {
       // A worker whose script fails to load or throws as it starts answers nothing, and without this the page would show a build in progress until the watchdog's wait for a tick passed.
       next.addEventListener("error", () => {
         watchdog.current?.dispose();
-        digests.cancel(RUNNER_FAILED_MESSAGE);
+        cancelAsked(RUNNER_FAILED_MESSAGE);
         setSnapshot((previous) => ({
           ...previous,
           error: RUNNER_FAILED_MESSAGE,
@@ -150,7 +165,7 @@ export function useRunner(language: CodeLanguage): {
     // A tick that does not finish holds the worker, so the only way to stop it is to end it: the page then says so, and the next build starts a fresh worker.
     const watching = createRunnerWatchdog(() => {
       created?.terminate();
-      digests.cancel(TICK_STALLED_MESSAGE);
+      cancelAsked(TICK_STALLED_MESSAGE);
       created = start();
       worker.current = created;
       setSnapshot((previous) => ({
@@ -167,12 +182,12 @@ export function useRunner(language: CodeLanguage): {
 
     return () => {
       watching.dispose();
-      digests.cancel(NO_STAGE_WORLD);
+      cancelAsked(NO_STAGE_WORLD);
       created?.terminate();
       worker.current = undefined;
       watchdog.current = undefined;
     };
-  }, [digests, language]);
+  }, [cancelAsked, digests, language, traces]);
 
   const [seed, setSeed] = useState<number>();
   const [values, setValues] = useState<Values>();
@@ -182,16 +197,25 @@ export function useRunner(language: CodeLanguage): {
         setSeed(request.seed);
         setValues(request.values);
         source.current = request.source;
-        // The world the digests are of makes way for the one this builds.
-        digests.cancel(STAGE_REBUILT);
+        // The world asked about makes way for the one this builds.
+        cancelAsked(STAGE_REBUILT);
       }
       post(request);
     },
-    [digests, post],
+    [cancelAsked, post],
   );
   const clearInspection = useCallback(() => {
     setSnapshot((previous) => ({ ...previous, inspection: undefined }));
   }, []);
+
+  const trace = useCallback(
+    async (program: string) => {
+      const answer = await traces.ask((key) => ({ key, program, type: "trace" }));
+
+      return answer.trace;
+    },
+    [traces],
+  );
 
   // The workbench's status bar and command palette read the simulation through the status store, since the viewer that owns this hook is one component among the panes.
   const { error, failure, frame } = snapshot;
@@ -208,5 +232,5 @@ export function useRunner(language: CodeLanguage): {
     [],
   );
 
-  return { clearInspection, send, snapshot };
+  return { clearInspection, send, snapshot, trace };
 }
