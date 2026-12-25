@@ -274,7 +274,13 @@ describe("the runner of a loaded program", () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
-    expect(received).toEqual([{ message: "this world cannot be built", type: "error" }]);
+    expect(received).toEqual([
+      {
+        message: "this world cannot be built",
+        offset: source.indexOf("new RangeError"),
+        type: "error",
+      },
+    ]);
   });
 });
 

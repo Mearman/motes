@@ -47,6 +47,9 @@ export interface BlocksEdit {
   readonly result: CheckResult;
 }
 
+/** Something said of a node of the document, marked on the block that shows it. */
+type Finding = Pick<Diagnostic, "message" | "path">;
+
 /** The props of the block view of a document. */
 export interface DocumentBlocksViewProps {
   /** The document the view draws. A new document is drawn once it differs from what the view last drew or reported. */
@@ -54,7 +57,7 @@ export interface DocumentBlocksViewProps {
   /** Called after each edit the user makes in the blocks, never for a change of `document`. */
   readonly onEdit: (edit: BlocksEdit) => void;
   /** Findings to mark on the blocks they fall in, by their paths. */
-  readonly diagnostics: readonly Diagnostic[];
+  readonly diagnostics: readonly Finding[];
   /** Called with the path of the block the user selects, and with undefined when it is put down; never for `linked`. A view shown on its own has no other to tell, and leaves it out. */
   readonly onSelect?: (path: DocumentPath | undefined) => void;
   /** The path of what is selected in another view, whose block is outlined and scrolled to; undefined outlines none. */
@@ -243,7 +246,7 @@ class DocumentSession {
   public onProgress: ((progress: DrawProgress | undefined) => void) | undefined;
 
   /** The findings last given, marked again once a document drawn in steps is whole. */
-  private diagnostics: readonly Diagnostic[] = [];
+  private diagnostics: readonly Finding[] = [];
 
   public readonly search: WorkspaceSearch;
 
@@ -394,7 +397,7 @@ class DocumentSession {
    * Marks each finding on the block it falls in.
    * @param diagnostics - The findings.
    */
-  public mark(diagnostics: readonly Diagnostic[]): void {
+  public mark(diagnostics: readonly Finding[]): void {
     this.diagnostics = diagnostics;
     for (const id of this.marked) {
       this.workspace.getBlockById(id)?.setWarningText(null);

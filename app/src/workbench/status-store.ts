@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { WorkerRequest } from "@mearman/motes/web";
+import type { ErrorResponse, WorkerRequest } from "@mearman/motes/web";
 
 /** The model the main area shows, as the status bar and the command palette describe it. */
 export interface OpenModel {
@@ -11,6 +11,12 @@ export interface OpenModel {
   readonly engine: number;
 }
 
+/** What stopped the simulation: the message, which of the model's functions threw it and where in the program it ran. */
+export type StageFailure = Omit<ErrorResponse, "type"> & {
+  /** The program the stage ran, or undefined for a registered model. */
+  readonly source: string | undefined;
+};
+
 /** What the running simulation last reported, as the status bar shows it. */
 export interface RunState {
   /** The tick drawn last, or undefined before the first frame. */
@@ -21,6 +27,8 @@ export interface RunState {
   readonly seed: number | undefined;
   /** The message of the last failure. */
   readonly error: string | undefined;
+  /** The last failure in full, for the source to mark where it happened; undefined for one that is not the model's, as a worker that did not start. */
+  readonly failure: StageFailure | undefined;
 }
 
 /** What the workbench knows of the page in its main area. */
@@ -93,6 +101,14 @@ export function sendToRunner(request: WorkerRequest): boolean {
   runner(request);
 
   return true;
+}
+
+/**
+ * What stopped the simulation on the page, re-rendering the caller only when that changes and not with each frame drawn.
+ * @returns The failure, or undefined while nothing has failed.
+ */
+export function useStageFailure(): StageFailure | undefined {
+  return useSyncExternalStore(subscribe, () => status.run?.failure);
 }
 
 /**

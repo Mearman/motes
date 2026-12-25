@@ -3,12 +3,15 @@ import type { DocumentPath, MotesDocument, Span } from "@mearman/motes/document"
 import { useCallback, useMemo, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { DocumentBlocksView } from "../blocks/document-blocks-view.tsx";
+import type { StageFailure } from "../workbench/status-store.ts";
 import { editable, editBlocks, editCode, editorState } from "./controller.ts";
 import type { CodeLanguage, EditorState, Pane, TypedCode } from "./controller.ts";
-import { DocumentCodeView, UNLINKED } from "./document-code-view.tsx";
+import { DocumentCodeView, UNLINKED, UNMARKED } from "./document-code-view.tsx";
 import { PaneEditor } from "./pane-editor.tsx";
 import { pathAtCaret, spansOfPath } from "./selection.ts";
 import type { Selection } from "./selection.ts";
+import { marksOf, stageFindings } from "./stage-findings.ts";
+import type { CodeMark, StageFinding } from "./stage-findings.ts";
 import { useTypeProblems } from "./type-check.ts";
 
 /** The props of the document editor. */
@@ -19,6 +22,8 @@ export interface DocumentEditorProps {
   readonly typed?: TypedCode | undefined;
   /** Called with each new document an edit in any view makes. */
   readonly onDocument?: (document: MotesDocument) => void;
+  /** What stopped the running model, marked where it happened in each view while the editor shows the document that ran. */
+  readonly failure?: StageFailure | undefined;
   /** What the Python view shows under its code, given the code: the run in Pyodide. */
   readonly pythonTools?: (text: string) => ReactNode;
   /** Places the control that picks the views, as the source panel puts it in its header's row; the editor draws it on a bar of its own without this. */
@@ -32,9 +37,13 @@ export interface DocumentEditorProps {
   readonly opensForBlocks?: boolean;
 }
 
+/** No findings, for a model that has not failed. */
+const NO_FINDINGS: readonly StageFinding[] = [];
+
 /** The props of a code view of the document that is type checked while it is shown. */
 interface CheckedTypeScriptProps {
   readonly dark: boolean;
+  readonly failures: readonly CodeMark[];
   readonly linked: readonly Span[];
   readonly onCaret: (offset: number) => void;
   readonly state: EditorState;
@@ -47,7 +56,7 @@ interface CheckedTypeScriptProps {
  * @returns The view.
  */
 function CheckedTypeScript(props: CheckedTypeScriptProps): ReactElement {
-  const { dark, linked, onCaret, onEdit, state } = props;
+  const { dark, failures, linked, onCaret, onEdit, state } = props;
   const code = state.code.typescript;
   const typeCheck = useTypeProblems(code.text, true);
 
@@ -55,6 +64,7 @@ function CheckedTypeScript(props: CheckedTypeScriptProps): ReactElement {
     <DocumentCodeView
       dark={dark}
       diagnostics={code.diagnostics}
+      failures={failures}
       language="typescript"
       linked={linked}
       onCaret={onCaret}
@@ -67,12 +77,12 @@ function CheckedTypeScript(props: CheckedTypeScriptProps): ReactElement {
 }
 
 /**
- * The editor of a block model: the document as blocks, TypeScript and Python, in any combination side by side. Each view is editable; an edit in one updates the document and the other two, and an edit refused (outside the dialect, or by the document's rules) is marked where it was made while the document and the other views, read only until it is fixed, stay as they were. What is selected in one view, the node at a code view's caret or a block, is marked in the others. The frame measures its own width and keeps the views chosen (`PaneEditor`).
+ * The editor of a block model: the document as blocks, TypeScript and Python, in any combination side by side. Each view is editable; an edit in one updates the document and the other two, and an edit refused (outside the dialect, or by the document's rules) is marked where it was made while the document and the other views, read only until it is fixed, stay as they were. What is selected in one view, the node at a code view's caret or a block, is marked in the others, and a failure of the running model is marked in all three on the rule or other declaration that failed and on the step it failed at. The frame measures its own width and keeps the views chosen (`PaneEditor`).
  * @param props - The document.
  * @returns The editor.
  */
 export function DocumentEditor(props: DocumentEditorProps): ReactElement {
-  const { onDocument, onEnlarge, opensForBlocks = false, pythonTools, renderBar } = props;
+  const { failure, onDocument, onEnlarge, opensForBlocks = false, pythonTools, renderBar } = props;
   const [state, setState] = useState<EditorState>(() => editorState(props.document, props.typed));
   const dark = useComputedColorScheme("light") === "dark";
   const [selection, setSelection] = useState<Selection | undefined>(undefined);
@@ -90,6 +100,20 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
 
     return { python: linkedIn("python"), typescript: linkedIn("typescript") };
   }, [selected, selection?.pane, state.code]);
+  const findings = useMemo(
+    () => (failure === undefined ? NO_FINDINGS : stageFindings(state.document, failure)),
+    [failure, state.document],
+  );
+  const failures = useMemo(() => {
+    const marksIn = (language: CodeLanguage): readonly CodeMark[] =>
+      findings.length === 0 ? UNMARKED : marksOf(state.code[language], findings);
+
+    return { python: marksIn("python"), typescript: marksIn("typescript") };
+  }, [findings, state.code]);
+  const blockFindings = useMemo(
+    () => [...state.blockFindings, ...findings],
+    [findings, state.blockFindings],
+  );
   // A block put down only empties the selection made in the blocks: moving to a code view puts it down too, once the caret there is already the selection.
   const selectBlock = useCallback((path: DocumentPath | undefined): void => {
     setSelection((current) => {
@@ -117,6 +141,7 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
       return (
         <CheckedTypeScript
           dark={dark}
+          failures={failures.typescript}
           linked={linked.typescript}
           onCaret={onCaret}
           onEdit={edit}
@@ -129,6 +154,7 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
       <DocumentCodeView
         dark={dark}
         diagnostics={code.diagnostics}
+        failures={failures[language]}
         language={language}
         linked={linked[language]}
         onCaret={onCaret}
@@ -151,7 +177,7 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
     pane === "blocks" ? (
       <DocumentBlocksView
         dark={dark}
-        diagnostics={state.blockFindings}
+        diagnostics={blockFindings}
         document={state.document}
         linked={selection?.pane === "blocks" ? undefined : selected}
         onEdit={(edit) => {

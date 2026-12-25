@@ -1,0 +1,141 @@
+import { pathAt, printTypeScript, tiersOf } from "@mearman/motes/document";
+import type { Diagnostic, DocumentPath, MotesDocument } from "@mearman/motes/document";
+import type { ModelCallback } from "@mearman/motes-wasm";
+import type { StageFailure } from "../workbench/status-store.ts";
+import type { CodeText } from "./controller.ts";
+import { spansOfPath } from "./selection.ts";
+
+/** What stopped the stage, at a place of the document: the rule or other declaration that failed, or the step it failed at. */
+export type StageFinding = Pick<Diagnostic, "message" | "path">;
+
+/** The members of a node that hold a list of statements, so the member and an index after it name a statement. */
+const STATEMENT_LISTS: ReadonlySet<number | string | undefined> = new Set([
+  "body",
+  "down",
+  "otherwise",
+  "up",
+]);
+
+/**
+ * The declaration a callback of the running program was printed from.
+ * @param document - The document the program was printed from.
+ * @param callback - The callback.
+ * @returns Its path, or undefined when the document declares nothing of its name.
+ */
+function declarationOf(document: MotesDocument, callback: ModelCallback): DocumentPath | undefined {
+  const at = (path: DocumentPath, index: number): DocumentPath | undefined =>
+    index < 0 ? undefined : [...path, index];
+  const tiers = tiersOf(document);
+  switch (callback.role) {
+    case "coupling":
+      return at(
+        ["couplings"],
+        (document.couplings ?? []).findIndex(({ name }) => name === callback.name),
+      );
+    case "field":
+      for (const { kinds, path } of tiers) {
+        for (const [index, kind] of kinds.entries()) {
+          if (kind.id === callback.kind) {
+            return at(
+              [...path, "kinds", index, "fields"],
+              kind.fields.findIndex(({ id }) => id === callback.name),
+            );
+          }
+        }
+      }
+
+      return undefined;
+    case "metric":
+      return at(
+        ["metrics"],
+        document.metrics.findIndex(({ id }) => id === callback.name),
+      );
+    case "rule": {
+      const tier = tiers.find(({ id }) => id === callback.tier);
+
+      return tier === undefined
+        ? undefined
+        : at(
+            [...tier.path, "rules"],
+            tier.rules.findIndex(({ name }) => name === callback.name),
+          );
+    }
+    case "setup": {
+      const tier = tiers.find(({ id }) => id === callback.tier);
+
+      return tier === undefined ? undefined : [...tier.path, "setup"];
+    }
+    default:
+      throw new Error(`Unknown callback ${JSON.stringify(callback satisfies never)}`);
+  }
+}
+
+/** The member of a metric or a reporter that holds the value it gives, which is evaluated after its statements. */
+const RESULT = "e";
+
+/**
+ * The step that holds a node: the innermost statement, or the value a metric or a reporter gives.
+ * @param path - The node's path.
+ * @returns The step's path, or undefined for a node outside both, as a parameter's.
+ */
+function stepAt(path: DocumentPath): DocumentPath | undefined {
+  const statement = path.findLastIndex(
+    (step, at) => typeof step === "number" && STATEMENT_LISTS.has(path[at - 1]),
+  );
+  const index = statement === -1 ? path.indexOf(RESULT) : statement;
+
+  return index === -1 ? undefined : path.slice(0, index + 1);
+}
+
+/**
+ * What stopped the stage, on the document it ran: the rule, setup or other declaration that failed, and the step that was running when the engine's stack says where, which a routine the rule calls may hold.
+ * @param document - The document the editor shows.
+ * @param failure - What stopped the stage.
+ * @returns The findings; none when the stage ran another document than this one, as it does until an edit is built.
+ */
+export function stageFindings(
+  document: MotesDocument,
+  failure: StageFailure,
+): readonly StageFinding[] {
+  const printed = printTypeScript(document);
+  if (failure.source !== printed.text) {
+    return [];
+  }
+  const { callback, message, offset } = failure;
+  const declaration = callback === undefined ? undefined : declarationOf(document, callback);
+  const node = offset === undefined ? undefined : pathAt(printed, offset);
+  const step = node === undefined ? undefined : stepAt(node);
+
+  return [declaration, step].flatMap((path) => (path === undefined ? [] : [{ message, path }]));
+}
+
+/** A range of a code view's text to mark, and why. */
+export interface CodeMark {
+  readonly from: number;
+  readonly message: string;
+  readonly to: number;
+}
+
+/**
+ * Where findings fall in a code view: the first line each node prints, since a rule's or a loop's own words are on it and the rest is what it holds.
+ * @param code - What the code view shows.
+ * @param findings - The findings.
+ * @returns The ranges; none in text that is refused.
+ */
+export function marksOf(code: CodeText, findings: readonly StageFinding[]): readonly CodeMark[] {
+  return findings.flatMap(({ message, path }) => {
+    const [span] = spansOfPath(code, path);
+    if (span === undefined) {
+      return [];
+    }
+    const newline = code.text.indexOf("\n", span.start);
+
+    return [
+      {
+        from: span.start,
+        message,
+        to: newline === -1 ? span.end : Math.min(newline, span.end),
+      },
+    ];
+  });
+}
