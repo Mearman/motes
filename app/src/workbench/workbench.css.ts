@@ -6,7 +6,9 @@ import {
   ACTIVITY_WIDTH,
   BOTTOM_HEIGHT,
   PAGE_MIN_HEIGHT_PX,
+  PHONE_STATUS_HEIGHT,
   SKIP_ROW_HEIGHT,
+  STATUS_HEIGHT,
   TOUCH_TARGET_PX,
 } from "./sizes.ts";
 
@@ -458,14 +460,19 @@ export const problemDot = style({
   width: rem(PROBLEM_DOT_PX),
 });
 
-/** The bottom-right stack of toasts, where the app shows them, lifted clear of the status bar. Mantine renders a stack for every position, so only that one moves; the doubled class outranks the position Mantine gives it. */
+/** The bottom-right stack of toasts, where the app shows them. Mantine renders a stack for every position, so only that one moves; the doubled class outranks the position Mantine gives it. */
+const TOASTS = '&&[data-position="bottom-right"]';
+
+/** The stacks of toasts, lifted clear of the status bar. They are drawn outside the app shell, whose own variables do not reach them, so its status bar's heights are named here. */
 export const notifications = style({
-  selectors: {
-    '&&[data-position="bottom-right"]': {
-      // The status bar's height, which the app shell sets for each window width.
-      bottom: `calc(var(--app-shell-footer-height) + ${vars.spacing.sm})`,
+  "@media": {
+    [PHONE_QUERY]: {
+      selectors: {
+        [TOASTS]: { bottom: `calc(${rem(PHONE_STATUS_HEIGHT)} + ${vars.spacing.sm})` },
+      },
     },
   },
+  selectors: { [TOASTS]: { bottom: `calc(${rem(STATUS_HEIGHT)} + ${vars.spacing.sm})` } },
 });
 
 /** A place a page draws into from its own tree: fills the pane it sits in and lays its content out as a column. What the page floats over it is placed against it. */
