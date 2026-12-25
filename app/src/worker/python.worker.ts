@@ -2,6 +2,7 @@ import { loadPyodide } from "pyodide";
 import { contain } from "../runtime/contain.ts";
 import type { PythonRuntime } from "../runtime/python.ts";
 import { pythonIndexUrl, pythonWheelUrl } from "../runtime/python-files.ts";
+import { pythonStartFailure } from "../runtime/python-start.ts";
 import { isPythonRequest } from "../runtime/python-protocol.ts";
 import type { PythonRequest, PythonResponse } from "../runtime/python-protocol.ts";
 
@@ -67,7 +68,7 @@ self.addEventListener("message", (event: MessageEvent<unknown>) => {
         id: request.id,
         result: {
           line: undefined,
-          message: `Python did not start: ${error instanceof Error ? error.message : String(error)}`,
+          message: pythonStartFailure(error),
           type: "failed",
         },
       });

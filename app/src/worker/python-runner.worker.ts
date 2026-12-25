@@ -3,6 +3,7 @@ import type { WorkerResponse } from "@mearman/motes/web";
 import { contain } from "../runtime/contain.ts";
 import { createPythonPrograms } from "../runtime/python-program.ts";
 import { pythonIndexUrl, pythonWheelUrl } from "../runtime/python-files.ts";
+import { pythonStartFailure } from "../runtime/python-start.ts";
 import { requestIdOf } from "../runtime/request-id.ts";
 import { RUNNER_STARTED } from "../runtime/runner-started.ts";
 
@@ -49,7 +50,7 @@ self.addEventListener("message", (event: MessageEvent<unknown>) => {
     (error: unknown) => {
       post(
         {
-          message: `Python did not start: ${error instanceof Error ? error.message : String(error)}`,
+          message: pythonStartFailure(error),
           type: "error",
         },
         [],
