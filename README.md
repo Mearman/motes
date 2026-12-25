@@ -256,6 +256,7 @@ The app's experiments page runs the same search in the browser and writes the sa
 | ----------------------------- | ---------------------------------------------------------------- |
 | The web app and its workbench | [`docs/app.md`](docs/app.md)                                     |
 | The blocks editor             | [`docs/app.md`](docs/app.md#editing-a-model-as-blocks-or-code)   |
+| How the source views work     | [`docs/source-reference.md`](docs/source-reference.md)           |
 | The block document format     | [`docs/document.md`](docs/document.md)                           |
 | The model viewer              | [`docs/viewer.md`](docs/viewer.md)                               |
 | Experiments in the app        | [`docs/experiments.md`](docs/experiments.md)                     |
