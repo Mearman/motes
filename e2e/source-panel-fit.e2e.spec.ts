@@ -138,10 +138,15 @@ for (const place of PYTHON_PLACES) {
         form.getByRole("textbox", { name: "Seed" }),
         form.getByRole("textbox", { name: "Ticks" }),
         form.getByRole("button", { name: "Run in Python" }),
+        form.getByRole("button", { name: "Check in Python" }),
       ].map(async (control) => control.boundingBox()),
     );
     if (frame === null || box === null || code === null || fields.includes(null)) {
       throw new Error("the Python view, its form or its code is not laid out");
+    }
+    // Every control is whole inside the form.
+    for (const field of fields) {
+      expect(field === null ? 0 : field.x + field.width).toBeLessThanOrEqual(box.x + box.width);
     }
     // The form is under the code, never over a line of it.
     expect(box.y).toBeGreaterThanOrEqual(code.y + code.height - 1);

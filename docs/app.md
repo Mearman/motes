@@ -109,6 +109,8 @@ The dialect's parsers read both languages, and the TypeScript view's types are c
 
 The Python of a block model can also run in the page. The "Run in Python" form takes a `Seed` and a number of `Ticks`, then runs the module in Pyodide on the motes engine. It reports the world's tick and the digest of its snapshot, which equal the registered model's for the same seed. An exception the module raises is marked on its line.
 
+"Check in Python" compares that module with the stage. It runs the Python at the stage's seed and parameter values to the stage's tick and compares the digests of the two snapshots. The form then says that the worlds are identical or names the tick they part at, which it finds by bisection: they are identical the tick before and differ there ([`app/src/runtime/python-check.ts`](../app/src/runtime/python-check.ts)). The stage keeps its tick and goes on playing. A model that has failed on the stage, or an edit that is refused, leaves nothing to compare, so the button is disabled until there is.
+
 ## Commands and shortcuts
 
 The command palette opens with Ctrl+K, or Cmd+K on a Mac. It reaches every model, worked example and command. The commands include:

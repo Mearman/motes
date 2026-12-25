@@ -2319,6 +2319,16 @@
     "firefox": 3,
     "webkit": 4.4
   },
+  "python-check.e2e.spec.ts › checks a model's Python against the stage at its seed, values and tick, and again after an edit": {
+    "chromium": 25,
+    "firefox": 35,
+    "webkit": 35
+  },
+  "python-check.e2e.spec.ts › marks the line of an exception a model raises when it is run in Python": {
+    "chromium": 25,
+    "firefox": 35,
+    "webkit": 35
+  },
   "python.e2e.spec.ts › opens the flocking model's Python, switches it with the blocks without a change, and runs it in Pyodide to the registered model's world": {
     "chromium": 15.3,
     "firefox": 23.7,

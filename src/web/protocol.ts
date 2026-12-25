@@ -91,11 +91,20 @@ export interface InspectRequest {
   readonly entry: number;
 }
 
+/** Asks for the digest of the system's world at a tick, which leaves the system at its own tick and a run playing. It waits for a build that was asked for before it. */
+export interface DigestRequest {
+  readonly type: "digest";
+  /** A number the page knows the answer by. */
+  readonly key: number;
+  readonly tick: number;
+}
+
 /**
  * What the page asks of the worker.
  */
 export type WorkerRequest =
   | BackRequest
+  | DigestRequest
   | InitRequest
   | InspectRequest
   | PauseRequest
@@ -248,6 +257,15 @@ export interface ErrorResponse {
   readonly offset?: number | undefined;
 }
 
+/** The digest of the system's world at a tick. */
+export interface DigestResponse {
+  readonly type: "digest";
+  /** The key of the request. */
+  readonly key: number;
+  /** The 64-bit FNV-1a digest of the world's snapshot at the tick, as a frame's, or `undefined` when no system is built. */
+  readonly digest: string | undefined;
+}
+
 /** The worker has finished with a request: everything it says to that request came before, except the later frames of a run the request set playing. Every request is answered with exactly one, a request that draws nothing and a build a later one replaced included, so a page knows which of its requests the worker still holds; no other response says which request it belongs to. */
 export interface AnsweredResponse {
   readonly type: "answered";
@@ -259,7 +277,12 @@ export interface AnsweredResponse {
  * What the worker tells the page.
  */
 export type WorkerResponse =
-  AnsweredResponse | ErrorResponse | FrameResponse | InspectionResponse | ReadyResponse;
+  | AnsweredResponse
+  | DigestResponse
+  | ErrorResponse
+  | FrameResponse
+  | InspectionResponse
+  | ReadyResponse;
 
 function uniqueArrayBuffers(candidates: readonly ArrayBufferLike[]): ArrayBuffer[] {
   const seen = new Set<ArrayBuffer>();
@@ -440,6 +463,11 @@ export function parseRequest(data: unknown): WorkerRequest {
       case "view":
         if (isView(data.view)) {
           return { type: "view", view: data.view };
+        }
+        break;
+      case "digest":
+        if (typeof data.key === "number" && typeof data.tick === "number") {
+          return { key: data.key, tick: data.tick, type: "digest" };
         }
         break;
       case "inspect":
@@ -787,6 +815,14 @@ export function parseResponse(data: unknown): WorkerResponse {
             type: "inspection",
             values: data.values,
           };
+        }
+        break;
+      case "digest":
+        if (
+          typeof data.key === "number" &&
+          (data.digest === undefined || typeof data.digest === "string")
+        ) {
+          return { digest: data.digest, key: data.key, type: "digest" };
         }
         break;
       case "answered":

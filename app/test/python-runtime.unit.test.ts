@@ -3,11 +3,17 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { printPython } from "@mearman/motes/document";
 import { fnv1a64 } from "@mearman/motes/web";
+import { createModelWorld } from "@mearman/motes-wasm";
 import { loadPyodide } from "pyodide";
 import type { PyodideAPI } from "pyodide";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createPythonRuntime } from "../src/runtime/python.ts";
-import type { PythonRuntime } from "../src/runtime/python.ts";
+import type {
+  PythonDigestRequest,
+  PythonDigestResult,
+  PythonRuntime,
+} from "../src/runtime/python.ts";
+import { checkInPython } from "../src/runtime/python-check.ts";
 import { diskTemplates } from "../../test/support/documents.ts";
 import { pyodideWheel } from "../../test/support/pyodide-wheel.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
@@ -20,6 +26,12 @@ const MS_TO_START = 5000;
 const PYTHON_FACTOR = 2.5;
 /** The runs of one tick that show an edited source runs afresh: the source as printed and as edited. */
 const EDITED_RUNS = 2;
+/** The tick a program is checked at, and ticks up to it in an order that goes back as well as on. */
+const CHECKED_TICK = 12;
+const CHECKED_TICKS = [CHECKED_TICK, 0, CHECKED_TICK / 2, 1];
+const CHECKED_VALUES = { density: 0.25, size: 16 };
+/** The tick a program made to part from the stage does so after. */
+const PARTS_AFTER = 6;
 const EXPECTED_FORMAT_VERSION = 3;
 const MANIFEST_SCHEMA_DESCRIPTOR =
   "motes-v3-manifest|top:baselines,crossLanguageModels,formatVersion,maths,noise,rng,schemaHash,search,searchNumeric,spaces,transfers,worlds|space:axisSizes,cellContaining,cellCount,cellsWithin(0, 2),centres,kind,reverseEdge,rowStart,sources,targets|world:probesAfterEachTick,snapshots";
@@ -147,6 +159,76 @@ describe("the Python runtime", () => {
     expect(runtime.run({ seed: 1, source, ticks: 1 })).toEqual({
       line: 5,
       message: "ValueError: no world",
+      type: "failed",
+    });
+  });
+
+  it(
+    "gives the digest of any tick at the values asked for, equal to the registered model's",
+    { timeout: budgetFor(CHECKED_TICKS.length * CHECKED_TICK, msPerTick("life") * PYTHON_FACTOR) },
+    async () => {
+      const source = await printedTemplate("life");
+      using world = createModelWorld("life", CHECKED_VALUES, digests.seed);
+      const straight = [fnv1a64(world.serialise())];
+      for (let tick = 1; tick <= CHECKED_TICK; tick++) {
+        world.step();
+        straight.push(fnv1a64(world.serialise()));
+      }
+      for (const tick of CHECKED_TICKS) {
+        expect(
+          runtime.digest({ seed: digests.seed, source, tick, values: CHECKED_VALUES }),
+        ).toEqual({ digest: straight[tick], type: "digested" });
+      }
+    },
+  );
+
+  it("finds the tick a program parts from another at, and the line of one that fails there", async () => {
+    const digestIn = async (request: PythonDigestRequest): Promise<PythonDigestResult> =>
+      Promise.resolve(runtime.digest(request));
+    const model = (body: string): string =>
+      [
+        "from motes.model import model, pick, tick, u8",
+        "",
+        'fading = model("fading")',
+        'fading.torus([4, 4], "moore")',
+        'cell = fading.patches("cell", grass=u8(0))',
+        '@fading.rule("fade", cell, "synchronous")',
+        "def fade(me):",
+        `    ${body}`,
+        'fading.metric("ticks", lambda: tick())',
+        'fading.layer(cell.grass, "Grass", "binary", (0, 1))',
+        "build = fading.build",
+        "",
+      ].join("\n");
+    const plain = model("me.set(cell.grass, 0)");
+    const parts = model(`me.set(cell.grass, 1 if tick() >= ${String(PARTS_AFTER)} else 0)`);
+    const stage = {
+      digestAt: async (tick: number): Promise<string> => {
+        const result = await digestIn({ seed: 1, source: plain, tick, values: {} });
+        if (result.type === "failed") {
+          throw new Error(result.message);
+        }
+
+        return result.digest;
+      },
+      seed: 1,
+      tick: CHECKED_TICK,
+      values: {},
+    };
+    await expect(checkInPython(plain, stage, digestIn)).resolves.toEqual({
+      digest: await stage.digestAt(CHECKED_TICK),
+      tick: CHECKED_TICK,
+      type: "identical",
+    });
+    // The rule that reads a tick makes the world of the next.
+    await expect(checkInPython(parts, stage, digestIn)).resolves.toMatchObject({
+      tick: PARTS_AFTER + 1,
+      type: "differs",
+    });
+    const fails = plain.replace("me.set(cell.grass, 0)", "me.set(cell.grass, pick([]))");
+    await expect(checkInPython(fails, stage, digestIn)).resolves.toEqual({
+      line: fails.split("\n").findIndex((line) => line.includes("pick([])")) + 1,
+      message: "ValueError: pick needs a non-empty list",
       type: "failed",
     });
   });

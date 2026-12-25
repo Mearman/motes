@@ -10,9 +10,22 @@ import { DocumentCodeView, UNLINKED, UNMARKED } from "./document-code-view.tsx";
 import { PaneEditor } from "./pane-editor.tsx";
 import { pathAtCaret, spansOfPath } from "./selection.ts";
 import type { Selection } from "./selection.ts";
-import { marksOf, stageFindings } from "./stage-findings.ts";
-import type { CodeMark, StageFinding } from "./stage-findings.ts";
+import { markOfRaised, marksOf, stageFindings } from "./stage-findings.ts";
+import type { CodeMark, Raised, StageFinding } from "./stage-findings.ts";
 import { useTypeProblems } from "./type-check.ts";
+
+/** What the tools under the Python view work on. */
+export interface PythonTools {
+  /** The code the view shows. */
+  readonly text: string;
+  /** Whether the code is the document's, which the other views show and the stage runs, and not an edit that is refused. */
+  readonly accepted: boolean;
+  /**
+   * Marks an exception the code raised on its line until the code changes or another run ends, or takes the mark away.
+   * @param failure - What the run that ended raised, with its line counted from 1; undefined for a run that raised nothing.
+   */
+  readonly onRaised: (failure: Raised | undefined) => void;
+}
 
 /** The props of the document editor. */
 export interface DocumentEditorProps {
@@ -24,8 +37,8 @@ export interface DocumentEditorProps {
   readonly onDocument?: (document: MotesDocument) => void;
   /** What stopped the running model, marked where it happened in each view while the editor shows the document that ran. */
   readonly failure?: StageFailure | undefined;
-  /** What the Python view shows under its code, given the code: the run in Pyodide. */
-  readonly pythonTools?: (text: string) => ReactNode;
+  /** What the Python view shows under its code: what runs it in Pyodide. */
+  readonly pythonTools?: (tools: PythonTools) => ReactNode;
   /** Places the control that picks the views, as the source panel puts it in its header's row; the editor draws it on a bar of its own without this. */
   readonly renderBar?: (control: ReactNode) => ReactNode;
   /**
@@ -100,6 +113,8 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
 
     return { python: linkedIn("python"), typescript: linkedIn("typescript") };
   }, [selected, selection?.pane, state.code]);
+  // The exception the last run in Python raised, with the code that raised it.
+  const [raised, setRaised] = useState<Raised & { readonly text: string }>();
   const findings = useMemo(
     () => (failure === undefined ? NO_FINDINGS : stageFindings(state.document, failure)),
     [failure, state.document],
@@ -108,8 +123,16 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
     const marksIn = (language: CodeLanguage): readonly CodeMark[] =>
       findings.length === 0 ? UNMARKED : marksOf(state.code[language], findings);
 
-    return { python: marksIn("python"), typescript: marksIn("typescript") };
-  }, [findings, state.code]);
+    const { python } = state.code;
+
+    return {
+      python:
+        raised?.text === python.text
+          ? [...marksIn("python"), markOfRaised(python.text, raised)]
+          : marksIn("python"),
+      typescript: marksIn("typescript"),
+    };
+  }, [findings, raised, state.code]);
   const blockFindings = useMemo(
     () => [...state.blockFindings, ...findings],
     [findings, state.blockFindings],
@@ -169,7 +192,13 @@ export function DocumentEditor(props: DocumentEditorProps): ReactElement {
     ) : (
       <>
         {view}
-        {pythonTools(code.text)}
+        {pythonTools({
+          accepted: code.diagnostics.length === 0,
+          onRaised: (exception) => {
+            setRaised(exception === undefined ? undefined : { ...exception, text: code.text });
+          },
+          text: code.text,
+        })}
       </>
     );
   };

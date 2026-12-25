@@ -263,7 +263,7 @@ These add no version to the format, because every document of version 2 keeps it
 
 A field of a patches kind may be generated: its `t` is `generated`, and it has an `e` expression and a `chunk`, the number of consecutive cells the engine computes together when something first reads the chunk. The value in a cell is `e` with `me` the patch, so it is a function of the cell's position, the parameters and the seed. Because the engine realises chunks lazily and in any order, `e` may use only blocks that compute from values: no field read, no `tick`, no draw, no neighbours, no list of motes, and no call of a routine that does any of those (`generator-purity`). A generated field on an agents kind is refused (`generated-field`).
 
-A rule or the setup may write a generated field like any other. A write is kept as an edit that replaces the generated value in that cell, so an agent that digs generated terrain changes only the cells it dug. A snapshot stores the edits and which chunks were realised, never the generated values, so a restored world reads the same heights and a world that was never looked at is as small as one that was not generated.
+A rule or the setup may write a generated field like any other. A write is kept as an edit that replaces the generated value in that cell, so an agent that digs generated terrain changes only the cells it dug. A snapshot stores the edits, never the generated values nor which chunks were realised, so a restored world reads the same heights and a world that was never looked at is as small as one that was not generated.
 
 The setup may also write a conserved field, with `set` or `change`, which establishes the total the rules then conserve (`conserved-write`): no rule has run yet, so no conservation property is broken, and the engine refuses a value that is not a multiple of the field's quantum. A rule, a procedure and a reporter still change a conserved field only through a `transfer`.
 
@@ -273,7 +273,7 @@ A layer draws a field of any kind: a patches kind has one value for each patch, 
 
 Not here, each tracked: the space-level cell forms and the checks that belong with cell reporters are issue 126, and expression sizes for the space (`size + 2`) are issue 122. The sizes matter most: six of the nine models that need generated fields use a ring space of `size + 2` cells a side, and a size is a number or a parameter until then, so a generated field is usable today in a model with a plain square space. A generated field is a number, so an integer field is generated with `nearest` or `floor`.
 
-A snapshot records which chunks of a generated field have been realised, and reading a field realises its chunk, so the digest of a world depends on whether anything read the field before the snapshot was taken. The corpus reads the metrics and then takes the snapshot, in both languages and for the registered model it compares with.
+A snapshot records only the cells of a generated field that a rule or the setup wrote, so reading the field, for a metric or to draw it, never changes the digest of a world.
 
 ## Equality and the hash
 

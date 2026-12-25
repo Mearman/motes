@@ -1,64 +1,25 @@
-import type { SourceDiagnostic } from "@mearman/motes/blocks";
 import type { ModelDefinition } from "@mearman/motes-wasm";
-import { fnv1a64 } from "@mearman/motes/web";
 import { documentHash } from "@mearman/motes/document";
 import type { MotesDocument } from "@mearman/motes/document";
 import type { TypedCode } from "../document-editor/controller.ts";
 import { DocumentEditor } from "../document-editor/document-editor.tsx";
-import { Button, Group, Skeleton, Stack, Text } from "@mantine/core";
+import { Button, Group, Skeleton, Stack } from "@mantine/core";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconPlayerStop from "@tabler/icons-react/icons/IconPlayerStop";
 import { useEffect, useMemo, useState } from "react";
-import type { ReactElement, ReactNode, SyntheticEvent } from "react";
-import { runPythonModel } from "../runtime/python-client.ts";
+import type { ReactElement, ReactNode } from "react";
 import { templateLoader } from "../templates.ts";
-import type { PythonRunRequest, PythonRunResult } from "../runtime/python.ts";
 import { togglePlaying } from "../workbench/commands.tsx";
 import { useLayout } from "../workbench/layout.tsx";
 import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
 import { useStageFailure, useWorkbenchStatus } from "../workbench/status-store.ts";
-import { SEED_LIMITS } from "../number-entry.ts";
-import { NumberEntryField } from "./number-entry-field.tsx";
-import { pythonField, pythonPanel, sourceHeader, sourcePanel } from "./model-source.css.ts";
+import { PythonRunForm } from "./python-run-form.tsx";
+import { sourceHeader, sourcePanel } from "./model-source.css.ts";
 import { LoadingLabel } from "./states.tsx";
 
-const DEFAULT_SEED = 1;
-const DEFAULT_TICKS = 50;
 const ICON = 14;
-/** The width of the labels inside the Python run form's fields, in pixels. */
-const SEED_LABEL_PX = 40;
-const TICKS_LABEL_PX = 44;
 /** The height the editor is drawn at while its source loads, in pixels, so the panel does not jump when it arrives. */
 const EDITOR_PLACEHOLDER_PX = 420;
-/** The tick counts the run form takes: whole numbers from 0, with no upper limit. */
-const TICKS_LIMITS = { max: Number.POSITIVE_INFINITY, min: 0, whole: true } as const;
-
-/** The state of a Python run: idle, running, the world it gave, or the exception it raised. */
-type RunState =
-  | { readonly kind: "failed"; readonly message: string }
-  | { readonly kind: "idle" }
-  | { readonly kind: "ran"; readonly tick: number; readonly digest: string }
-  | { readonly kind: "running" };
-
-/**
- * The diagnostic of a Python exception at the line of the model it points at.
- * @param source - The model's source.
- * @param line - The line, counted from 1.
- * @param message - The exception.
- * @returns The diagnostic spanning the line.
- */
-function diagnosticAt(source: string, line: number, message: string): SourceDiagnostic {
-  const lines = source.split("\n");
-  const start = lines.slice(0, line - 1).reduce((offset, text) => offset + text.length + 1, 0);
-
-  return {
-    length: lines[line - 1]?.length ?? 0,
-    message,
-    severity: "error",
-    start,
-    syntactic: false,
-  };
-}
 
 /** The props of {@link SourceHeader}. */
 interface SourceHeaderProps {
@@ -96,118 +57,6 @@ export function SourceHeader(props: SourceHeaderProps): ReactElement {
       </Button>
       {children}
     </Group>
-  );
-}
-
-/** The props of {@link PythonRunForm}. */
-interface PythonRunFormProps {
-  /** The Python model to run, or undefined while it loads. */
-  readonly source: string | undefined;
-  /** Called with the line of an exception the model raised, marked in its source, or with none after a run that ends. */
-  readonly onDiagnostics?: (diagnostics: readonly SourceDiagnostic[]) => void;
-  /** The seed and the ticks the form opens with, as a link that carries a Python model gives them; the defaults without it. */
-  readonly initial?: { readonly seed: number; readonly ticks: number };
-  /** Called with the seed and the ticks of each run that ends with a world, which a link that carries the model records. */
-  readonly onRan?: (seed: number, ticks: number) => void;
-  /** Runs the model: in the worker the editor's models share unless given, as a link's code is run in a worker of its own. */
-  readonly run?: (request: PythonRunRequest) => Promise<PythonRunResult>;
-}
-
-/**
- * Runs a Python model in Pyodide on the motes engine for a number of ticks from a seed, giving the world's tick and the digest of its snapshot, which equal the registered model's for the same seed; an exception it raises is reported with its line.
- * @param props - The source, and where an exception's line goes.
- * @returns The form.
- */
-export function PythonRunForm(props: PythonRunFormProps): ReactElement {
-  const { initial, onDiagnostics, onRan, run: runIn = runPythonModel, source } = props;
-  const [seed, setSeed] = useState(initial?.seed ?? DEFAULT_SEED);
-  const [ticks, setTicks] = useState(initial?.ticks ?? DEFAULT_TICKS);
-  const [run, setRun] = useState<RunState>({ kind: "idle" });
-  const runModel = (event: SyntheticEvent): void => {
-    event.preventDefault();
-    if (source === undefined) {
-      return;
-    }
-    setRun({ kind: "running" });
-    void runIn({ seed, source, ticks }).then((result) => {
-      if (result.type === "ran") {
-        onDiagnostics?.([]);
-        onRan?.(seed, ticks);
-        setRun({ digest: fnv1a64(result.snapshot), kind: "ran", tick: result.tick });
-      } else {
-        onDiagnostics?.(
-          result.line === undefined ? [] : [diagnosticAt(source, result.line, result.message)],
-        );
-        setRun({ kind: "failed", message: result.message });
-      }
-    });
-  };
-  let outcome = "";
-  if (run.kind === "running") {
-    outcome = "Running in Python";
-  } else if (run.kind === "ran") {
-    outcome = `Tick ${String(run.tick)}, snapshot digest ${run.digest}`;
-  } else if (run.kind === "failed") {
-    outcome = run.message;
-  }
-
-  return (
-    <form aria-label="Run in Python" className={pythonPanel} onSubmit={runModel}>
-      <Group gap="xs" wrap="nowrap">
-        <NumberEntryField
-          aria-label="Seed"
-          className={pythonField}
-          leftSection={
-            <Text c="dimmed" component="span" size="xs">
-              Seed
-            </Text>
-          }
-          leftSectionWidth={SEED_LABEL_PX}
-          limits={SEED_LIMITS}
-          onValue={setSeed}
-          size="xs"
-          subject="The seed"
-          value={seed}
-        />
-        <NumberEntryField
-          aria-label="Ticks"
-          className={pythonField}
-          leftSection={
-            <Text c="dimmed" component="span" size="xs">
-              Ticks
-            </Text>
-          }
-          leftSectionWidth={TICKS_LABEL_PX}
-          limits={TICKS_LIMITS}
-          onValue={setTicks}
-          size="xs"
-          subject="The tick count"
-          value={ticks}
-        />
-        <Button
-          disabled={run.kind === "running" || source === undefined}
-          leftSection={<IconPlayerPlay aria-hidden size={ICON} />}
-          loading={run.kind === "running"}
-          size="xs"
-          type="submit"
-          // Drawn lighter than the header's Run, which plays the model here, so the two runs are told apart at a glance.
-          variant="light"
-        >
-          Run in Python
-        </Button>
-      </Group>
-      <Text
-        aria-label="Python run"
-        c={run.kind === "failed" ? "red" : "dimmed"}
-        component="output"
-        display="block"
-        ff="monospace"
-        mt={4}
-        size="xs"
-      >
-        {outcome}
-      </Text>
-    </form>
   );
 }
 
@@ -280,7 +129,9 @@ export function DocumentSource(props: DocumentSourceProps): ReactElement {
         opensForBlocks={props.opensForBlocks === true}
         {...(props.onDocument === undefined ? {} : { onDocument: props.onDocument })}
         {...(enlarge === undefined ? {} : { onEnlarge: enlarge })}
-        pythonTools={(text) => <PythonRunForm source={text} />}
+        pythonTools={({ accepted, onRaised, text }) => (
+          <PythonRunForm checkable={accepted} onRaised={onRaised} source={text} />
+        )}
         renderBar={(control) => <SourceHeader>{control}</SourceHeader>}
       />
     </Stack>

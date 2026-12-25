@@ -140,6 +140,19 @@ describe.each([
     },
   );
 
+  it("gives the snapshot at a tick before or after its own without moving", () => {
+    const run = createTimeTravel({ budgetBytes: ROOMY_BUDGET, build, interval: INTERVAL });
+    const here = INTERVAL + 1;
+    run.seek(here);
+    for (const tick of [0, here - 1, here, FINAL_TICK]) {
+      expect(Array.from(run.snapshotAt(tick))).toEqual(reference.bytes[tick]);
+      expect(run.tick).toBe(here);
+      expect(bytesNow(run)).toEqual(reference.bytes[here]);
+    }
+    expect(() => run.snapshotAt(-1)).toThrow(RangeError);
+    expect(run.tick).toBe(here);
+  });
+
   it("records the metrics of every tick reached, whatever order they were reached in", () => {
     const run = createTimeTravel({ budgetBytes: ROOMY_BUDGET, build, interval: INTERVAL });
     run.seek(FINAL_TICK);

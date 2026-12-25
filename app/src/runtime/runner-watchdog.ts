@@ -34,12 +34,12 @@ export function tickWatchdogMs(language: CodeLanguage): number {
 }
 
 /**
- * How many ticks a request makes the runner compute before it answers, which its wait is multiplied by: a build computes up to the tick it opens at (and builds the world, which counts as one more), a seek at most the tick it goes to, and a frame of a playing run as many as the speed asks for in a frame.
+ * How many ticks a request makes the runner compute before it answers, which its wait is multiplied by: a build computes up to the tick it opens at (and builds the world, which counts as one more), a seek or a digest at most the tick it goes to, and a frame of a playing run as many as the speed asks for in a frame.
  * @param request - The request.
  * @returns At least 1.
  */
 function ticksOf(request: WorkerRequest): number {
-  if (request.type === "init" || request.type === "seek") {
+  if (request.type === "digest" || request.type === "init" || request.type === "seek") {
     return request.tick + 1;
   }
 

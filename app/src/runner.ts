@@ -2,6 +2,7 @@ import { createGeodesicSphere, createModelWorld } from "@mearman/motes-wasm";
 import { loadPrintedModel } from "./runtime/printed-model.ts";
 import type { BuildWorld } from "./runtime/printed-model.ts";
 import { failureOf } from "./runtime/stage-failure.ts";
+import { travelThrough } from "./runtime/world-travel.ts";
 import { describedLayer, pictureAt, picturesOf } from "./pictures.ts";
 import type { Drawn, Picture, Pictures } from "./pictures.ts";
 import type {
@@ -21,7 +22,6 @@ import {
   cellOrderLayout,
   cellPlace,
   cellPolygons,
-  createTimeTravel,
   fitLayer,
   fnv1a64,
   frequencyOf,
@@ -59,12 +59,6 @@ import type {
 
 /** The points a frame's metric series is sampled to, which bounds the cost of drawing the plot however long the run is. */
 const PLOT_POINTS = 240;
-/** The ticks between snapshots at the start of a run. */
-const SNAPSHOT_INTERVAL = 50;
-const BYTES_PER_MEBIBYTE = 1_048_576;
-/** The memory the snapshots of a run may use. */
-const SNAPSHOT_BUDGET_MEBIBYTES = 128;
-const SNAPSHOT_BUDGET_BYTES = SNAPSHOT_BUDGET_MEBIBYTES * BYTES_PER_MEBIBYTE;
 const MILLISECONDS_PER_SECOND = 1000;
 /** The most frames drawn per second while playing; faster speeds compute several ticks per frame instead. */
 const MAX_FRAMES_PER_SECOND = 60;
@@ -655,6 +649,25 @@ export function createRunner(
     });
   }
 
+  /** The build asked for last, while its program loads and after. */
+  let building: Promise<void> | undefined;
+
+  /**
+   * Answers with the digest of the world at a tick, which the stage's own tick, drawing and run are untouched by.
+   * @param request - The tick, and what the page knows the answer by.
+   */
+  function answerDigest(request: Extract<WorkerRequest, { type: "digest" }>): void {
+    try {
+      emit({
+        digest: current === undefined ? undefined : fnv1a64(current.run.snapshotAt(request.tick)),
+        key: request.key,
+        type: "digest",
+      });
+    } catch (error) {
+      fail(error);
+    }
+  }
+
   /** How many builds were asked for, so a program that loads after a later request is not started. */
   let initialised = 0;
 
@@ -747,25 +760,7 @@ export function createRunner(
   }
 
   function start(request: Extract<WorkerRequest, { type: "init" }>, world: ModelWorld): void {
-    const run = createTimeTravel({
-      budgetBytes: SNAPSHOT_BUDGET_BYTES,
-      build: () => ({
-        metrics: () => world.metrics(),
-        world: {
-          load: (bytes) => {
-            world.restore(bytes);
-          },
-          serialise: () => world.serialise(),
-          step: () => {
-            world.step();
-          },
-          get tick() {
-            return world.tick;
-          },
-        },
-      }),
-      interval: SNAPSHOT_INTERVAL,
-    });
+    const run = travelThrough(world, () => world.metrics());
     current?.world[Symbol.dispose]();
     const state: Running = { ...picturesOf(world), run, source: request.source, world };
     current = state;
@@ -790,6 +785,7 @@ export function createRunner(
       switch (request.type) {
         case "init":
           loading = init(request);
+          building = loading;
           break;
         case "play":
           play(request.ticksPerSecond);
@@ -818,6 +814,15 @@ export function createRunner(
           // The page sends its view as it mounts, before it sends the system to build; the build draws it.
           if (current !== undefined) {
             frame();
+          }
+          break;
+        case "digest":
+          if (building === undefined) {
+            answerDigest(request);
+          } else {
+            loading = building.then(() => {
+              answerDigest(request);
+            });
           }
           break;
         case "inspect":

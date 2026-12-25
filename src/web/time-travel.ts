@@ -72,6 +72,13 @@ export interface TimeTravel {
    * @throws RangeError when the tick is not a non-negative integer.
    */
   seek: (tick: number) => void;
+  /**
+   * The state at a tick, without moving: the run is at the same tick afterwards, in the same state.
+   * @param tick - A non-negative integer.
+   * @returns The snapshot of the world there.
+   * @throws RangeError when the tick is not a non-negative integer.
+   */
+  snapshotAt: (tick: number) => Uint8Array;
 }
 
 function checkPositive(name: string, value: number): void {
@@ -147,6 +154,20 @@ export function createTimeTravel(options: Readonly<TimeTravelOptions>): TimeTrav
     return best;
   }
 
+  function seek(tick: number): void {
+    if (!Number.isInteger(tick) || tick < 0) {
+      throw new RangeError(`a tick must be a non-negative integer, received ${String(tick)}`);
+    }
+    const [start, bytesAtStart] = nearestSnapshotAtOrBefore(tick);
+    // The current state is the better start when it is at or before the target and no further back than the snapshot.
+    if (world.tick > tick || world.tick < start) {
+      world.load(bytesAtStart);
+    }
+    while (world.tick < tick) {
+      step();
+    }
+  }
+
   store(0);
   record();
 
@@ -160,17 +181,15 @@ export function createTimeTravel(options: Readonly<TimeTravelOptions>): TimeTrav
         step();
       }
     },
-    seek: (tick) => {
-      if (!Number.isInteger(tick) || tick < 0) {
-        throw new RangeError(`a tick must be a non-negative integer, received ${String(tick)}`);
-      }
-      const [start, bytesAtStart] = nearestSnapshotAtOrBefore(tick);
-      // The current state is the better start when it is at or before the target and no further back than the snapshot.
-      if (world.tick > tick || world.tick < start) {
-        world.load(bytesAtStart);
-      }
-      while (world.tick < tick) {
-        step();
+    seek,
+    snapshotAt: (tick) => {
+      const here = world.serialise();
+      try {
+        seek(tick);
+
+        return world.serialise();
+      } finally {
+        world.load(here);
       }
     },
     get snapshotBytes() {

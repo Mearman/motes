@@ -58,6 +58,8 @@ export { parseRequest, parseResponse, transferablesOf } from "./protocol.ts";
 export type {
   AgentLayerMarks,
   AnsweredResponse,
+  DigestRequest,
+  DigestResponse,
   DrawnSpace,
   ErrorResponse,
   FrameResponse,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseResponse } from "@mearman/motes/web";
+import type { Values } from "@mearman/motes-wasm";
 import type {
   FrameResponse,
   InspectionResponse,
@@ -15,6 +16,7 @@ import {
 } from "../runtime/runner-watchdog.ts";
 import type { RunnerWatchdog } from "../runtime/runner-watchdog.ts";
 import { RUNNER_STARTED } from "../runtime/runner-started.ts";
+import { createStageDigests, NO_STAGE_WORLD, STAGE_REBUILT } from "../runtime/stage-digests.ts";
 import type { CodeLanguage } from "../document-editor/controller.ts";
 import { setRunState } from "../workbench/status-store.ts";
 import type { StageFailure } from "../workbench/status-store.ts";
@@ -70,6 +72,19 @@ export function useRunner(language: CodeLanguage): {
   /** The program of the build asked for last. */
   const source = useRef<string | undefined>(undefined);
 
+  const post = useCallback((request: WorkerRequest): boolean => {
+    if (watchdog.current?.accepts(request) === false) {
+      return false;
+    }
+    numbered.current += 1;
+    const sent: SentRequest = { ...request, id: numbered.current };
+    watchdog.current?.sent(sent.id, request);
+    worker.current?.postMessage(sent);
+
+    return true;
+  }, []);
+  const [digests] = useState(() => createStageDigests(post));
+
   useEffect(() => {
     let created: Worker | undefined;
     // The worker is made again after the watchdog ends it, so each one is listened to by this one function.
@@ -90,6 +105,9 @@ export function useRunner(language: CodeLanguage): {
         switch (response.type) {
           case "answered":
             break;
+          case "digest":
+            digests.received(response);
+            break;
           case "ready":
             setSnapshot((previous) => ({
               ...previous,
@@ -109,6 +127,7 @@ export function useRunner(language: CodeLanguage): {
             {
               const { callback, message, offset } = response;
               const failure = { callback, message, offset, source: source.current };
+              digests.cancel(message);
               setSnapshot((previous) => ({ ...previous, error: message, failure }));
             }
             break;
@@ -118,6 +137,7 @@ export function useRunner(language: CodeLanguage): {
       // A worker whose script fails to load or throws as it starts answers nothing, and without this the page would show a build in progress until the watchdog's wait for a tick passed.
       next.addEventListener("error", () => {
         watchdog.current?.dispose();
+        digests.cancel(RUNNER_FAILED_MESSAGE);
         setSnapshot((previous) => ({
           ...previous,
           error: RUNNER_FAILED_MESSAGE,
@@ -130,6 +150,7 @@ export function useRunner(language: CodeLanguage): {
     // A tick that does not finish holds the worker, so the only way to stop it is to end it: the page then says so, and the next build starts a fresh worker.
     const watching = createRunnerWatchdog(() => {
       created?.terminate();
+      digests.cancel(TICK_STALLED_MESSAGE);
       created = start();
       worker.current = created;
       setSnapshot((previous) => ({
@@ -146,26 +167,28 @@ export function useRunner(language: CodeLanguage): {
 
     return () => {
       watching.dispose();
+      digests.cancel(NO_STAGE_WORLD);
       created?.terminate();
       worker.current = undefined;
       watchdog.current = undefined;
     };
-  }, [language]);
+  }, [digests, language]);
 
   const [seed, setSeed] = useState<number>();
-  const send = useCallback((request: WorkerRequest) => {
-    if (request.type === "init") {
-      setSeed(request.seed);
-      source.current = request.source;
-    }
-    if (watchdog.current?.accepts(request) === false) {
-      return;
-    }
-    numbered.current += 1;
-    const sent: SentRequest = { ...request, id: numbered.current };
-    watchdog.current?.sent(sent.id, request);
-    worker.current?.postMessage(sent);
-  }, []);
+  const [values, setValues] = useState<Values>();
+  const send = useCallback(
+    (request: WorkerRequest) => {
+      if (request.type === "init") {
+        setSeed(request.seed);
+        setValues(request.values);
+        source.current = request.source;
+        // The world the digests are of makes way for the one this builds.
+        digests.cancel(STAGE_REBUILT);
+      }
+      post(request);
+    },
+    [digests, post],
+  );
   const clearInspection = useCallback(() => {
     setSnapshot((previous) => ({ ...previous, inspection: undefined }));
   }, []);
@@ -174,10 +197,10 @@ export function useRunner(language: CodeLanguage): {
   const { error, failure, frame } = snapshot;
   useEffect(() => {
     setRunState(
-      { error, failure, playing: frame?.playing === true, seed, tick: frame?.tick },
-      send,
+      { error, failure, playing: frame?.playing === true, seed, tick: frame?.tick, values },
+      { digestAt: digests.at, send },
     );
-  }, [error, failure, frame, seed, send]);
+  }, [digests, error, failure, frame, seed, send, values]);
   useEffect(
     () => () => {
       setRunState(undefined, undefined);

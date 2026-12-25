@@ -56,6 +56,7 @@ const REQUESTS: readonly WorkerRequest[] = [
   { type: "back" },
   { tick: TICK, type: "seek" },
   { type: "view", view: VIEW },
+  { key: INSPECTED, tick: TICK, type: "digest" },
   { entry: INSPECTED, type: "inspect" },
 ];
 
@@ -193,6 +194,7 @@ function responses(): readonly WorkerResponse[] {
     },
     { message: "boom", type: "error" },
     { id: INSPECTED, type: "answered" },
+    { digest: "0123456789abcdef", key: INSPECTED, type: "digest" },
   ];
 }
 
@@ -251,6 +253,8 @@ describe("worker protocol", () => {
         responses().find((other) => other.type === response.type),
       );
     }
+    const none: WorkerResponse = { digest: undefined, key: INSPECTED, type: "digest" };
+    expect(parseResponse(structuredClone(none))).toEqual(none);
     const sent = frame();
     const buffers = transferablesOf(sent);
     expect(buffers).toHaveLength(SIZE + MARK_ARRAYS + STROKE_ARRAYS);
@@ -292,6 +296,8 @@ describe("worker protocol", () => {
       {},
       { type: "nope" },
       { type: "seek", tick: "1" },
+      { type: "digest", key: 1 },
+      { type: "digest", key: "1", tick: 1 },
       { type: "init", model: "life" },
     ]) {
       expect(() => parseRequest(data)).toThrow(TypeError);
@@ -311,6 +317,8 @@ describe("worker protocol", () => {
       { ...frame(), strokes: undefined },
       { type: "error" },
       { type: "answered" },
+      { type: "digest", digest: "0" },
+      { type: "digest", digest: 0, key: 1 },
     ]) {
       expect(() => parseResponse(data)).toThrow(TypeError);
     }

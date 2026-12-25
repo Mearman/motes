@@ -59,6 +59,7 @@ const REQUESTS: {
   readonly [Type in WorkerRequest["type"]]: Extract<WorkerRequest, { type: Type }>;
 } = {
   back: { type: "back" },
+  digest: { key: 1, tick: SEEK_TICK, type: "digest" },
   init: { model: "life", seed: 1, tick: 0, type: "init", values: {}, view: VIEW },
   inspect: { entry: 0, type: "inspect" },
   pause: { type: "pause" },
