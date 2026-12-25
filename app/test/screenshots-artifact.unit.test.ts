@@ -97,6 +97,9 @@ describe("the screenshots CI keeps", () => {
     for (const name of [
       "model-hexagons",
       "model-selection",
+      "model-selected-block",
+      "model-two-views",
+      "worked-example-command",
       "model-python-check",
       "model-rule-trace",
       "model-stage-error",
