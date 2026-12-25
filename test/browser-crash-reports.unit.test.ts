@@ -32,6 +32,19 @@ describe("the crash reports of the browser jobs", () => {
     expect(args.some((argument) => argument.startsWith("thread apply all backtrace "))).toBe(true);
   });
 
+  it("asks gdb for the memory each general register points at, before the last command, whose failure alone fails gdb", () => {
+    const args = gdbArguments("/bin/program", "/tmp/core");
+    const reads = args.filter((argument) => /^x\/\d+gx \$/u.test(argument));
+    expect(reads.map((read) => read.slice(read.indexOf("$") + 1)).toSorted()).toEqual(
+      [
+        ...["rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp"],
+        ...["r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"],
+      ].toSorted(),
+    );
+    // The arguments end with the last command, the program and its core.
+    expect(reads).not.toContain(args.at(-3));
+  });
+
   it("tells whose crash a macOS report is of, even one still being written", () => {
     const pid = 1714;
     const anotherPid = 17;

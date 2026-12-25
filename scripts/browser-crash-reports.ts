@@ -5,6 +5,27 @@ const THREAD_FRAMES = 25;
 /** How many bytes before the faulting instruction the code is printed from, and how many instructions. */
 const CODE_BEFORE = 48;
 const CODE_INSTRUCTIONS = 24;
+/** The general registers of an x86-64 processor, which the runners' Linux image is for. */
+const GENERAL_REGISTERS = [
+  "rax",
+  "rbx",
+  "rcx",
+  "rdx",
+  "rsi",
+  "rdi",
+  "rbp",
+  "rsp",
+  "r8",
+  "r9",
+  "r10",
+  "r11",
+  "r12",
+  "r13",
+  "r14",
+  "r15",
+] as const;
+/** How many eight-byte words are printed from the address in each of them: enough for the header of an object. */
+const REGISTER_WORDS = 8;
 
 /**
  * The program whose core gdb read, from the line it prints on opening one.
@@ -22,7 +43,7 @@ export function crashingCommand(output: string): string {
 }
 
 /**
- * What to run gdb with to print a crash: the signal and the address it faulted on, the registers and the code there, the crashed thread's stack, then every thread's, and where each library was loaded, so an address in a stripped library can be looked up in that library's build.
+ * What to run gdb with to print a crash: the signal and the address it faulted on, the registers, the memory each general register points at and the code there, the crashed thread's stack, then every thread's, and where each library was loaded, so an address in a stripped library can be looked up in that library's build.
  * @param program - The program that crashed.
  * @param core - Its core.
  * @returns The arguments.
@@ -31,6 +52,8 @@ export function gdbArguments(program: string, core: string): readonly string[] {
   const commands = [
     "print $_siginfo",
     "info registers",
+    // Tells an object that was cleared or never filled in from one that was overwritten. A register that holds no address reads nothing, and gdb goes on to the next command.
+    ...GENERAL_REGISTERS.map((register) => `x/${String(REGISTER_WORDS)}gx $${register}`),
     // A crash that jumped to an address holding no code cannot be disassembled, which ends no later command.
     `x/${String(CODE_INSTRUCTIONS)}i $pc-${String(CODE_BEFORE)}`,
     `backtrace ${String(CRASHED_FRAMES)}`,
