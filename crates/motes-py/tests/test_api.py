@@ -273,7 +273,7 @@ def test_the_readme_example_runs_as_it_says() -> None:
     example = Path(__file__).with_name("readme_example.py").read_text(encoding="utf-8")
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     body = example.split('"""', 2)[2].lstrip("\n")
-    expect.true(f"```python\n{body}```" in readme, "the README to hold the example verbatim")
+    expect.true(f"```python\n{body}print(" in readme, "the README to hold and print the example")
     module = importlib.import_module(".readme_example", __package__)
     expect.equal(module.total, README_HEAT)
     expect.true(module.identical, "the restored world to match")

@@ -404,7 +404,7 @@ describe("the README", () => {
   test("its example is test/readme-example.ts and runs as it says", async () => {
     const example = readFileSync(join(import.meta.dirname, "readme-example.ts"), "utf8");
     const readme = readFileSync(join(import.meta.dirname, "..", "README.md"), "utf8");
-    expect(readme).toContain(`\`\`\`ts\n${example}\`\`\``);
+    expect(readme).toContain(`\`\`\`ts\n${example.replaceAll("export const", "const")}`);
     const { identical, total } = await import("./readme-example.ts");
     expect(total).toBe(README_HEAT);
     expect(identical).toBe(true);

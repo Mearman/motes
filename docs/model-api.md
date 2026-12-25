@@ -6,7 +6,9 @@ A world made with `createWorld` or `motes.World` is only a state and some rules.
 
 ## An example
 
-Conway's Game of Life on a torus, in TypeScript and in Python. Both build the same world, byte for byte, as the registered model of the same id.
+Conway's Game of Life on a torus, in TypeScript and in Python. Both build the same world, byte for byte, as the registered model of the same id, so both print the same metrics. The [WebAssembly package](../packages/motes-wasm/README.md) and the [Python package](../crates/motes-py/README.md) say how to install each.
+
+Save this as `life.ts` and run `node life.ts`:
 
 ```ts
 import { chance, count, model, total, u8 } from "@mearman/motes-wasm/model";
@@ -33,8 +35,18 @@ life.metric("alive", () => total(cell.alive));
 life.metric("density", () => total(cell.alive) / count(cell));
 life.layer(cell.alive, "Alive", "binary", [0, 1]);
 
-export const build = life.build;
+using world = life.build(7, { size: 32 });
+world.run(20);
+console.log(world.metrics());
 ```
+
+It prints:
+
+```text
+{ alive: 183, density: 0.1787109375 }
+```
+
+In Python, save this as `life.py` and run `python life.py`:
 
 ```python
 from motes.model import ModelMote, chance, count, model, total, u8
@@ -63,7 +75,15 @@ life.metric("alive", lambda: total(cell.alive))
 life.metric("density", lambda: total(cell.alive) / count(cell))
 life.layer(cell.alive, "Alive", "binary", (0, 1))
 
-build = life.build
+world = life.build(seed=7, values={"size": 32})
+world.run(20)
+print(world.metrics())
+```
+
+It prints:
+
+```text
+{'alive': 183.0, 'density': 0.1787109375}
 ```
 
 `build(seed, values)` returns a world at tick 0. Its `values` are the defaults with whatever you chose over them, each checked against the parameter's range.
@@ -121,16 +141,54 @@ A model builds a list of motes with `emptyMotes(kind)` and `withAppended`, which
 
 A model of tiers with a topopolis says how it is drawn with `projection`: the `ring`, the `window` that simulates some of its segments in detail and the `segment` of the ring each of them is, the `focus` parameter, the fields of each body's `temperature`, `alert` and `population`, the `day`, `climate` and `template` of any segment, and what the window's fields are `elsewhere`. Each member but the ring is optional, and what is left out is not shown.
 
+Save this as `ring.ts` and run `node ring.ts`:
+
 ```ts
+import { f64, model, sin } from "@mearman/motes-wasm/model";
+
+const SEGMENTS = 12;
+const m = model("ring-view");
+const sky = m.tier("sky");
+const ring = m.tier("ring");
+const window = m.tier("window");
+
+// A star, a ring of twelve segments around it, and a window that simulates three of them in cells of their own.
+sky.ringSystem({
+  bodies: [{ angle: 0, au: 0, kind: "star", name: "Sun", speed: 0 }],
+  ring,
+  sectors: 4,
+  spin: 0.01,
+  star: "Sun",
+});
+ring.topopolis(SEGMENTS, 1, 1, 1);
+window.topopolis(3, 4, 1, 1);
+const body = sky.patches("body", { heat: f64(1) });
+ring.patches("segment", { heat: f64(1) });
+const patch = window.patches("patch", { water: f64(1) });
+const chosen = m.integer("chosen", { initial: 5, min: 0, max: SEGMENTS - 1 });
+m.layer(patch.water, "Water", "water");
+
 m.projection({
   ring,
   window,
-  segment: (local) => (chosen.value + local - 1 + 360) % 360,
+  segment: (local) => (chosen.value + local - 1 + SEGMENTS) % SEGMENTS,
   focus: chosen,
   temperature: body.heat,
-  day: (seg) => (sin((seg + tick()) / 24) + 1) / 2,
-  elsewhere: [[patch.water, (seg, axial, circ, shell) => (circ === 0 ? 1 : 0)]],
+  day: (segment) => (sin(segment / 2) + 1) / 2,
+  elsewhere: [[patch.water, (segment, axial) => segment + axial / 4]],
 });
+
+const world = m.build(7);
+// The window simulates segment 5, so its own water is drawn there; segment 9 is outside it, so `elsewhere` gives the water.
+console.log(world.segmentFrame(5, "water")?.values);
+console.log(world.segmentFrame(9, "water")?.values);
+```
+
+It prints:
+
+```text
+[ 1, 1, 1, 1 ]
+[ 9, 9.25, 9.5, 9.75 ]
 ```
 
 Its functions may read the world as a metric does, change nothing, and run only when a frame or an inspected cell is asked for. A ring no `projection` names, in a model that declares none or beside the one it does, is drawn from its own cells in every segment. The star system drawn around a ring is the one whose `ring` it is.
@@ -147,7 +205,63 @@ A built world has the surface of a registered model's world, so a renderer treat
 
 ## Differences between the languages
 
-The members are the same; only spelling differs, by one closed table that the tests check in both languages. Names that would shadow a Python builtin differ: `abs`, `min`, `max`, `pow` and `range` are `absolute`, `minimum`, `maximum`, `power` and `upto`. Python's snake case replaces camel case: `agentLayer`, `moveTo`, `countWhere`, `cellContaining`, `centreOf`, `layerData`, `layerBytes`, `agentData`, `tierView`, `tierViews` and the world's `dispose` are `agent_layer`, `move_to`, `count_where`, `by_cell`, `length_of`, `item_at`, `with_appended`, `with_item_at`, `take_first`, `includes_value`, `cell_containing`, `centre_of`, `layer`, `layer_bytes`, `agents`, `tier_view`, `tier_views` and `close`.
+The members are the same; only spelling differs. Python writes camel case as snake case, a name that would shadow a builtin is spelt another way, and a list's length is the call `len()`. These are the names that differ, and every other member has one name in both languages:
+
+| TypeScript             | Python                   |
+| ---------------------- | ------------------------ |
+| `abs`                  | `absolute`               |
+| `agentData`            | `agents`                 |
+| `agentLayer`           | `agent_layer`            |
+| `agentLayers`          | `agent_layers`           |
+| `byCell`               | `by_cell`                |
+| `cellContaining`       | `cell_containing`        |
+| `cellIndex`            | `cell_index`             |
+| `cellOf`               | `cell_of`                |
+| `cellsWithin`          | `cells_within`           |
+| `centreOf`             | `centre_of`              |
+| `clearDrawing`         | `clear_drawing`          |
+| `countWhere`           | `count_where`            |
+| `dispose`              | `close`                  |
+| `emptyMotes`           | `empty_motes`            |
+| `firstOccupant`        | `first_occupant`         |
+| `fractalNoise`         | `fractal_noise`          |
+| `groupSizes`           | `group_sizes`            |
+| `includesValue`        | `includes_value`         |
+| `inspectSegmentCell`   | `inspect_segment_cell`   |
+| `itemAt`               | `item_at`                |
+| `layerBytes`           | `layer_bytes`            |
+| `layerData`            | `layer`                  |
+| `length`               | `len()`                  |
+| `lengthOf`             | `length_of`              |
+| `lightDelay`           | `light_delay`            |
+| `linkDelays`           | `link_delays`            |
+| `linkTargets`          | `link_targets`           |
+| `max`                  | `maximum`                |
+| `meanNearestNeighbour` | `mean_nearest_neighbour` |
+| `min`                  | `minimum`                |
+| `moveTo`               | `move_to`                |
+| `neighboursOf`         | `neighbours_of`          |
+| `occupantsAt`          | `occupants_at`           |
+| `orbitalFrame`         | `orbital_frame`          |
+| `orbitPosition`        | `orbit_position`         |
+| `penDown`              | `pen_down`               |
+| `penUp`                | `pen_up`                 |
+| `pow`                  | `power`                  |
+| `range`                | `upto`                   |
+| `ringSystem`           | `ring_system`            |
+| `segmentFrame`         | `segment_frame`          |
+| `segmentStrokes`       | `segment_strokes`        |
+| `setPenColour`         | `set_pen_colour`         |
+| `setPenWidth`          | `set_pen_width`          |
+| `smallWorld`           | `small_world`            |
+| `takeFirst`            | `take_first`             |
+| `tierCount`            | `tier_count`             |
+| `tierSpace`            | `tier_space`             |
+| `tierView`             | `tier_view`              |
+| `tierViews`            | `tier_views`             |
+| `valueNoise`           | `value_noise`            |
+| `withAppended`         | `with_appended`          |
+| `withItemAt`           | `with_item_at`           |
 
 Declarations take an options object in TypeScript and keywords in Python, with `min` and `max` spelt `minimum` and `maximum`. A rule is a call in TypeScript and a decorator in Python, and Python also lets you assign a field (`me.alive = 1`) as well as call `set`.
 

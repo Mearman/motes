@@ -12,12 +12,14 @@ const FILES = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "ut
 const READMES = FILES.filter((path) => /^(?:crates|packages)\/[^/]+\/README\.md$/u.test(path));
 /** A fenced block, whose names are of the reader's own files. */
 const FENCED = /^```.*?^```/gmsu;
+/** The name a page asks the reader to save a program under, a file of the reader's own too. */
+const SAVED = /\bas `[^`]+`/gu;
 /** Text set as code that is the name or the path of one file. */
 const FILE_NAME = /`((?:[\w.-]+\/)*[\w.-]*\w\.(?:json|mjs|pyi?|rs|toml|ts|typed))`/gu;
 
 describe("the README of each package", () => {
   it.each(READMES)("%s names only files the package or the repository has", (readme) => {
-    const text = readFileSync(join(ROOT, readme), "utf8").replace(FENCED, "");
+    const text = readFileSync(join(ROOT, readme), "utf8").replace(FENCED, "").replace(SAVED, "");
     const names = [...text.matchAll(FILE_NAME)].flatMap(([, name]) => name ?? []);
     const missing = names.filter(
       (name) =>

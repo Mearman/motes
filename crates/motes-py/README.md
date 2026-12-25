@@ -4,6 +4,8 @@ The [motes](https://github.com/Mearman/motes) engine for Python: agent-based mod
 
 Install it in a virtual environment with `pip install motes`, or add it to a uv project (`uv init` makes one in an empty folder) with `uv add motes`.
 
+Save this as `heat.py` and run `python heat.py`:
+
 ```python
 import motes
 
@@ -45,6 +47,13 @@ world.run(TICKS)
 total = world.total("cell", "heat")
 # The restored world matches the original byte for byte.
 identical = restored.serialise() == world.serialise()
+print(total, identical)
+```
+
+It prints:
+
+```text
+100.0 True
 ```
 
 A behaviour receives a `mote` and a `context`. One mote object is reused for every mote of a pass and is valid only during its call; the context reads and writes other motes, draws from the world's generator (`context.rng`, the only source of randomness a behaviour may use), transfers conserved quantities and spawns motes. Snapshots are `bytes`: `world.serialise()` and `World.restore(spec, snapshot)`.
@@ -58,6 +67,8 @@ The package ships type stubs (`_motes.pyi`) and is checked with `mypy --strict`.
 ## Models, search and sensitivity
 
 The engine's registered scenario models are `motes.models`, and parameter search and sensitivity analysis over them are `motes.search`. They are the Rust library's own, so a search here makes the same runs, with the same seeds, values and metrics to the bit, as the WebAssembly package `@mearman/motes-wasm` and the `motes` command line. Its records are shaped as the WebAssembly package's, not as the lines of the command line's log: `candidate` holds the `id` and the `values`, and there is no `index` or `link` (`motes.search.links` gives the links). Options and results are plain dicts and lists with the same keys as the WebAssembly package's (camelCase, such as `batchSize`), and every float keeps its bits, `-0.0` included. New models appear in `motes.models.list()` as soon as the engine registers them.
+
+Save this as `search.py` and run `python search.py`:
 
 ```python
 import motes
@@ -95,6 +106,13 @@ identical = search.outcome()["log"] == log
 # Shards of the log, run apart and merged, give the log of the whole search.
 shards = [motes.search.run({**options, "shard": {"index": i, "count": 2}}) for i in (1, 2)]
 merged = motes.search.merge(shards) == log
+print("life" in ids, cells, density, len(log), identical, merged)
+```
+
+It prints:
+
+```text
+True 1024 0.1787109375 16 True True
 ```
 
 A sensitivity analysis shards the same way: `motes.search.analyse_shard({**analysis, "shard": {"index": i, "count": n}})` performs the runs of shard `i` of its design and returns their records, and `motes.search.merge_analysis(analysis, shards)` turns the records of all `n` shards into the indices that `motes.search.analyse(analysis)` gives.
@@ -106,6 +124,8 @@ A search's options name a `model` with fixed `values`, narrower `ranges` and `ti
 ## Declaring a model
 
 `motes.model` declares a model once, with parameters, a space, kinds, a setup, rules, metrics and layers, and builds worlds from it with the surface of a registered model's world. The WebAssembly package has the same members as `@mearman/motes-wasm/model`.
+
+Save this as `life.py` and run `python life.py`:
 
 ```python
 from motes.model import ModelMote, chance, count, model, total, u8
@@ -136,7 +156,13 @@ life.layer(cell.alive, "Alive", "binary", (0, 1))
 
 world = life.build(seed=7, values={"size": 32})
 world.run(20)
-alive = world.metrics()["alive"]
+print(world.metrics())
+```
+
+It prints:
+
+```text
+{'alive': 183.0, 'density': 0.1787109375}
 ```
 
 `life.definition()` is the declaration as plain data, as `motes.models.get(id)` gives a registered model's. A world has `values`, `layers`, `agent_layers`, `tick`, `step`, `run`, `metrics`, `serialise`, `restore`, `space`, `cell_containing`, `layer`, `layer_bytes` and `agents`.

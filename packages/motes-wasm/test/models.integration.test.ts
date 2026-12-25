@@ -413,11 +413,15 @@ describe("the step API", () => {
 
 describe("the README", () => {
   test.each([["readme-models-example.ts"], ["readme-search-example.ts"]])(
-    "holds %s verbatim",
+    "holds %s, whose exports it prints",
     (file) => {
       const example = readFileSync(join(import.meta.dirname, file), "utf8");
       const readme = readFileSync(join(import.meta.dirname, "..", "README.md"), "utf8");
-      expect(readme).toContain(`\`\`\`ts\n${example}\`\`\``);
+      // The formatter may break a line that `export` lengthens, so the two are compared without their line breaks.
+      const joined = (text: string): string => text.replaceAll(/\s+/gu, " ");
+      expect(joined(readme)).toContain(
+        joined(`\`\`\`ts\n${example.replaceAll("export const", "const")}`),
+      );
     },
   );
 

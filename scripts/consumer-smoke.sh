@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the built artefacts into throwaway projects outside the repository, as a user would, and runs the same small model in each: the WebAssembly package and the TypeScript package over it (`@mearman/motes`, installed beside the engine it depends on) each in Node and in a Vite build, the wheel with uv, and the crate by path from a new Cargo project. Every one must print the same snapshot digest and the same digest of a registered model's metrics, and the root README's TypeScript, Python and Rust snippets must print what the README shows.
+# Installs the built artefacts into throwaway projects outside the repository, as a user would, and runs the same small model in each: the WebAssembly package and the TypeScript package over it (`@mearman/motes`, installed beside the engine it depends on) each in Node and in a Vite build, the wheel with uv, and the crate by path from a new Cargo project. Every one must print the same snapshot digest and the same digest of a registered model's metrics, and every program the documentation shows must run and print what its page shows.
 #
 # Usage: scripts/consumer-smoke.sh <motes-wasm.tgz> <motes.tgz> <directory-holding-the-wheel>
 # Needs node, npm, uv and cargo on PATH; Vite is installed from the registry into the throwaway project.
@@ -107,16 +107,6 @@ cp "$repo/scripts/consumer-smoke/main.rs" "$work/rust/src/main.rs"
   cargo run --quiet --release --bin smoke > digest
 )
 
-# The snippets of the root README's "Install a package" section, taken from the page and run as written in the projects above, print what the page says they print.
-readme_example() {
-  local heading="$1" language="$2" directory="$3" file="$4"
-  shift 4
-  node "$repo/scripts/readme-block.ts" "$heading" "$language" > "$directory/$file"
-  node "$repo/scripts/readme-block.ts" "$heading" text > "$directory/$heading.expected"
-  (cd "$directory" && "$@" | tr -d '\r' > "$heading.actual")
-  diff -u "$directory/$heading.expected" "$directory/$heading.actual"
-  echo "README $heading example prints what the README shows"
-}
 # Every subpath the TypeScript package exports imports once it is installed as the README says, the optional peer the README asks for included.
 (
   cd "$work/facade"
@@ -125,10 +115,17 @@ readme_example() {
   cp "$repo/scripts/consumer-smoke/imports.ts" .
   node imports.ts
 )
-mkdir -p "$work/rust/src/bin"
-readme_example TypeScript js "$work/facade" first-run.mjs node first-run.mjs
-readme_example Python python "$work/python" first_run.py uv run --quiet --no-project --python .venv python first_run.py
-readme_example Rust rust "$work/rust" src/bin/first-run.rs cargo run --quiet --release --bin first-run
+# Every program the documentation shows, saved, run and compared as its page says: in the project both npm packages are installed in, in the wheel's environment, and in a new Cargo project.
+mkdir -p "$work/rust-example/src"
+printf '[package]\nname = "example"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n\n[dependencies]\nmotes = { path = "%s" }\n' "$repo/crates/motes" > "$work/rust-example/Cargo.toml"
+CARGO_TARGET_DIR="$work/rust-example-target" node "$repo/scripts/run-doc-examples.ts" "$work/facade" "$work/python" "$work/rust-example"
+# The TypeScript programs also type-check as a reader's project would check them.
+(
+  cd "$work/facade"
+  npm install --no-audit --no-fund --silent --no-save @types/node
+  rm -f imports.ts run.ts smoke-model.ts
+  npx --no-install tsc --noEmit --strict --skipLibCheck --module nodenext --target esnext --types node ./*.ts
+)
 
 expected="$(cat "$work/rust/digest")"
 failed=0
