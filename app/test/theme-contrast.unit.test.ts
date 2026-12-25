@@ -28,6 +28,9 @@ const SURFACES = [
 /** The fills of a red button, at rest and under the pointer, which white words are drawn on. */
 const RED_FILLS = ["--mantine-color-red-filled", "--mantine-color-red-filled-hover"] as const;
 
+/** The coloured notices, each drawn as Mantine's light variant draws one: words and an icon of a colour on its tint. */
+const NOTICES = ["moss", "red", "yellow"] as const;
+
 /**
  * Every CSS variable of the app in a scheme, as Mantine merges them: its own, then the app's over them.
  * @param scheme - The colour scheme.
@@ -83,5 +86,18 @@ describe.each(SCHEMES)("the theme's reds in the %s scheme", (scheme) => {
 
   it.each(RED_FILLS)("white can be read on %s", (fill) => {
     expect(contrast(PURE_WHITE, colourOf(variables, fill))).toBeGreaterThanOrEqual(TEXT_MIN);
+  });
+});
+
+describe.each(SCHEMES)("the theme's notices in the %s scheme", (scheme) => {
+  const variables = variablesOf(scheme);
+
+  it.each(NOTICES)("the title of a %s notice can be read on its tint", (colour) => {
+    expect(
+      contrast(
+        colourOf(variables, `--mantine-color-${colour}-light-color`),
+        colourOf(variables, `--mantine-color-${colour}-light`),
+      ),
+    ).toBeGreaterThanOrEqual(TEXT_MIN);
   });
 });

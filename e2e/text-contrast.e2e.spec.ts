@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import { CODE_HEADINGS, codeLink } from "./support/code-links.ts";
 import { storeLayout } from "./support/dock.ts";
@@ -6,9 +7,11 @@ import {
   experimentLink,
   finishExperiment,
   finishShortSearch,
+  openCommandWarning,
 } from "./support/experiment-search.ts";
 import { textProblems } from "./support/page-contrast.ts";
 import { settleColours } from "./support/settle.ts";
+import { pageReady } from "./support/page-ready.ts";
 
 const SCHEMES = ["light", "dark"] as const;
 /** The window the desktop workbench is read in, with its rail, side panel, world, plots and source all drawn. */
@@ -103,10 +106,19 @@ for (const scheme of SCHEMES) {
   });
 }
 
-/** The experiment pages in the states a search leaves them in: the views of a finished search and analysis (the table of runs, the Pareto front of two objectives and the analysis's charts), and the best candidate of one objective. */
+/**
+ * Finishes a worked example and opens its command, which warns that it leaves some of the experiment's settings out.
+ * @param page - The experiment page.
+ */
+async function finishAndOpenCommand(page: Page): Promise<void> {
+  await finishExperiment(page);
+  await openCommandWarning(page);
+}
+
+/** The experiment pages in the states a search leaves them in: the views of a finished search and analysis (the table of runs, the Pareto front of two objectives, the analysis's charts and the warning over a command that runs another search), and the best candidate of one objective. */
 const FINISHED_EXPERIMENTS = [
   {
-    finish: finishExperiment,
+    finish: finishAndOpenCommand,
     heading: "Experiment: Predator and prey",
     link: await experimentLink("predator-prey-coexistence"),
     name: "an experiment link with its search and sensitivity analysis finished",
@@ -127,11 +139,7 @@ for (const scheme of SCHEMES) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize(WINDOW);
       await page.goto(`/${link}`);
-      await expect(page.getByRole("heading", { exact: true, level: 1, name: heading })).toBeVisible(
-        {
-          timeout: OPEN_MS,
-        },
-      );
+      await pageReady(page, heading, OPEN_MS);
       await finish(page);
       await settleColours(page);
       expect(await textProblems(page)).toEqual([]);

@@ -18,7 +18,7 @@ import {
   forcedThumb,
   forcedTrack,
 } from "./forced-colors.css.ts";
-import { ACCENT_TINT, charcoal, MARK_COLOURS, moss, PURE_WHITE } from "./palette.ts";
+import { ACCENT_TINT, charcoal, MARK_COLOURS, moss, PURE_WHITE, WARNING_TEXT } from "./palette.ts";
 import { touchHeight, touchRow, touchSlider } from "./touch-targets.css.ts";
 
 /** The shade of the primary colour used for fills in each scheme: white text on it passes AA, and it stands out from the white and the charcoal bodies alike. */
@@ -204,7 +204,7 @@ function redFills(whole: MantineTheme): Readonly<Record<string, string>> {
 }
 
 /**
- * Sets the workbench's semantic colours for each scheme, darkens Mantine's light dimmed text, which is below AA contrast on white, and gives its error text the workbench's danger colour and its filled red buttons a red white words are read on, since both are below AA contrast as Mantine sets them.
+ * Sets the workbench's semantic colours for each scheme, darkens Mantine's light dimmed text and the text of its light yellow notices, which are below AA contrast on white and on their tint, and gives its error text the workbench's danger colour and its filled red buttons a red white words are read on, since both are below AA contrast as Mantine sets them.
  * @param whole - The theme.
  * @returns The variables, shared and per scheme.
  */
@@ -238,6 +238,7 @@ export const resolver: CSSVariablesResolver = (whole) => ({
     [WORKBENCH.accentTint]: ACCENT_TINT.light,
     [WORKBENCH.borderSubtle]: "var(--mantine-color-gray-2)",
     [WORKBENCH.chrome]: "var(--mantine-color-gray-1)",
+    "--mantine-color-yellow-light-color": WARNING_TEXT,
     [WORKBENCH.danger]: "var(--mantine-color-red-9)",
     [WORKBENCH.divider]: "var(--mantine-color-gray-3)",
     [WORKBENCH.markEdge]: "var(--mantine-color-gray-6)",

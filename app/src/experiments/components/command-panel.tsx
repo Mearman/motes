@@ -34,6 +34,7 @@ export function CommandPanel(props: CommandPanelProps): ReactElement {
         </Text>
       ) : (
         <Alert
+          color="yellow"
           icon={<IconAlertTriangle aria-hidden size={ALERT_ICON} />}
           role="note"
           title="This command runs a different search"
