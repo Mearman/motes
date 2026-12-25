@@ -9,6 +9,7 @@ import {
 import type { CSSVariablesResolver, MantineColorScheme, MantineTheme } from "@mantine/core";
 import { themeToVars } from "@mantine/vanilla-extract";
 import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
+import { sliderLabel, tooltip } from "./floating.css.ts";
 import {
   forcedBar,
   forcedIndicator,
@@ -78,6 +79,7 @@ export const theme = createTheme({
     Slider: {
       classNames: {
         bar: forcedBar,
+        label: sliderLabel,
         thumb: forcedThumb,
         track: forcedTrack,
         trackContainer: touchSlider,
@@ -85,7 +87,10 @@ export const theme = createTheme({
       defaultProps: { thumbSize: SLIDER_THUMB_PX },
     },
     Tabs: { classNames: { tab: `${forcedTab} ${touchHeight}` } },
-    Tooltip: { defaultProps: { openDelay: TOOLTIP_DELAY_MS, withArrow: true } },
+    Tooltip: {
+      classNames: { tooltip },
+      defaultProps: { multiline: true, openDelay: TOOLTIP_DELAY_MS, withArrow: true },
+    },
   },
   cursorType: "pointer",
   defaultRadius: "md",
