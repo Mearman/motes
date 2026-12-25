@@ -108,7 +108,7 @@ export function below(bound: number): number {
  * @throws RangeError for an empty list.
  */
 export function pick<T>(list: Readonly<Indexed<T>>): T {
-  const element = list.at(below(list.length));
+  const element = list.length === 0 ? undefined : list.at(below(list.length));
   if (element === undefined) {
     throw new RangeError("pick needs a non-empty list");
   }
