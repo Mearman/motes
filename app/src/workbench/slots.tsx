@@ -111,26 +111,57 @@ export function InSlot(props: InSlotProps): ReactElement | null {
   return target === undefined ? null : createPortal(props.children, target);
 }
 
+/** An element that moves from slot to slot with what is drawn in it. */
+interface Host {
+  readonly element: HTMLElement;
+  /** Moves the element to the end of another, or out of the document when there is none. */
+  readonly moveTo: (target: HTMLElement | undefined) => void;
+}
+
+/**
+ * Makes an element that moves from slot to slot. WebKit does not tell an element that is moved from under the pointer that the pointer has left it, so what shows only while the pointer rests on it, such as a button's tooltip, would stay: the element under the pointer, and each around it, is told so as it moves. A browser that finds the pointer still on it afterwards says that it has entered.
+ * @returns The element, in no slot yet.
+ */
+function createHost(): Host {
+  const element = document.createElement("div");
+  element.className = slotClass;
+  let under: Element | undefined;
+  element.addEventListener("mouseover", (event) => {
+    under = event.target instanceof Element ? event.target : undefined;
+  });
+  element.addEventListener("mouseleave", () => {
+    under = undefined;
+  });
+
+  return {
+    element,
+    moveTo: (target) => {
+      let left = under;
+      while (left !== undefined && left !== element) {
+        left.dispatchEvent(new MouseEvent("mouseleave"));
+        left = left.parentElement ?? undefined;
+      }
+      under = undefined;
+      if (target === undefined) {
+        element.remove();
+      } else {
+        target.append(element);
+      }
+    },
+  };
+}
+
 /**
  * Draws its children into whichever slot is named, keeping them mounted as the slot changes: they live in one element that moves from slot to slot, so an editor moved to another dock keeps its text, its undo history and its scroll. While the named slot is not shown, the element waits outside the document.
  * @param props - The slot and the content.
  * @returns The portal into the moving element.
  */
 export function Docked(props: InSlotProps): ReactElement {
-  const [host] = useState(() => {
-    const element = document.createElement("div");
-    element.className = slotClass;
-
-    return element;
-  });
+  const [host] = useState(createHost);
   const target = useSlot(props.name);
   useLayoutEffect(() => {
-    if (target === undefined) {
-      host.remove();
-    } else {
-      target.append(host);
-    }
+    host.moveTo(target);
   }, [host, target]);
 
-  return createPortal(props.children, host);
+  return createPortal(props.children, host.element);
 }

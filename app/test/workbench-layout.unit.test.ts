@@ -14,7 +14,7 @@ import { clearLog, useOutputLog } from "../src/workbench/output-log.ts";
 import type { OutputEntry } from "../src/workbench/output-log.ts";
 import type { Layout } from "../src/workbench/dock-layout.ts";
 import type { LayoutActions } from "../src/workbench/layout.tsx";
-import { InSlot, Slot } from "../src/workbench/slots.tsx";
+import { Docked, InSlot, Slot } from "../src/workbench/slots.tsx";
 import { stubMatchMedia, themed } from "./themed.ts";
 
 let container: HTMLDivElement;
@@ -128,6 +128,44 @@ describe("the workbench's slots", () => {
       );
     });
     expect(container.querySelector('[data-slot="plots"]')?.textContent).toBe("the plot");
+  });
+
+  it("tells what the pointer is on that it has left when the content moves to another place, and nothing else", () => {
+    const page = (place: string): ReactElement =>
+      createElement(
+        "div",
+        null,
+        createElement(Slot, { key: place, name: "source" }),
+        createElement(Docked, {
+          children: [
+            createElement("button", { key: "split" }, createElement("span", null, "Split")),
+            createElement("button", { key: "run" }, "Run"),
+          ],
+          key: "content",
+          name: "source",
+        }),
+      );
+    act(() => {
+      root.render(page("right"));
+    });
+    const [split, run] = container.querySelectorAll("button");
+    const left: string[] = [];
+    for (const button of [split, run]) {
+      button?.addEventListener("mouseleave", () => {
+        left.push(button.textContent);
+      });
+    }
+    split?.querySelector("span")?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    act(() => {
+      root.render(page("main"));
+    });
+    expect(container.querySelector('[data-slot="source"]')?.contains(split ?? null)).toBe(true);
+    expect(left).toEqual(["Split"]);
+    // The pointer is on nothing the content holds until it enters again, so another move tells no one.
+    act(() => {
+      root.render(page("right"));
+    });
+    expect(left).toEqual(["Split"]);
   });
 });
 
