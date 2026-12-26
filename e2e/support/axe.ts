@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { headingProblems } from "./headings.ts";
 
 /** The WCAG levels every page is held to. */
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -34,22 +35,28 @@ async function found(page: Page, tags: readonly string[], within?: string): Prom
 }
 
 /**
- * The accessibility violations axe finds on the page.
+ * The accessibility violations axe finds on the page, and the headings that skip a level, which no WCAG rule of axe's covers.
  * @param page - The page.
- * @param within - A selector of the one part of the page to check; the whole page when left out.
- * @returns One line for each violating element: the rule and the start of its markup.
+ * @param within - A selector of the one part of the page to check; the whole page when left out. The headings' order is the whole page's, so it is not read for a part.
+ * @returns One line for each violating element: the rule and the start of its markup, or the heading.
  */
 export async function violations(page: Page, within?: string): Promise<string[]> {
-  return found(page, WCAG_TAGS, within);
+  return [
+    ...(await found(page, WCAG_TAGS, within)),
+    ...(within === undefined ? await headingProblems(page) : []),
+  ];
 }
 
 /**
- * The accessibility violations axe finds on the page, read without leaving it. Axe puts its findings together on a second page it opens for that, which in Firefox takes the pointer off the first and closes whatever showed because the pointer rested there; run whole inside the page, it opens none. The app draws no frame, whose contents this would leave out where they come from elsewhere.
+ * The accessibility violations axe finds on the page, read without leaving it. Axe puts its findings together on a second page it opens for that, which in Firefox takes the pointer off the first and closes whatever showed because the pointer rested there; run whole inside the page, it opens none. The app draws no frame, whose contents this would leave out where they come from elsewhere. The headings that skip a level are given too, as {@link violations} gives them.
  * @param page - The page.
- * @returns One line for each violating element: the rule and the start of its markup.
+ * @returns One line for each violating element: the rule and the start of its markup, or the heading.
  */
 export async function violationsInPlace(page: Page): Promise<string[]> {
-  return linesOf(await new AxeBuilder({ page }).withTags(WCAG_TAGS).setLegacyMode().analyze());
+  return [
+    ...linesOf(await new AxeBuilder({ page }).withTags(WCAG_TAGS).setLegacyMode().analyze()),
+    ...(await headingProblems(page)),
+  ];
 }
 
 /**

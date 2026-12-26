@@ -271,7 +271,7 @@ function SettingsView(): ReactElement {
     <ScrollArea flex={1} type="auto">
       <Stack gap="md" p="sm">
         <Stack gap={6}>
-          <Title order={3} size="sm">
+          <Title order={2} size="sm">
             Colour scheme
           </Title>
           <SegmentedControl
@@ -292,7 +292,7 @@ function SettingsView(): ReactElement {
         </Stack>
         <Divider />
         <Stack gap={6}>
-          <Title order={3} size="sm">
+          <Title order={2} size="sm">
             Panels
           </Title>
           {PANELS.map((panel) => (
@@ -319,7 +319,7 @@ function SettingsView(): ReactElement {
         </Stack>
         <Divider />
         <Stack gap={6}>
-          <Title order={3} size="sm">
+          <Title order={2} size="sm">
             Layout
           </Title>
           <Text c="dimmed" size="xs">
