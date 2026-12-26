@@ -10,6 +10,7 @@ import {
   finishExperiment,
   finishShortSearch,
 } from "./support/experiment-search.ts";
+import { headingProblems } from "./support/headings.ts";
 import { LINKED_EXAMPLE, LINKED_HEADING, ROUTE_PAGES } from "./support/route-pages.ts";
 import type { RoutePage } from "./support/route-pages.ts";
 import { settleColours } from "./support/settle.ts";
@@ -143,26 +144,29 @@ async function openFinished(page: Page, route: RouteCase): Promise<void> {
 }
 
 /**
- * The accessibility violations axe finds on the page at WCAG 2.2 AA, colour contrast among them.
+ * The accessibility violations axe finds on the page at WCAG 2.2 AA, colour contrast among them, and the headings that skip a level.
  * @param page - The page.
- * @returns Each violation's id and summary, with the elements it was found on.
+ * @returns Each violation's id and summary, with the elements it was found on, and each such heading.
  */
 async function violations(page: Page): Promise<string[]> {
   await settleColours(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
 
-  return results.violations.map(
-    (violation) =>
-      `${violation.id}: ${violation.help} (${violation.nodes
-        .map(
-          (node) =>
-            `${node.html.slice(0, HTML_SHOWN)}: ${node.failureSummary ?? ""} [${node.any
-              .flatMap((check) => check.relatedNodes ?? [])
-              .map((related) => related.html.slice(0, HTML_SHOWN))
-              .join(" | ")}]`,
-        )
-        .join(", ")})`,
-  );
+  return [
+    ...results.violations.map(
+      (violation) =>
+        `${violation.id}: ${violation.help} (${violation.nodes
+          .map(
+            (node) =>
+              `${node.html.slice(0, HTML_SHOWN)}: ${node.failureSummary ?? ""} [${node.any
+                .flatMap((check) => check.relatedNodes ?? [])
+                .map((related) => related.html.slice(0, HTML_SHOWN))
+                .join(" | ")}]`,
+          )
+          .join(", ")})`,
+    ),
+    ...(await headingProblems(page)),
+  ];
 }
 
 for (const scheme of SCHEMES) {

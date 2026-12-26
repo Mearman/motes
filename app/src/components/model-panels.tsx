@@ -199,7 +199,7 @@ export function LayersPanel(props: LayersPanelProps): ReactElement {
       view.world !== undefined ||
       topopolis !== undefined ? undefined : (
         <Stack gap="xs">
-          <Title order={3} size="sm">
+          <Title order={2} size="sm">
             Slice
           </Title>
           <SliceControls onChange={onChange} sizes={sizes} view={view} />

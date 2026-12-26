@@ -244,7 +244,7 @@ export function TracePanel(props: TracePanelProps): ReactElement | undefined {
   if (rule === undefined) {
     return (
       <Paper aria-label="Trace a rule" component="section" p="xs" radius="md" withBorder>
-        <Title order={3} size="sm">
+        <Title order={2} size="sm">
           Trace a rule
         </Title>
         <Text c="dimmed" mt="xs" size="xs">
@@ -293,7 +293,7 @@ export function TracePanel(props: TracePanelProps): ReactElement | undefined {
   return (
     <Paper aria-label="Trace a rule" component="section" p="xs" radius="md" withBorder>
       <Stack gap="xs">
-        <Title order={3} size="sm">
+        <Title order={2} size="sm">
           Trace a rule
         </Title>
         <NativeSelect
