@@ -27,6 +27,8 @@ const PRIMARY_SHADE = { dark: 7, light: 7 } as const;
 const SLIDER_THUMB_PX = 24;
 /** The least side of an icon button, in pixels: the WCAG 2.2 least target size (SC 2.5.8), which Mantine's two smallest sizes fall under. */
 const TARGET_MIN_PX = 24;
+/** The height a select's list of options scrolls beyond, in pixels: Mantine's own. */
+const OPTIONS_MAX_PX = 220;
 /** The icon button sizes Mantine draws under the least target size. */
 const UNDERSIZED = new Set<unknown>(["xs", "sm"]);
 /** How long a pointer must rest on a control before its tooltip shows, in milliseconds. */
@@ -74,8 +76,15 @@ export const theme = createTheme({
     ModalHeader: { defaultProps: { component: "div" } },
     Notification: { defaultProps: { closeButtonProps: { "aria-label": "Dismiss" } } },
     Input: { classNames: { input: touchHeight } },
+    // Mantine puts an empty element that takes the keyboard's focus in an open menu, before its items. It has no role, and a menu may hold only its items, so the first item takes the focus instead.
+    Menu: { defaultProps: { withInitialFocusPlaceholder: false } },
     NavLink: { classNames: { root: touchHeight } },
     SegmentedControl: { classNames: { indicator: forcedIndicator, label: touchRow } },
+    // Mantine scrolls a long list inside an area that takes the keyboard's focus and stands between the list and its options, which a listbox may hold nothing but; the list scrolls on its own instead, at the height Mantine gives that area.
+    Select: {
+      defaultProps: { withScrollArea: false },
+      styles: { options: { maxHeight: rem(OPTIONS_MAX_PX), overflowY: "auto" } },
+    },
     Slider: {
       classNames: {
         bar: forcedBar,
