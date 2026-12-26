@@ -1,4 +1,5 @@
 import * as Blockly from "blockly/core";
+import { nameEditor } from "./named-fields.ts";
 
 /** The SVG namespace, in which the field's lines are made. */
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -76,6 +77,17 @@ export class WrappingTextField extends Blockly.FieldTextInput {
    */
   public get wraps(): boolean {
     return this.broken;
+  }
+
+  /**
+   * Makes the input the text is typed in.
+   * @returns The input, named.
+   */
+  protected override widgetCreate_(): HTMLInputElement | HTMLTextAreaElement {
+    const input = super.widgetCreate_();
+    nameEditor(input, this);
+
+    return input;
   }
 
   /**

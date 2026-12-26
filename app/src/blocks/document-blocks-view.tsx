@@ -31,6 +31,7 @@ import { hatKey } from "./convert.ts";
 import { EditGate } from "./edit-gate.ts";
 import { HAT_ORDER } from "./hat-order.ts";
 import { markedBlock } from "./marks.ts";
+import { correctMenuItems } from "./menu-roles.ts";
 import { blockExtra, setPlaced } from "./definitions.ts";
 import type { Position } from "./plan.ts";
 import { registerRenderer, RENDERER_NAME } from "./renderer.ts";
@@ -532,6 +533,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
         wheel: true,
       },
     });
+    const leaveMenus = correctMenuItems();
     const search = new WorkspaceSearch(workspace);
     search.init();
     const current = new DocumentSession(workspace, search, first.document, parent);
@@ -586,6 +588,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
       clearTimeout(timer);
       current.stop();
       resize.disconnect();
+      leaveMenus();
       workspace.dispose();
       session.current = null;
     };

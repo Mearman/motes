@@ -1,4 +1,5 @@
 import * as Blockly from "blockly/core";
+import { NamedDropdown } from "./named-fields.ts";
 import type { NameSource } from "./spec-types.ts";
 
 /** The name of the field that holds a declaration's name. */
@@ -20,7 +21,7 @@ const DECLARERS: Readonly<Record<NameSource, (type: string) => string | undefine
 /**
  * A dropdown of the names a workspace declares of one kind: its kinds, fields, parameters or routines. It always offers the value it holds, and takes any text as its value, so a name that nothing declares any longer (a renamed kind, a document the validator refuses) is kept and shown as it is rather than dropped.
  */
-export class NameField extends Blockly.FieldDropdown {
+export class NameField extends NamedDropdown {
   private readonly source: NameSource;
 
   private readonly optional: boolean;

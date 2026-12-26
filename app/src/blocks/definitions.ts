@@ -2,6 +2,7 @@ import * as Blockly from "blockly/core";
 import { BLOCK_CATALOGUE } from "@mearman/motes/document";
 import { categoryHatStyle, categoryStyle } from "../theme/block-categories.ts";
 import { shadowOf } from "./convert.ts";
+import { NamedDropdown, NamedNumber } from "./named-fields.ts";
 import { NameField } from "./names.ts";
 import { WrappingTextField } from "./wrapping-text-field.ts";
 import {
@@ -105,13 +106,13 @@ function makeField(plan: Exclude<FieldPlan, { field: "label" }>): Blockly.Field 
       return new WrappingTextField();
     }
     case "number": {
-      return new Blockly.FieldNumber(0);
+      return new NamedNumber();
     }
     case "names": {
       return new NameField(plan.of, plan.optional);
     }
     case "dropdown": {
-      return new Blockly.FieldDropdown(
+      return new NamedDropdown(
         plan.options.map(([label, value]): Blockly.MenuOption => [label, value]),
       );
     }
@@ -596,9 +597,7 @@ function defineSetting(spec: BlockSpec, style: string): void {
       this.setOutput(true, [...VALUE_OUTPUT]);
       this.setInputsInline(true);
       this.appendDummyInput().appendField(
-        new Blockly.FieldDropdown(
-          options.map(([label, value]): Blockly.MenuOption => [label, value]),
-        ),
+        new NamedDropdown(options.map(([label, value]): Blockly.MenuOption => [label, value])),
         SETTING_FIELD,
       );
     },
