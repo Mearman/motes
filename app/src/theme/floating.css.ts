@@ -4,6 +4,28 @@ import { style } from "@vanilla-extract/css";
 /** The room Mantine keeps between a tooltip and the window's edge as it shifts one back into view, in pixels: Floating UI's padding for a tooltip. */
 const EDGE_PX = 8;
 
+/** The width of the line around the current item of a list or a menu, in pixels. */
+const CURRENT_LINE_PX = 1;
+
+/** The item of an open list or menu the keys or the pointer are on. The fill alone tells it from the others in the light scheme; the line in the colour of its words does in the dark one, where the fill is near the list's own background, and where the browser draws the user's own colours and no fill. */
+export const CURRENT_ITEM = {
+  backgroundColor: "var(--mantine-primary-color-filled)",
+  color: "var(--mantine-color-white)",
+  outline: `${rem(CURRENT_LINE_PX)} solid currentcolor`,
+  outlineOffset: rem(-CURRENT_LINE_PX),
+} as const;
+
+/** An option of a select's list. */
+export const option = style({ selectors: { "&&[data-combobox-selected]": CURRENT_ITEM } });
+
+/** An item of a menu. The one that has the keyboard's focus is marked, and the pointer gives it the focus, so an item the pointer was left on is not marked beside the one the keys have moved to. */
+export const menuItem = style({
+  selectors: {
+    "&&:focus": CURRENT_ITEM,
+    "&&:hover:not(:focus)": { backgroundColor: "transparent" },
+  },
+});
+
 /** A tooltip as wide as its words, up to the window less the room kept at either edge, where they wrap: one longer than the window would otherwise run out of it and widen the page. */
 export const tooltip = style({
   maxWidth: `calc(100vw - ${rem(EDGE_PX * 2)})`,

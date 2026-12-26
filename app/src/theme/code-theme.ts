@@ -4,7 +4,8 @@ import { EditorView } from "@codemirror/view";
 import { rem } from "@mantine/core";
 import type { MantineColorShade } from "@mantine/core";
 import { tags } from "@lezer/highlight";
-import { vars, workbench } from "./theme.ts";
+import { CURRENT_ITEM } from "./floating.css.ts";
+import { TARGET_MIN_PX, vars, workbench } from "./theme.ts";
 
 /** A colour scheme the code view is drawn in. */
 export type CodeScheme = "dark" | "light";
@@ -90,12 +91,22 @@ function chromeOf(scheme: CodeScheme): Extension {
         backgroundColor: vars.colors.defaultHover,
         color: vars.colors.text,
       },
+      ".cm-button": {
+        backgroundColor: vars.colors.default,
+        backgroundImage: "none",
+        border: `${rem(1)} solid ${vars.colors.defaultBorder}`,
+        borderRadius: vars.radius.xs,
+        color: vars.colors.defaultColor,
+      },
+      ".cm-button:active": { backgroundColor: vars.colors.defaultHover, backgroundImage: "none" },
       ".cm-content": {
         caretColor: vars.colors.primaryColors.filled,
         fontFamily: vars.fontFamilyMonospace,
         paddingBlock: vars.spacing.xs,
       },
       ".cm-cursor, .cm-dropCursor": { borderLeftColor: vars.colors.primaryColors.filled },
+      // Where a problem was found, which CodeMirror fades until it is below AA contrast.
+      ".cm-diagnosticSource": { opacity: "1" },
       ".cm-foldPlaceholder": {
         backgroundColor: vars.colors.defaultHover,
         border,
@@ -123,6 +134,9 @@ function chromeOf(scheme: CodeScheme): Extension {
         backgroundColor: vars.colors.primaryColors.light,
         outline: `${rem(1)} solid ${vars.colors.primaryColors.filled}`,
       },
+      ".cm-panel [name=close]": { minHeight: rem(TARGET_MIN_PX), minWidth: rem(TARGET_MIN_PX) },
+      ".cm-panel.cm-panel-lint ul [aria-selected], .cm-panel.cm-panel-lint ul:focus [aria-selected]":
+        CURRENT_ITEM,
       ".cm-panels": { backgroundColor: workbench.panel, color: vars.colors.text },
       ".cm-panels.cm-panels-bottom": { borderTop: border },
       ".cm-panels.cm-panels-top": { borderBottom: border },
@@ -138,6 +152,12 @@ function chromeOf(scheme: CodeScheme): Extension {
       },
       ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: vars.colors.yellow.lightHover },
       ".cm-selectionMatch": { backgroundColor: vars.colors.primaryColors.light },
+      ".cm-textfield": {
+        backgroundColor: workbench.surface,
+        border: `${rem(1)} solid ${vars.colors.defaultBorder}`,
+        color: vars.colors.text,
+      },
+      ".cm-textfield::placeholder": { color: workbench.quiet, opacity: "1" },
       ".cm-tooltip": {
         backgroundColor: workbench.surface,
         border,
@@ -146,10 +166,7 @@ function chromeOf(scheme: CodeScheme): Extension {
         color: vars.colors.text,
         padding: `${rem(TOOLTIP_PAD_Y_PX)} ${vars.spacing.xs}`,
       },
-      ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
-        backgroundColor: vars.colors.primaryColors.filled,
-        color: vars.colors.white,
-      },
+      ".cm-tooltip-autocomplete > ul > li[aria-selected]": CURRENT_ITEM,
     },
     { dark: scheme === "dark" },
   );
