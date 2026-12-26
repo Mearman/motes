@@ -46,7 +46,7 @@ export function useCodeTarget(
 const latest = new WeakMap<EditorView, object>();
 
 /**
- * Scrolls a code view, and nothing around it, so the line at an offset shows, in the middle of the view when it did not. The heights of the lines not drawn yet are estimates, which drawing them corrects, so the view is read again in the next frame until the line is drawn and in sight, another is asked for or the view is taken off the screen.
+ * Scrolls a code view, and nothing around it, so the line at an offset shows, from its start and in the middle of the view when it did not. The heights of the lines not drawn yet are estimates, which drawing them corrects, so the view is read again in the next frame until the line is drawn and in sight, another is asked for or the view is taken off the screen.
  * @param editor - The code view.
  * @param offset - The offset, in the text the view shows now.
  */
@@ -54,6 +54,8 @@ export function scrollToLine(editor: EditorView, offset: number): void {
   const { scrollDOM } = editor;
   const request = {};
   latest.set(editor, request);
+  // A view left scrolled along a long line hides the start of every line, the one asked for with them, whether or not it is level with the view.
+  scrollDOM.scrollLeft = 0;
   const step = (reached: number | undefined): void => {
     if (latest.get(editor) !== request || scrollDOM.clientHeight === 0) {
       return;

@@ -6,11 +6,14 @@ import type { Locator, Page } from "@playwright/test";
 import { moveSource } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
+import { scrollToLineEnds, showOnly, showView, sidewaysOf, viewFrame } from "./support/views.ts";
 
 const SCREENSHOTS = join(import.meta.dirname, "screenshots");
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** A window wide enough for the three views beside the world. */
 const WIDE = { height: 1080, width: 1920 };
+/** A window whose main area holds the two code views side by side, each narrower than the program's longest line. */
+const TWO_CODE_VIEWS = { height: 800, width: 1280 };
 /** Opening the model page loads Blockly, the parsers and the engine on a loaded machine; this only guards against a hang. */
 const EDITOR_OPEN_MS = 60_000;
 /** The two statements of the Game of Life's rule as both languages start them, and the block of each. */
@@ -137,4 +140,21 @@ test("keeps the statement being typed marked in the other views as they are draw
   await expect(outlined(blocks)).toHaveCount(1);
   await expect(blocks.locator(`[data-linked][data-id^="${SET.block}"]`)).toBeVisible();
   await expect(typescript).toBeFocused();
+});
+
+test("shows what is selected in one code view from the start of its line in the other, however far that was scrolled sideways", async ({
+  page,
+}) => {
+  await page.setViewportSize(TWO_CODE_VIEWS);
+  await page.goto("/#/model/life");
+  await expect(page.getByRole("region", { name: "Model editor" })).toBeVisible({
+    timeout: EDITOR_OPEN_MS,
+  });
+  await moveSource(page, "main");
+  await showOnly(page, "TypeScript");
+  await showView(page, "Python");
+  await scrollToLineEnds(page, "Python");
+  await viewFrame(page, "TypeScript").locator(".cm-line").filter({ hasText: COUNT.text }).click();
+  await expectMarked(viewFrame(page, "Python"), COUNT.text);
+  await expect.poll(async () => sidewaysOf(page, "Python")).toBe(0);
 });

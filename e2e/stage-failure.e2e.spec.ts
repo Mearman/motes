@@ -8,7 +8,7 @@ import { codeLink } from "./support/code-links.ts";
 import { moveSource } from "./support/dock.ts";
 import { settleColours } from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
-import { showOnly, viewFrame, VIEWS } from "./support/views.ts";
+import { scrollToLineEnds, showOnly, sidewaysOf, viewFrame, VIEWS } from "./support/views.ts";
 
 const SCREENSHOTS = join(import.meta.dirname, "screenshots");
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -18,6 +18,8 @@ const WIDE = { height: 1080, width: 1920 };
 const OPEN_MS = 60_000;
 /** A tick past the one the link opens at, which the failing statement is put off to. */
 const LATER = 99;
+/** A small laptop, whose source beside the world is narrower than the program's longest line. */
+const LAPTOP = { height: 800, width: 1280 };
 /** A phone, where the world and the source are shown one at a time. */
 const PHONE = { height: 812, width: 375 };
 /** How many rules stand before the one that fails, enough that no view opens with it in sight. */
@@ -150,6 +152,23 @@ for (const view of VIEWS) {
     await show.getByText("World", { exact: true }).click();
     await alert.getByRole("button", { name: "Show in source" }).click();
     await expect(show.getByRole("radio", { name: "Source" })).toBeChecked();
+    await expectInSight(page, view);
+  });
+}
+
+for (const view of ["TypeScript", "Python"] as const) {
+  test(`shows where the model failed from the start of its line, however far the ${view} beside the world was scrolled sideways`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(LAPTOP);
+    await page.goto(`/${await codeLink("typescript", { source: failingModel("rule", FAR) })}`);
+    const alert = page.getByRole("alert").filter({ hasText: "The model stopped" });
+    await expect(alert).toBeVisible({ timeout: OPEN_MS });
+    await showOnly(page, view);
+    await expectInSight(page, view);
+    await scrollToLineEnds(page, view);
+    await alert.getByRole("button", { name: "Show in source" }).click();
+    await expect.poll(async () => sidewaysOf(page, view)).toBe(0);
     await expectInSight(page, view);
   });
 }
