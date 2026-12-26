@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { violations } from "./axe.ts";
+import { violations, violationsInPlace } from "./axe.ts";
 import type { ItemsOf, Popup } from "./floating-sites.ts";
 import { CONTRAST_HELPERS, textProblems } from "./page-contrast.ts";
 import { settleColours, settleColoursInPlace } from "./settle.ts";
@@ -145,7 +145,7 @@ export async function restingProblems(page: Page, selector: string): Promise<rea
   await settleColoursInPlace(page, "allowed");
   const problems = [
     ...(await textProblems(page, selector)),
-    ...(await violations(page)).map((violation) => `axe: ${violation}`),
+    ...(await violationsInPlace(page)).map((violation) => `axe: ${violation}`),
   ];
   // Read again last, and at once, so what was measured is known to have been there throughout.
   expect(
