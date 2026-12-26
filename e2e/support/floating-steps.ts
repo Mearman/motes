@@ -200,7 +200,9 @@ export const REACH: Readonly<Record<TooltipState, (page: Page) => Promise<void>>
   "the inspector": async (page) => {
     await openModel(page, "#/model/life");
     await openPanel(page, "Inspector");
-    await page.getByRole("button", { name: "Copy snapshot digest" }).scrollIntoViewIfNeeded();
+    await page
+      .getByRole("button", { name: "Copy digest from the inspector" })
+      .scrollIntoViewIfNeeded();
   },
   "the Python": async (page) => {
     await openModel(page, "#/model/life");

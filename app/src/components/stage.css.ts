@@ -693,7 +693,7 @@ export const inspectorPrompt = style({
   backgroundColor: workbench.surfaceSubtle,
 });
 
-/** Compact monospace styling so 16-character snapshot digests stay on one line at default panel width. */
+/** Compact monospace styling so 16-character digests stay on one line at default panel width. */
 export const inspectorDigest = style({
   fontSize: rem(INSPECTOR_DIGEST_PX),
   overflowWrap: "anywhere",

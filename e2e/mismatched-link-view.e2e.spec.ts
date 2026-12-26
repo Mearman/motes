@@ -86,7 +86,7 @@ async function opensAt(page: Page, link: string, reference: string): Promise<voi
   await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(TICK)}`, {
     timeout: OPEN_MS,
   });
-  const digest = page.getByRole("status", { name: "Snapshot digest" });
+  const digest = page.getByRole("status", { name: "Digest" });
   await expect(digest).toHaveText(DIGEST, { timeout: OPEN_MS });
   expect({ digest: await digest.textContent(), errors }).toEqual({ digest: reference, errors: [] });
 }

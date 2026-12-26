@@ -45,10 +45,9 @@ function registeredDigest(seed: number): string {
 async function editProgram(page: Page, names: string, line: string, after: string): Promise<void> {
   await page.setViewportSize(WIDE);
   await page.goto("/#/model/life");
-  await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(
-    registeredDigest(1),
-    { timeout: OPEN_MS },
-  );
+  await expect(page.getByRole("status", { name: "Digest" })).toHaveText(registeredDigest(1), {
+    timeout: OPEN_MS,
+  });
   await showOnly(page, "TypeScript");
   const editor = viewFrame(page, "TypeScript");
   // The last imported name is selected by a double click, and the caret goes to its end.
@@ -89,10 +88,9 @@ test("a tick past the work budget stops the model with the budget's message, and
   await viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" }).click();
   await page.keyboard.press("ControlOrMeta+z");
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(
-    registeredDigest(1),
-    { timeout: OPEN_MS },
-  );
+  await expect(page.getByRole("status", { name: "Digest" })).toHaveText(registeredDigest(1), {
+    timeout: OPEN_MS,
+  });
   expect(errors).toEqual([]);
 });
 
@@ -126,10 +124,9 @@ test("a model that does not finish a tick is stopped by the page, which says so 
   await viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" }).click();
   await page.keyboard.press("ControlOrMeta+z");
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(
-    registeredDigest(1),
-    { timeout: OPEN_MS },
-  );
+  await expect(page.getByRole("status", { name: "Digest" })).toHaveText(registeredDigest(1), {
+    timeout: OPEN_MS,
+  });
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

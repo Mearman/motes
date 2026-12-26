@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findModel } from "../src/catalogue.ts";
@@ -111,5 +113,18 @@ describe("the workbench", () => {
     await press(page.container, "Skip to content");
     expect(document.activeElement?.id).toBe(PAGE_ID);
     expect(window.location.hash).toBe("#/mine");
+  });
+});
+
+describe("the digest of a world", () => {
+  it("is called a digest wherever the app writes it, never by what the engine takes it of", () => {
+    const source = join(import.meta.dirname, "..", "src");
+    const files = readdirSync(source, { encoding: "utf8", recursive: true }).filter((file) =>
+      /\.tsx?$/u.test(file),
+    );
+    expect(files).not.toEqual([]);
+    expect(
+      files.filter((file) => /snapshot digest/iu.test(readFileSync(join(source, file), "utf8"))),
+    ).toEqual([]);
   });
 });

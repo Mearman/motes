@@ -20,7 +20,7 @@ const TRY_MS = 1000;
 async function open(page: Page): Promise<void> {
   await page.clock.install();
   await page.goto("/#/model/life");
-  await expect(page.getByRole("status", { name: "Snapshot digest" })).toBeVisible({
+  await expect(page.getByRole("status", { name: "Digest" })).toBeVisible({
     timeout: OPEN_MS,
   });
   const now = await page.evaluate<number>("Date.now()");

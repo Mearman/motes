@@ -29,7 +29,7 @@ export const TOOLTIPS = {
   hideSide: { file: "workbench/workbench.tsx", says: /^Hide the side panel/u },
   inspectorDigest: {
     file: "components/model-panels.tsx",
-    on: /^Copy snapshot digest$/u,
+    on: /^Copy digest from the inspector$/u,
     says: /^Copy digest$/u,
   },
   movePanel: { file: "workbench/dock-tabs.tsx", says: /^Move Source$/u },

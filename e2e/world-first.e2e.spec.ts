@@ -57,7 +57,7 @@ for (const size of SOURCE_BELOW) {
     const [drawn, metrics, digest] = await Promise.all([
       world.boundingBox(),
       page.getByTestId("metrics").boundingBox(),
-      page.getByRole("status", { name: "Snapshot digest" }).boundingBox(),
+      page.getByRole("status", { name: "Digest" }).boundingBox(),
     ]);
     if (drawn === null || metrics === null || digest === null) {
       throw new Error("the stage is not laid out");

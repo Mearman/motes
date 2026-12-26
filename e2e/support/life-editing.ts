@@ -35,7 +35,7 @@ export async function stateOf(link: string): Promise<ViewerState> {
  * @returns The digest.
  */
 export async function shownDigest(page: Page): Promise<string> {
-  const output = page.getByRole("status", { name: "Snapshot digest" });
+  const output = page.getByRole("status", { name: "Digest" });
   await expect(output).toHaveText(DIGEST, { timeout: OPEN_MS });
 
   return (await output.textContent()) ?? "";

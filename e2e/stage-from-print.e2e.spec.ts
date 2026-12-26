@@ -27,7 +27,7 @@ test("an edit in the blocks rebuilds the stage from the program the document pri
 }) => {
   await page.setViewportSize(WIDE);
   await page.goto("/#/model/life");
-  const digest = page.getByRole("status", { name: "Snapshot digest" });
+  const digest = page.getByRole("status", { name: "Digest" });
   await expect(digest).toHaveText(registeredDigest(1), { timeout: OPEN_MS });
   await showOnly(page, "Blocks");
   // The setup hat's own field, its salt, apart from the fields of the steps it holds.
@@ -51,10 +51,9 @@ test("an edit in the blocks rebuilds the stage from the program the document pri
 test("the parameter panel follows the parameters a code edit declares", async ({ page }) => {
   await page.setViewportSize(WIDE);
   await page.goto("/#/model/life");
-  await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(
-    registeredDigest(1),
-    { timeout: OPEN_MS },
-  );
+  await expect(page.getByRole("status", { name: "Digest" })).toHaveText(registeredDigest(1), {
+    timeout: OPEN_MS,
+  });
   const density = page.getByRole("slider", { name: "density" });
   const gusts = page.getByRole("slider", { name: "gusts" });
   await expect(density).toBeVisible();

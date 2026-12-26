@@ -648,7 +648,7 @@ export function Stage(props: StageProps): ReactElement {
                 size="xs"
               >
                 <span>Digest</span>
-                <output aria-label="Snapshot digest">{frame?.digest ?? PENDING_DIGEST}</output>
+                <output aria-label="Digest">{frame?.digest ?? PENDING_DIGEST}</output>
                 <Tooltip label="Copy digest">
                   <ActionIcon
                     aria-label="Copy digest"

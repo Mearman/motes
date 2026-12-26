@@ -43,7 +43,7 @@ async function stateOf(url: string): Promise<ViewerState | undefined> {
  * @returns The digest.
  */
 async function shownDigest(page: Page): Promise<string> {
-  const output = page.getByRole("status", { name: "Snapshot digest" });
+  const output = page.getByRole("status", { name: "Digest" });
   await expect(output).toHaveText(DIGEST);
 
   return (await output.textContent()) ?? "";

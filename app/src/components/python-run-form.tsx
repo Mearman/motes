@@ -42,7 +42,7 @@ function told(outcome: PythonOutcome): string {
     case "idle":
       return "";
     case "ran":
-      return `Tick ${String(outcome.tick)}, snapshot digest ${fnv1a64(outcome.snapshot)}`;
+      return `Ran to tick ${String(outcome.tick)} (digest ${fnv1a64(outcome.snapshot)})`;
     case "running":
       return "Running in Python";
     default:

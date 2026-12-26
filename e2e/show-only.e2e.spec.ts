@@ -15,7 +15,7 @@ for (let visit = 1; visit <= VISITS; visit += 1) {
     await page.clock.install();
     await page.setViewportSize(WIDE);
     await page.goto("/#/model/life");
-    await expect(page.getByRole("status", { name: "Snapshot digest" })).toBeVisible({
+    await expect(page.getByRole("status", { name: "Digest" })).toBeVisible({
       timeout: OPEN_MS,
     });
     await showOnly(page, "TypeScript");

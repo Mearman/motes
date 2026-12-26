@@ -321,7 +321,7 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
           <Code className={inspectorDigest}>{frame.digest}</Code>
           <Tooltip label="Copy digest">
             <ActionIcon
-              aria-label="Copy snapshot digest"
+              aria-label="Copy digest from the inspector"
               color="gray"
               onClick={() => {
                 void copyDigest(frame.digest);

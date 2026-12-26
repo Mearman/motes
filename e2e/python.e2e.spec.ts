@@ -50,7 +50,7 @@ async function runPython(page: Page, id: string): Promise<void> {
   await run.getByLabel("Ticks").fill(String(TICKS));
   await run.getByRole("button", { name: "Run in Python" }).click();
   await expect(run.getByRole("status")).toHaveText(
-    `Tick ${String(TICKS)}, snapshot digest ${registeredDigest(id)}`,
+    `Ran to tick ${String(TICKS)} (digest ${registeredDigest(id)})`,
     { timeout: PYTHON_START_MS },
   );
 }
