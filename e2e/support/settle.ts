@@ -11,12 +11,15 @@ const MOTION_LIMIT_SECONDS = 30;
  */
 export const HANG_GUARD_FRAMES = FRAMES_PER_SECOND * MOTION_LIMIT_SECONDS;
 
+/** Whether a tooltip may be open once the page counts as settled: a check of a control's own colours waits for it to go, and a check of the tooltip, or of a surface under a resting pointer, does not. */
+export type TooltipsOpen = "allowed" | "gone";
+
 /**
- * Run in the page: resolves once no tooltip is open, no finite animation or transition is running and the colours of everything that transitions have held still for {@link STABLE_FRAMES} frames.
+ * Run in the page: resolves once no tooltip is open, unless one may be, no finite animation or transition is running and the colours of everything that transitions have held still for {@link STABLE_FRAMES} frames.
  * It is page script, so it is written as text, outside this file's types.
  */
 const WAIT_FOR_SETTLE = `
-(async (stableFrames, frameLimit) => {
+(async (stableFrames, frameLimit, tooltipsAllowed) => {
   const signature = () => {
     const parts = [];
     for (const element of document.querySelectorAll("[style*='transition'], [role='tooltip']")) {
@@ -41,7 +44,7 @@ const WAIT_FOR_SETTLE = `
     const current = signature();
     const hasTooltip = document.querySelector("[role='tooltip']") !== null;
     const running = document.getAnimations().some((animation) => animation.effect.getComputedTiming().iterations !== Infinity);
-    stable = current === previous && !hasTooltip && !running ? stable + 1 : 0;
+    stable = current === previous && (tooltipsAllowed || !hasTooltip) && !running ? stable + 1 : 0;
     if (previous !== undefined && current !== previous) {
       changed = previous;
     }
@@ -62,9 +65,15 @@ export async function settleColours(page: Page): Promise<void> {
 /**
  * Waits for the page's colours to settle with the pointer where it is, for a surface that closes itself when the pointer is not on it: a toast closes after a few seconds, and Mantine holds it open while the pointer rests on it.
  * @param page - The page.
+ * @param tooltips - Whether a tooltip may stay open; none may when left out.
  */
-export async function settleColoursInPlace(page: Page): Promise<void> {
-  await page.evaluate(`${WAIT_FOR_SETTLE}(${String(STABLE_FRAMES)}, ${String(HANG_GUARD_FRAMES)})`);
+export async function settleColoursInPlace(
+  page: Page,
+  tooltips: TooltipsOpen = "gone",
+): Promise<void> {
+  await page.evaluate(
+    `${WAIT_FOR_SETTLE}(${String(STABLE_FRAMES)}, ${String(HANG_GUARD_FRAMES)}, ${String(tooltips === "allowed")})`,
+  );
 }
 
 /** The page's own function, declared here because the checks are compiled without the DOM's types. */

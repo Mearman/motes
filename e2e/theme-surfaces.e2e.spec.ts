@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { storeLayout } from "./support/dock.ts";
 import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
 import { settleColours, settleColoursInPlace } from "./support/settle.ts";
-import { fieldInView, showOnly } from "./support/views.ts";
+import { showOnly } from "./support/views.ts";
 import AxeBuilder from "@axe-core/playwright";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -35,7 +35,7 @@ async function open(page: Page, scheme: (typeof SCHEMES)[number], model: string)
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize(WINDOW);
   await page.goto(`/#/model/${model}`);
-  await expect(page.getByRole("status", { name: "Snapshot digest" })).toBeVisible({
+  await expect(page.getByRole("status", { name: "Digest" })).toBeVisible({
     timeout: OPEN_MS,
   });
 }
@@ -269,79 +269,9 @@ for (const scheme of SCHEMES) {
     const flyout: unknown = await page.evaluate(blocklyText(".blocklyFlyout"));
     expect(flyout).toEqual([]);
   });
-
-  test(`the block editor's context menu contrasts with its background in the ${scheme} scheme`, async ({
-    page,
-  }) => {
-    await open(page, scheme, "life");
-    await showOnly(page, "Blocks");
-    // Away from the blocks, which cover the middle of the workspace and, in a short pane, its corners: the first point of a grid that is the workspace's own background. A string, as the checks are compiled without the DOM's types.
-    const point: unknown = await page.evaluate(`(() => {
-      const background = document.querySelector(".blocklyMainBackground");
-      const box = background.getBoundingClientRect();
-      const steps = 12;
-      for (let row = steps - 1; row >= 0; row -= 1) {
-        for (let column = steps - 1; column >= 0; column -= 1) {
-          const x = box.left + ((column + 0.5) / steps) * box.width;
-          const y = box.top + ((row + 0.5) / steps) * box.height;
-          if (document.elementFromPoint(x, y) === background) return { x: x - box.left, y: y - box.top };
-        }
-      }
-      return null;
-    })()`);
-    if (typeof point !== "object" || point === null || !("x" in point) || !("y" in point)) {
-      throw new Error("no point of the workspace is free of blocks");
-    }
-    await page
-      .locator(".blocklyMainBackground")
-      .first()
-      .click({
-        button: "right",
-        position: { x: Number(point.x), y: Number(point.y) },
-      });
-    await expect(page.locator(".blocklyContextMenu").first()).toBeVisible();
-    await settleColours(page);
-    const failures: unknown = await page.evaluate(textContrast(".blocklyContextMenu *", TEXT_MIN));
-    expect(failures).toEqual([]);
-  });
 }
 
 for (const scheme of SCHEMES) {
-  test(`a block field's editor and a dropdown's menu contrast with their backgrounds in the ${scheme} scheme`, async ({
-    page,
-  }) => {
-    await open(page, scheme, "life");
-    await showOnly(page, "Blocks");
-    await (await fieldInView(page)).click();
-    const input = page.locator("input.blocklyHtmlInput");
-    const dropdown = page.locator(".blocklyDropDownDiv");
-    // The first editable field is a typed one or a dropdown, whichever the model's first block holds; one of the two editors opens.
-    await expect(input.or(dropdown.locator(".blocklyMenuItem").first())).toBeVisible();
-    await settleColours(page);
-    const failures: unknown = await page.evaluate(`(() => {
-      ${CONTRAST_HELPERS}
-      const problems = [];
-      let count = 0;
-      for (const input of document.querySelectorAll("input.blocklyHtmlInput")) {
-        const style = getComputedStyle(input);
-        const background = behind(input);
-        count += 1;
-        const found = ratio(drawn(rgba(style.color), background), background);
-        if (found < ${String(TEXT_MIN)}) problems.push("a field editor's text rgb(" + rgba(style.color).slice(0, 3) + ") on rgb(" + background.slice(0, 3) + "): " + found.toFixed(2));
-      }
-      for (const item of document.querySelectorAll(".blocklyDropDownDiv .blocklyMenuItem, .blocklyDropDownDiv .blocklyMenuItemContent")) {
-        if (item.closest(".blocklyMenuItemDisabled") !== null) continue;
-        const background = behind(item);
-        count += 1;
-        const found = ratio(drawn(rgba(getComputedStyle(item).color), background), background);
-        if (found < ${String(TEXT_MIN)}) problems.push("a dropdown item " + JSON.stringify(item.textContent.trim().slice(0, 20)) + ": " + found.toFixed(2));
-      }
-      if (count === 0) problems.push("no open field editor was found to measure");
-      return problems;
-    })()`);
-    expect(failures).toEqual([]);
-  });
-
   // Whether the pointer leaves the plot once, as it does when the panel moves under it, between the crosshair being drawn and being read.
   for (const disturbed of [false, true]) {
     test(`the plot's hover crosshair contrasts with the plot in the ${scheme} scheme${disturbed ? " when the pointer leaves it once" : ""}`, async ({

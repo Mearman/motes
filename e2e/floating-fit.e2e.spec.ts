@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { undersizedTargets } from "./support/axe.ts";
 import {
   controlsCovered,
@@ -7,9 +8,12 @@ import {
   tooltipsOutsideWindow,
 } from "./support/floating.ts";
 import { POPUPS, TOOLTIP_STATES, TOOLTIPS } from "./support/floating-sites.ts";
-import type { TooltipName, TooltipState } from "./support/floating-sites.ts";
+import type { Popup, TooltipName, TooltipState } from "./support/floating-sites.ts";
 import { OPEN, REACH, REST_ON } from "./support/floating-steps.ts";
 import { hoverUntilShown } from "./support/hover.ts";
+import { textProblems } from "./support/page-contrast.ts";
+import { popupProblems, restingProblems } from "./support/popup-legibility.ts";
+import { settleColoursInPlace } from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -33,6 +37,27 @@ function namesOf<Name extends string>(table: Readonly<Record<Name, unknown>>): r
   return Object.keys(table).filter((key): key is Name => key in table);
 }
 
+/**
+ * Reads the page in the light scheme and then in the dark one, as a change of the system's scheme redraws it.
+ * @param page - The page.
+ * @param read - Reads it as it stands, giving one line for each problem.
+ * @returns The problems of both, each starting with its scheme.
+ */
+async function inEachScheme(
+  page: Page,
+  read: () => Promise<readonly string[]>,
+): Promise<readonly string[]> {
+  const readIn = async (scheme: (typeof SCHEMES)[number]): Promise<readonly string[]> => {
+    await page.emulateMedia({ colorScheme: scheme });
+
+    return (await read()).map((problem) => `${scheme}: ${problem}`);
+  };
+  const [first, second] = SCHEMES;
+  const problems = await readIn(first);
+
+  return [...problems, ...(await readIn(second))];
+}
+
 for (const state of namesOf(TOOLTIP_STATES)) {
   const window = state === DOCKED ? NARROWEST_DOCKED : WINDOWS.phone;
   test(`every tooltip of ${state} is whole in a window ${String(window.width)} wide and does not widen the page`, async ({
@@ -43,6 +68,13 @@ for (const state of namesOf(TOOLTIP_STATES)) {
     const names: readonly TooltipName[] = TOOLTIP_STATES[state];
     const expected = Object.fromEntries(names.map((name) => [name, TOOLTIPS[name]]));
     expect(await tooltipsOutsideWindow(page, expected)).toEqual([]);
+    expect(
+      await inEachScheme(page, async () => {
+        await settleColoursInPlace(page, "allowed");
+
+        return textProblems(page, "[role=tooltip]");
+      }),
+    ).toEqual([]);
   });
 }
 
@@ -61,12 +93,24 @@ for (const name of namesOf(REST_ON)) {
         past = await outsideWindow(page, selector);
       }).toPass();
       expect(past).toEqual([]);
+      expect(
+        await inEachScheme(page, async () => {
+          let problems: readonly string[] = [];
+          await expect(async () => {
+            await hoverUntilShown(page, target, popup);
+            problems = await restingProblems(page, selector);
+          }).toPass();
+
+          return problems;
+        }),
+      ).toEqual([]);
     });
   }
 }
 
 for (const name of namesOf(OPEN)) {
-  const { opening, selector, windows } = POPUPS[name];
+  const popup: Popup = POPUPS[name];
+  const { opening, selector, windows } = popup;
   // One the user opened is held to its own controls, since what is behind it waits until it is closed; one that shows by itself is held to the page's as well.
   const held = opening === "asked" ? selector : undefined;
   for (const size of windows) {
@@ -80,6 +124,7 @@ for (const name of namesOf(OPEN)) {
         await OPEN[name](page);
         await expect(page.locator(selector).filter({ visible: true }).first()).toBeVisible();
         expect(await outsideWindow(page, selector)).toEqual([]);
+        expect(await popupProblems(page, popup)).toEqual([]);
         expect(await undersizedTargets(page, held)).toEqual([]);
         if (opening === "unasked") {
           expect(await controlsCovered(page, selector)).toEqual([]);

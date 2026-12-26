@@ -94,8 +94,18 @@ interface PopupSite {
 /** Who opens a popup, which decides what it is held to: the user, who then works in it (`asked`); the pointer resting on something, which holds no control (`hover`); or the app itself or the mere focus, which may cover no control the user has not finished with (`unasked`). */
 type Opening = "asked" | "hover" | "unasked";
 
+/** The items of a list or a menu that the arrow keys move through, by selectors. */
+export interface ItemsOf {
+  /** Every item. */
+  readonly each: string;
+  /** What only the item the keys are on matches. */
+  readonly current: string;
+}
+
 /** A popup of the app. */
-interface Popup {
+export interface Popup {
+  /** Its items, for a list or a menu. */
+  readonly items?: ItemsOf;
   readonly opening: Opening;
   /** Where the app's source opens it; none for one a library opens. */
   readonly site?: PopupSite;
@@ -109,23 +119,38 @@ const EVERY_WINDOW = ["phone", "desktop"] as const;
 const DIALOG = ".mantine-Modal-content";
 const DROPDOWN = ".mantine-Popover-dropdown";
 const OPTIONS = ".mantine-Select-dropdown";
+/** The items of a list or a menu of the block editor's own, without those that cannot be chosen, which the keys and the pointer pass over. */
+export const BLOCKLY_ITEMS: ItemsOf = {
+  current: ".blocklyMenuItemHighlight",
+  each: ".blocklyMenuItem:not(.blocklyMenuItemDisabled)",
+};
+/** The options of a select. */
+const OPTION_ITEMS: ItemsOf = { current: "[data-combobox-selected]", each: "[role=option]" };
 
 /** Every popup and overlay of the app, one entry for each place its source opens one and one for each a library draws over the page; `app/test/floating-sites.unit.test.ts` fails when a file opens one that is not here. */
 export const POPUPS = {
   "a block's dropdown": {
+    items: BLOCKLY_ITEMS,
     opening: "asked",
     selector: ".blocklyDropDownDiv",
     windows: EVERY_WINDOW,
   },
-  "a block's menu": { opening: "asked", selector: ".blocklyContextMenu", windows: EVERY_WINDOW },
+  "a block's menu": {
+    items: BLOCKLY_ITEMS,
+    opening: "asked",
+    selector: ".blocklyContextMenu",
+    windows: EVERY_WINDOW,
+  },
   "a block's tooltip": { opening: "hover", selector: ".blocklyTooltipDiv", windows: EVERY_WINDOW },
   "a choice's options": {
+    items: OPTION_ITEMS,
     opening: "asked",
     selector: OPTIONS,
     site: { file: "components/parameter-panel.tsx", opens: "<Select" },
     windows: EVERY_WINDOW,
   },
   "a landmark's options": {
+    items: OPTION_ITEMS,
     opening: "asked",
     selector: OPTIONS,
     site: { file: "components/world-view/segment-navigator.tsx", opens: "<Select" },
@@ -137,6 +162,7 @@ export const POPUPS = {
     windows: EVERY_WINDOW,
   },
   "a panel's move menu": {
+    items: { current: ":focus", each: "[role=menuitem]" },
     opening: "asked",
     selector: ".mantine-Menu-dropdown",
     site: { file: "workbench/dock-tabs.tsx", opens: "<Menu" },
@@ -155,12 +181,14 @@ export const POPUPS = {
     windows: EVERY_WINDOW,
   },
   "an axis's options": {
+    items: OPTION_ITEMS,
     opening: "asked",
     selector: OPTIONS,
     site: { file: "components/world-view/world-controls.tsx", opens: "<Select" },
     windows: EVERY_WINDOW,
   },
   "code completions": {
+    items: { current: "[aria-selected]", each: "li[role=option]" },
     opening: "asked",
     selector: ".cm-tooltip-autocomplete",
     windows: EVERY_WINDOW,
@@ -186,6 +214,7 @@ export const POPUPS = {
     windows: ["wide"],
   },
   "the command palette": {
+    items: { current: "[data-selected]", each: "[data-action]" },
     opening: "asked",
     selector: ".mantine-Spotlight-content",
     site: { file: "workbench/command-palette.tsx", opens: "<Spotlight" },
