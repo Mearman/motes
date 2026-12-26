@@ -123,7 +123,8 @@ for (const name of namesOf(OPEN)) {
         await page.setViewportSize(window);
         await OPEN[name](page);
         await expect(page.locator(selector).filter({ visible: true }).first()).toBeVisible();
-        expect(await outsideWindow(page, selector)).toEqual([]);
+        // A drawer stands outside the window until its slide begins, which a busy page puts off, so the place is read again until it is the one the popup comes to rest in.
+        await expect.poll(async () => outsideWindow(page, selector)).toEqual([]);
         expect(await popupProblems(page, popup)).toEqual([]);
         expect(await undersizedTargets(page, held)).toEqual([]);
         if (opening === "unasked") {
