@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { undersizedTargets } from "./support/axe.ts";
 import {
   controlsCovered,
+  fadedCount,
   focusObscured,
   outsideWindow,
   tooltipsOutsideWindow,
@@ -23,6 +24,8 @@ const WINDOWS = {
   phone: { height: 812, width: 375 },
   wide: { height: 1080, width: 1920 },
 } as const;
+/** Gives up on tooltips that never stay open to be read, which is a defect worth failing on; it only guards against a hang. */
+const READ_HANG_GUARD_MS = 60_000;
 /** The narrowest window with the workbench's docks, which a phone has not. */
 const NARROWEST_DOCKED = { height: 1024, width: 768 } as const;
 /** The state whose tooltips belong to a dock. */
@@ -70,9 +73,19 @@ for (const state of namesOf(TOOLTIP_STATES)) {
     expect(await tooltipsOutsideWindow(page, expected)).toEqual([]);
     expect(
       await inEachScheme(page, async () => {
-        await settleColoursInPlace(page, "allowed");
+        let problems: readonly string[] = [];
+        // A tooltip that began to close as the scheme changed is drawn at no opacity, in no colour of its own, so they are opened again until every one is still whole after it was read. They are counted, not named, since one says what a press would do in the scheme it is read in.
+        await expect(async () => {
+          await tooltipsOutsideWindow(page, {});
+          await settleColoursInPlace(page, "allowed");
+          problems = await textProblems(page, "[role=tooltip]");
+          expect(await fadedCount(page, "[role=tooltip]"), "a tooltip faded as it was read").toBe(
+            0,
+          );
+          expect(await page.getByRole("tooltip").count()).toBeGreaterThanOrEqual(names.length);
+        }).toPass({ timeout: READ_HANG_GUARD_MS });
 
-        return textProblems(page, "[role=tooltip]");
+        return problems;
       }),
     ).toEqual([]);
   });
