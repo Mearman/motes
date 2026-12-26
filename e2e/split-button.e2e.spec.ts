@@ -27,6 +27,8 @@ const LAPTOP = { height: 800, width: 1280 } as const;
 /** A window with panes that is narrower than two views however the panes are laid out. */
 const NARROW = { height: 1024, width: 820 } as const;
 const PHONE = { height: 812, width: 375 } as const;
+/** The page's corner, where no control is. */
+const AWAY = { x: 0, y: 0 } as const;
 /** Opening the model page and drawing its source on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 /** The two code views. */
@@ -94,6 +96,9 @@ test("Split says that it moves the source to the main area where it has no room 
   );
   await split.click();
   await expect(split).toHaveAttribute("aria-pressed", "true");
+  // The button moved with the source from under the pointer, which WebKit does not tell it, so its tooltip is read once the pointer has gone elsewhere.
+  await page.mouse.move(AWAY.x, AWAY.y);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   const show = page.getByRole("radiogroup", { name: "Show" });
   await expect(show.getByRole("radio", { name: "Source" })).toBeChecked();
   // The side panel had not to give way, so it stays, and the world is one press away.
