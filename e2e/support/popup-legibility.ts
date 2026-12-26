@@ -8,6 +8,11 @@ import { settleColours, settleColoursInPlace } from "./settle.ts";
 /** The least contrast that tells the item the keys are on from the items at rest, and a tick from what it is drawn on: WCAG 2.2 SC 1.4.11 Non-text Contrast. */
 const NON_TEXT_MIN = 3;
 
+/** Where the pointer rests between entries: the page's corner, where no control is. */
+const AWAY = { x: 0, y: 0 };
+/** Gives up on a popup that never marks one item under the pointer, which is a defect worth failing on; it only guards against a hang. */
+const MARK_HANG_GUARD_MS = 60_000;
+
 /** What of a popup its legibility is read by. */
 export type Legible = Pick<Popup, "items" | "opening" | "selector">;
 
@@ -83,13 +88,18 @@ async function itemProblems(
   const keyedText = await textProblems(page, selector);
 
   const other = keyed.current.includes(0) ? 1 : 0;
-  await shown.locator(items.each).nth(other).hover();
-  await settleColoursInPlace(page, "allowed");
-  const hovered = await read();
-  expect(
-    hovered.current,
-    `one item of ${selector} is marked with the pointer on another`,
-  ).toHaveLength(1);
+  let hovered = keyed;
+  // A pointer that arrives while the page is still laying out can be reported to have left the item it came to rest on, so it leaves and enters again, as a person's does, until one item is marked.
+  await expect(async () => {
+    await page.mouse.move(AWAY.x, AWAY.y);
+    await shown.locator(items.each).nth(other).hover();
+    await settleColoursInPlace(page, "allowed");
+    hovered = await read();
+    expect(
+      hovered.current,
+      `one item of ${selector} is marked with the pointer on another`,
+    ).toHaveLength(1);
+  }).toPass({ timeout: MARK_HANG_GUARD_MS });
   const hoveredText = await textProblems(page, selector);
 
   return [

@@ -106,6 +106,18 @@ export async function outsideWindow(page: Page, selector: string): Promise<reado
   return problemsOf(reading);
 }
 
+/**
+ * Counts the floating elements that are part way through opening or closing, by the opacity they fade at.
+ * @param page - The page.
+ * @param selector - The floating elements.
+ * @returns How many are not drawn at full opacity.
+ */
+export async function fadedCount(page: Page, selector: string): Promise<number> {
+  return page.evaluate<number>(
+    `[...document.querySelectorAll(${JSON.stringify(selector)})].filter((element) => getComputedStyle(element).opacity !== "1").length`,
+  );
+}
+
 /** The tooltip a check expects: what it says, and the name of the control it is on where another control's tooltip says the same. */
 export interface ExpectedTooltip {
   readonly says: RegExp;
