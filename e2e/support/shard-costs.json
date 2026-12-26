@@ -379,6 +379,106 @@
     "firefox": 6,
     "webkit": 5.4
   },
+  "blocks-zoom.e2e.spec.ts › a block marked with a failure, with no block selected, stays in view through every zoom at 1280 wide": {
+    "chromium": 11.6,
+    "firefox": 13.9,
+    "webkit": 35.3
+  },
+  "blocks-zoom.e2e.spec.ts › a block marked with a failure, with no block selected, stays in view through every zoom at 375 wide": {
+    "chromium": 12,
+    "firefox": 13.8,
+    "webkit": 33.9
+  },
+  "blocks-zoom.e2e.spec.ts › a block picked in another view stays in view through every zoom at 1280 wide": {
+    "chromium": 11.8,
+    "firefox": 14.9,
+    "webkit": 53.5
+  },
+  "blocks-zoom.e2e.spec.ts › a block picked in another view stays in view through every zoom at 375 wide": {
+    "chromium": 11.6,
+    "firefox": 15.1,
+    "webkit": 29.5
+  },
+  "blocks-zoom.e2e.spec.ts › a selected block stays in view through every zoom at 1280 wide": {
+    "chromium": 8.4,
+    "firefox": 10.9,
+    "webkit": 38.6
+  },
+  "blocks-zoom.e2e.spec.ts › a selected block stays in view through every zoom at 375 wide": {
+    "chromium": 12.3,
+    "firefox": 16.5,
+    "webkit": 30
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through a pinch closed at 1280 wide": {
+    "chromium": 4.9,
+    "firefox": 6.3,
+    "webkit": 16.1
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through a pinch closed at 375 wide": {
+    "chromium": 6.6,
+    "firefox": 7,
+    "webkit": 20.7
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through a pinch opened at 1280 wide": {
+    "chromium": 5.6,
+    "firefox": 6.2,
+    "webkit": 16.3
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through a pinch opened at 375 wide": {
+    "chromium": 6.8,
+    "firefox": 6.8,
+    "webkit": 20.8
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through centring the blocks and then the zoom out button at 1280 wide": {
+    "chromium": 5.9,
+    "firefox": 8,
+    "webkit": 18.7
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through centring the blocks and then the zoom out button at 375 wide": {
+    "chromium": 7.1,
+    "firefox": 8.3,
+    "webkit": 23.5
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through the wheel turned down at 1280 wide": {
+    "chromium": 5.5,
+    "firefox": 6.2,
+    "webkit": 15.8
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through the wheel turned down at 375 wide": {
+    "chromium": 6.6,
+    "firefox": 7.2,
+    "webkit": 20.3
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through the wheel turned up at 1280 wide": {
+    "chromium": 5.3,
+    "firefox": 6.3,
+    "webkit": 15.7
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through the wheel turned up at 375 wide": {
+    "chromium": 6.8,
+    "firefox": 6.9,
+    "webkit": 20.1
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through the zoom in button at 1280 wide": {
+    "chromium": 4.3,
+    "firefox": 6.7,
+    "webkit": 18.2
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through the zoom in button at 375 wide": {
+    "chromium": 9.1,
+    "firefox": 9.3,
+    "webkit": 23.8
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through the zoom out button at 1280 wide": {
+    "chromium": 3.8,
+    "firefox": 5.6,
+    "webkit": 15.8
+  },
+  "blocks-zoom.e2e.spec.ts › the block a rule fails at, shown from the alert, stays in view through the zoom out button at 375 wide": {
+    "chromium": 8.6,
+    "firefox": 9.5,
+    "webkit": 23.5
+  },
   "bottom-panel-limit.e2e.spec.ts › the bottom panel at its tallest leaves the world and the run controls room": {
     "chromium": 2.6,
     "firefox": 3,
@@ -1523,6 +1623,86 @@
     "chromium": 2.2,
     "firefox": 3.9,
     "webkit": 3.8
+  },
+  "heading-order.e2e.spec.ts › neither a saved model nor a finished experiment skips a heading level at any width": {
+    "chromium": 7.6,
+    "firefox": 13.9,
+    "webkit": 8.6
+  },
+  "heading-order.e2e.spec.ts › no page skips a heading level at 1024 wide, from the first thing it draws": {
+    "chromium": 6.4,
+    "firefox": 12.8,
+    "webkit": 8.7
+  },
+  "heading-order.e2e.spec.ts › no page skips a heading level at 1440 wide, from the first thing it draws": {
+    "chromium": 7.2,
+    "firefox": 14.6,
+    "webkit": 9.5
+  },
+  "heading-order.e2e.spec.ts › no page skips a heading level at 375 wide, from the first thing it draws": {
+    "chromium": 5.3,
+    "firefox": 11.4,
+    "webkit": 7
+  },
+  "heading-order.e2e.spec.ts › no panel docked bottom skips a heading level at 1024 wide, with a cell picked and a rule traced": {
+    "chromium": 4,
+    "firefox": 8.4,
+    "webkit": 7.5
+  },
+  "heading-order.e2e.spec.ts › no panel docked bottom skips a heading level at 1440 wide, with a cell picked and a rule traced": {
+    "chromium": 4.4,
+    "firefox": 9.6,
+    "webkit": 10.9
+  },
+  "heading-order.e2e.spec.ts › no panel docked left skips a heading level at 1024 wide, with a cell picked and a rule traced": {
+    "chromium": 4.4,
+    "firefox": 9.1,
+    "webkit": 6.7
+  },
+  "heading-order.e2e.spec.ts › no panel docked left skips a heading level at 1440 wide, with a cell picked and a rule traced": {
+    "chromium": 4.6,
+    "firefox": 8.3,
+    "webkit": 9.3
+  },
+  "heading-order.e2e.spec.ts › no panel docked main skips a heading level at 1024 wide, with a cell picked and a rule traced": {
+    "chromium": 5.6,
+    "firefox": 10.5,
+    "webkit": 9.2
+  },
+  "heading-order.e2e.spec.ts › no panel docked main skips a heading level at 1440 wide, with a cell picked and a rule traced": {
+    "chromium": 5.6,
+    "firefox": 10.7,
+    "webkit": 8.9
+  },
+  "heading-order.e2e.spec.ts › no panel docked right skips a heading level at 1024 wide, with a cell picked and a rule traced": {
+    "chromium": 4.8,
+    "firefox": 9.4,
+    "webkit": 7.6
+  },
+  "heading-order.e2e.spec.ts › no panel docked right skips a heading level at 1440 wide, with a cell picked and a rule traced": {
+    "chromium": 3.9,
+    "firefox": 7.3,
+    "webkit": 6.4
+  },
+  "heading-order.e2e.spec.ts › no panel of a model skips a heading level on a phone, with a cell picked and a rule traced": {
+    "chromium": 3,
+    "firefox": 7.3,
+    "webkit": 5.4
+  },
+  "heading-order.e2e.spec.ts › no view of the side panel skips a heading level at 1024 wide": {
+    "chromium": 2.4,
+    "firefox": 5.9,
+    "webkit": 4.6
+  },
+  "heading-order.e2e.spec.ts › no view of the side panel skips a heading level at 1440 wide": {
+    "chromium": 3.1,
+    "firefox": 5.3,
+    "webkit": 5.9
+  },
+  "heading-order.e2e.spec.ts › no view of the side panel skips a heading level at 375 wide": {
+    "chromium": 2.3,
+    "firefox": 4.8,
+    "webkit": 2.8
   },
   "inspector.e2e.spec.ts › a cell with no boid reads as empty, never as NaN, in the inspector and under the world": {
     "chromium": 8.3,
