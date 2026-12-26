@@ -510,6 +510,8 @@ class DocumentSession {
     const block = markedBlock(this.workspace, this.paths, next.path);
     if (block instanceof Blockly.BlockSvg) {
       this.attended = block.id;
+      // A block marked with a finding is drawn again on the next frame, taller by the row of the mark's icon, and would then reach past the edge it was scrolled to.
+      Blockly.renderManagement.triggerQueuedRenders(this.workspace);
       this.workspace.scrollBoundsIntoView(block.getBoundingRectangleWithoutChildren());
     }
   }
