@@ -78,7 +78,7 @@ async function expectRuns(page: Page, model: string, values: Values): Promise<vo
   await expect(page.getByRole("textbox", { exact: true, name: "Seed" })).toHaveValue(
     String(SHAPE_SEED),
   );
-  const digest = page.getByRole("status", { name: "Snapshot digest" });
+  const digest = page.getByRole("status", { name: "Digest" });
   const metrics = page.getByTestId("metrics");
   // The rebuild waits for the panel's changes to settle, so the steps are taken once the new world is shown.
   await expect(digest).toHaveText(cliDigest(model, values, 0));

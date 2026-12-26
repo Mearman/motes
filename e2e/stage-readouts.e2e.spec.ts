@@ -15,7 +15,7 @@ const OPEN_MS = 60_000;
  */
 const CUT = `(() => {
   const strip = document.querySelector('[data-testid="metrics"]').parentElement;
-  const parts = [strip, ...strip.querySelectorAll('[data-testid="metrics"] > span, output[aria-label="Snapshot digest"]')];
+  const parts = [strip, ...strip.querySelectorAll('[data-testid="metrics"] > span, output[aria-label="Digest"]')];
   /** The box that is left of the page after every box that clips or scrolls its content around the element. */
   const visible = (element) => {
     let left = 0, top = 0, right = innerWidth, bottom = innerHeight;

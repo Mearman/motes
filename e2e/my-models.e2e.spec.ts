@@ -60,7 +60,7 @@ test("a template starts a model of the user's own that keeps its edits, is copie
   const copied = await shownDigest(page);
   await showOnly(page, "Blocks");
   await editSalt(page, "Blocks");
-  await expect(page.getByRole("status", { name: "Snapshot digest" })).not.toHaveText(copied);
+  await expect(page.getByRole("status", { name: "Digest" })).not.toHaveText(copied);
   await page.reload();
   await headed(page, COPY_HEADING);
   await blocksHoldSalt(page, NEW_SALT);

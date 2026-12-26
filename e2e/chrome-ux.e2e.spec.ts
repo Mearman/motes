@@ -234,7 +234,7 @@ for (const id of WORLD_MODELS) {
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto(`/#/model/${id}`);
     await expect(page.getByTestId("metrics")).toBeVisible({ timeout: DRAW_MS });
-    await expect(page.getByLabel("Snapshot digest")).toBeVisible({ timeout: DRAW_MS });
+    await expect(page.getByLabel("Digest", { exact: true })).toBeVisible({ timeout: DRAW_MS });
     const emptyBelow = async (): Promise<number> => {
       const reading: unknown = await page.evaluate(`(() => {
         const floor = document.querySelector('[aria-label="Side panel"]').getBoundingClientRect().bottom;

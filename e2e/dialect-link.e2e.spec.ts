@@ -89,7 +89,7 @@ async function viewsHold(page: Page, salt: ShownSalt): Promise<void> {
  * @param digest - The digest it must show.
  */
 async function stageShows(page: Page, digest: string): Promise<void> {
-  await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(digest, {
+  await expect(page.getByRole("status", { name: "Digest" })).toHaveText(digest, {
     timeout: OPEN_MS,
   });
 }

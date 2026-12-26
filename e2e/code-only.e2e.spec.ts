@@ -32,7 +32,7 @@ const PYTHON_START_MS = 180_000;
 const LINK_DENSITY = 0.1;
 const LINK_SIZE = 32;
 /** What the run form reports of a run that ends with a world. */
-const RAN = new RegExp(`^Tick ${String(CODE_TICKS)}, snapshot digest [0-9a-f]{16}$`, "u");
+const RAN = new RegExp(`^Ran to tick ${String(CODE_TICKS)} \\(digest [0-9a-f]{16}\\)$`, "u");
 /** What the source panel says in place of the blocks a model written as code does not have. */
 const NO_BLOCKS = /^No blocks: this code is outside the block dialect at line \d+/u;
 
@@ -93,7 +93,7 @@ async function runOnStage(page: Page, from: Readonly<Locator>, start = OPEN_MS):
   await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(CODE_TICKS)}`, {
     timeout: start,
   });
-  const digest = page.getByRole("status", { name: "Snapshot digest" });
+  const digest = page.getByRole("status", { name: "Digest" });
   await expect(digest).toHaveText(/^[0-9a-f]{16}$/u);
 
   return (await digest.textContent()) ?? "";
@@ -217,7 +217,7 @@ test("a model written in Python outside the dialect runs on the stage from its l
     .click();
   await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(CODE_TICKS + 1)}`);
   reference.run(1);
-  await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(
+  await expect(page.getByRole("status", { name: "Digest" })).toHaveText(
     fnv1a64(reference.serialise()),
   );
 });

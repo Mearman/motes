@@ -183,7 +183,7 @@ for (const view of VIEWS) {
       await captureCopies(page);
       await page.setViewportSize(WIDE);
       await page.goto("/#/model/life");
-      const digest = page.getByRole("status", { name: "Snapshot digest" });
+      const digest = page.getByRole("status", { name: "Digest" });
       await expect(digest).toHaveText(registeredDigest("life", 0), { timeout: OPEN_MS });
       await showOnly(page, view);
       await editSalt(page, view);
@@ -225,7 +225,7 @@ test(
     await captureCopies(page);
     await page.setViewportSize(WIDE);
     await page.goto("/#/model/heavens-river");
-    const digest = page.getByRole("status", { name: "Snapshot digest" });
+    const digest = page.getByRole("status", { name: "Digest" });
     await expect(digest).toHaveText(registeredDigest("heavens-river", 0), { timeout: OPEN_MS });
     await showOnly(page, "TypeScript");
     // The model's line is below a long import and the first tier's setup further down, past the lines the code view draws, so the view is paged down to each.

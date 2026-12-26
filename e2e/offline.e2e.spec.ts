@@ -468,7 +468,7 @@ async function headed(page: Page, name: string): Promise<void> {
  * @returns The digest.
  */
 async function shownDigest(page: Page): Promise<string> {
-  const output = page.getByRole("status", { name: "Snapshot digest" });
+  const output = page.getByRole("status", { name: "Digest" });
   await expect(output).toHaveText(DIGEST, { timeout: VIEW_MS });
 
   return (await output.textContent()) ?? "";
@@ -508,7 +508,7 @@ async function flockingWorkbench(page: Page): Promise<void> {
   await run.getByLabel("Ticks").fill(String(PYTHON_TICKS));
   await run.getByRole("button", { name: "Run in Python" }).click();
   await expect(run.getByRole("status")).toHaveText(
-    `Tick ${String(PYTHON_TICKS)}, snapshot digest ${registeredDigest("flocking", SEED, PYTHON_TICKS)}`,
+    `Ran to tick ${String(PYTHON_TICKS)} (digest ${registeredDigest("flocking", SEED, PYTHON_TICKS)})`,
     { timeout: READY_MS },
   );
 }

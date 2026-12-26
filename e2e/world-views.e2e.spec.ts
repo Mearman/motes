@@ -174,7 +174,7 @@ test.describe("the cut of a box", () => {
         const whole = cellsInBox(id, uncut, undefined);
         expect(whole, "the whole box has cells to cut away").toBeGreaterThan(0);
         expect(await work(canvas, "cells")).toBe(whole);
-        const digest = await page.getByLabel("Snapshot digest").textContent();
+        const digest = await page.getByLabel("Digest", { exact: true }).textContent();
 
         // The switch cuts the box at its middle along the axis in depth.
         await view.getByRole("switch", { name: "Cut away part of the box" }).check();
@@ -217,7 +217,7 @@ test.describe("the cut of a box", () => {
         expect(keptLowest).toBeLessThan(keptMoved);
         await expect.poll(async () => work(canvas, "cells")).toBe(keptLowest);
         // A cut changes what is drawn and nothing of the system.
-        expect(await page.getByLabel("Snapshot digest").textContent()).toBe(digest);
+        expect(await page.getByLabel("Digest", { exact: true }).textContent()).toBe(digest);
         await expect(page.getByTestId("metrics")).toContainText("Tick 0");
 
         // Reloading the address restores the cut: the switch, the plane and the cells drawn.
@@ -394,7 +394,7 @@ test.describe("the three-dimensional views", () => {
     await expect(canvas).toBeVisible({ timeout: FRAME_MS });
     expect(await work(canvas, "draw-calls")).toBeGreaterThanOrEqual(1);
     expect(await work(canvas, "cells")).toBeGreaterThanOrEqual(1);
-    const initialDigest = await page.getByLabel("Snapshot digest").textContent();
+    const initialDigest = await page.getByLabel("Digest", { exact: true }).textContent();
 
     await page
       .getByRole("radiogroup", { name: "View mode" })
@@ -423,7 +423,7 @@ test.describe("the three-dimensional views", () => {
         { timeout: ADDRESS_MS },
       )
       .toBe(true);
-    expect(await page.getByLabel("Snapshot digest").textContent()).toBe(initialDigest);
+    expect(await page.getByLabel("Digest", { exact: true }).textContent()).toBe(initialDigest);
 
     const shareHash = new URL(page.url()).hash;
     await page.goto(`/${shareHash}`);

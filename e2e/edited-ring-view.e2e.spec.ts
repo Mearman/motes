@@ -48,7 +48,7 @@ test("Heaven's River keeps its bodies and its segments in view once its source i
   page,
 }) => {
   await page.goto("/#/model/heavens-river");
-  const digest = page.getByRole("status", { name: "Snapshot digest" });
+  const digest = page.getByRole("status", { name: "Digest" });
   await expect(digest).toHaveText(DIGEST, { timeout: OPEN_MS });
   const registered = (await digest.textContent()) ?? "";
   await expect.poll(async () => drawnCells(page), { timeout: OPEN_MS }).toBeGreaterThan(0);

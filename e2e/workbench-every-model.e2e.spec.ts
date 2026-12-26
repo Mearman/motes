@@ -237,7 +237,7 @@ for (const { id, title } of REGISTERED) {
       await page.goto(`./#/model/${id}`);
       // The route changes without a page load, so the previous model stays drawn until this one's stage replaces it.
       await pageReady(page, title, OPEN_MS);
-      const shown = page.getByRole("status", { name: "Snapshot digest" });
+      const shown = page.getByRole("status", { name: "Digest" });
       // One step makes the address hold the run, whose state is then moved to the baseline's tick: the link a person shares.
       await page.getByRole("button", { name: "Step", exact: true }).click();
       await expect
@@ -293,7 +293,7 @@ for (const { id, title } of REGISTERED) {
       await run.getByLabel("Ticks").fill(String(baseline.ticks));
       await run.getByRole("button", { name: "Run in Python" }).click();
       await expect(run.getByRole("status")).toHaveText(
-        `Tick ${String(baseline.ticks)}, snapshot digest ${pythonFormDigest(id, baseline)}`,
+        `Ran to tick ${String(baseline.ticks)} (digest ${pythonFormDigest(id, baseline)})`,
         { timeout: pythonMs },
       );
 
@@ -315,7 +315,7 @@ for (const { id, title } of REGISTERED) {
           await seededRun.getByLabel("Ticks").fill(String(seeded.ticks));
           await seededRun.getByRole("button", { name: "Run in Python" }).click();
           await expect(seededRun.getByRole("status")).toHaveText(
-            `Tick ${String(seeded.ticks)}, snapshot digest ${pythonFormDigest(id, seeded)}`,
+            `Ran to tick ${String(seeded.ticks)} (digest ${pythonFormDigest(id, seeded)})`,
             { timeout: pythonBudgetMs(pythonWork(id, seeded)) },
           );
         });

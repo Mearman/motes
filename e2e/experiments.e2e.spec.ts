@@ -153,9 +153,7 @@ test("a search on a real worker pool writes the sequential log, the command line
   await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(state.tick)}`, {
     timeout: VIEWER_MS,
   });
-  await expect(page.getByRole("status", { name: "Snapshot digest" })).toHaveText(
-    fnv1a64(world.serialise()),
-  );
+  await expect(page.getByRole("status", { name: "Digest" })).toHaveText(fnv1a64(world.serialise()));
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
