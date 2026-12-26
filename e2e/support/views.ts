@@ -195,3 +195,36 @@ export async function pageTo(page: Page, view: View, text: string): Promise<void
     await expect(line).toHaveCount(1, { timeout: PAGE_MS });
   }).toPass();
 }
+
+/** An element that scrolls, as far as the checks read it, declared here because they are compiled without the DOM's types. */
+interface Scroller {
+  readonly scrollLeft: number;
+  readonly scrollTo: (to: Readonly<{ left: number }>) => void;
+  readonly scrollWidth: number;
+}
+
+/**
+ * How far a code view is scrolled sideways: zero while the start of its lines shows.
+ * @param page - The model's page, with the view shown.
+ * @param view - The view.
+ * @returns The distance in pixels.
+ */
+export async function sidewaysOf(page: Page, view: Exclude<View, "Blocks">): Promise<number> {
+  return viewFrame(page, view)
+    .locator(".cm-scroller")
+    .evaluate((scroller: Readonly<Scroller>) => scroller.scrollLeft);
+}
+
+/**
+ * Scrolls a code view to the end of its longest line, as reading it does, which takes the start of every line out of sight.
+ * @param page - The model's page, with the view shown.
+ * @param view - The view, with a line longer than it is wide.
+ */
+export async function scrollToLineEnds(page: Page, view: Exclude<View, "Blocks">): Promise<void> {
+  await viewFrame(page, view)
+    .locator(".cm-scroller")
+    .evaluate((scroller: Readonly<Scroller>) => {
+      scroller.scrollTo({ left: scroller.scrollWidth });
+    });
+  expect(await sidewaysOf(page, view), "every line fits, so none can be hidden").toBeGreaterThan(0);
+}
