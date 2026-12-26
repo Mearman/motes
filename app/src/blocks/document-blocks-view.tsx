@@ -30,6 +30,7 @@ import { NARROW_QUERY } from "../workbench/layout.tsx";
 import { hatKey } from "./convert.ts";
 import { EditGate } from "./edit-gate.ts";
 import { HAT_ORDER } from "./hat-order.ts";
+import { holdInView } from "./hold-in-view.ts";
 import { markedBlock } from "./marks.ts";
 import { correctMenuItems } from "./menu-roles.ts";
 import { blockExtra, setPlaced } from "./definitions.ts";
@@ -152,6 +153,18 @@ function blocksPastRight(workspace: Blockly.WorkspaceSvg): boolean {
   return contentLeft + contentWidth > viewLeft + viewWidth + CUE_TOLERANCE_PX;
 }
 
+/**
+ * The block that has the keyboard, or whose field has it.
+ * @param workspace - The workspace.
+ * @returns The block's id, or undefined when the keyboard is elsewhere.
+ */
+function focusedBlock(workspace: Blockly.WorkspaceSvg): string | undefined {
+  const node = Blockly.getFocusManager().getFocusedNode();
+  const block = node instanceof Blockly.Field ? node.getSourceBlock() : node;
+
+  return block instanceof Blockly.BlockSvg && block.workspace === workspace ? block.id : undefined;
+}
+
 /** What a button of the block tools does. */
 type ToolAction = "centre" | "find" | "redo" | "undo" | "zoomIn" | "zoomOut";
 
@@ -172,7 +185,9 @@ const TOOLS: readonly {
 /** What each tool does to a drawn workspace. */
 const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => void>> = {
   centre: (session) => {
-    session.workspace.scrollCenter();
+    session.hold(() => {
+      session.workspace.scrollCenter();
+    });
   },
   find: (session) => {
     session.search.open();
@@ -280,6 +295,9 @@ class DocumentSession {
   /** The block outlined for it. */
   private outlined: SVGGElement | undefined;
 
+  /** The id of the block the reader last selected or was last taken to, which zooming keeps in view. */
+  private attended: string | undefined;
+
   public constructor(
     workspace: Blockly.WorkspaceSvg,
     search: WorkspaceSearch,
@@ -290,6 +308,42 @@ class DocumentSession {
     this.search = search;
     this.gate = new EditGate(document);
     this.host = host;
+    // The zoom buttons, the wheel and a pinch all scale the workspace through this method, and Blockly tells of it only later, when what was in view before is no longer known.
+    const zoom = workspace.zoom.bind(workspace);
+    this.workspace.zoom = (x, y, amount) => {
+      this.hold(() => {
+        zoom(x, y, amount);
+      });
+    };
+  }
+
+  /**
+   * Moves or scales the view, keeping in it the blocks in question that it shows: first the block being worked on, then the one last selected, outlined for another view or scrolled to, then those marked with a finding, the last found first: where a model stopped, the step that failed comes after the rule it is in.
+   * @param move - What moves or scales the view.
+   */
+  public hold(move: () => void): void {
+    const ids = [focusedBlock(this.workspace), this.attended, ...this.marked.toReversed()];
+    holdInView(
+      this.workspace,
+      ids.flatMap((id) => {
+        const block = id === undefined ? null : this.workspace.getBlockById(id);
+
+        return block === null ? [] : [block];
+      }),
+      move,
+    );
+  }
+
+  /**
+   * Notes the block selected. One put down stays the block looked at while the keyboard goes elsewhere on the page, as pressing a zoom button takes it, until the reader presses the empty workspace.
+   * @param id - The block selected, or undefined when one is put down.
+   */
+  public selected(id: string | undefined): void {
+    if (id !== undefined) {
+      this.attended = id;
+    } else if (Blockly.getFocusManager().getFocusedNode() === this.workspace) {
+      this.attended = undefined;
+    }
   }
 
   /**
@@ -455,6 +509,7 @@ class DocumentSession {
     }
     const block = markedBlock(this.workspace, this.paths, next.path);
     if (block instanceof Blockly.BlockSvg) {
+      this.attended = block.id;
       this.workspace.scrollBoundsIntoView(block.getBoundingRectangleWithoutChildren());
     }
   }
@@ -561,6 +616,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     const chosen = (event: Blockly.Events.Abstract): void => {
       if (event instanceof Blockly.Events.Selected) {
         const id = event.newElementId;
+        current.selected(id);
         select.current?.(id === undefined ? undefined : current.paths.get(id));
       }
     };
