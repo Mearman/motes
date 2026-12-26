@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PANE_KEYS } from "../src/document-editor/pane-choice.ts";
 import { PaneEditor } from "../src/document-editor/pane-editor.tsx";
 import { GrowContext } from "../src/document-editor/grow.ts";
-import type { Grow } from "../src/document-editor/grow.ts";
+import type { Grow, MakeRoom } from "../src/document-editor/grow.ts";
 import { PANE_MIN_PX } from "../src/document-editor/panes.ts";
 import { NARROW_QUERY } from "../src/workbench/layout.tsx";
 import { BLOCKS_PANE_MIN_PX } from "../src/workbench/sizes.ts";
@@ -305,6 +305,23 @@ function splitButton(): HTMLButtonElement | undefined {
   return [...container.querySelectorAll("button")].find((button) => button.textContent === "Split");
 }
 
+/** What the Split button is described as to assistive technology, or undefined where nothing describes it. */
+function splitDescription(): string | undefined {
+  const id = splitButton()?.getAttribute("aria-describedby");
+
+  return typeof id === "string" ? document.getElementById(id)?.textContent : undefined;
+}
+
+/**
+ * The change that hides the side panel to widen the editor's place.
+ * @param make - What making the change calls.
+ * @param room - How many pixels wider the editor can be with it.
+ * @returns The change.
+ */
+function hiding(make: (pixels: number) => void, room: number): MakeRoom {
+  return { effect: "with the side panel hidden", label: "Hide the side panel", make, room };
+}
+
 function pressSplit(): void {
   const button = splitButton();
   if (button === undefined) {
@@ -318,7 +335,7 @@ function pressSplit(): void {
 describe("the pane editor's Split button", () => {
   /** A place that cannot be widened at all. */
   const FIXED: Grow = {
-    makeRoom: undefined,
+    changes: [],
     measured: true,
     room: 0,
     widen: vi.fn<(pixels: number) => void>(),
@@ -373,18 +390,26 @@ describe("the pane editor's Split button", () => {
     pressSplit();
 
     const make = vi.fn<(pixels: number) => void>();
-    const makeRoom = { label: "Hide the side panel", make, room: ALL_VIEWS_WIDTH_PX };
-    renderIn({ ...FIXED, makeRoom }, NARROW_WIDTH_PX - 1);
+    renderIn({ ...FIXED, changes: [hiding(make, ALL_VIEWS_WIDTH_PX)] }, NARROW_WIDTH_PX - 1);
+    expect(splitDescription()).toMatch(/with the side panel hidden$/u);
     pressSplit();
     expect(make).toHaveBeenCalledWith(lacking + 1);
+  });
+
+  it("fits its views to the width it has once its place is made narrow again", () => {
+    renderIn({ ...FIXED, room: ALL_VIEWS_WIDTH_PX }, NARROW_WIDTH_PX);
+    pressSplit();
+    resizeTo(TWO_VIEW_WIDTH_PX);
+    expect(shownPaneNames()).toEqual(["Blocks", "TypeScript"]);
+    resizeTo(NARROW_WIDTH_PX);
+    expect(shownPaneNames()).toEqual(["Blocks"]);
   });
 
   it("says why it cannot show both where nothing gives them the width, and changes nothing", () => {
     renderIn(FIXED, MID_WIDTH_PX);
     const button = splitButton();
     expect(button?.getAttribute("aria-disabled")).toBe("true");
-    const reason = button?.getAttribute("aria-describedby") ?? "";
-    expect(document.getElementById(reason)?.textContent).toMatch(/too narrow/u);
+    expect(splitDescription()).toMatch(/no room/u);
     pressSplit();
     expect(shownPaneNames()).toEqual(["Blocks"]);
   });
@@ -432,7 +457,7 @@ describe("the pane editor in a place that can widen", () => {
   it("widens its place for a view turned on that fits there, turning no view off", () => {
     const widen = vi.fn<(pixels: number) => void>();
     renderGrowing(TWO_VIEW_WIDTH_PX, {
-      makeRoom: undefined,
+      changes: [],
       measured: true,
       room: ALL_VIEWS_WIDTH_PX,
       widen,
@@ -448,7 +473,7 @@ describe("the pane editor in a place that can widen", () => {
   it("offers the wider change its place can make when widening alone is not enough, and makes it as chosen", () => {
     const make = vi.fn<(pixels: number) => void>();
     renderGrowing(TWO_VIEW_WIDTH_PX, {
-      makeRoom: { label: "Hide the side panel", make, room: ALL_VIEWS_WIDTH_PX },
+      changes: [hiding(make, ALL_VIEWS_WIDTH_PX)],
       measured: true,
       room: 0,
       widen: vi.fn<(pixels: number) => void>(),
@@ -464,7 +489,7 @@ describe("the pane editor in a place that can widen", () => {
 
   it("leaves out a wider change that would still not make room", () => {
     renderGrowing(TWO_VIEW_WIDTH_PX, {
-      makeRoom: { label: "Hide the side panel", make: vi.fn<(pixels: number) => void>(), room: 1 },
+      changes: [hiding(vi.fn<(pixels: number) => void>(), 1)],
       measured: true,
       room: 0,
       widen: vi.fn<(pixels: number) => void>(),

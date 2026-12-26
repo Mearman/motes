@@ -28,6 +28,7 @@ import {
   viewToggles,
 } from "./document-editor.css.ts";
 import {
+  changeFor,
   fitsMultiplePanes,
   PANE_MIN_PX,
   paneLetters,
@@ -40,6 +41,7 @@ import {
   viewsFor,
   withoutBlocks,
 } from "./panes.ts";
+import type { RoomFor } from "./panes.ts";
 import { GrowContext } from "./grow.ts";
 import { PANE_TITLES } from "./pane-note.ts";
 import {
@@ -54,11 +56,11 @@ import type { ViewsOutcome } from "./pane-choice.ts";
 
 /** The size of the icons of the bar's buttons, in pixels. */
 const BUTTON_ICON = 14;
-/** What the button that shows the blocks beside the code does, and why it cannot where the editor's place has no room for both. */
+/** What the button that shows the blocks beside the code does, and why it cannot where no change to the page gives the editor room for both. */
 const SPLIT = {
   does: "Show the blocks and the code side by side",
   narrow:
-    "The source is too narrow here for the blocks and the code side by side. Move it to the main area for more room.",
+    "There is no room here for the blocks and the code side by side. Make the window wider, or close other panels.",
 } as const;
 /** The widest the choice asked when a view turned on does not fit is drawn, in pixels, so its sentence wraps rather than running across the window. */
 const CHOICE_WIDTH_PX = 320;
@@ -134,7 +136,11 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
   const [asking, setAsking] = useState<Pane>();
   // The width the editor was widened to for a view turned on, from the width it had: until it is measured at another width the views are fitted to the new one, so the views shown do not make way for the one turned on for a frame and come back.
   const [grown, setGrown] = useState<{ readonly from: number; readonly to: number }>();
-  const fitWidth = grown?.from === width ? grown.to : width;
+  // Once it is, the widening is over: a place made as narrow as it was before is fitted as narrow. An editor moved to another part of the page has no width while it is there and not yet drawn.
+  if (grown !== undefined && width > 0 && width !== grown.from) {
+    setGrown(undefined);
+  }
+  const fitWidth = grown !== undefined && (width === 0 || width === grown.from) ? grown.to : width;
   const fitted = shownPanes(chosen, fitWidth);
   // An editor that has not been measured has no width, and the blocks are drawn until it has; a measured editor may have no height, in a panel dragged to its least.
   const short = blocksNeedHeight && width > 0 && height < BLOCKS_PANE_MIN_PX;
@@ -195,19 +201,19 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     setGrown({ from: width, to: width + pixels });
     choose(toggleShownPane(chosen, shown, pane));
   };
-  // Shows the views a command of the palette asks for, side by side where the editor's place can be made wide enough (widened, or with the side panel hidden as the choice offers) and as many of them as fit where it cannot, which it says. Blocks asked for in a panel too short for them get the height they need.
+  // Shows the views a command of the palette asks for, side by side where the editor's place can be made wide enough (widened, or by the first change to the page that reaches) and as many of them as fit where it cannot, which it says. Blocks asked for in a panel too short for them get the height they need.
   const showViews = (wanted: readonly Pane[]): ViewsOutcome => {
     // An editor in a source that is hidden is mounted but has no size to say what fits, so the request waits for it to be shown.
     if (width === 0) {
       return "unmeasured";
     }
-    const room = roomFor(wanted, width, grow?.room ?? 0, grow?.makeRoom?.room ?? 0);
+    const room = roomFor(wanted, width, grow);
     setAsking(undefined);
     if (room.kind === "widen") {
       grow?.widen(room.pixels);
       setGrown({ from: width, to: width + room.pixels });
     } else if (room.kind === "make") {
-      grow?.makeRoom?.make(room.pixels);
+      room.change.make(room.pixels);
       setGrown({ from: width, to: width + room.pixels });
     }
     if (short && wanted.includes("blocks")) {
@@ -261,7 +267,7 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     if (outcome.kind !== "choose") {
       return undefined;
     }
-    const makeRoom = grow?.makeRoom;
+    const change = changeFor(grow, outcome.lacking);
 
     return (
       <Stack gap="xs" maw={CHOICE_WIDTH_PX}>
@@ -269,16 +275,16 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
           Show {PANE_TITLES[pane]}
         </Text>
         <Text size="sm">The panel is too narrow for {names([...shown, pane])} side by side.</Text>
-        {makeRoom === undefined || makeRoom.room < outcome.lacking ? undefined : (
+        {change === undefined ? undefined : (
           <Button
             onClick={() => {
               setAsking(undefined);
-              makeRoom.make(outcome.lacking);
+              change.make(outcome.lacking);
               widenFor(pane, outcome.lacking);
             }}
             size="compact-sm"
           >
-            {makeRoom.label} to make room
+            {change.label} to make room
           </Button>
         )}
         <Button
@@ -364,12 +370,18 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
   const splitViews = viewsFor("split", chosen);
   // Until the editor and its place are measured there is no saying what fits, so the button does not say it is unavailable.
   const measured = width > 0 && grow?.measured !== false;
-  const splitFits =
-    isSplit ||
-    !measured ||
-    roomFor(splitViews, width, grow?.room ?? 0, grow?.makeRoom?.room ?? 0).kind !== "narrow";
+  const splitRoom: RoomFor =
+    isSplit || !measured ? { kind: "fits" } : roomFor(splitViews, width, grow);
+  const splitFits = splitRoom.kind !== "narrow";
+  // What a press does to the rest of the page, or why there is nothing to press for.
+  let splitNote: string | undefined;
+  if (splitRoom.kind === "narrow") {
+    splitNote = SPLIT.narrow;
+  } else if (splitRoom.kind === "make") {
+    splitNote = `${SPLIT.does}, ${splitRoom.change.effect}`;
+  }
   const split = phone ? undefined : (
-    <Tooltip label={splitFits ? SPLIT.does : SPLIT.narrow}>
+    <Tooltip label={splitNote ?? SPLIT.does}>
       <Button
         aria-disabled={!splitFits}
         aria-pressed={isSplit}
@@ -384,7 +396,8 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
           }
         }}
         size="compact-sm"
-        {...(splitFits ? {} : { "aria-describedby": `${ids}-narrow`, "data-disabled": true })}
+        {...(splitNote === undefined ? {} : { "aria-describedby": `${ids}-split-note` })}
+        {...(splitFits ? {} : { "data-disabled": true })}
         variant={isSplit ? "light" : "default"}
       >
         Split
@@ -408,8 +421,8 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
     <>
       {control}
       {split}
-      {split === undefined || splitFits ? undefined : (
-        <VisuallyHidden id={`${ids}-narrow`}>{SPLIT.narrow}</VisuallyHidden>
+      {split === undefined || splitNote === undefined ? undefined : (
+        <VisuallyHidden id={`${ids}-split-note`}>{splitNote}</VisuallyHidden>
       )}
       {enlarge}
     </>

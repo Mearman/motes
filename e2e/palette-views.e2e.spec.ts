@@ -4,8 +4,9 @@ import type { Page } from "@playwright/test";
 import { viewFrame } from "./support/views.ts";
 import type { View } from "./support/views.ts";
 
-/** The windows a first visit opens the source in differently: at 1440 the source beside the world shows the blocks alone, at 1920 the blocks and a code view. */
+/** The windows a first visit opens the source in differently: at 1280 and 1440 the source beside the world shows the blocks alone, and at 1280 it has no room there for a second view, at 1920 the blocks and a code view. */
 const WINDOWS = [
+  { height: 800, width: 1280 },
   { height: 900, width: 1440 },
   { height: 1080, width: 1920 },
 ] as const;

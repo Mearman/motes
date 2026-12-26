@@ -213,7 +213,7 @@ function showSourceViews(
     if (outcome === "narrow") {
       announce(
         "problem",
-        "The source panel is too narrow to show the blocks and code side by side, so only the blocks are shown. Widen the panel, or hide the side panel, and ask again.",
+        "There is no room here to show the blocks and the code side by side, so only the blocks are shown. Make the window wider, or close other panels, and ask again.",
       );
     }
   });
