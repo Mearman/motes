@@ -1,9 +1,11 @@
 import { createContext } from "react";
 
-/** A change that widens the editor's place by more than it can grow on its own, such as hiding the side panel, offered as a choice when a view turned on does not fit. */
+/** A change that widens the editor's place by more than it can grow on its own, such as hiding the side panel or moving the editor to the main area. */
 export interface MakeRoom {
   /** What the change does, as its button reads: "Hide the side panel". */
   readonly label: string;
+  /** What else is different once it is made, as it ends the sentence that says what a button does: "with the side panel hidden". */
+  readonly effect: string;
   /** How many pixels wider the editor can be made with it, counting what its place can grow on its own. */
   readonly room: number;
   /**
@@ -22,9 +24,9 @@ export interface Grow {
    * @param pixels - How many pixels, at most `room`.
    */
   readonly widen: (pixels: number) => void;
-  /** The wider change that can be offered, or undefined where there is none. */
-  readonly makeRoom: MakeRoom | undefined;
-  /** Whether the place has been measured, so that `room` and `makeRoom` are what it can give and not what it gives before it is laid out. */
+  /** The changes that widen it further, the one that disturbs the page least first; empty where there are none. */
+  readonly changes: readonly MakeRoom[];
+  /** Whether the place has been measured, so that `room` and `changes` are what it can give and not what it gives before it is laid out. */
   readonly measured: boolean;
 }
 

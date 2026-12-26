@@ -1,6 +1,7 @@
 import { BLOCKS_VIEW_MIN_PX, CODE_VIEW_MIN_PX } from "../workbench/sizes.ts";
 import { PANES } from "./controller.ts";
 import type { Pane } from "./controller.ts";
+import type { Grow, MakeRoom } from "./grow.ts";
 
 /** The least width each view needs, in CSS pixels: the blocks their toolbox and the least area the first statements show whole in, the code its lines. */
 export const PANE_MIN_PX: Readonly<Record<Pane, number>> = {
@@ -210,35 +211,40 @@ export function viewsFor(asked: ViewsAsked, chosen: readonly Pane[]): readonly P
   }
 }
 
-/** What laying the views out takes: the editor already has the width, or its place can be widened by some pixels, or the side panel hidden to widen it, or no change gives it the width and the views shown are the ones that fit. */
+/** What laying the views out takes: the editor already has the width, or its place can be widened by some pixels, or a change to the page is made to widen it, or no change gives it the width and the views shown are the ones that fit. */
 export type RoomFor =
   | { readonly kind: "fits" }
-  | { readonly kind: "make"; readonly pixels: number }
+  | { readonly change: MakeRoom; readonly kind: "make"; readonly pixels: number }
   | { readonly kind: "narrow" }
   | { readonly kind: "widen"; readonly pixels: number };
+
+/**
+ * The first of the changes offered that widens the editor's place far enough.
+ * @param grow - How the editor's place can be made wider; undefined where its width is fixed.
+ * @param lacking - How many pixels wider the editor must be.
+ * @returns The change, or undefined when none reaches.
+ */
+export function changeFor(grow: Grow | undefined, lacking: number): MakeRoom | undefined {
+  return grow?.changes.find((change) => lacking <= change.room);
+}
 
 /**
  * What it takes for the views asked for to be shown side by side at their least widths.
  * @param wanted - The views, which need room only when there are two or more.
  * @param width - The editor's width in CSS pixels.
- * @param widenBy - How many pixels wider the editor's place can be made without changing anything else.
- * @param makeRoomBy - How many pixels wider it can be made by the wider change offered, counting `widenBy`; zero where none is.
+ * @param grow - How the editor's place can be made wider; undefined where its width is fixed.
  * @returns The change that makes room, or that none does.
  */
-export function roomFor(
-  wanted: readonly Pane[],
-  width: number,
-  widenBy: number,
-  makeRoomBy: number,
-): RoomFor {
+export function roomFor(wanted: readonly Pane[], width: number, grow: Grow | undefined): RoomFor {
   // A view alone is shown at any width, narrower than its least too, so only views side by side ask for room.
   const lacking = Math.ceil(wanted.reduce((sum, pane) => sum + PANE_MIN_PX[pane], 0) - width);
   if (wanted.length < 2 || lacking <= 0) {
     return { kind: "fits" };
   }
-  if (lacking <= widenBy) {
+  if (grow !== undefined && lacking <= grow.room) {
     return { kind: "widen", pixels: lacking };
   }
+  const change = changeFor(grow, lacking);
 
-  return lacking <= makeRoomBy ? { kind: "make", pixels: lacking } : { kind: "narrow" };
+  return change === undefined ? { kind: "narrow" } : { change, kind: "make", pixels: lacking };
 }
