@@ -1,6 +1,7 @@
 import { rem } from "@mantine/core";
 import { globalStyle, style } from "@vanilla-extract/css";
 import { page } from "../page.css.ts";
+import { CURRENT_ITEM } from "../theme/floating.css.ts";
 import { vars, workbench } from "../theme/theme.ts";
 import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
 import { TOUCH_TARGET_PX } from "../workbench/sizes.ts";
@@ -9,6 +10,11 @@ import { TOUCH_TARGET_PX } from "../workbench/sizes.ts";
 const BLOCK_OUTLINE_PX = 4;
 /** The least side of a button of the block search, in pixels: the WCAG 2.2 least target size. */
 const SEARCH_TARGET_PX = 24;
+/** The tick of a dropdown's chosen item, in pixels: the thickness of its lines, its sides before it is turned, and how far it stands into the item's left padding. */
+const TICK_LINE_PX = 2;
+const TICK_WIDTH_PX = 6;
+const TICK_HEIGHT_PX = 12;
+const TICK_INSET_PX = 18;
 
 /** The block view: its tools above the workspace. */
 export const blocksView = style({
@@ -134,13 +140,39 @@ globalStyle(`${page} .blocklyComputeCanvas`, { visibility: "hidden" });
 
 globalStyle(`${page} .blocklyMenuItem`, { color: vars.colors.text });
 
+globalStyle(`${page} .blocklyMenuItem.blocklyMenuItemDisabled`, { color: vars.colors.dimmed });
+
+// The item the keys or the pointer are on, marked as the current item of the app's own lists is. Blockly's mark is the only one: it follows the pointer too, so an item the pointer was left on is not marked beside the one the keys have moved to.
+globalStyle(`${page} .blocklyMenuItem.blocklyMenuItemHighlight`, CURRENT_ITEM);
+
+// Blockly's renderer sets the words of a dropdown's items white, on the element inside the item and by four classes, for a list on its block's colour; they take their item's colour, as a menu's do.
+globalStyle(
+  `${page} .blocklyDropDownDiv .blocklyMenu .blocklyMenuItem .blocklyMenuItemContent, ${page} .blocklyMenuItemHighlight .blocklyMenuItemContent .blocklyShortcutContainer .blocklyShortcut`,
+  { color: "inherit" },
+);
+
 // The keyboard shortcut a menu item names is Blockly's pale grey otherwise, which is below AA on the menu in the light scheme.
 globalStyle(`${page} .blocklyMenuItemContent .blocklyShortcutContainer .blocklyShortcut`, {
   color: workbench.quiet,
 });
 
-globalStyle(`${page} .blocklyMenuItemHighlight, ${page} .blocklyMenuItem:hover`, {
-  backgroundColor: vars.colors.defaultHover,
+// The tick of a dropdown's chosen item is a black picture of Blockly's, unseen on the dark scheme's list and dim on the filled item: two edges of a box in the item's own colour, turned, are a tick in either.
+globalStyle(`${page} .blocklyMenuItemSelected .blocklyMenuItemCheckbox`, {
+  background: "none",
+  borderColor: "currentcolor",
+  borderStyle: "solid",
+  borderWidth: `0 ${rem(TICK_LINE_PX)} ${rem(TICK_LINE_PX)} 0`,
+  boxSizing: "border-box",
+  height: rem(TICK_HEIGHT_PX),
+  marginLeft: rem(-TICK_INSET_PX),
+  transform: "rotate(45deg)",
+  width: rem(TICK_WIDTH_PX),
+});
+
+// The hint in the block search's box is the browser's own grey otherwise, which differs between browsers and is below AA in one scheme or the other.
+globalStyle(`${page} .blockly-ws-search-input input::placeholder`, {
+  color: workbench.quiet,
+  opacity: 1,
 });
 
 // The block search's own buttons are as large as their icons.
@@ -158,13 +190,25 @@ globalStyle(`${page} .blocklyTooltipDiv`, {
   color: vars.colors.text,
 });
 
-globalStyle(`${page} .blocklyComment .blocklyCommentTextarea, ${page} .blocklyCommentTextarea`, {
+// Blockly draws a bubble in its block's colour behind a light that washes it out, under grey words, so how the two contrast differs from block to block and is below AA on some: a bubble of words is on the scheme's own surface instead, as a tooltip is.
+globalStyle(`${workspace} .blocklyTextBubble .blocklyEmboss`, { filter: "none" });
+
+globalStyle(
+  `${workspace} .blocklyTextBubble .blocklyBubbleTail, ${workspace} .blocklyTextBubble .blocklyEmboss .blocklyDraggable`,
+  { fill: vars.colors.body, stroke: workbench.divider },
+);
+
+globalStyle(
+  `${page} ${workspace} .blocklyBubble.blocklyTextBubble .blocklyText.blocklyBubbleText`,
+  {
+    fill: vars.colors.text,
+  },
+);
+
+// A comment is written on a yellow note in either scheme, so its words are dark in both: left to the browser, they are drawn white in the dark scheme.
+globalStyle(`${page} .blocklyTextInputBubble .blocklyTextarea`, {
   backgroundColor: vars.colors.yellow[0],
   color: vars.colors.dark[9],
-});
-
-globalStyle(`${page} .blocklyComment .blocklyCommentTopbarBackground`, {
-  fill: vars.colors.yellow[2],
 });
 
 // The toolbox's categories are set in the app's type scale, as its other lists are, rather than Blockly's larger default.

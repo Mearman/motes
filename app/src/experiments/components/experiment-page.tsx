@@ -53,7 +53,6 @@ import {
   dropzone,
   emptyResultsCard,
   layout,
-  logPlaceholder,
   panel,
   results,
 } from "./experiments.css.ts";
@@ -549,7 +548,6 @@ function Workbench(props: {
               </Group>
               <FileInput
                 accept=".jsonl,.json,application/jsonl,text/plain"
-                classNames={{ placeholder: logPlaceholder }}
                 disabled={busy}
                 id={filesId}
                 multiple
@@ -687,7 +685,6 @@ function Workbench(props: {
               </Text>
               <FileInput
                 accept=".jsonl,.json,application/jsonl,text/plain"
-                classNames={{ placeholder: logPlaceholder }}
                 disabled={sensitivity.view.status === "running"}
                 id={analysisFilesId}
                 multiple

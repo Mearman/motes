@@ -7,9 +7,10 @@ import {
   rem,
 } from "@mantine/core";
 import type { CSSVariablesResolver, MantineColorScheme, MantineTheme } from "@mantine/core";
+import type { MouseEvent } from "react";
 import { themeToVars } from "@mantine/vanilla-extract";
 import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
-import { sliderLabel, tooltip } from "./floating.css.ts";
+import { menuItem, option, sliderLabel, tooltip } from "./floating.css.ts";
 import {
   forcedBar,
   forcedIndicator,
@@ -26,7 +27,7 @@ const PRIMARY_SHADE = { dark: 7, light: 7 } as const;
 /** The diameter of a slider's thumb, in pixels: the WCAG 2.2 least target size, so a thumb is easy to take by touch and never too close to a neighbouring control. */
 const SLIDER_THUMB_PX = 24;
 /** The least side of an icon button, in pixels: the WCAG 2.2 least target size (SC 2.5.8), which Mantine's two smallest sizes fall under. */
-const TARGET_MIN_PX = 24;
+export const TARGET_MIN_PX = 24;
 /** The height a select's list of options scrolls beyond, in pixels: Mantine's own. */
 const OPTIONS_MAX_PX = 220;
 /** The icon button sizes Mantine draws under the least target size. */
@@ -43,6 +44,14 @@ const HEADING_PX = { h1: 28, h2: 22, h3: 18, h4: 16, h5: 14, h6: 13 } as const;
 /** The face for code, metrics and anything whose digits must line up. */
 const MONO =
   '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace';
+
+/**
+ * Gives the control the pointer has entered the keyboard's focus.
+ * @param event - The pointer's entering it.
+ */
+function takeFocus(event: Readonly<MouseEvent<HTMLElement>>): void {
+  event.currentTarget.focus({ preventScroll: true });
+}
 
 /**
  * The application's theme: every colour, face, radius, spacing and shadow of the interface comes from here, through Mantine's CSS variables.
@@ -77,11 +86,16 @@ export const theme = createTheme({
     Notification: { defaultProps: { closeButtonProps: { "aria-label": "Dismiss" } } },
     Input: { classNames: { input: touchHeight } },
     // Mantine puts an empty element that takes the keyboard's focus in an open menu, before its items. It has no role, and a menu may hold only its items, so the first item takes the focus instead.
-    Menu: { defaultProps: { withInitialFocusPlaceholder: false } },
+    Menu: {
+      classNames: { item: menuItem },
+      defaultProps: { withInitialFocusPlaceholder: false },
+    },
+    MenuItem: { defaultProps: { onMouseEnter: takeFocus } },
     NavLink: { classNames: { root: touchHeight } },
     SegmentedControl: { classNames: { indicator: forcedIndicator, label: touchRow } },
     // Mantine scrolls a long list inside an area that takes the keyboard's focus and stands between the list and its options, which a listbox may hold nothing but; the list scrolls on its own instead, at the height Mantine gives that area.
     Select: {
+      classNames: { option },
       defaultProps: { withScrollArea: false },
       styles: { options: { maxHeight: rem(OPTIONS_MAX_PX), overflowY: "auto" } },
     },
@@ -216,13 +230,14 @@ function redFills(whole: MantineTheme): Readonly<Record<string, string>> {
 }
 
 /**
- * Sets the workbench's semantic colours for each scheme, darkens Mantine's light dimmed text and the text of its light yellow notices, which are below AA contrast on white and on their tint, and gives its error text the workbench's danger colour and its filled red buttons a red white words are read on, since both are below AA contrast as Mantine sets them.
+ * Sets the workbench's semantic colours for each scheme, darkens Mantine's light dimmed text and the text of its light yellow notices, which are below AA contrast on white and on their tint, and the hints in its empty fields, which are in both schemes, and gives its error text the workbench's danger colour and its filled red buttons a red white words are read on, since both are below AA contrast as Mantine sets them.
  * @param whole - The theme.
  * @returns The variables, shared and per scheme.
  */
 export const resolver: CSSVariablesResolver = (whole) => ({
   dark: {
     "--mantine-color-error": `var(${WORKBENCH.danger})`,
+    "--mantine-color-placeholder": `var(${WORKBENCH.quiet})`,
     ...redFills(whole),
     [WORKBENCH.accentTint]: ACCENT_TINT.dark,
     [WORKBENCH.borderSubtle]: "var(--mantine-color-dark-6)",
@@ -247,6 +262,7 @@ export const resolver: CSSVariablesResolver = (whole) => ({
   light: {
     "--mantine-color-dimmed": "var(--mantine-color-gray-7)",
     "--mantine-color-error": `var(${WORKBENCH.danger})`,
+    "--mantine-color-placeholder": `var(${WORKBENCH.quiet})`,
     "--mantine-color-yellow-light-color": WARNING_TEXT,
     ...redFills(whole),
     [WORKBENCH.accentTint]: ACCENT_TINT.light,

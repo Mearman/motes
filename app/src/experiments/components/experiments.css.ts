@@ -288,8 +288,5 @@ export const frontRow = style({
   fontWeight: 600,
 });
 
-/** The log picker's words while no log is chosen, in the dimmed text colour, which reads against the field in both schemes where Mantine's placeholder colour does not. */
-export const logPlaceholder = style({ color: vars.colors.dimmed });
-
 /** Bottom-aligns paired form fields so inputs stay level even when one label wraps onto two lines. */
 export const pairGrid = style({ alignItems: "end" });

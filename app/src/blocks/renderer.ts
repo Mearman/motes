@@ -285,12 +285,13 @@ class WrappingInfo extends Blockly.zelos.RenderInfo {
 }
 
 /**
- * Zelos's constants with a value block's rounded or pointed ends no wider than a one-row block's, however many rows it takes: zelos widens them with the block's height, so a block broken onto several rows would cost every block around it width again at each level it is nested.
+ * Zelos's constants with a value block's rounded or pointed ends no wider than a one-row block's, however many rows it takes: zelos widens them with the block's height, so a block broken onto several rows would cost every block around it width again at each level it is nested. A field's list of choices is on the scheme's own surface, as the editor's menus are, and not on the block's colour, so one set of colours reads in all of them.
  */
 class WrappingConstants extends Blockly.zelos.ConstantProvider {
   public constructor() {
     super();
     this.MAX_DYNAMIC_CONNECTION_SHAPE_WIDTH = this.MIN_BLOCK_HEIGHT / 2;
+    this.FIELD_DROPDOWN_COLOURED_DIV = false;
   }
 }
 
