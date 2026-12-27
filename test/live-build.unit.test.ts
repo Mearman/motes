@@ -71,7 +71,7 @@ afterAll(() => {
 });
 
 /**
- * The MD5 digest of a body, which Workbox gives as the revision of a file whose name carries no hash.
+ * The MD5 digest of a body, which Workbox gives as a file's revision.
  * @param body - The file's content.
  * @returns The digest in lower-case hexadecimal.
  */
@@ -79,11 +79,14 @@ function md5(body: string): string {
   return createHash("md5").update(body).digest("hex");
 }
 
+/** Long enough for the script to read the site again after a read that found a fault. */
+const SECOND_READS_SECONDS = 2;
+
 /** A built site: each file's path below the site's root and its content. */
 type Files = Readonly<Record<string, string>>;
 
 /**
- * The files of a build as the app writes them: a page naming the build and the two hashed assets it references, a hashed file the service worker also precaches, and a service worker listing every file but itself and `version.json`, with the revision Workbox gives each (none for a name that carries a hash).
+ * The files of a build as the app writes them: a page naming the build and the two hashed assets it references, a hashed file the service worker also precaches, and a service worker listing every file but itself and `version.json`, with the revision Workbox gives each.
  * @param unlisted - Files the service worker's manifest leaves out.
  * @returns The files by path.
  */
@@ -104,19 +107,9 @@ function build(unlisted: readonly string[] = []): Files {
     "icon.svg": "<svg></svg>",
     "manifest.webmanifest": "{}",
   };
-  const entries = [
-    { url: "index.html", revision: md5(page) },
-    { url: "assets/index-AAAA1111.js", revision: null },
-    { url: "assets/index-BBBB2222.css", revision: null },
-    { url: "assets/engine-CCCC3333.wasm", revision: null },
-    { url: "icon.svg", revision: md5("<svg></svg>") },
-    { url: "manifest.webmanifest", revision: md5("{}") },
-  ].filter(({ url }) => !unlisted.includes(url));
-  const manifest = entries
-    .map(
-      ({ url, revision }) =>
-        `{url:"${url}",revision:${revision === null ? "null" : `"${revision}"`}}`,
-    )
+  const manifest = Object.entries(files)
+    .filter(([path]) => !unlisted.includes(path))
+    .map(([path, body]) => `{url:"${path}",revision:"${md5(body)}"}`)
     .join(",");
   files["sw.js"] = `self.__precacheAndRoute([${manifest}]);\n`;
 
@@ -138,14 +131,23 @@ function serve(files: Files): string {
   return directory;
 }
 
+/** A site the script is run against. */
+interface StubbedSite {
+  /** The files the site holds; a build that is complete by default. */
+  readonly files?: Files;
+  /** How long the script may keep reading the site; one read by default. */
+  readonly waitSeconds?: number;
+}
+
 /**
  * Runs the live-build script against a stubbed site.
  * @param command - The script's subcommand.
  * @param status - What the comparison API reports for the commit relative to the served build.
- * @param files - The files the site holds; a build that is complete by default.
+ * @param site - What the site holds and how long the script reads it.
  * @returns The exit status and both output streams.
  */
-function liveBuild(command: "relation" | "wait", status: string, files: Files = build()) {
+function liveBuild(command: "relation" | "wait", status: string, site: Readonly<StubbedSite> = {}) {
+  const { files = build(), waitSeconds = 0 } = site;
   const result = spawnSync(LIVE_BUILD, [command, SITE_URL, "commit-sha"], {
     encoding: "utf8",
     env: {
@@ -153,7 +155,7 @@ function liveBuild(command: "relation" | "wait", status: string, files: Files = 
       PATH: `${STUBS}:${process.env.PATH ?? ""}`,
       GITHUB_REPOSITORY: "owner/repo",
       GITHUB_STEP_SUMMARY: "",
-      MOTES_WAIT_SECONDS: "0",
+      MOTES_WAIT_SECONDS: String(waitSeconds),
       MOTES_POLL_SECONDS: "0",
       STUB_SERVED: SERVED,
       STUB_STATUS: status,
@@ -203,15 +205,16 @@ describe("scripts/live-build.sh", () => {
     });
 
     it("fails, naming a precached file the site answers 404 for, while the version is live", () => {
-      const result = liveBuild("wait", "identical", without("assets/engine-CCCC3333.wasm"));
+      const result = liveBuild("wait", "identical", {
+        files: without("assets/engine-CCCC3333.wasm"),
+      });
       expect(result.code).toBe(1);
       expect(result.stderr).toContain("assets/engine-CCCC3333.wasm: answered 404");
     });
 
     it("fails for a script a page references that the CDN answers with its HTML page, as a stale cached 404 is served", () => {
       const result = liveBuild("wait", "identical", {
-        ...build(),
-        "assets/index-AAAA1111.js": NOT_FOUND_PAGE,
+        files: { ...build(), "assets/index-AAAA1111.js": NOT_FOUND_PAGE },
       });
       expect(result.code).toBe(1);
       expect(result.stderr).toContain(
@@ -225,36 +228,47 @@ describe("scripts/live-build.sh", () => {
           ([name]) => name !== "assets/index-BBBB2222.css",
         ),
       );
-      const result = liveBuild("wait", "identical", files);
+      const result = liveBuild("wait", "identical", { files });
       expect(result.code).toBe(1);
       expect(result.stderr).toContain("assets/index-BBBB2222.css: answered 404");
     });
 
     it("fails for a file whose content is not the one the manifest's revision names", () => {
-      const result = liveBuild("wait", "identical", { ...build(), "icon.svg": "<svg>old</svg>" });
+      const result = liveBuild("wait", "identical", {
+        files: { ...build(), "icon.svg": "<svg>old</svg>" },
+      });
       expect(result.code).toBe(1);
       expect(result.stderr).toContain("icon.svg: content has digest");
+    });
+
+    it("goes on refusing a file the page references whose content is not the manifest's", () => {
+      const files = { ...build(), "assets/index-AAAA1111.js": "export const a = 2;\n" };
+      const result = liveBuild("wait", "identical", {
+        files,
+        waitSeconds: SECOND_READS_SECONDS,
+      });
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("assets/index-AAAA1111.js: content has digest");
     });
 
     it("fails for a page of another build than the one served", () => {
       const page = (build()["index.html"] ?? "").replace(SERVED, "f".repeat(SERVED.length));
       const files = { ...build(), "index.html": page };
-      const result = liveBuild("wait", "identical", files);
+      const result = liveBuild("wait", "identical", { files });
       expect(result.code).toBe(1);
       expect(result.stderr).toContain("index.html: names build");
     });
 
     it("fails loudly when the service worker holds no precache manifest", () => {
       const result = liveBuild("wait", "identical", {
-        ...build(),
-        "sw.js": "self.skipWaiting();\n",
+        files: { ...build(), "sw.js": "self.skipWaiting();\n" },
       });
       expect(result.code).toBe(1);
       expect(result.stderr).toContain("holds no precache manifest");
     });
 
     it("fails when there is no service worker to list the files", () => {
-      const result = liveBuild("wait", "identical", without("sw.js"));
+      const result = liveBuild("wait", "identical", { files: without("sw.js") });
       expect(result.code).toBe(1);
       expect(result.stderr).toContain("sw.js: answered 404");
     });

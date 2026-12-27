@@ -91,11 +91,12 @@ unserved() {
   if [ "$build" != "$served" ]; then
     echo "index.html: names build '${build}', not the served build ${served}"
   fi
+  # The manifest comes first and the first line of a file is the one kept, so a file the page references too is still held to its revision.
   wanted="$(
     {
       cat <<<"$manifest"
       grep -oE "(src|href)=\"${site_path}[^\"]+\"" "$page" | sed -E "s#^(src|href)=\"${site_path}([^\"]+)\"\$#\\2 null#" || true
-    } | sort -u
+    } | awk '!listed[$1]++'
   )"
   while read -r path revision; do
     if grep -Fxq -- "$path" "$verified"; then
