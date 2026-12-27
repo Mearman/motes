@@ -99,6 +99,12 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     shape: { as: "declaration", check: "Metric" },
     tooltip: "A number plotted every tick.",
   }),
+  constant: single("constant", {
+    members: { e: NUMBER, id: NAME },
+    message: "constant %id is %e",
+    shape: { as: "declaration", check: "Constant" },
+    tooltip: "A number under a name, worked out from the parameters and the constants above it.",
+  }),
   coupling: single("coupling", {
     members: {
       child: TIER,
@@ -123,7 +129,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     },
     message: "model %name titled %title, its first tier %tier",
     shape: { as: "hat" },
-    tooltip: "The model: its name, title, parameters, space and kinds.",
+    tooltip: "The model: its name, title, parameters, constants, space and kinds.",
   }),
   parameter: [
     {

@@ -914,6 +914,22 @@
       "id": "mote-reporters-inlined",
       "seed": 5,
       "ticks": 20
+    },
+    {
+      "document": "corpus/named-constants.json",
+      "equals": "named-constants-inlined",
+      "id": "named-constants",
+      "seed": 5,
+      "ticks": 12
+    },
+    {
+      "document": "corpus/named-constants-inlined.json",
+      "expect": {
+        "side": 7
+      },
+      "id": "named-constants-inlined",
+      "seed": 5,
+      "ticks": 12
     }
   ]
 }

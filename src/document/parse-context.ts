@@ -42,6 +42,9 @@ export class ParseContext {
   /** The parameters declared, by the variable that holds each. */
   public readonly parameterVariables = new Map<string, string>();
 
+  /** The constants declared, by the variable that holds each. */
+  public readonly constantVariables = new Map<string, string>();
+
   /** The text. */
   public readonly text: string;
 

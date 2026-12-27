@@ -27,6 +27,7 @@ import {
 import type { TierStore, Visit } from "./access.ts";
 import { asCallback } from "./callbacks.ts";
 import type { ModelCallback } from "./callbacks.ts";
+import { numberOf } from "./constants.ts";
 import { inFrame, kindOf, withValues } from "./frame.ts";
 import type {
   CouplingDeclaration,
@@ -38,7 +39,7 @@ import type {
 import { handleOf } from "./motes.ts";
 import { drawnTier, drawnTiers, primaryTier, projectionOf, ringOf } from "./projection.ts";
 import type { ProjectionSource } from "./projection.ts";
-import { sizeOf, tierSpacesOf } from "./spaces.ts";
+import { tierSpacesOf } from "./spaces.ts";
 import type { FieldRef, Fields } from "./types.ts";
 import { Work, indicesBelow } from "./work.ts";
 
@@ -118,7 +119,7 @@ export function layersOf(declaration: Readonly<Declaration>, values: Values): La
       return { ...layer, range: "auto" };
     }
     const [low, high] = layer.range.map((bound) => {
-      const value = withValues(values, () => sizeOf(bound, values));
+      const value = withValues(values, () => numberOf(bound, values));
       if (typeof value !== "number") {
         throw new RangeError(`an end of the range of the ${layer.label} layer is not a number`);
       }

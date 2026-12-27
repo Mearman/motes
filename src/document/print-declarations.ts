@@ -4,6 +4,7 @@ import type { DocumentPath } from "./diagnostics.ts";
 import type { Printer } from "./print-context.ts";
 import type {
   AgentLayer,
+  Constant,
   ContinuousSpace,
   Field,
   HexSpace,
@@ -186,7 +187,7 @@ export function renderValue(p: Printer, value: Value, brackets: readonly [string
 }
 
 /**
- * Writes the size of an axis: a number or a parameter as itself, and any other expression as a function of no arguments that the model API calls when a world is built.
+ * Writes the size of an axis: a number, a parameter or a constant as itself, and any other expression as a function of no arguments that the model API calls when a world is built.
  * @param p - The printer.
  * @param size - The size.
  * @param path - Its path.
@@ -197,7 +198,7 @@ export function writeSize(p: Printer, size: Expression, path: DocumentPath, head
     p.writer.node(path, () => {
       p.writer.write(declarationNumber(size));
     });
-  } else if (size.k === "param") {
+  } else if (size.k === "param" || size.k === "const") {
     const { name } = size;
     p.writer.node(path, () => {
       p.writer.write(p.name(name));
@@ -206,6 +207,18 @@ export function writeSize(p: Printer, size: Expression, path: DocumentPath, head
     p.writer.write(head);
     p.expression(size, path, ANYWHERE);
   }
+}
+
+/**
+ * Writes the call that declares a constant, its value as a size is written.
+ * @param p - The printer.
+ * @param constant - The constant.
+ * @param path - Its path.
+ */
+export function writeConstant(p: Printer, constant: Constant, path: DocumentPath): void {
+  p.writer.write(`${p.modelVariable}.constant(${p.string(constant.id)}, `);
+  writeSize(p, constant.e, [...path, "e"], p.language === "python" ? "lambda: " : "() => ");
+  p.writer.write(")");
 }
 
 /**

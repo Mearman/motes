@@ -318,6 +318,7 @@ export const EXPRESSION_RECOGNISERS: { readonly [K in RecognisedKind]: Recognise
   choice: { form: { t: "operator" } },
   cmp: { form: { t: "operator" } },
   cond: { form: { t: "operator" } },
+  const: { form: { t: "member" } },
   contains: apiCall(["includesValue"], 2, (a) => ({
     k: "contains",
     list: a.expression(0, "list"),
@@ -799,6 +800,13 @@ function bareName(context: ParseContext, node: Expr & { readonly t: "name" }): E
       `a parameter is read as ${node.name}.value`,
     );
   }
+  if (context.constantVariables.has(node.name)) {
+    return context.reject(
+      node,
+      `the constant ${node.name} read without .value`,
+      `a constant is read as ${node.name}.value`,
+    );
+  }
   if (context.kindVariables.has(node.name)) {
     return context.reject(
       node,
@@ -810,7 +818,7 @@ function bareName(context: ParseContext, node: Expr & { readonly t: "name" }): E
   return context.reject(
     node,
     `the name ${node.name}`,
-    `${node.name} is not declared; a local is declared with ${context.language === "python" ? "its first assignment" : "let"}, and a parameter or a kind is declared at the top`,
+    `${node.name} is not declared; a local is declared with ${context.language === "python" ? "its first assignment" : "let"}, and a parameter, a constant or a kind is declared at the top`,
   );
 }
 

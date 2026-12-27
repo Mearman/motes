@@ -39,6 +39,7 @@ export const EXPRESSION_TYPES_AGREE: {
   choice: true,
   cmp: true,
   cond: true,
+  const: true,
   contains: true,
   coordinate: true,
   count: true,

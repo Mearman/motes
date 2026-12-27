@@ -74,13 +74,14 @@ export function declareLocal(name: string, binding: Binding, path: DocumentPath,
   if (
     c.scope.lookup(name) !== undefined ||
     c.model.params.has(name) ||
+    c.model.constants.has(name) ||
     c.model.kinds.has(name) ||
     c.model.routines.has(name)
   ) {
     c.report(
       path,
       "redeclared-local",
-      `${name} is already a local in scope, a parameter, a kind or a routine.`,
+      `${name} is already a local in scope, a parameter, a constant, a kind or a routine.`,
     );
 
     return;

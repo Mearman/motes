@@ -70,6 +70,7 @@ export type {
   AgentKind,
   AgentLayerOptions,
   Body,
+  Constant,
   Coupling,
   Emission,
   ChoiceOptions,

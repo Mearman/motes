@@ -10,7 +10,7 @@ import type { ParseContext } from "./parse-context.ts";
 import type { Reading, Request, Site } from "./parse-site.ts";
 import type { Expr, Range } from "./parse-syntax.ts";
 import type { Expression } from "./schema-nodes.ts";
-import type { Field, Kind, Layer, Parameter } from "./schema.ts";
+import type { Constant, Field, Kind, Layer, Parameter } from "./schema.ts";
 import type { AgentLayer } from "./schema.ts";
 
 /** How a program writes one kind of declaration. */
@@ -253,6 +253,11 @@ export const LENGTH_WORDING: SizeWording = {
   numberKind: "a positive number",
   parameterKind: "a numeric parameter",
 };
+const CONSTANT_WORDING: SizeWording = {
+  noun: "constant's value",
+  numberKind: "a number",
+  parameterKind: "a numeric parameter",
+};
 const RANGE_END_WORDING: SizeWording = {
   noun: "range end",
   numberKind: "a number",
@@ -260,7 +265,7 @@ const RANGE_END_WORDING: SizeWording = {
 };
 
 /**
- * Reads the size of an axis, or any count of a space: a number, a parameter or a function of no arguments over the parameters.
+ * Reads the size of an axis, or any count of a space: a number, a parameter, a constant or a function of no arguments over the parameters.
  * @param context - The parse.
  * @param node - The size.
  * @param at - Its path in the document.
@@ -289,19 +294,57 @@ export function sizeOf(
   }
   context.span(node, at);
   if (node.t === "name") {
-    const found = context.parameterVariables.get(node.name);
-    if (found === undefined) {
-      return context.reject(
-        node,
-        `the ${wording.noun} ${node.name}`,
-        `${node.name} is not a declared parameter; a ${wording.noun} is ${wording.numberKind}, ${wording.parameterKind} or a function of the parameters`,
-      );
+    const parameterName = context.parameterVariables.get(node.name);
+    if (parameterName !== undefined) {
+      return { k: "param", name: parameterName };
     }
+    const constantName = context.constantVariables.get(node.name);
 
-    return { k: "param", name: found };
+    return constantName === undefined
+      ? context.reject(
+          node,
+          `the ${wording.noun} ${node.name}`,
+          `${node.name} is not a declared parameter or constant; a ${wording.noun} is ${wording.numberKind}, ${wording.parameterKind}, a constant or a function of the parameters`,
+        )
+      : { k: "const", name: constantName };
   }
 
   return literalNumber(context, node);
+}
+
+/**
+ * Reads a constant: a call of `constant` with the constant's name and its value, a number, a parameter, another constant or a function of the parameters.
+ * @param request - The declaration.
+ * @returns The constant.
+ * @throws Rejection when it is not of that form.
+ */
+export function constant(request: Request): Reading {
+  const { context, path, program, site } = request;
+  modelCall(context, site, "a constant");
+  // The call's own arguments, since a function the site reads as its callback is the constant's value here.
+  const [id, value, ...rest] = site.call.args.map((argument) => argument.value);
+  if (id === undefined || value === undefined || rest.length > 0) {
+    return context.reject(
+      site,
+      "a constant of this form",
+      "a constant takes its name and its value: a number, a parameter, another constant or a function of the parameters",
+    );
+  }
+  const name = stringOf(context, id, "a constant's name");
+  const variable = bound(context, site, name);
+  const node: Constant = {
+    e: sizeOf(context, value, [...path, "e"], CONSTANT_WORDING),
+    id: name,
+  };
+  context.constantVariables.set(variable, name);
+
+  return {
+    commit: (trivia) => {
+      program.constants.push(withTrivia(node, trivia));
+    },
+    end: site.to,
+    head: site.to,
+  };
 }
 
 /** The kind a field is declared in, and where the field is in the document. */

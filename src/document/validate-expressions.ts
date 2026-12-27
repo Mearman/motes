@@ -409,6 +409,17 @@ const expressionHandlers: {
 
     return then;
   },
+  const: (node, path, c) => {
+    if (!c.model.constants.has(node.name)) {
+      c.report(
+        path,
+        "unknown-constant",
+        `The constant ${node.name} is not declared, or not before the constant that reads it.`,
+      );
+    }
+
+    return NUMBER;
+  },
   contains: (node, path, c) => {
     const list = anyList(node.list, [...path, "list"], c);
     asElement(node.value, list, c, { path: [...path, "value"], what: "The value looked for" });

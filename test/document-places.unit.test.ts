@@ -71,6 +71,7 @@ const EXPRESSIONS: Readonly<Record<Exclude<ExpressionKind, "number">, Probe>> = 
   choice: () => tested({ is: "majority", k: "choice", param: "vote" }),
   cmp: () => tested({ a: 1, b: 2, k: "cmp", op: "<" }),
   cond: () => held({ k: "cond", otherwise: 2, then: 1, when: TRUE }),
+  const: () => held({ k: "const", name: "fixed" }),
   contains: () => tested({ k: "contains", list: NUMBERS, value: 1 }),
   coordinate: () => held({ at: { cell: 0, k: "centreOf" }, axis: 0, k: "coordinate" }),
   count: ({ own }) => held({ k: "count", kind: own.kind }),
@@ -334,6 +335,7 @@ function documentOf(
 
   return documentSchema.parse({
     agentLayers: [],
+    constants: [{ e: 1, id: "fixed" }],
     couplings: [
       {
         child: "sea",

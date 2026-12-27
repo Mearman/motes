@@ -48,6 +48,7 @@ export interface ExpressionMembers {
   choice: { is: string; param: string };
   cmp: { a: Expression; b: Expression; op: "!=" | "<" | "<=" | "==" | ">" | ">=" };
   cond: { otherwise: Expression; then: Expression; when: Expression };
+  const: { name: string };
   contains: { list: Expression; value: Expression };
   coordinate: { at: Expression; axis: Expression };
   count: { kind: string };

@@ -6,7 +6,14 @@ import { asNumber, expression } from "./validate-expressions.ts";
 import { body, declareLocal } from "./validate-statements.ts";
 import { routineUses } from "./validate-places.ts";
 import { recursiveRoutines, routineInfos } from "./validate-routines.ts";
-import { checkSpace, mostCells, sizeOutsiders, spaceAxes, spaceShape } from "./validate-space.ts";
+import {
+  checkSpace,
+  mostCells,
+  sizeOutsiders,
+  spaceAxes,
+  spaceShape,
+  standsFor,
+} from "./validate-space.ts";
 import {
   Scope,
   axesText,
@@ -21,6 +28,7 @@ import {
 import type { Diagnostic, DocumentPath } from "./diagnostics.ts";
 import type {
   AgentLayer,
+  Constant,
   Coupling,
   DeclarationKind,
   Field,
@@ -76,6 +84,27 @@ function checkParameter(parameter: Parameter, path: DocumentPath, report: Contex
       "parameter-range",
       `The default ${String(parameter.def)} is outside ${String(parameter.min)} to ${String(parameter.max)}.`,
     );
+  }
+}
+
+/**
+ * Checks a constant's value: numbers, numeric parameters, the constants declared before it, and arithmetic and maths over them.
+ * @param constant - The constant.
+ * @param path - Its path.
+ * @param c - The context, whose constants are those declared before it.
+ */
+function checkConstant(constant: Constant, path: DocumentPath, c: Context): void {
+  const at = [...path, "e"];
+  const outsiders = sizeOutsiders(constant.e, at);
+  for (const outsider of outsiders) {
+    c.report(
+      outsider.path,
+      "constant-value",
+      `A constant reads numbers, parameters, constants, arithmetic and maths only, not ${outsider.kind}.`,
+    );
+  }
+  if (outsiders.length === 0) {
+    asNumber(constant.e, at, c, "A constant's value");
   }
 }
 
@@ -139,44 +168,41 @@ function checkLayer(layer: Layer, path: DocumentPath, c: Context): void {
   if (layer.range === "auto") {
     return;
   }
-  const [low, high] = layer.range;
-  checkBound(low, [...path, "range", 0], c);
-  checkBound(high, [...path, "range", 1], c);
+  const [first, second] = layer.range;
+  checkBound(first, [...path, "range", 0], c);
+  checkBound(second, [...path, "range", 1], c);
+  const [low, high] = [standsFor(first, c), standsFor(second, c)];
   if (typeof low === "number" && typeof high === "number") {
     checkRange([low, high], [...path, "range"], c);
   }
 }
 
 /**
- * Checks one end of a cell layer's range: a number, a numeric parameter, or arithmetic and maths over them, which the model API evaluates when a world is built.
- * @param bound - The end.
+ * Checks one end of a cell layer's range: a number, a numeric parameter, a constant, or arithmetic and maths over them, which the model API evaluates when a world is built.
+ * @param given - The end.
  * @param path - Its path.
  * @param c - The context.
  */
-function checkBound(bound: Expression, path: DocumentPath, c: Context): void {
+function checkBound(given: Expression, path: DocumentPath, c: Context): void {
+  const bound = standsFor(given, c);
   if (typeof bound === "number") {
     return;
   }
-  if (bound.k === "param") {
-    const parameter = c.model.params.get(bound.name);
-    if (parameter === undefined) {
-      c.report(path, "unknown-parameter", `The parameter ${bound.name} is not declared.`);
-    } else if (parameter.t === "choice") {
-      c.report(path, "layer-range", `${bound.name} is a choice parameter, not a number.`);
-    }
+  if (bound.k === "param" && c.model.params.get(bound.name)?.t === "choice") {
+    c.report(path, "layer-range", `${bound.name} is a choice parameter, not a number.`);
 
     return;
   }
-  const outsiders = sizeOutsiders(bound, path);
+  const outsiders = sizeOutsiders(given, path);
   for (const outsider of outsiders) {
     c.report(
       outsider.path,
       "layer-range",
-      `An end of a layer's range reads numbers, parameters, arithmetic and maths only, not ${outsider.kind}.`,
+      `An end of a layer's range reads numbers, parameters, constants, arithmetic and maths only, not ${outsider.kind}.`,
     );
   }
   if (outsiders.length === 0) {
-    asNumber(bound, path, c, "An end of a layer's range");
+    asNumber(given, path, c, "An end of a layer's range");
   }
 }
 
@@ -413,7 +439,7 @@ function declareUnreserved(
   space.seen.add(name);
 }
 
-/** What checks one kind of declaration: the document, the context its blocks are checked in and the namespace parameters and kinds share. */
+/** What checks one kind of declaration: the document, the context its blocks are checked in and the namespace parameters, constants and kinds share. */
 type DeclarationCheck = (document: MotesDocument, c: Context, names: Namespace) => void;
 
 /**
@@ -628,6 +654,15 @@ const declarationChecks: Record<DeclarationKind, DeclarationCheck> = {
       checkParameter(parameter, ["params", index], c.report);
     });
   },
+  constant: (document, c, names) => {
+    const before = new Map<string, Constant>();
+    (document.constants ?? []).forEach((constant, index) => {
+      const path = ["constants", index];
+      declareName(names, constant.id, [...path, "id"], c.report);
+      checkConstant(constant, path, { ...c, model: { ...c.model, constants: before } });
+      before.set(constant.id, constant);
+    });
+  },
   tier: (document, c, names) => {
     const tiers = tiersOf(document);
     if (tiers.length > 1 && document.tier === undefined) {
@@ -778,6 +813,7 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
     metric: false,
     mode: "setup",
     model: {
+      constants: new Map((document.constants ?? []).map((constant) => [constant.id, constant])),
       kindTiers: new Map(kinds.map(({ index, kind }) => [kind.id, index])),
       kinds: new Map(kinds.map(({ kind }) => [kind.id, kind])),
       params,

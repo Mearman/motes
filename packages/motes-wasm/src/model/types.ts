@@ -44,13 +44,24 @@ export interface Parameter<V extends ParameterValue = ParameterValue> {
   readonly value: V;
 }
 
-/** A parameter given where a number is wanted when a world is built. */
-export type NumberOrParameter = number | Parameter<number>;
+/** A named number of a model that is no slider: a fixed number, or one worked out from the parameters and other constants. Its value is that of the world whose callback is running. */
+export interface Constant {
+  /** The constant's name. */
+  readonly name: string;
+  /**
+   * The number it is in the world whose rule, setup or metric is running.
+   * @throws Error outside such a callback; RangeError when it is not a number.
+   */
+  readonly value: number;
+}
 
-/** The size of an axis: a number, a parameter, or a function of no arguments that reads parameters and gives a number, called when a world is built. A size is a whole number of at least 1. */
+/** A parameter or a constant given where a number is wanted when a world is built. */
+export type NumberOrParameter = number | Parameter<number> | Constant;
+
+/** The size of an axis: a number, a parameter, a constant, or a function of no arguments that reads them and gives a number, called when a world is built. A size is a whole number of at least 1. */
 export type SpaceSize = NumberOrParameter | (() => number);
 
-/** One end of a layer's range: a number, a parameter, or a function of no arguments that reads parameters and gives a number, called when a world is built. */
+/** One end of a layer's range: a number, a parameter, a constant, or a function of no arguments that reads them and gives a number, called when a world is built. */
 export type LayerBound = NumberOrParameter | (() => number);
 
 /** Something with a length and an element at each index: an array or a list of motes. */
@@ -524,6 +535,14 @@ export interface Model extends TierMembers {
    * @throws RangeError for a default that is not a choice or a name already used.
    */
   choice: (name: string, options: Readonly<ChoiceOptions>) => Parameter;
+  /**
+   * Declares a constant: a number a model uses under one name, in its spaces, its layers' ranges and its callbacks. It is not a parameter, so neither the model's definition nor its values list it.
+   * @param name - A lower-case name with underscores.
+   * @param value - The number, a parameter, another constant, or a function of no arguments that reads them and nothing else and gives a number. It is worked out for the world whose callback reads it.
+   * @returns The constant.
+   * @throws RangeError for a name a parameter or another constant has.
+   */
+  constant: (name: string, value: NumberOrParameter | (() => number)) => Constant;
   /**
    * Declares a tier: a world of its own, stepped in declaration order with the others in one atlas. A model is either one world, declared on the model itself, or tiers, each declared with `tier` before anything is declared to it.
    * @param name - A lower-case name with underscores.

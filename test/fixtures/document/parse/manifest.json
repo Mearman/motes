@@ -172,7 +172,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the routine comes before a rule"
+      "reason": "a program declares in this order: parameters, constants, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the routine comes before a rule"
     },
     {
       "base": "life",
@@ -764,7 +764,7 @@
       "language": "typescript",
       "line": 18,
       "origin": "dialect",
-      "reason": "size is the name of a parameter or a kind; a local needs a name of its own"
+      "reason": "size is the name of a parameter, a constant or a kind; a local needs a name of its own"
     },
     {
       "base": "life",
@@ -1612,7 +1612,7 @@
       "language": "typescript",
       "line": 18,
       "origin": "dialect",
-      "reason": "Infinity is not declared; a local is declared with let, and a parameter or a kind is declared at the top"
+      "reason": "Infinity is not declared; a local is declared with let, and a parameter, a constant or a kind is declared at the top"
     },
     {
       "base": "life",
@@ -2092,7 +2092,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the setup comes before a rule"
+      "reason": "a program declares in this order: parameters, constants, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the setup comes before a rule"
     },
     {
       "base": "life",
@@ -2140,7 +2140,7 @@
       "language": "typescript",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the parameter comes before a space"
+      "reason": "a program declares in this order: parameters, constants, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the parameter comes before a space"
     },
     {
       "base": "life",
@@ -2156,7 +2156,7 @@
       "language": "python",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the parameter comes before a space"
+      "reason": "a program declares in this order: parameters, constants, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the parameter comes before a space"
     },
     {
       "base": "life",
@@ -2172,7 +2172,7 @@
       "language": "typescript",
       "line": 5,
       "origin": "dialect",
-      "reason": "model is not a declaration of the motes dialect; the model is declared with its parameters (integer, real, choice), space (torus, bounded), kinds (patches, agents), setup, rule, metric, layer and agentLayer"
+      "reason": "model is not a declaration of the motes dialect; the model is declared with its parameters (integer, real, choice), constants, space (torus, bounded), kinds (patches, agents), setup, rule, metric, layer and agentLayer"
     },
     {
       "base": "life",
@@ -2540,7 +2540,7 @@
       "language": "typescript",
       "line": 18,
       "origin": "dialect",
-      "reason": "neighbours3 is not declared; a local is declared with let, and a parameter or a kind is declared at the top"
+      "reason": "neighbours3 is not declared; a local is declared with let, and a parameter, a constant or a kind is declared at the top"
     },
     {
       "base": "life",
@@ -3984,7 +3984,7 @@
       "language": "typescript",
       "line": 7,
       "origin": "dialect",
-      "reason": "ghost is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters"
+      "reason": "ghost is not a declared parameter or constant; a size is a whole number, an integer parameter, a constant or a function of the parameters"
     },
     {
       "base": "corpus/small-world",
@@ -4000,7 +4000,7 @@
       "language": "python",
       "line": 7,
       "origin": "dialect",
-      "reason": "ghost is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters"
+      "reason": "ghost is not a declared parameter or constant; a size is a whole number, an integer parameter, a constant or a function of the parameters"
     },
     {
       "base": "corpus/small-world",
@@ -4336,7 +4336,7 @@
       "language": "typescript",
       "line": 23,
       "origin": "dialect",
-      "reason": "ghost is not a declared parameter; a range end is a number, a numeric parameter or a function of the parameters"
+      "reason": "ghost is not a declared parameter or constant; a range end is a number, a numeric parameter, a constant or a function of the parameters"
     },
     {
       "base": "life",
@@ -4352,7 +4352,7 @@
       "language": "python",
       "line": 22,
       "origin": "dialect",
-      "reason": "ghost is not a declared parameter; a range end is a number, a numeric parameter or a function of the parameters"
+      "reason": "ghost is not a declared parameter or constant; a range end is a number, a numeric parameter, a constant or a function of the parameters"
     },
     {
       "base": "life",
@@ -4528,7 +4528,7 @@
       "language": "typescript",
       "line": 16,
       "origin": "dialect",
-      "reason": "ghost is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters"
+      "reason": "ghost is not a declared parameter or constant; a size is a whole number, an integer parameter, a constant or a function of the parameters"
     },
     {
       "base": "corpus/sphere",
@@ -4544,7 +4544,7 @@
       "language": "python",
       "line": 16,
       "origin": "dialect",
-      "reason": "ghost is not a declared parameter; a size is a whole number, an integer parameter or a function of the parameters"
+      "reason": "ghost is not a declared parameter or constant; a size is a whole number, an integer parameter, a constant or a function of the parameters"
     },
     {
       "base": "corpus/sphere",
@@ -4672,7 +4672,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "ghost is not a declared parameter; a length is a positive number, a numeric parameter or a function of the parameters"
+      "reason": "ghost is not a declared parameter or constant; a length is a positive number, a numeric parameter, a constant or a function of the parameters"
     },
     {
       "base": "corpus/continuous",
@@ -4688,7 +4688,7 @@
       "language": "python",
       "line": 23,
       "origin": "dialect",
-      "reason": "ghost is not a declared parameter; a length is a positive number, a numeric parameter or a function of the parameters"
+      "reason": "ghost is not a declared parameter or constant; a length is a positive number, a numeric parameter, a constant or a function of the parameters"
     },
     {
       "base": "corpus/continuous",
@@ -5169,6 +5169,110 @@
       "line": 11,
       "origin": "dialect",
       "reason": "a routine's parameter is annotated float for a number, list[float] for a list of numbers, the kind's variable for a mote of a kind, or list[kind] for a list of them"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a constant of this form",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\");",
+          "const edge = life.constant(\"edge\");\nlife.torus([size, size], \"moore\");"
+        ]
+      ],
+      "id": "constant-without-a-value (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "a constant takes its name and its value: a number, a parameter, another constant or a function of the parameters"
+    },
+    {
+      "base": "life",
+      "column": 36,
+      "construct": "the constant's value ghost",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\");",
+          "const edge = life.constant(\"edge\", ghost);\nlife.torus([size, size], \"moore\");"
+        ]
+      ],
+      "id": "constant-of-an-undeclared-name (typescript)",
+      "language": "typescript",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "ghost is not a declared parameter or constant; a constant's value is a number, a numeric parameter, a constant or a function of the parameters"
+    },
+    {
+      "base": "life",
+      "column": 48,
+      "construct": "the constant edge read without .value",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\");",
+          "const edge = life.constant(\"edge\", 1);\nlife.torus([size, size], \"moore\");"
+        ],
+        [
+          "life.metric(\"alive\", () => total(cell.alive));",
+          "life.metric(\"alive\", () => total(cell.alive) + edge);"
+        ]
+      ],
+      "id": "constant-read-without-value (typescript)",
+      "language": "typescript",
+      "line": 23,
+      "origin": "dialect",
+      "reason": "a constant is read as edge.value"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "a constant of this form",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\")",
+          "edge = life.constant(\"edge\")\nlife.torus([size, size], \"moore\")"
+        ]
+      ],
+      "id": "constant-without-a-value (python)",
+      "language": "python",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "a constant takes its name and its value: a number, a parameter, another constant or a function of the parameters"
+    },
+    {
+      "base": "life",
+      "column": 30,
+      "construct": "the constant's value ghost",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\")",
+          "edge = life.constant(\"edge\", ghost)\nlife.torus([size, size], \"moore\")"
+        ]
+      ],
+      "id": "constant-of-an-undeclared-name (python)",
+      "language": "python",
+      "line": 8,
+      "origin": "dialect",
+      "reason": "ghost is not a declared parameter or constant; a constant's value is a number, a numeric parameter, a constant or a function of the parameters"
+    },
+    {
+      "base": "life",
+      "column": 50,
+      "construct": "the constant edge read without .value",
+      "edits": [
+        [
+          "life.torus([size, size], \"moore\")",
+          "edge = life.constant(\"edge\", 1)\nlife.torus([size, size], \"moore\")"
+        ],
+        [
+          "life.metric(\"alive\", lambda: total(cell.alive))",
+          "life.metric(\"alive\", lambda: total(cell.alive) + edge)"
+        ]
+      ],
+      "id": "constant-read-without-value (python)",
+      "language": "python",
+      "line": 22,
+      "origin": "dialect",
+      "reason": "a constant is read as edge.value"
     }
   ],
   "variations": [

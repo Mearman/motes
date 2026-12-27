@@ -69,15 +69,15 @@ export type Member =
       readonly start: number;
     };
 
-/** The declarations whose names a name dropdown offers: the kinds, the fields of every kind, the parameters, the routines or the tiers. */
-export type NameSource = "field" | "kind" | "param" | "routine" | "tier";
+/** The declarations whose names a name dropdown offers: the kinds, the fields of every kind, the parameters, the constants, the routines or the tiers. */
+export type NameSource = "constant" | "field" | "kind" | "param" | "routine" | "tier";
 
 /** The shadow block of a setting slot, by the setting it offers. */
 export type SettingShadow = "edge" | "neighbourhood";
 
 /** What a declaration slot takes, so a slot holds only declarations of its own kind. */
 export type StackCheck =
-  "AgentLayer" | "Field" | "Kind" | "Layer" | "Metric" | "Parameter" | "Space";
+  "AgentLayer" | "Constant" | "Field" | "Kind" | "Layer" | "Metric" | "Parameter" | "Space";
 
 /** How a block connects: a value with an output, a step in a stack, a declaration in a section, or a hat that heads a script. */
 export type BlockShape =
@@ -112,6 +112,8 @@ export const KIND: Member = { m: "name", of: "kind" };
 export const FIELD: Member = { m: "name", of: "field" };
 /** A parameter, chosen from the declared parameters. */
 export const PARAMETER: Member = { m: "name", of: "param" };
+/** A constant, chosen from the declared constants. */
+export const CONSTANT: Member = { m: "name", of: "constant" };
 /** A tier, chosen from the declared tiers. */
 export const TIER: Member = { m: "name", of: "tier" };
 /** One of the declared names of a source, or nothing. */

@@ -35,6 +35,7 @@ class Names {
       "build",
       "me",
       ...document.params.map((parameter) => renameIdentifier(parameter.id)),
+      ...(document.constants ?? []).map((constant) => renameIdentifier(constant.id)),
       ...tiersOf(document).flatMap((tier) => [
         ...(tier.id === undefined ? [] : [renameIdentifier(tier.id)]),
         ...tier.kinds.map((kind) => renameIdentifier(kind.id)),
@@ -92,6 +93,12 @@ function printBody(p: Printer, document: MotesDocument, dialect: Dialect): void 
     const path = ["params", index];
     p.trivia(parameter.trivia, path, () => {
       table.parameter(parameter, p, path);
+    });
+  });
+  (document.constants ?? []).forEach((constant, index) => {
+    const path = ["constants", index];
+    p.trivia(constant.trivia, path, () => {
+      table.constant(constant, p, path);
     });
   });
   const tiers = tiersOf(document);

@@ -5,6 +5,7 @@ import type { ParseContext } from "./parse-context.ts";
 import type { Argument, Block, Expr, Range, Stmt } from "./parse-syntax.ts";
 import type {
   AgentLayer,
+  Constant,
   Coupling,
   Kind,
   Layer,
@@ -88,6 +89,9 @@ export class Program {
 
   /** The parameters, in order. */
   public readonly params: Parameter[] = [];
+
+  /** The constants, in order. */
+  public readonly constants: Constant[] = [];
 
   /** How the ring is drawn, once read. */
   public projection: Projection | undefined;
@@ -232,7 +236,7 @@ export function unbound(context: ParseContext, site: Site): void {
     context.reject(
       site.binds.range,
       "a declaration bound to a name",
-      "only the model, a parameter and a kind are bound to a variable; this call stands on its own",
+      "only the model, a parameter, a constant and a kind are bound to a variable; this call stands on its own",
     );
   }
 }

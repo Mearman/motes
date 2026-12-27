@@ -25,6 +25,9 @@ type BodySchema = z.ZodMiniArray<StatementSchema>;
 
 export const paramNode = z.strictObject({ k: z.literal("param"), name: camelName });
 
+/** The value of a named constant of the model. */
+const constNode = z.strictObject({ k: z.literal("const"), name: identifier });
+
 /** A test that a choice parameter has a chosen text: true when the parameter's value is that text. */
 export const choiceNode = z.strictObject({
   is: singleLine,
@@ -456,6 +459,7 @@ const expressionNodes = [
   trueNode,
   falseNode,
   paramNode,
+  constNode,
   choiceNode,
   localNode,
   meNode,

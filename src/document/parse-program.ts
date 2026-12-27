@@ -143,6 +143,7 @@ interface Placed {
 
 const KEYS: Readonly<Record<string, string>> = {
   agentLayer: "agentLayers",
+  constant: "constants",
   coupling: "couplings",
   kind: "kinds",
   layer: "layers",
@@ -191,6 +192,7 @@ function pathOf(program: Program, kind: string, tier: number): DocumentPath {
   const own = program.tiers[tier];
   const lists: Readonly<Record<string, readonly unknown[] | undefined>> = {
     agentLayer: program.agentLayers,
+    constant: program.constants,
     coupling: program.couplings,
     kind: own?.kinds,
     layer: program.layers,
@@ -229,7 +231,7 @@ function recogniserOf(
     return context.reject(
       item,
       site.callee.object === undefined ? `a call of ${name}` : `a call of the member ${name}`,
-      `${name} is not a declaration of the motes dialect; the model is declared with its parameters (integer, real, choice), space (torus, bounded), kinds (patches, agents), setup, rule, metric, layer and ${context.language === "python" ? "agent_layer" : "agentLayer"}`,
+      `${name} is not a declaration of the motes dialect; the model is declared with its parameters (integer, real, choice), constants, space (torus, bounded), kinds (patches, agents), setup, rule, metric, layer and ${context.language === "python" ? "agent_layer" : "agentLayer"}`,
     );
   }
 
@@ -252,7 +254,7 @@ class Sequence {
       context.reject(
         item,
         `${kind} after ${this.#placed.what}`,
-        `a program declares in this order: parameters, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the ${kind} comes before ${this.#placed.what}`,
+        `a program declares in this order: parameters, constants, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the ${kind} comes before ${this.#placed.what}`,
       );
     }
     const key = `${kind}:${String(tier)}`;
@@ -399,6 +401,7 @@ export function readProgram(
 
   return {
     agentLayers: program.agentLayers,
+    ...(program.constants.length === 0 ? {} : { constants: program.constants }),
     ...(program.couplings.length === 0 ? {} : { couplings: program.couplings }),
     kinds: root.kinds,
     layers: program.layers,

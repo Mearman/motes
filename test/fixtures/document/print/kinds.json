@@ -2881,6 +2881,248 @@
       "chance(0.5) ? (chance(0.5) ? 1 : 2) : 3"
     ]
   },
+  "const": {
+    "document": {
+      "agentLayers": [],
+      "constants": [
+        {
+          "e": 0.25,
+          "id": "rock"
+        },
+        {
+          "e": {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": {
+              "k": "const",
+              "name": "rock"
+            },
+            "k": "arith",
+            "op": "+"
+          },
+          "id": "edge"
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [
+        {
+          "field": "level",
+          "kind": "cell",
+          "label": "Level",
+          "palette": "sequential",
+          "range": "auto"
+        }
+      ],
+      "metrics": [
+        {
+          "e": {
+            "k": "const",
+            "name": "edge"
+          },
+          "id": "edge_is"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "edge.value"
+    ],
+    "typescript": [
+      "edge.value"
+    ]
+  },
+  "constant": {
+    "document": {
+      "agentLayers": [],
+      "constants": [
+        {
+          "e": 0.25,
+          "id": "rock"
+        },
+        {
+          "e": {
+            "a": {
+              "k": "param",
+              "name": "size"
+            },
+            "b": {
+              "k": "const",
+              "name": "rock"
+            },
+            "k": "arith",
+            "op": "+"
+          },
+          "id": "edge"
+        }
+      ],
+      "kinds": [
+        {
+          "fields": [
+            {
+              "id": "alive",
+              "init": 0,
+              "t": "u8"
+            },
+            {
+              "exp": -4,
+              "id": "heat",
+              "init": 8,
+              "t": "conserved"
+            },
+            {
+              "id": "level",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "cell",
+          "patch": true
+        },
+        {
+          "fields": [
+            {
+              "id": "energy",
+              "init": 5,
+              "t": "f64"
+            },
+            {
+              "id": "vx",
+              "init": 0,
+              "t": "f64"
+            }
+          ],
+          "id": "sheep",
+          "patch": false
+        }
+      ],
+      "layers": [
+        {
+          "field": "level",
+          "kind": "cell",
+          "label": "Level",
+          "palette": "sequential",
+          "range": "auto"
+        }
+      ],
+      "metrics": [
+        {
+          "e": {
+            "k": "const",
+            "name": "edge"
+          },
+          "id": "edge_is"
+        }
+      ],
+      "name": "probe",
+      "params": [
+        {
+          "def": 8,
+          "id": "size",
+          "max": 16,
+          "min": 4,
+          "t": "int"
+        }
+      ],
+      "rules": [],
+      "setup": {
+        "body": [],
+        "salt": 1
+      },
+      "space": {
+        "edge": "torus",
+        "nbr": "moore",
+        "sizes": [
+          {
+            "k": "param",
+            "name": "size"
+          },
+          {
+            "k": "param",
+            "name": "size"
+          }
+        ]
+      },
+      "v": 1
+    },
+    "python": [
+      "rock = probe.constant(\"rock\", 0.25)",
+      "edge = probe.constant(\"edge\", lambda: size.value + rock.value)"
+    ],
+    "typescript": [
+      "const rock = probe.constant(\"rock\", 0.25);",
+      "const edge = probe.constant(\"edge\", () => size.value + rock.value);"
+    ]
+  },
   "contains": {
     "document": {
       "agentLayers": [],

@@ -10,6 +10,7 @@ const NOTHING = "";
 
 /** The field of each block type that declares a kind of name, by the kind of name: `id`, or the model hat's `tier` for the first tier's name; `undefined` for a type that declares none. */
 const DECLARERS: Readonly<Record<NameSource, (type: string) => string | undefined>> = {
+  constant: (type) => (type === "motes_constant" ? DECLARED_NAME : undefined),
   field: (type) => (type.startsWith("motes_field") ? DECLARED_NAME : undefined),
   kind: (type) => (type === "motes_kind" ? DECLARED_NAME : undefined),
   param: (type) => (type.startsWith("motes_parameter_") ? DECLARED_NAME : undefined),
@@ -19,7 +20,7 @@ const DECLARERS: Readonly<Record<NameSource, (type: string) => string | undefine
 };
 
 /**
- * A dropdown of the names a workspace declares of one kind: its kinds, fields, parameters or routines. It always offers the value it holds, and takes any text as its value, so a name that nothing declares any longer (a renamed kind, a document the validator refuses) is kept and shown as it is rather than dropped.
+ * A dropdown of the names a workspace declares of one kind: its kinds, fields, parameters, constants, routines or tiers. It always offers the value it holds, and takes any text as its value, so a name that nothing declares any longer (a renamed kind, a document the validator refuses) is kept and shown as it is rather than dropped.
  */
 export class NameField extends NamedDropdown {
   private readonly source: NameSource;

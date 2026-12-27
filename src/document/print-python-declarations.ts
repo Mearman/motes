@@ -7,6 +7,7 @@ import {
   parameterCall,
   projectionMembers,
   renderValue,
+  writeConstant,
   writeContinuous,
   writeEdge,
   writeHex,
@@ -97,6 +98,10 @@ export const pythonDeclarations: DeclarationTable = {
     p.writer.write(
       `${p.modelVariable}.${p.member("agentLayer")}(${p.name(node.kind)}, ${p.string(node.label)}${keywords(p, agentLayerOptions(node))})`,
     );
+  },
+  constant: (node, p, path) => {
+    p.writer.write(`${p.name(node.id)} = `);
+    writeConstant(p, node, path);
   },
   field: (node, p) => {
     writeField(p, node, "", []);

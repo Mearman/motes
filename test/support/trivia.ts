@@ -51,6 +51,9 @@ export function withTriviaEverywhere(document: MotesDocument): MotesDocument {
     layers: document.layers.map((layer) => ({ ...layer, trivia: FULL })),
     agentLayers: document.agentLayers.map((layer) => ({ ...layer, trivia: FULL })),
     metrics: document.metrics.map((metric) => ({ ...metric, trivia: FULL })),
+    ...(document.constants === undefined
+      ? {}
+      : { constants: document.constants.map((constant) => ({ ...constant, trivia: FULL })) }),
     params: document.params.map((parameter) => ({ ...parameter, trivia: FULL })),
     rules: document.rules.map((rule) => ({
       ...rule,

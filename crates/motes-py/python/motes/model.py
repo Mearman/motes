@@ -69,6 +69,7 @@ __all__ = [
     "AgentLayerOptions",
     "Body",
     "ChoiceOptions",
+    "Constant",
     "Emission",
     "FieldRef",
     "IntegerOptions",
@@ -358,9 +359,43 @@ class NumberParameter(Parameter):
         return float(chosen)
 
 
-NumberOrParameter = float | Parameter
-SpaceSize = float | Parameter | Callable[[], float]
-LayerBound = float | Parameter | Callable[[], float]
+class Constant:
+    """A named number of a model that is no slider.
+
+    It is a fixed number, or one worked out from the parameters and other constants. Its `value` is
+    that of the world whose rule, setup or metric is running.
+    """
+
+    def __init__(self, name: str, given: float | Parameter | Constant | Callable[[], float]) -> None:
+        """Make the constant of a name from its value."""
+        self.name = name
+        self._given = given
+
+    @property
+    def value(self) -> float:
+        """The number in the running callback's world.
+
+        Raises:
+            RuntimeError: Outside a rule, a setup or a metric.
+            TypeError: When it is not a number.
+
+        """
+        given = self._given
+        if isinstance(given, (Constant, Parameter)):
+            number = given.value
+        elif callable(given):
+            number = given()
+        else:
+            number = given
+        if isinstance(number, str):
+            message = f"the constant {self.name} is not a number"
+            raise TypeError(message)
+        return float(number)
+
+
+NumberOrParameter = float | Parameter | Constant
+SpaceSize = float | Parameter | Constant | Callable[[], float]
+LayerBound = float | Parameter | Constant | Callable[[], float]
 
 
 @dataclass
@@ -519,6 +554,7 @@ class _Declaration:
     baseline_ticks: int
     parameters: dict[str, ParameterSpec] = field(default_factory=dict)
     defaults: dict[str, ParameterValue] = field(default_factory=dict)
+    constants: set[str] = field(default_factory=set)
     kinds: dict[str, _Kind] = field(default_factory=dict)
     metrics: dict[str, Callable[[], float]] = field(default_factory=dict)
     layers: list[_DeclaredLayer] = field(default_factory=list)
@@ -2149,6 +2185,9 @@ def _number_for(what: str, given: SpaceSize, values: Values) -> float:
     if callable(given):
         with _with_values(values):
             value = given()
+    elif isinstance(given, Constant):
+        with _with_values(values):
+            value = given.value
     else:
         value = values.get(given.name) if isinstance(given, Parameter) else given
     if value is None or isinstance(value, str):
@@ -4137,12 +4176,41 @@ class Model(_TierMembers):
     def _parameter(self, name: str, spec: ParameterSpec, initial: ParameterValue) -> None:
         declaration = self._declaration
         _check_name("a parameter", name, _PARAMETER_NAME)
-        if name in declaration.parameters:
-            message = f"{declaration.id} already has a parameter {name}"
-            raise ValueError(message)
+        self._check_unused(name)
         _check_value(declaration, name, spec, initial)
         declaration.parameters[name] = spec
         declaration.defaults[name] = initial
+
+    def _check_unused(self, name: str) -> None:
+        """Check that neither a parameter nor a constant has a name: a model reads both by theirs."""
+        for what, names in (
+            ("parameter", self._declaration.parameters),
+            ("constant", self._declaration.constants),
+        ):
+            if name in names:
+                message = f"{self._declaration.id} already has a {what} {name}"
+                raise ValueError(message)
+
+    def constant(self, name: str, value: SpaceSize) -> Constant:
+        """Declare a constant: a number a model uses under one name.
+
+        It serves in the spaces, the layers' ranges and the callbacks. It is not a parameter, so
+        neither the model's definition nor its values list it.
+
+        Args:
+            name: A lower-case name with underscores.
+            value: The number, a parameter, another constant, or a function of no arguments that
+                reads them and nothing else and gives a number. It is worked out for the world whose
+                callback reads it.
+
+        Raises:
+            ValueError: For a name a parameter or another constant has.
+
+        """
+        _check_name("a constant", name, _IDENTIFIER)
+        self._check_unused(name)
+        self._declaration.constants.add(name)
+        return Constant(name, value)
 
     def integer(self, name: str, **options: Unpack[IntegerOptions]) -> NumberParameter:
         """Declare an integer parameter with `initial`, `minimum`, `maximum` and an optional `unit`.
