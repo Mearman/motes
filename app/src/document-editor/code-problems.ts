@@ -29,7 +29,7 @@ const FAILED_PARTS: Readonly<Record<FailedPart, string>> = {
 export function codeProblems(text: string, marked: Marked): readonly Problem[] {
   const row = (
     { from, message, to }: Readonly<Pick<CodeMark, "from" | "message" | "to">>,
-    rest: Pick<Problem, "severity" | "source">,
+    rest: Readonly<Pick<Problem, "severity" | "source">>,
   ): Problem => {
     const start = Math.min(from, text.length);
 

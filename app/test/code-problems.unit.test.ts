@@ -47,7 +47,9 @@ describe("the rows of the problems panel", () => {
         },
       ],
       failures: [markOf(undefined, STEP)],
-      types: [{ length: 1, message: "typed", severity: "suggestion", start: from, syntactic: false }],
+      types: [
+        { length: 1, message: "typed", severity: "suggestion", start: from, syntactic: false },
+      ],
     });
     expect(rows.map(({ message }) => message)).toEqual([
       "Line 2: refused",
