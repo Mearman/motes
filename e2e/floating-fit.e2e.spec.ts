@@ -19,9 +19,10 @@ import { test } from "./support/stall-diagnostics.ts";
 import { scrollSideways, sidewaysOf } from "./support/views.ts";
 
 const SCHEMES = ["light", "dark"] as const;
-/** The windows a popup is read in: a phone, a desktop, and a screen wide enough for two views of the source but not three. */
+/** The windows a popup is read in: a phone, a small laptop, a desktop, and a screen wide enough for two views of the source but not three. */
 const WINDOWS = {
   desktop: { height: 900, width: 1440 },
+  laptop: { height: 800, width: 1280 },
   phone: { height: 812, width: 375 },
   wide: { height: 1080, width: 1920 },
 } as const;
@@ -29,6 +30,10 @@ const WINDOWS = {
 const READ_HANG_GUARD_MS = 60_000;
 /** A sideways scroll of the code past the padding before a line's text and short of two letters, in pixels. */
 const NAME_START_HIDDEN_PX = 12;
+/** The least side of a pointer target, in pixels: WCAG 2.2 SC 2.5.8. */
+const CLOSE_MIN_PX = 24;
+/** The keys that take a slider to either end of its track. */
+const ENDS = ["Home", "End"] as const;
 /** The narrowest window with the workbench's docks, which a phone has not. */
 const NARROWEST_DOCKED = { height: 1024, width: 768 } as const;
 /** The state whose tooltips belong to a dock. */
@@ -62,6 +67,21 @@ async function inEachScheme(
   const problems = await readIn(first);
 
   return [...problems, ...(await readIn(second))];
+}
+
+/**
+ * The buttons that close a part of the page, such as a toast, a dialog or a hint, and are smaller than WCAG 2.2's least target (SC 2.5.8). Each component that draws one gives it a size of its own.
+ * @param page - The page.
+ * @returns The name and the size of each.
+ */
+async function smallCloseButtons(page: Page): Promise<readonly string[]> {
+  return page.evaluate<
+    readonly string[]
+  >(`[...document.querySelectorAll("button:is(.mantine-CloseButton-root, [class*=closeButton], [class*=CloseButton], [aria-label^=Close], [aria-label=Dismiss])")]
+    .filter((button) => button.checkVisibility())
+    .map((button) => ({ box: button.getBoundingClientRect(), name: button.getAttribute("aria-label") }))
+    .filter(({ box }) => Math.min(box.width, box.height) < ${String(CLOSE_MIN_PX)} - 0.01)
+    .map(({ box, name }) => name + " is " + box.width + " by " + box.height)`);
 }
 
 for (const state of namesOf(TOOLTIP_STATES)) {
@@ -124,6 +144,36 @@ for (const name of namesOf(REST_ON)) {
   }
 }
 
+for (const size of ["phone", "laptop"] as const) {
+  const window = WINDOWS[size];
+  test(`the words over every slider of a model are whole at both ends of its track in a window ${String(window.width)} wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(window);
+    await REACH["a model's world"](page);
+    const sliders = page.getByRole("slider").filter({ visible: true });
+    const count = await sliders.count();
+    expect(count).toBeGreaterThan(0);
+    const ends = Array.from({ length: count }, (_, index) =>
+      ENDS.map((end) => ({ end, slider: sliders.nth(index) })),
+    ).flat();
+    const past = await ends.reduce<Promise<readonly string[]>>(async (before, { end, slider }) => {
+      const found = await before;
+      await slider.scrollIntoViewIfNeeded();
+      await slider.press(end);
+      await expect(
+        page.locator(".mantine-Slider-label").filter({ visible: true }).first(),
+      ).toBeVisible();
+
+      return [...found, ...(await outsideWindow(page, ".mantine-Slider-label"))];
+    }, Promise.resolve([]));
+    expect(past).toEqual([]);
+    const speed = page.getByRole("slider", { name: "Speed" });
+    await speed.press("Home");
+    await expect(speed).toHaveAttribute("aria-valuetext", "1 tick per second");
+  });
+}
+
 for (const name of namesOf(OPEN)) {
   const popup: Popup = POPUPS[name];
   const { opening, selector, windows } = popup;
@@ -147,6 +197,7 @@ for (const name of namesOf(OPEN)) {
           expect(await controlsCovered(page, selector)).toEqual([]);
         }
         expect(await focusObscured(page, selector)).toEqual([]);
+        expect(await smallCloseButtons(page)).toEqual([]);
       });
     }
   }

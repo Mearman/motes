@@ -18,6 +18,8 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const OPEN_MS = 60_000;
 /** A phone. */
 const PHONE = { height: 812, width: 375 } as const;
+/** A phone of the same width that is much shorter. */
+const SHORT_PHONE = { height: 667, width: 375 } as const;
 /** The address of a model kept in the browser, at a state. */
 const SAVED_ADDRESS = /#\/mine\/[\da-f-]+\/\d+\.[\w.-]+$/u;
 /** The heading of a copy of the Game of Life. */
@@ -107,9 +109,13 @@ test("a template starts a model of the user's own that keeps its edits, is copie
 /**
  * Checks that a blank model opens on its blocks on a phone, which shows the world or the source and not both, with its hint whole and off the blocks, and that the hint can be closed there.
  * @param browser - The browser to open the phone's page in, with a storage of its own, so the hint was never closed in it.
+ * @param viewport - The phone's window.
  */
-async function expectHintOnPhone(browser: Readonly<Browser>): Promise<void> {
-  const context = await browser.newContext({ viewport: PHONE });
+async function expectHintOnPhone(
+  browser: Readonly<Browser>,
+  viewport: Readonly<{ height: number; width: number }>,
+): Promise<void> {
+  const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   await page.goto("/#/new");
   await headed(page, "My model");
@@ -117,9 +123,11 @@ async function expectHintOnPhone(browser: Readonly<Browser>): Promise<void> {
   await expect(hint).toBeInViewport({ ratio: 1 });
   const rule = viewFrame(page, "Blocks").locator(".blocklyDraggable").first();
   await expect(rule).toBeVisible({ timeout: OPEN_MS });
-  await expect(viewFrame(page, "Blocks").getByRole("button", { name: "Toolbox" })).toHaveText(
-    "Toolbox",
-  );
+  // What the hint says to press, and a block to see, are there without scrolling.
+  const toolbox = viewFrame(page, "Blocks").getByRole("button", { name: "Toolbox" });
+  await expect(toolbox).toHaveText("Toolbox");
+  await expect(toolbox).toBeInViewport({ ratio: 1 });
+  await expect(rule).toBeInViewport();
   const [over, under] = [await hint.boundingBox(), await rule.boundingBox()];
   if (over === null || under === null) {
     throw new Error("the hint or the first block is not laid out");
@@ -148,7 +156,7 @@ test("a new block model opens blank with a hint until it is closed, and saving i
   await expect(page.getByRole("button", { name: "Close the hint" })).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Close the hint" }).click();
   await expect(hint).toBeHidden();
-  await expectHintOnPhone(browser);
+  await expectHintOnPhone(browser, PHONE);
 
   await page.getByRole("button", { name: "Save to My models" }).click();
   await expect(page.getByText("In My models", { exact: true })).toBeVisible();
@@ -165,6 +173,12 @@ test("a new block model opens blank with a hint until it is closed, and saving i
   await page.goto("/#/new");
   await headed(page, "My model");
   await expect(hint).toBeHidden();
+});
+
+test("a first visit to a new block model on a short phone shows its blocks, and the toolbox its hint speaks of, under the hint", async ({
+  browser,
+}) => {
+  await expectHintOnPhone(browser, SHORT_PHONE);
 });
 
 test("a library model opens as a credited copy at the state shown", async ({ page }) => {

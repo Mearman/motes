@@ -28,6 +28,7 @@ import {
 import { FIRST_FRAME, firstScreenBottom, frameFirstScreen } from "../editor/framing.ts";
 import type { BlockTarget } from "../document-editor/reveal.ts";
 import { NARROW_QUERY } from "../workbench/layout.tsx";
+import { PHONE_BLOCKS_PX, TOOLBOX_PX } from "../workbench/sizes.ts";
 import { hatKey } from "./convert.ts";
 import { EditGate } from "./edit-gate.ts";
 import { HAT_ORDER, LAYOUT_GAP } from "./hat-order.ts";
@@ -308,10 +309,10 @@ class DocumentSession {
   /** The block outlined for it. */
   private outlined: SVGGElement | undefined;
 
-  /** The id of the block the reader last selected or was last taken to, which zooming keeps in view. */
   /** The outline of a block that was selected and that the keyboard's focus has left for a control elsewhere on the page. */
   private putDown: SVGGElement | undefined;
 
+  /** The id of the block the reader last selected or was last taken to, which zooming keeps in view. */
   private attended: string | undefined;
 
   public constructor(
@@ -355,18 +356,18 @@ class DocumentSession {
    * @param id - The block selected, or undefined when one is put down.
    */
   public selected(id: string | undefined): void {
-    if (id !== undefined) {
     delete this.putDown?.dataset.putDown;
     this.putDown = undefined;
+    if (id !== undefined) {
       this.attended = id;
     } else if (Blockly.getFocusManager().getFocusedNode() === this.workspace) {
       this.attended = undefined;
-    }
     } else if (this.attended !== undefined) {
       this.putDown = this.workspace.getBlockById(this.attended)?.getSvgRoot();
       if (this.putDown !== undefined) {
         this.putDown.dataset.putDown = "true";
       }
+    }
   }
 
   /**
@@ -642,9 +643,11 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
   const edit = useRef(onEdit);
   const [more, setMore] = useState(false);
   const [progress, setProgress] = useState<DrawProgress | undefined>(undefined);
-  // The toolbox of categories takes a third of a phone's width, so a phone starts with the workspace alone and a button brings the categories in; a wider window starts with them shown.
+  // The toolbox of categories takes a third of a phone's width, so a phone, and a view the page gives no more than a phone's blocks beside the toolbox, has the workspace alone until the button brings the categories in; a wider view shows them.
   const narrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false });
-  const [categories, setCategories] = useState(!narrow);
+  const [roomy, setRoomy] = useState(true);
+  const [asked, setAsked] = useState<boolean>();
+  const categories = asked ?? (!narrow && roomy);
   const select = useRef(onSelect);
   useEffect(() => {
     edit.current = onEdit;
@@ -721,6 +724,10 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     workspace.addChangeListener(cue);
     cue();
     const resize = new ResizeObserver(() => {
+      // A view that is hidden has no width to say what fits.
+      if (parent.clientWidth > 0) {
+        setRoomy(parent.clientWidth >= TOOLBOX_PX + PHONE_BLOCKS_PX);
+      }
       Blockly.svgResize(workspace);
       current.frame();
       current.revealWaiting();
@@ -809,7 +816,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
             color="gray"
             leftSection={<IconCategory aria-hidden size={ICON} />}
             onClick={() => {
-              setCategories(!categories);
+              setAsked(!categories);
             }}
             size="compact-sm"
             variant={categories ? "light" : "subtle"}

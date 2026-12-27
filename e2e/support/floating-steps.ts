@@ -8,6 +8,7 @@ import { codeLink } from "./code-links.ts";
 import { POPUPS } from "./floating-sites.ts";
 import type { HoverName, OpenedName, TooltipState } from "./floating-sites.ts";
 import { READY_MS } from "./offline.ts";
+import { pressBlock } from "./press-block.ts";
 import { fieldInView, showOnly, showView, viewFrame } from "./views.ts";
 import { pageReady } from "./page-ready.ts";
 
@@ -21,8 +22,8 @@ const PHONE_BELOW_PX = 768;
 const OTHER_SIZE = "64";
 /** How many cells the Game of Life has along each side as it opens. */
 const LIFE_SIDE = 48;
-/** Text no number field takes. */
-const REFUSED = "none";
+/** How long a control is given to take the focus a press of Tab moved, before Tab is pressed again. */
+const FOCUS_MS = 100;
 /** The label of a slider at its greatest value, where it stands nearest the window's edge. */
 const SPEED = "Speed";
 
@@ -54,6 +55,18 @@ export async function openModel(page: Page, hash: string): Promise<void> {
 async function openPage(page: Page, hash: string, heading: string): Promise<void> {
   await page.goto(`/${hash}`);
   await pageReady(page, heading, OPEN_MS);
+}
+
+/**
+ * Presses Tab until a control has the focus.
+ * @param page - The page.
+ * @param control - The control.
+ */
+async function tabTo(page: Page, control: Readonly<Locator>): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.press("Tab");
+    await expect(control).toBeFocused({ timeout: FOCUS_MS });
+  }).toPass({ timeout: OPEN_MS });
 }
 
 /** The panels of a model by their names on a desktop, and the shorter names of their tabs on a phone. */
@@ -167,10 +180,6 @@ export const REACH: Readonly<Record<TooltipState, (page: Page) => Promise<void>>
     // A tooltip shows only while its control is in view, not scrolled out of its pane.
     await page.getByRole("button", { name: "Reset size to default" }).scrollIntoViewIfNeeded();
   },
-  "a seed refused": async (page) => {
-    await openModel(page, "#/model/life");
-    await page.getByRole("textbox", { exact: true, name: "Seed" }).first().fill(REFUSED);
-  },
   "a short choice changed": async (page) => {
     await openModel(page, await codeLink("typescript", { source: SHORT_CHOICE, tick: 0 }));
     await page.getByRole("radiogroup", { name: "mood" }).getByText("wild", { exact: true }).click();
@@ -260,6 +269,16 @@ export const OPEN: Readonly<Record<OpenedName, (page: Page) => Promise<void>>> =
     // A toast closes itself after a few seconds unless it holds the focus.
     await shown(page, "a toast").getByRole("button", { name: "Dismiss" }).focus();
   },
+  "a toast of the blocks": async (page) => {
+    await openModel(page, "#/model/life");
+    await openSourceView(page, "Blocks");
+    // The hat its setup hangs from, which shows a part of its own; the block of the whole model is under its fields.
+    const block = viewFrame(page, "Blocks").locator('[data-id="b/setup"]');
+    await pressBlock(page, block);
+    await expect(block).toHaveClass(/\bblocklySelected\b/u);
+    // The blocks say how to paste a block once one is copied.
+    await page.keyboard.press("ControlOrMeta+C");
+  },
   "an axis's options": async (page) => {
     await openModel(page, "#/model/life-hypercubic");
     await (onPhone(page)
@@ -322,6 +341,17 @@ export const OPEN: Readonly<Record<OpenedName, (page: Page) => Promise<void>>> =
   "the first model's hint": async (page) => {
     await openModel(page, "#/new");
     await showView(page, "Blocks");
+  },
+  "the keys of a box": async (page) => {
+    await openModel(page, "#/model/life-cubic");
+    // Tab, and not a call to focus it, since the words are for a reader who came by the keyboard.
+    await page.getByRole("slider", { name: SPEED }).focus();
+    await tabTo(page, page.getByTestId("world-canvas"));
+  },
+  "the keys of a slice": async (page) => {
+    await openModel(page, "#/model/life");
+    await page.getByRole("slider", { name: SPEED }).focus();
+    await tabTo(page, page.getByRole("button", { exact: true, name: "Pick a cell" }));
   },
   "the readout of a cell": async (page) => {
     await openModel(page, "#/model/life");

@@ -58,6 +58,21 @@ for (const window of WINDOWS) {
   }
 }
 
+test("a source docked on the left of a small laptop's window gives its blocks the whole of its width until the toolbox is asked for", async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await storeLayout(page, { active: { left: "source" }, placement: { source: "left" } });
+  await page.goto(`/#/model/${MODEL}`);
+  const blocks = page
+    .getByRole("region", { name: "Model editor" })
+    .locator('section[aria-label="Blocks"]');
+  await expect(blocks.locator(".blocklyDraggable").first()).toBeVisible({ timeout: OPEN_MS });
+  await expect(blocks.locator(".blocklyToolbox")).toBeHidden();
+  await blocks.getByRole("button", { name: "Toolbox" }).click();
+  await expect(blocks.locator(".blocklyToolbox")).toBeVisible();
+});
+
 test("a bottom panel dragged below the blocks' least height shows the code and a button that gives the blocks their height back", async ({
   page,
 }) => {

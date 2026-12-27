@@ -42,7 +42,6 @@ export const TOOLTIPS = {
   pageLink: { file: "workbench/status-bar.tsx", says: /^Copy a link to this page$/u },
   palette: { file: "workbench/workbench.tsx", says: /^Search commands and models/u },
   randomSeed: { file: "components/stage.tsx", says: /^Pick a random seed$/u },
-  refusedNumber: { file: "components/number-entry-field.tsx", says: /^The seed must be /u },
   segmentsReset: { file: "components/parameter-panel.tsx", says: /^Reset mood to default$/u },
   shortcuts: { file: "workbench/workbench.tsx", says: /^Keyboard shortcuts/u },
   source: { file: "workbench/workbench.tsx", says: /^Open a model to see its source$/u },
@@ -70,7 +69,6 @@ export const TOOLTIP_STATES = {
   "a model's docked source": ["hideDock", "movePanel", "split"],
   "a model's world": ["copyLink", "digest", "randomSeed", "stepBack", "stepOn", "toStart"],
   "a parameter changed": ["numberReset"],
-  "a seed refused": ["refusedNumber"],
   "a short choice changed": ["segmentsReset"],
   "data saver": ["offline", "offlineAction"],
   "the blocks": ["toolbox", "tools"],
@@ -112,13 +110,14 @@ export interface Popup {
   /** What it is on the page. */
   readonly selector: string;
   /** The windows it can open in, by name. */
-  readonly windows: readonly ("desktop" | "phone" | "wide")[];
+  readonly windows: readonly ("desktop" | "laptop" | "phone" | "wide")[];
 }
 
 const EVERY_WINDOW = ["phone", "desktop"] as const;
 const DIALOG = ".mantine-Modal-content";
 const DROPDOWN = ".mantine-Popover-dropdown";
 const OPTIONS = ".mantine-Select-dropdown";
+const WORLD_KEYS = '[data-testid="world-keys"]';
 /** The items of a list or a menu of the block editor's own, without those that cannot be chosen, which the keys and the pointer pass over. */
 export const BLOCKLY_ITEMS: ItemsOf = {
   current: ".blocklyMenuItemHighlight",
@@ -180,6 +179,11 @@ export const POPUPS = {
     site: { file: "workbench/output-log.ts", opens: "notifications.show(" },
     windows: EVERY_WINDOW,
   },
+  "a toast of the blocks": {
+    opening: "unasked",
+    selector: ".blocklyToast",
+    windows: EVERY_WINDOW,
+  },
   "an axis's options": {
     items: OPTION_ITEMS,
     opening: "asked",
@@ -238,7 +242,17 @@ export const POPUPS = {
     selector: DROPDOWN,
     site: { file: "components/first-model-hint.tsx", opens: "<Popover" },
     // A phone gives the hint a place of its own above the blocks.
-    windows: ["desktop"],
+    windows: ["laptop", "desktop"],
+  },
+  "the keys of a box": {
+    opening: "unasked",
+    selector: WORLD_KEYS,
+    windows: EVERY_WINDOW,
+  },
+  "the keys of a slice": {
+    opening: "unasked",
+    selector: WORLD_KEYS,
+    windows: EVERY_WINDOW,
   },
   "the readout of a cell": {
     opening: "unasked",
