@@ -1,9 +1,10 @@
-import { Tooltip, TextInput, VisuallyHidden } from "@mantine/core";
+import { Text, TextInput } from "@mantine/core";
 import type { MantineSize } from "@mantine/core";
 import { useId, useState } from "react";
 import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import { readEntry } from "../number-entry.ts";
 import type { EntryLimits } from "../number-entry.ts";
+import { refusal } from "./number-entry-field.css.ts";
 
 /** The properties of {@link NumberEntryField}. */
 export interface NumberEntryFieldProps {
@@ -26,9 +27,9 @@ export interface NumberEntryFieldProps {
 }
 
 /**
- * A field for one number that refuses what it cannot take: text that is not a number, a fraction where it takes whole numbers, a number outside its limits. A refusal marks the field invalid, says what it takes in a message beside the field and to assistive technology, and leaves the number it sets as it was, instead of changing what was typed into something else. The field follows `value` when something else changes it.
+ * A field for one number that refuses what it cannot take: text that is not a number, a fraction where it takes whole numbers, a number outside its limits. A refusal marks the field invalid, says what it takes in a message on a line of its own under the row the field is in, which covers nothing, and leaves the number it sets as it was, instead of changing what was typed into something else. The field follows `value` when something else changes it.
  * @param props - The limits, the number and the handler of a valid entry.
- * @returns The field.
+ * @returns The field, and its message while an entry is refused, for a row that wraps.
  */
 export function NumberEntryField(props: NumberEntryFieldProps): ReactElement {
   const { limits, onValue, subject, value, ...rest } = props;
@@ -47,38 +48,31 @@ export function NumberEntryField(props: NumberEntryFieldProps): ReactElement {
 
   return (
     <>
-      <Tooltip
-        color="red"
-        label={refused ? entry.message : ""}
-        opened={refused}
-        position="bottom-start"
-        withArrow
-      >
-        <TextInput
-          {...rest}
-          autoComplete="off"
-          error={refused}
-          inputMode={limits.whole ? "numeric" : "decimal"}
-          onChange={(event) => {
-            const text = event.currentTarget.value;
-            setDraft(text);
-            const next = readEntry(text, limits, subject);
-            if (next.kind === "value") {
-              onValue(next.value);
-            }
-          }}
-          onKeyDown={(event: KeyboardEvent) => {
-            // The viewer plays and steps on the space bar and the arrow keys anywhere on its page; a key meant for a control stops at the control.
-            event.stopPropagation();
-          }}
-          spellCheck={false}
-          value={draft}
-        />
-      </Tooltip>
+      <TextInput
+        {...rest}
+        aria-describedby={refused ? messageId : undefined}
+        autoComplete="off"
+        error={refused}
+        inputMode={limits.whole ? "numeric" : "decimal"}
+        onChange={(event) => {
+          const text = event.currentTarget.value;
+          setDraft(text);
+          const next = readEntry(text, limits, subject);
+          if (next.kind === "value") {
+            onValue(next.value);
+          }
+        }}
+        onKeyDown={(event: KeyboardEvent) => {
+          // The viewer plays and steps on the space bar and the arrow keys anywhere on its page; a key meant for a control stops at the control.
+          event.stopPropagation();
+        }}
+        spellCheck={false}
+        value={draft}
+      />
       {refused ? (
-        <VisuallyHidden id={messageId} role="alert">
+        <Text c="red" className={refusal} component="span" id={messageId} role="alert" size="xs">
           {entry.message}
-        </VisuallyHidden>
+        </Text>
       ) : undefined}
     </>
   );

@@ -66,11 +66,9 @@ export const parameterList = style({ containerName: "parameters", containerType:
 export const parameterRow = style({
   alignItems: "center",
   display: "flex",
-  flexWrap: "nowrap",
+  // It wraps in a wide list too, for what a refused entry says on a line of its own; the name asks for no width there, so nothing else wraps.
+  flexWrap: "wrap",
   gap: rem(NAME_GAP_PX),
-  "@container": {
-    [`parameters (max-width: ${String(STACKED_BELOW_PX)}px)`]: { flexWrap: "wrap" },
-  },
 });
 
 /** A parameter's name beside its value, taking the rest of the row and breaking between its words, and inside a word only where one is wider than the room; the whole row under the narrow list's width, which puts the value on the line below. */

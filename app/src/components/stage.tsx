@@ -83,6 +83,7 @@ import {
   tickValue,
   toolbar,
   toolbarDivider,
+  transport,
   waitingWorld,
   worldArea,
   worldFrame,
@@ -117,7 +118,6 @@ export function formatMetric(value: number): string {
   return Number.isInteger(value) ? value.toLocaleString("en-GB") : value.toPrecision(PRECISION);
 }
 
-/** The viewer plays and steps on the space bar and the arrow keys anywhere on its page; a key meant for a control stops at the control. */
 /**
  * The speed in words.
  * @param speed - How many ticks a second.
@@ -127,6 +127,7 @@ function ticksPerSecond(speed: number): string {
   return `${String(speed)} ${speed === 1 ? "tick" : "ticks"} per second`;
 }
 
+/** The viewer plays and steps on the space bar and the arrow keys anywhere on its page; a key meant for a control stops at the control. */
 function keepKey(event: KeyboardEvent): void {
   event.stopPropagation();
 }
@@ -214,7 +215,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
   return (
     <div aria-label="Run controls" className={toolbar} role="toolbar">
       {reason === undefined ? undefined : <VisuallyHidden id={reasonId}>{reason}</VisuallyHidden>}
-      <Group gap={4} wrap="nowrap">
+      <Group className={transport} gap={4} wrap="nowrap">
         <Button
           leftSection={
             state.playing ? (
@@ -284,7 +285,8 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
         </Tooltip>
       </Group>
       <span aria-hidden className={toolbarDivider} />
-      <Group gap={4} wrap="nowrap">
+      {/* It wraps for what the seed takes, said on a line of its own under it. */}
+      <Group gap={4}>
         <NumberEntryField
           aria-label="Seed"
           className={seedField}
