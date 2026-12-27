@@ -41,13 +41,13 @@ function is_edge(index: number): boolean {
 function dam_column(): number {
   return floor(size.value * 2 / 3);
 }
-// The land the storm rains on: the columns above the dam, without a quarter of the rows at each side.
+// The land the storm rains on: the columns between the head wall and the dam, without a quarter of the rows at each side.
 function in_catchment(index: number): boolean {
   let column = index % (size.value + 2) - 1;
   let row = floor(index / (size.value + 2)) - 1;
-  return column < dam_column() && row >= floor(size.value / 4) && row < size.value - floor(size.value / 4);
+  return column < dam_column() && row >= floor(size.value / 4) && row < size.value - floor(size.value / 4) && column > 0;
 }
-// The valley: a floor that falls along it, walls that rise to each side, a ripple of noise and a dam across it, rounded to a 256th. The ring is 0.
+// The valley: a floor that falls along it, walls that rise to each side and across its head, a ripple of noise and a dam across it, rounded to a 256th. The ring is 0.
 function valley_height(index: number, x: number, y: number): number {
   let length = size.value;
   let centre = (length - 1) / 2;
@@ -59,7 +59,7 @@ function valley_height(index: number, x: number, y: number): number {
   let column = index % (size.value + 2) - 1;
   let fall = 4 * (1 - dam_column() / length);
   let crest = fall + damHeight.value;
-  let height = column >= dam_column() && column < dam_column() + 2 ? max(natural, crest) : natural;
+  let height = column === 0 ? natural + 12 : column >= dam_column() && column < dam_column() + 2 ? max(natural, crest) : natural;
   return is_land(index) ? nearest(height / 0.00390625) * 0.00390625 : 0;
 }
 reservoir_valley.setup(0x1, () => {

@@ -2,6 +2,60 @@
 
 > What to change in code written against an earlier release. It is for users of the packages. The [GitHub releases](https://github.com/Mearman/motes/releases) list every change.
 
+## To 6.9
+
+### Models have new defaults
+
+The defaults of these models have moved to the middle of the region where each does what it is meant to at every seed tried. A program that names a parameter keeps its value. One that leaves it out runs the new default, so give the old value to get the same world as before.
+
+| Model                | Parameter            | Before   | Now     |
+| -------------------- | -------------------- | -------- | ------- |
+| `droplets`           | `capacity`           | 1        | 3       |
+| `fire-succession`    | `lightning`          | 0.000002 | 0.00001 |
+|                      | `spread`             | 0.6      | 0.54    |
+| `flocking`           | `alignment`          | 0.3      | 0.8     |
+|                      | `separation`         | 0.4      | 0.7     |
+|                      | `count`              | 60       | 75      |
+| `heavens-river`      | `surveillance`       | 0.65     | 0.51    |
+| `life-cubic`         | `birth_min`          | 7        | 5       |
+| `life-hypercubic`    | `survive_min`        | 6        | 14      |
+|                      | `survive_max`        | 12       | 24      |
+|                      | `birth_max`          | 7        | 8       |
+| `percolation`        | `occupation`         | 0.6      | 0.68    |
+| `planet`             | `size`               | 6        | 10      |
+|                      | `evaporation`        | 1        | 6       |
+|                      | `mutation`           | 0.1      | 0.25    |
+|                      | `soil`               | 12       | 15      |
+| `predator-prey`      | `sheep_gain`         | 4        | 6.5     |
+|                      | `wolf_gain`          | 30       | 14      |
+|                      | `sheep_reproduction` | 0.05     | 0.14    |
+|                      | `regrowth_time`      | 30       | 25      |
+| `rain-flow`          | `rain`               | 0.01     | 0.002   |
+| `reaction-diffusion` | `feed`               | 0.035    | 0.042   |
+|                      | `kill`               | 0.065    | 0.0615  |
+| `seed-dispersal`     | `fecundity`          | 0.5      | 0.25    |
+|                      | `mortality`          | 0.02     | 0.05    |
+|                      | `founders`           | 12       | 60      |
+| `traffic`            | `density`            | 0.2      | 0.38    |
+| `watershed`          | `rain`               | 0.01     | 0.002   |
+
+[`checks`](../checks/README.md) says what each model is held to at its defaults.
+
+### Four models follow other rules
+
+The same parameters and seed give another world in these models, and nothing brings the old one back:
+
+- `fire-succession` with the `moore` neighbourhood spreads fire to each of eight neighbours half as readily as `von-neumann` does to each of four. The forest used to burn for ever.
+- `heavens-river` takes the resistance a crackdown breaks, the wear maintenance mends and the people a worn segment loses as shares of what there is of each. The resistance used to be driven to nothing wherever surveillance was high. The wear went to nothing or to its full, and the people of a segment grew without end or fell to the fewest there can be.
+- `reservoir-valley` has a wall at the head of its valley. The lake used to drain off the upstream edge.
+- `termites` walk on for 20 ticks after they take a chip or set one down before they mind another. The piles used to stop growing early.
+
+### Links
+
+- A share link (`#/run/3.…`) and an experiment link hold every parameter's value, so they open the same world as before, except for the four models above.
+- The short address of a model (`#/model/<id>`) opens the new defaults.
+- A link to a library model whose source was edited holds the edit against the text of the model it was made from. For every model named on this page it is refused as a link from another version. Models saved under My models, and links that hold a whole model, are not affected.
+
 ## To 6.2
 
 ### The validator refuses more documents the engine could not run

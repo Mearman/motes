@@ -300,21 +300,21 @@
     }
   },
   {
-    "digest": "1d527d8d4a82cfde",
+    "digest": "94289907896a3a83",
     "model": "flocking",
     "seed": 1,
     "ticks": 0,
     "values": {}
   },
   {
-    "digest": "4f724416c3b3bf5d",
+    "digest": "7663358db46dcf7b",
     "model": "flocking",
     "seed": 1,
     "ticks": 2,
     "values": {}
   },
   {
-    "digest": "7b294e9019356252",
+    "digest": "0818f0f74b072e13",
     "model": "flocking",
     "seed": 1,
     "ticks": 0,
@@ -323,7 +323,7 @@
     }
   },
   {
-    "digest": "6dd2f06a804b32a7",
+    "digest": "9a74f9727098689a",
     "model": "flocking",
     "seed": 1,
     "ticks": 2,
@@ -332,7 +332,7 @@
     }
   },
   {
-    "digest": "1d505aa5bef3e87e",
+    "digest": "2ac1a8a0e4effdc3",
     "model": "flocking",
     "seed": 1,
     "ticks": 0,
@@ -341,7 +341,7 @@
     }
   },
   {
-    "digest": "695f26d832b9e614",
+    "digest": "81b7fe5b51ebc44f",
     "model": "flocking",
     "seed": 1,
     "ticks": 2,
@@ -500,21 +500,21 @@
     }
   },
   {
-    "digest": "e40403e1db89e341",
+    "digest": "111f398a936de111",
     "model": "heavens-river",
     "seed": 1,
     "ticks": 0,
     "values": {}
   },
   {
-    "digest": "8a13227dc9dc82aa",
+    "digest": "b687f81b5398b13e",
     "model": "heavens-river",
     "seed": 1,
     "ticks": 2,
     "values": {}
   },
   {
-    "digest": "fd7066885c0f5bdb",
+    "digest": "c88ea565e7673d0b",
     "model": "heavens-river",
     "seed": 1,
     "ticks": 0,
@@ -523,7 +523,7 @@
     }
   },
   {
-    "digest": "3d0fa204474f7cac",
+    "digest": "3d3daf8050274003",
     "model": "heavens-river",
     "seed": 1,
     "ticks": 2,
@@ -639,7 +639,7 @@
     "values": {}
   },
   {
-    "digest": "ac0a44e5afbcc396",
+    "digest": "cf0572c2cdf525af",
     "model": "life-cubic",
     "seed": 1,
     "ticks": 2,
@@ -655,7 +655,7 @@
     }
   },
   {
-    "digest": "b21673d3d912d6f7",
+    "digest": "1ed6129c1b34c0f8",
     "model": "life-cubic",
     "seed": 1,
     "ticks": 2,
@@ -673,7 +673,7 @@
     }
   },
   {
-    "digest": "742093d44435ce3b",
+    "digest": "42197737dc6d019c",
     "model": "life-cubic",
     "seed": 1,
     "ticks": 2,
@@ -689,7 +689,7 @@
     "values": {}
   },
   {
-    "digest": "e72db03fb02ea2c1",
+    "digest": "a2725a8141ec3b63",
     "model": "life-hypercubic",
     "seed": 1,
     "ticks": 2,
@@ -705,7 +705,7 @@
     }
   },
   {
-    "digest": "849ab2e4b570df72",
+    "digest": "0a73e427bc538a74",
     "model": "life-hypercubic",
     "seed": 1,
     "ticks": 2,
@@ -723,7 +723,7 @@
     }
   },
   {
-    "digest": "ea9e4953e1ea32c3",
+    "digest": "ead5110eb6944839",
     "model": "life-hypercubic",
     "seed": 1,
     "ticks": 2,
@@ -904,21 +904,21 @@
     }
   },
   {
-    "digest": "1cd81aa5884c8ed2",
+    "digest": "92d8f1b9257ca290",
     "model": "percolation",
     "seed": 1,
     "ticks": 0,
     "values": {}
   },
   {
-    "digest": "e3b6bb9cd7caa664",
+    "digest": "59b792b074faba22",
     "model": "percolation",
     "seed": 1,
     "ticks": 2,
     "values": {}
   },
   {
-    "digest": "4aa34f353f93e5a3",
+    "digest": "aeea8c507ff83716",
     "model": "percolation",
     "seed": 1,
     "ticks": 0,
@@ -927,7 +927,7 @@
     }
   },
   {
-    "digest": "f35c4efbba87dd35",
+    "digest": "57a38c16faec2ea8",
     "model": "percolation",
     "seed": 1,
     "ticks": 2,
@@ -936,7 +936,7 @@
     }
   },
   {
-    "digest": "e21179331658eec0",
+    "digest": "d30f2394d7e8b464",
     "model": "percolation",
     "seed": 1,
     "ticks": 0,
@@ -945,7 +945,7 @@
     }
   },
   {
-    "digest": "d0bed14b2edc7e52",
+    "digest": "c1bc7bacf06c43f6",
     "model": "percolation",
     "seed": 1,
     "ticks": 2,
@@ -954,21 +954,21 @@
     }
   },
   {
-    "digest": "5236e2ba87b42ccd",
+    "digest": "ed62151894c9ecb7",
     "model": "planet",
     "seed": 1,
     "ticks": 0,
     "values": {}
   },
   {
-    "digest": "3b7119b251b8c476",
+    "digest": "4c44d33234c3c750",
     "model": "planet",
     "seed": 1,
     "ticks": 2,
     "values": {}
   },
   {
-    "digest": "4a8377e6a1271b30",
+    "digest": "9f5d3a9944783940",
     "model": "planet",
     "seed": 1,
     "ticks": 0,
@@ -977,7 +977,7 @@
     }
   },
   {
-    "digest": "e1af213688b605bf",
+    "digest": "fd5c83e504902d83",
     "model": "planet",
     "seed": 1,
     "ticks": 2,
@@ -986,7 +986,7 @@
     }
   },
   {
-    "digest": "9785aafa99f832e7",
+    "digest": "1b2f8775842c8c57",
     "model": "planet",
     "seed": 1,
     "ticks": 0,
@@ -995,7 +995,7 @@
     }
   },
   {
-    "digest": "bb06c9b95bd4fc24",
+    "digest": "944f56d3b3102f70",
     "model": "planet",
     "seed": 1,
     "ticks": 2,
@@ -1004,21 +1004,21 @@
     }
   },
   {
-    "digest": "fa1845474e855a65",
+    "digest": "4434cd78930a6616",
     "model": "predator-prey",
     "seed": 1,
     "ticks": 0,
     "values": {}
   },
   {
-    "digest": "0277e477935568fa",
+    "digest": "4cd73f04c194d4f0",
     "model": "predator-prey",
     "seed": 1,
     "ticks": 2,
     "values": {}
   },
   {
-    "digest": "909feec8737b6acc",
+    "digest": "236c362644a232bf",
     "model": "predator-prey",
     "seed": 1,
     "ticks": 0,
@@ -1027,7 +1027,7 @@
     }
   },
   {
-    "digest": "d100a80fae698a77",
+    "digest": "c07bff087a28e573",
     "model": "predator-prey",
     "seed": 1,
     "ticks": 2,
@@ -1036,7 +1036,7 @@
     }
   },
   {
-    "digest": "a4a29ca9666c8380",
+    "digest": "c4b337f0bb03fc40",
     "model": "predator-prey",
     "seed": 1,
     "ticks": 0,
@@ -1045,7 +1045,7 @@
     }
   },
   {
-    "digest": "3186fede2bfeef53",
+    "digest": "4a8097d128fc2775",
     "model": "predator-prey",
     "seed": 1,
     "ticks": 2,
@@ -1111,7 +1111,7 @@
     "values": {}
   },
   {
-    "digest": "a7a70c208f03d149",
+    "digest": "7f86b685d8fe1dd3",
     "model": "rain-flow",
     "seed": 1,
     "ticks": 2,
@@ -1127,7 +1127,7 @@
     }
   },
   {
-    "digest": "b20d78a8b5c1c0bc",
+    "digest": "a15ed53be3de69d1",
     "model": "rain-flow",
     "seed": 1,
     "ticks": 2,
@@ -1145,7 +1145,7 @@
     }
   },
   {
-    "digest": "395377d6f96c2dfa",
+    "digest": "dc1a57f3f874ca91",
     "model": "rain-flow",
     "seed": 1,
     "ticks": 2,
@@ -1161,7 +1161,7 @@
     "values": {}
   },
   {
-    "digest": "bb3c1e3be75f1357",
+    "digest": "d6eb336d74bd5d7f",
     "model": "reaction-diffusion",
     "seed": 1,
     "ticks": 2,
@@ -1177,7 +1177,7 @@
     }
   },
   {
-    "digest": "09b8f94092ea1f2e",
+    "digest": "6c21d25f0fb04105",
     "model": "reaction-diffusion",
     "seed": 1,
     "ticks": 2,
@@ -1195,7 +1195,7 @@
     }
   },
   {
-    "digest": "a4da528742753cea",
+    "digest": "3f21102a93113cde",
     "model": "reaction-diffusion",
     "seed": 1,
     "ticks": 2,
@@ -1211,7 +1211,7 @@
     "values": {}
   },
   {
-    "digest": "eca330f004f93fa6",
+    "digest": "b7e6259962697c1e",
     "model": "reservoir-valley",
     "seed": 1,
     "ticks": 2,
@@ -1227,7 +1227,7 @@
     }
   },
   {
-    "digest": "882b3bcf1716dff0",
+    "digest": "82fcee08eab5e507",
     "model": "reservoir-valley",
     "seed": 1,
     "ticks": 2,
@@ -1245,7 +1245,7 @@
     }
   },
   {
-    "digest": "5b999f4b9a36041e",
+    "digest": "cafc4d34bd492749",
     "model": "reservoir-valley",
     "seed": 1,
     "ticks": 2,
@@ -1304,21 +1304,21 @@
     }
   },
   {
-    "digest": "4724e50acfa28b5a",
+    "digest": "e4200e8d60e0bc8b",
     "model": "seed-dispersal",
     "seed": 1,
     "ticks": 0,
     "values": {}
   },
   {
-    "digest": "6ed857bb6ca3002b",
+    "digest": "66602a89dbbb85a6",
     "model": "seed-dispersal",
     "seed": 1,
     "ticks": 2,
     "values": {}
   },
   {
-    "digest": "104b8249cebfe756",
+    "digest": "d7b419a490e8f619",
     "model": "seed-dispersal",
     "seed": 1,
     "ticks": 0,
@@ -1327,7 +1327,7 @@
     }
   },
   {
-    "digest": "40e048cb418af214",
+    "digest": "21418fe66c8e4554",
     "model": "seed-dispersal",
     "seed": 1,
     "ticks": 2,
@@ -1336,7 +1336,7 @@
     }
   },
   {
-    "digest": "26341741bf3cc74f",
+    "digest": "dc3b165155dea597",
     "model": "seed-dispersal",
     "seed": 1,
     "ticks": 0,
@@ -1345,7 +1345,7 @@
     }
   },
   {
-    "digest": "f897253012cf9d66",
+    "digest": "6b85c90df27ea742",
     "model": "seed-dispersal",
     "seed": 1,
     "ticks": 2,
@@ -1504,21 +1504,21 @@
     }
   },
   {
-    "digest": "6028dfbd3040ce40",
+    "digest": "433a4ab395b401e0",
     "model": "termites",
     "seed": 1,
     "ticks": 0,
     "values": {}
   },
   {
-    "digest": "3674862437093888",
+    "digest": "8f4122b44623989d",
     "model": "termites",
     "seed": 1,
     "ticks": 2,
     "values": {}
   },
   {
-    "digest": "825039be71bbfe01",
+    "digest": "8ceb209c85701a21",
     "model": "termites",
     "seed": 1,
     "ticks": 0,
@@ -1527,7 +1527,7 @@
     }
   },
   {
-    "digest": "3fc5b125a3e0d4f3",
+    "digest": "0a5f3c3fbdef53cb",
     "model": "termites",
     "seed": 1,
     "ticks": 2,
@@ -1536,7 +1536,7 @@
     }
   },
   {
-    "digest": "1bdc3c6ea9d612b1",
+    "digest": "e808bf385b3267d1",
     "model": "termites",
     "seed": 1,
     "ticks": 0,
@@ -1545,7 +1545,7 @@
     }
   },
   {
-    "digest": "aec23d4ca10e4789",
+    "digest": "b9930845e5e7cf1d",
     "model": "termites",
     "seed": 1,
     "ticks": 2,
@@ -1604,21 +1604,21 @@
     }
   },
   {
-    "digest": "1ec934a596028779",
+    "digest": "3cf15c5735a12cba",
     "model": "traffic",
     "seed": 1,
     "ticks": 0,
     "values": {}
   },
   {
-    "digest": "cf2cbd9a41bdab95",
+    "digest": "6b30f95d72ee499f",
     "model": "traffic",
     "seed": 1,
     "ticks": 2,
     "values": {}
   },
   {
-    "digest": "80d44618c27983f9",
+    "digest": "c1f12c727487b455",
     "model": "traffic",
     "seed": 1,
     "ticks": 0,
@@ -1627,7 +1627,7 @@
     }
   },
   {
-    "digest": "a81fdfbdb9aa127f",
+    "digest": "c6ae8be75932dfb3",
     "model": "traffic",
     "seed": 1,
     "ticks": 2,
@@ -1636,7 +1636,7 @@
     }
   },
   {
-    "digest": "cb74df1a4a52309b",
+    "digest": "77dc57456d8a60f0",
     "model": "traffic",
     "seed": 1,
     "ticks": 0,
@@ -1645,7 +1645,7 @@
     }
   },
   {
-    "digest": "8991abeb2ffdaf93",
+    "digest": "5135e80f29b3c129",
     "model": "traffic",
     "seed": 1,
     "ticks": 2,
@@ -1811,7 +1811,7 @@
     "values": {}
   },
   {
-    "digest": "5ae20591d4631a0f",
+    "digest": "f62779514fe82645",
     "model": "watershed",
     "seed": 1,
     "ticks": 2,
@@ -1827,7 +1827,7 @@
     }
   },
   {
-    "digest": "8ed6a443a35d196e",
+    "digest": "5381d083c04d5863",
     "model": "watershed",
     "seed": 1,
     "ticks": 2,
@@ -1845,7 +1845,7 @@
     }
   },
   {
-    "digest": "eabe0a8bfb72d86e",
+    "digest": "7e150a59ad2616b9",
     "model": "watershed",
     "seed": 1,
     "ticks": 2,

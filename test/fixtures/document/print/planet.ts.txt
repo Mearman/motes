@@ -31,12 +31,12 @@ import {
 
 // A geodesic planet where slow tectonics, medium weather and fast life share one ledger of water and matter, and organisms with interacting genes evolve on the soil their ancestors left.
 const planet = model("planet");
-const evaporation = planet.integer("evaporation", { initial: 1, min: 0, max: 8 });
+const evaporation = planet.integer("evaporation", { initial: 6, min: 0, max: 8 });
 const harshness = planet.integer("harshness", { initial: 2, min: 1, max: 8 });
-const mutation = planet.real("mutation", { initial: 0.1, min: 0, max: 1 });
+const mutation = planet.real("mutation", { initial: 0.25, min: 0, max: 1 });
 const organisms = planet.integer("organisms", { initial: 60, min: 0, max: 400 });
-const size = planet.integer("size", { initial: 6, min: 2, max: 16 });
-const soil = planet.integer("soil", { initial: 12, min: 0, max: 16 });
+const size = planet.integer("size", { initial: 10, min: 2, max: 16 });
+const soil = planet.integer("soil", { initial: 15, min: 0, max: 16 });
 const uplift = planet.integer("uplift", { initial: 1, min: 0, max: 4 });
 planet.sphere(size);
 const cell = planet.patches("cell", { rock: i32(0), sediment: i32(0), soil: i32(0), water: i32(0), vapour: i32(0), uplift: i32(0), downwind: i32(0), flux_out: i32(0), flux_in: i32(0), appetite_layer: i32(0), clock_tectonics: i32(0), clock_weather: i32(0), clock_life: i32(0) });

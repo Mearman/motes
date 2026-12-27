@@ -56,7 +56,7 @@
   "name": "life-hypercubic",
   "params": [
     {
-      "def": 7,
+      "def": 8,
       "id": "birth_max",
       "max": 80,
       "min": 0,
@@ -84,14 +84,14 @@
       "t": "int"
     },
     {
-      "def": 12,
+      "def": 24,
       "id": "survive_max",
       "max": 80,
       "min": 0,
       "t": "int"
     },
     {
-      "def": 6,
+      "def": 14,
       "id": "survive_min",
       "max": 80,
       "min": 0,

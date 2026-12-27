@@ -23,7 +23,7 @@ import {
 
 // Rain as free droplets that roll downhill over generated terrain, settle into cells as depth and splash out again when a cell is overfull, with every drop of water accounted for exactly.
 const droplets = model("droplets");
-const capacity = droplets.real("capacity", { initial: 1, min: 0.25, max: 4 });
+const capacity = droplets.real("capacity", { initial: 3, min: 0.25, max: 4 });
 const rain = droplets.real("rain", { initial: 0.04, min: 0, max: 1 });
 const relief = droplets.real("relief", { initial: 6, min: 0, max: 32 });
 const size = droplets.integer("size", { initial: 24, min: 8, max: 64 });

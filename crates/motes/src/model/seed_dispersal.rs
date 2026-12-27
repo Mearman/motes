@@ -26,9 +26,9 @@ const SIZE_MIN: f64 = 16.0;
 const SIZE_MAX: f64 = 128.0;
 const SIZE_DEFAULT: f64 = 48.0;
 const FOUNDERS_MAX: f64 = 500.0;
-const FOUNDERS_DEFAULT: f64 = 12.0;
+const FOUNDERS_DEFAULT: f64 = 60.0;
 const FECUNDITY_MAX: f64 = 8.0;
-const FECUNDITY_DEFAULT: f64 = 0.5;
+const FECUNDITY_DEFAULT: f64 = 0.25;
 const DISPERSAL_MIN: f64 = 0.5;
 const DISPERSAL_MAX: f64 = 24.0;
 const DISPERSAL_DEFAULT: f64 = 3.0;
@@ -36,7 +36,7 @@ const MATURITY_MIN: f64 = 1.0;
 const MATURITY_MAX: f64 = 60.0;
 const MATURITY_DEFAULT: f64 = 8.0;
 const MORTALITY_MAX: f64 = 0.5;
-const MORTALITY_DEFAULT: f64 = 0.02;
+const MORTALITY_DEFAULT: f64 = 0.05;
 const BASELINE_TICKS: u64 = 200;
 /// Seedlings die at this multiple of the rate grown plants do.
 const SEEDLING_RISK: f64 = 2.0;
@@ -257,7 +257,11 @@ mod tests {
     const WINDY_DRIFT: f64 = 2.0;
 
     fn build_with(extra: &[(&str, f64)], seed: u32) -> Result<ModelInstance> {
-        let mut values = Values::new().with("size", js::usize_to_f64(SIDE));
+        // The bounds the tests hold were measured on plants that seed freely and live long, so a small torus fills within a short run.
+        let mut values = Values::new()
+            .with("size", js::usize_to_f64(SIDE))
+            .with("fecundity", 0.5)
+            .with("mortality", 0.02);
         for (name, value) in extra {
             values.insert(*name, *value);
         }

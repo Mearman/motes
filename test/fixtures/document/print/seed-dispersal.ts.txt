@@ -27,10 +27,10 @@ import {
 // Plants that never move scatter seeds across a torus with a wind-biased distance kernel; a seed anchors where it lands if the cell is free, so the dispersal distance sets how clumped the plants lie.
 const seed_dispersal = model("seed-dispersal");
 const dispersal = seed_dispersal.real("dispersal", { initial: 3, min: 0.5, max: 24 });
-const fecundity = seed_dispersal.real("fecundity", { initial: 0.5, min: 0, max: 8 });
-const founders = seed_dispersal.integer("founders", { initial: 12, min: 1, max: 500 });
+const fecundity = seed_dispersal.real("fecundity", { initial: 0.25, min: 0, max: 8 });
+const founders = seed_dispersal.integer("founders", { initial: 60, min: 1, max: 500 });
 const maturity = seed_dispersal.integer("maturity", { initial: 8, min: 1, max: 60 });
-const mortality = seed_dispersal.real("mortality", { initial: 0.02, min: 0, max: 0.5 });
+const mortality = seed_dispersal.real("mortality", { initial: 0.05, min: 0, max: 0.5 });
 const size = seed_dispersal.integer("size", { initial: 48, min: 16, max: 128 });
 const wind = seed_dispersal.real("wind", { initial: 0, min: 0, max: 1 });
 seed_dispersal.torus([size, size], "von-neumann");

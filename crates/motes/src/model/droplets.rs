@@ -30,7 +30,7 @@ const RELIEF_MAX: f64 = 32.0;
 const RELIEF_DEFAULT: f64 = 6.0;
 const CAPACITY_MIN: f64 = 0.25;
 const CAPACITY_MAX: f64 = 4.0;
-const CAPACITY_DEFAULT: f64 = 1.0;
+const CAPACITY_DEFAULT: f64 = 3.0;
 const BASELINE_TICKS: u64 = 300;
 
 /// The kind of the free motes that fall.

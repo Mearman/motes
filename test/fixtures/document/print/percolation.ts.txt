@@ -18,7 +18,7 @@ import {
 
 // Site percolation: cells are occupied at random and neighbouring occupied cells form clusters, which span the lattice from top to bottom above a critical occupation probability.
 const percolation = model("percolation");
-const occupation = percolation.real("occupation", { initial: 0.6, min: 0, max: 1 });
+const occupation = percolation.real("occupation", { initial: 0.68, min: 0, max: 1 });
 const size = percolation.integer("size", { initial: 48, min: 8, max: 256 });
 percolation.bounded([size, size], "von-neumann");
 const cell = percolation.patches("cell", { occupied: u8(0) });

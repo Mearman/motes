@@ -25,7 +25,7 @@ from motes.model import (
 
 # Rain as free droplets that roll downhill over generated terrain, settle into cells as depth and splash out again when a cell is overfull, with every drop of water accounted for exactly.
 droplets = model("droplets")
-capacity = droplets.real("capacity", initial=1, minimum=0.25, maximum=4)
+capacity = droplets.real("capacity", initial=3, minimum=0.25, maximum=4)
 rain = droplets.real("rain", initial=0.04, minimum=0, maximum=1)
 relief = droplets.real("relief", initial=6, minimum=0, maximum=32)
 size = droplets.integer("size", initial=24, minimum=8, maximum=64)

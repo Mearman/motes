@@ -585,7 +585,7 @@
   "name": "rain-flow",
   "params": [
     {
-      "def": 0.01,
+      "def": 0.002,
       "id": "rain",
       "max": 0.125,
       "min": 0,

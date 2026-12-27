@@ -42,7 +42,7 @@ const focusSegment = heavens_river.integer("focusSegment", { initial: 900000, mi
 const riverFlow = heavens_river.real("riverFlow", { initial: 1, min: 0.1, max: 2 });
 const segments = heavens_river.integer("segments", { initial: 1800000, min: 360, max: 1800000 });
 const stormIntensity = heavens_river.real("stormIntensity", { initial: 0.7, min: 0, max: 2 });
-const surveillance = heavens_river.real("surveillance", { initial: 0.65, min: 0, max: 1 });
+const surveillance = heavens_river.real("surveillance", { initial: 0.51, min: 0, max: 1 });
 const techDrift = heavens_river.real("techDrift", { initial: 0.35, min: 0, max: 1 });
 const orbital = heavens_river.tier("orbital");
 const macro = heavens_river.tier("macro");
@@ -284,17 +284,17 @@ macro.rule("segment-dynamics", segment, { mode: "synchronous", halo: 1 }, (me) =
   let drift = techDrift.value * 0.02 * (0.5 + 0.5 * resistance);
   let next_tech = clamp(tech + drift - crackdown + transit * 0.05);
   me.set(segment.tech, next_tech);
-  let maintenance = 0.012 * (1 - alert * 0.25);
+  let maintenance = 0.024 * (1 - alert * 0.25);
   let rain = 0.01 * riverFlow.value * (1 + 0.2 * phase);
-  let erosion = clamp(me.erosion + rain - maintenance);
+  let erosion = clamp(me.erosion + rain - maintenance * me.erosion);
   me.set(segment.erosion, erosion);
   let excess = max(0, next_tech - 0.5);
   let signal = surveillance.value * 0.04 * excess;
   let next_alert = clamp(alert * 0.96 + signal + comms * 0.1);
   me.set(segment.alert, next_alert);
-  me.set(segment.resistance, clamp(resistance + 0.008 * excess - crackdown * 0.5));
+  me.set(segment.resistance, clamp(resistance + 0.008 * excess - crackdown * 0.5 * resistance));
   me.set(segment.diaphragm, next_alert > 0.72 ? 0.25 : 1);
-  me.set(segment.population, max(0.25, me.population + 0.005 * phase - erosion * 0.004));
+  me.set(segment.population, max(0.25, me.population + 0.005 * phase - erosion * 0.005 * me.population));
   let comm = linkTargets(5);
   if (tick() % 10 === 0 && next_alert > 0.2 && lengthOf(comm) > 0 && itemAt(comm, 0) !== slot) {
     emit({ channel: 5, kind: 1, source: slot, target: itemAt(comm, 0), arrives: tick() + max(lightDelay(slot, itemAt(comm, 0)), 1), value: next_alert * 0.5 });
@@ -341,7 +341,7 @@ interior.rule("interior-physics", patch, "synchronous", (me) => {
   me.set(patch.wind, (phase > 0.5 ? 1 : -1) * stormIntensity.value * (0.5 + abs(gradient) * 0.125));
   let relief = 1 - surveillance.value * 0.2;
   let gain = me.erosion + riverFlow.value * 0.005;
-  let erosion = clamp(gain - 0.004 * relief);
+  let erosion = clamp(gain - 0.01 * relief * me.erosion);
   me.set(patch.erosion, erosion);
   let elevation = me.elevation;
   let sculpted = (elevation_at(axial, circ, shell) - elevation) * 0.125;

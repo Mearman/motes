@@ -18,7 +18,7 @@ use std::sync::Arc;
 const SIZE_MIN: f64 = 8.0;
 const SIZE_MAX: f64 = 256.0;
 const SIZE_DEFAULT: f64 = 48.0;
-const OCCUPATION_DEFAULT: f64 = 0.6;
+const OCCUPATION_DEFAULT: f64 = 0.68;
 const BASELINE_TICKS: u64 = 0;
 /// Separates the stream that occupies the cells from the world's own stream, which no initial state may consume.
 const INITIAL_STATE_SALT: u32 = 0x5c5c;

@@ -22,7 +22,7 @@ from motes.model import (
 
 # Every cell of a generated terrain is labelled by the basin it drains to, showing the drainage divides, while rain pools in the basins without moving them.
 watershed = model("watershed")
-rain = watershed.real("rain", initial=0.01, minimum=0, maximum=0.125)
+rain = watershed.real("rain", initial=0.002, minimum=0, maximum=0.125)
 relief = watershed.real("relief", initial=6, minimum=0, maximum=32)
 size = watershed.integer("size", initial=24, minimum=8, maximum=64)
 watershed.bounded([lambda: size.value + 2.0, lambda: size.value + 2.0], "von-neumann")

@@ -33,12 +33,12 @@ from motes.model import (
 
 # A geodesic planet where slow tectonics, medium weather and fast life share one ledger of water and matter, and organisms with interacting genes evolve on the soil their ancestors left.
 planet = model("planet")
-evaporation = planet.integer("evaporation", initial=1, minimum=0, maximum=8)
+evaporation = planet.integer("evaporation", initial=6, minimum=0, maximum=8)
 harshness = planet.integer("harshness", initial=2, minimum=1, maximum=8)
-mutation = planet.real("mutation", initial=0.1, minimum=0, maximum=1)
+mutation = planet.real("mutation", initial=0.25, minimum=0, maximum=1)
 organisms = planet.integer("organisms", initial=60, minimum=0, maximum=400)
-size = planet.integer("size", initial=6, minimum=2, maximum=16)
-soil = planet.integer("soil", initial=12, minimum=0, maximum=16)
+size = planet.integer("size", initial=10, minimum=2, maximum=16)
+soil = planet.integer("soil", initial=15, minimum=0, maximum=16)
 uplift = planet.integer("uplift", initial=1, minimum=0, maximum=4)
 planet.sphere(size)
 cell = planet.patches("cell", rock=i32(0), sediment=i32(0), soil=i32(0), water=i32(0), vapour=i32(0), uplift=i32(0), downwind=i32(0), flux_out=i32(0), flux_in=i32(0), appetite_layer=i32(0), clock_tectonics=i32(0), clock_weather=i32(0), clock_life=i32(0))

@@ -20,6 +20,9 @@ const SIZE_MIN: f64 = 16.0;
 const SIZE_MAX: f64 = 256.0;
 const SIZE_DEFAULT: f64 = 48.0;
 const RATE_MAX: f64 = 0.1;
+/// The default rates lie in the middle of the region where a pattern spreads over the field and lasts, inside both of its edges: with a little more kill the substance fades out, and with a little less it fills the field evenly.
+const FEED_DEFAULT: f64 = 0.042;
+const KILL_DEFAULT: f64 = 0.061_5;
 /// Diffusion of u per tick, in units of the lattice spacing squared; u diffuses twice as fast as v. Four neighbours times the larger must stay below 1 for the explicit step to be stable.
 const U_DIFFUSION: f64 = 0.2;
 /// Diffusion of v per tick, in units of the lattice spacing squared.
@@ -167,8 +170,8 @@ pub fn reaction_diffusion() -> Result<ModelDefinition> {
             .with("kill", ParameterSpec::real(0.0, RATE_MAX))
             .with("size", ParameterSpec::integer(SIZE_MIN, SIZE_MAX)),
         defaults: Values::new()
-            .with("feed", SPOTS_FEED)
-            .with("kill", SPOTS_KILL)
+            .with("feed", FEED_DEFAULT)
+            .with("kill", KILL_DEFAULT)
             .with("size", SIZE_DEFAULT),
         baseline_ticks: BASELINE_TICKS,
         build: Arc::new(build),

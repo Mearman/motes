@@ -16,7 +16,7 @@ import {
 
 // The Nagel-Schreckenberg model of cars on a ring road: acceleration, braking to the gap and random slowdown produce jams that drift backwards.
 const traffic = model("traffic");
-const density = traffic.real("density", { initial: 0.2, min: 0, max: 1 });
+const density = traffic.real("density", { initial: 0.38, min: 0, max: 1 });
 const length = traffic.integer("length", { initial: 100, min: 20, max: 1000 });
 const maxSpeed = traffic.integer("maxSpeed", { initial: 5, min: 1, max: 10 });
 const slowdown = traffic.real("slowdown", { initial: 0.3, min: 0, max: 1 });

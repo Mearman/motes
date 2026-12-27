@@ -16,10 +16,10 @@ const SIZE_MIN: f64 = 4.0;
 const SIZE_MAX: f64 = 14.0;
 const SIZE_DEFAULT: f64 = 7.0;
 const DENSITY_DEFAULT: f64 = 0.1;
-const SURVIVE_MIN_DEFAULT: f64 = 6.0;
-const SURVIVE_MAX_DEFAULT: f64 = 12.0;
+const SURVIVE_MIN_DEFAULT: f64 = 14.0;
+const SURVIVE_MAX_DEFAULT: f64 = 24.0;
 const BIRTH_MIN_DEFAULT: f64 = 7.0;
-const BIRTH_MAX_DEFAULT: f64 = 7.0;
+const BIRTH_MAX_DEFAULT: f64 = 8.0;
 /// The largest count of living neighbours a cell of a four-dimensional torus can have: 3^4 - 1.
 const MAX_NEIGHBOURS: f64 = 80.0;
 const BASELINE_TICKS: u64 = 40;
@@ -44,7 +44,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 
 /// The four-dimensional life model.
 ///
-/// Parameters: `size` (cells a side of the four-dimensional torus, kept small because the cell count is its fourth power), `density` (the share of cells alive at the start) and the Bays rule as `survive_min`, `survive_max`, `birth_min` and `birth_max` (the neighbour counts out of 80 at which a living cell survives and a dead cell is born). Metrics: `alive` (living cells) and `density` (their share).
+/// Parameters: `size` (cells a side of the four-dimensional torus, kept small because the cell count is its fourth power), `density` (the share of cells alive at the start) and the Bays rule as `survive_min`, `survive_max`, `birth_min` and `birth_max` (the neighbour counts out of 80 at which a living cell survives and a dead cell is born). Under the default rule births and deaths go on for good, and they do so under every rule a count away from it. Metrics: `alive` (living cells) and `density` (their share).
 ///
 /// A viewer draws it through the slice of [`VIEW_AXES`] at [`centre_cut`].
 ///
@@ -90,7 +90,7 @@ mod tests {
     /// More than the 27 neighbours a cell beside a three-dimensional slab can have.
     const UNREACHABLE_BIRTH: usize = 28;
     const SETTLED_WINDOW: u64 = 6;
-    /// Ticks after which every seed of the sparse default start has stopped changing, measured over seeds 1 to 6 (the slowest settled by tick 50).
+    /// Ticks after which every seed of the sparse start under the settling rule has stopped changing, measured over seeds 1 to 6 (the slowest settled by tick 50).
     const SETTLE_TICKS: u64 = 80;
 
     /// A random pattern of the three-dimensional slab at `SLAB_LAYER` of the fourth axis, as coordinates in four dimensions and in three.
@@ -160,13 +160,14 @@ mod tests {
         next
     }
 
-    fn default_rule() -> BaysRule {
+    /// A rule under which a sparse random start settles into still structures.
+    fn settling_rule() -> BaysRule {
         BaysRule { survive_min: 6, survive_max: 12, birth_min: 7, birth_max: 7 }
     }
 
     #[test]
     fn follows_the_rule_exactly_from_a_pattern_confined_to_a_slab() -> TestResult {
-        let rule = default_rule();
+        let rule = settling_rule();
         for seed in seeds(SEEDS) {
             let (four, _) = slab(seed);
             let mut world = tiny(4, SLAB_SIZE, rule, &four)?;
@@ -212,9 +213,9 @@ mod tests {
     }
 
     #[test]
-    fn spreads_a_dense_slab_into_the_layers_beside_it_under_the_default_rule() -> TestResult {
-        // The default birth range is reachable from a slab, so the pattern must leave it, as the rule says.
-        let rule = default_rule();
+    fn spreads_a_dense_slab_into_the_layers_beside_it_under_the_settling_rule() -> TestResult {
+        // The birth range is reachable from a slab, so the pattern must leave it, as the rule says.
+        let rule = settling_rule();
         let mut left = 0;
         for seed in seeds(SEEDS) {
             let (four, _) = slab(seed);
@@ -230,8 +231,14 @@ mod tests {
     #[test]
     fn settles_a_sparse_random_start_into_still_structures_over_seeds() -> TestResult {
         let model = life_4d()?;
+        let rule = settling_rule();
+        let settling = Values::new()
+            .with("birth_max", js::usize_to_f64(rule.birth_max))
+            .with("birth_min", js::usize_to_f64(rule.birth_min))
+            .with("survive_max", js::usize_to_f64(rule.survive_max))
+            .with("survive_min", js::usize_to_f64(rule.survive_min));
         for seed in seeds(SEEDS) {
-            let mut instance = instantiate(&model, &Values::new(), seed)?;
+            let mut instance = instantiate(&model, &settling, seed)?;
             instance.run(SETTLE_TICKS)?;
             let mut previous = metric(&instance.metrics()?, "alive")?;
             let mut changed = false;

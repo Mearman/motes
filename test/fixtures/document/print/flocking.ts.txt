@@ -18,10 +18,10 @@ import {
 
 // Boids flock on a torus by steering away from close neighbours, toward their mean velocity and toward their centre.
 const flocking = model("flocking");
-const alignment = flocking.real("alignment", { initial: 0.3, min: 0, max: 1 });
+const alignment = flocking.real("alignment", { initial: 0.8, min: 0, max: 1 });
 const cohesion = flocking.real("cohesion", { initial: 0.1, min: 0, max: 1 });
-const count_ = flocking.integer("count", { initial: 60, min: 2, max: 400 });
-const separation = flocking.real("separation", { initial: 0.4, min: 0, max: 1 });
+const count_ = flocking.integer("count", { initial: 75, min: 2, max: 400 });
+const separation = flocking.real("separation", { initial: 0.7, min: 0, max: 1 });
 const separationDistance = flocking.real("separationDistance", { initial: 1.5, min: 0.5, max: 6 });
 const size = flocking.integer("size", { initial: 24, min: 16, max: 96 });
 const speedLimit = flocking.real("speedLimit", { initial: 0.4, min: 0.05, max: 2 });

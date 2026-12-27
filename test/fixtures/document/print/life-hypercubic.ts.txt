@@ -2,12 +2,12 @@ import { chance, count, model, total, u8 } from "@mearman/motes-wasm/model";
 
 // A life-like automaton on a four-dimensional torus with a Bays rule.
 const life_hypercubic = model("life-hypercubic");
-const birth_max = life_hypercubic.integer("birth_max", { initial: 7, min: 0, max: 80 });
+const birth_max = life_hypercubic.integer("birth_max", { initial: 8, min: 0, max: 80 });
 const birth_min = life_hypercubic.integer("birth_min", { initial: 7, min: 0, max: 80 });
 const density = life_hypercubic.real("density", { initial: 0.1, min: 0, max: 1 });
 const size = life_hypercubic.integer("size", { initial: 7, min: 4, max: 14 });
-const survive_max = life_hypercubic.integer("survive_max", { initial: 12, min: 0, max: 80 });
-const survive_min = life_hypercubic.integer("survive_min", { initial: 6, min: 0, max: 80 });
+const survive_max = life_hypercubic.integer("survive_max", { initial: 24, min: 0, max: 80 });
+const survive_min = life_hypercubic.integer("survive_min", { initial: 14, min: 0, max: 80 });
 life_hypercubic.torus([size, size, size, size], "moore");
 const cell = life_hypercubic.patches("cell", { alive: u8(0) });
 life_hypercubic.setup(0x3d3d, () => {

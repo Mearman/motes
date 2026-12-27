@@ -21,7 +21,7 @@ from motes.model import (
 
 # Rain falls on generated terrain from a reservoir and runs downhill into pools, over the edge of a ring of sink cells.
 rain_flow = model("rain-flow")
-rain = rain_flow.real("rain", initial=0.01, minimum=0, maximum=0.125)
+rain = rain_flow.real("rain", initial=0.002, minimum=0, maximum=0.125)
 relief = rain_flow.real("relief", initial=6, minimum=0, maximum=32)
 size = rain_flow.integer("size", initial=24, minimum=8, maximum=64)
 rain_flow.bounded([lambda: size.value + 2.0, lambda: size.value + 2.0], "von-neumann")

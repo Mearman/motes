@@ -102,7 +102,7 @@
   "name": "flocking",
   "params": [
     {
-      "def": 0.3,
+      "def": 0.8,
       "id": "alignment",
       "max": 1,
       "min": 0,
@@ -116,14 +116,14 @@
       "t": "real"
     },
     {
-      "def": 60,
+      "def": 75,
       "id": "count",
       "max": 400,
       "min": 2,
       "t": "int"
     },
     {
-      "def": 0.4,
+      "def": 0.7,
       "id": "separation",
       "max": 1,
       "min": 0,

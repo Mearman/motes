@@ -3,7 +3,7 @@ from motes.model import chance, count, divide, model, total, u8
 # A life-like automaton on a three-dimensional torus with a Bays rule.
 life_cubic = model("life-cubic")
 birth_max = life_cubic.integer("birth_max", initial=7, minimum=0, maximum=26)
-birth_min = life_cubic.integer("birth_min", initial=7, minimum=0, maximum=26)
+birth_min = life_cubic.integer("birth_min", initial=5, minimum=0, maximum=26)
 density = life_cubic.real("density", initial=0.1, minimum=0, maximum=1)
 size = life_cubic.integer("size", initial=16, minimum=6, maximum=40)
 survive_max = life_cubic.integer("survive_max", initial=7, minimum=0, maximum=26)

@@ -20,10 +20,10 @@ from motes.model import (
 
 # Boids flock on a torus by steering away from close neighbours, toward their mean velocity and toward their centre.
 flocking = model("flocking")
-alignment = flocking.real("alignment", initial=0.3, minimum=0, maximum=1)
+alignment = flocking.real("alignment", initial=0.8, minimum=0, maximum=1)
 cohesion = flocking.real("cohesion", initial=0.1, minimum=0, maximum=1)
-count_ = flocking.integer("count", initial=60, minimum=2, maximum=400)
-separation = flocking.real("separation", initial=0.4, minimum=0, maximum=1)
+count_ = flocking.integer("count", initial=75, minimum=2, maximum=400)
+separation = flocking.real("separation", initial=0.7, minimum=0, maximum=1)
 separationDistance = flocking.real("separationDistance", initial=1.5, minimum=0.5, maximum=6)
 size = flocking.integer("size", initial=24, minimum=16, maximum=96)
 speedLimit = flocking.real("speedLimit", initial=0.4, minimum=0.05, maximum=2)

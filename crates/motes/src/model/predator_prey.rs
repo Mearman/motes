@@ -30,13 +30,13 @@ const ANIMALS_MAX: f64 = 10_000.0;
 const SHEEP_DEFAULT: f64 = 100.0;
 const WOLVES_DEFAULT: f64 = 30.0;
 const SHEEP_GAIN_MAX: f64 = 50.0;
-const SHEEP_GAIN_DEFAULT: f64 = 4.0;
+const SHEEP_GAIN_DEFAULT: f64 = 6.5;
 const WOLF_GAIN_MAX: f64 = 100.0;
-const WOLF_GAIN_DEFAULT: f64 = 30.0;
-const SHEEP_REPRODUCTION_DEFAULT: f64 = 0.05;
+const WOLF_GAIN_DEFAULT: f64 = 14.0;
+const SHEEP_REPRODUCTION_DEFAULT: f64 = 0.14;
 const WOLF_REPRODUCTION_DEFAULT: f64 = 0.05;
 const REGROWTH_MAX: f64 = 1000.0;
-const REGROWTH_DEFAULT: f64 = 30.0;
+const REGROWTH_DEFAULT: f64 = 25.0;
 const BASELINE_TICKS: u64 = 100;
 /// The energy every animal pays each tick.
 const UPKEEP: f64 = 1.0;

@@ -158,21 +158,21 @@
       "t": "int"
     },
     {
-      "def": 4,
+      "def": 6.5,
       "id": "sheep_gain",
       "max": 50,
       "min": 0,
       "t": "real"
     },
     {
-      "def": 30,
+      "def": 14,
       "id": "wolf_gain",
       "max": 100,
       "min": 0,
       "t": "real"
     },
     {
-      "def": 0.05,
+      "def": 0.14,
       "id": "sheep_reproduction",
       "max": 1,
       "min": 0,
@@ -186,7 +186,7 @@
       "t": "real"
     },
     {
-      "def": 30,
+      "def": 25,
       "id": "regrowth_time",
       "max": 1000,
       "min": 1,

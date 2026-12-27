@@ -2,12 +2,12 @@ from motes.model import chance, count, divide, model, total, u8
 
 # A life-like automaton on a four-dimensional torus with a Bays rule.
 life_hypercubic = model("life-hypercubic")
-birth_max = life_hypercubic.integer("birth_max", initial=7, minimum=0, maximum=80)
+birth_max = life_hypercubic.integer("birth_max", initial=8, minimum=0, maximum=80)
 birth_min = life_hypercubic.integer("birth_min", initial=7, minimum=0, maximum=80)
 density = life_hypercubic.real("density", initial=0.1, minimum=0, maximum=1)
 size = life_hypercubic.integer("size", initial=7, minimum=4, maximum=14)
-survive_max = life_hypercubic.integer("survive_max", initial=12, minimum=0, maximum=80)
-survive_min = life_hypercubic.integer("survive_min", initial=6, minimum=0, maximum=80)
+survive_max = life_hypercubic.integer("survive_max", initial=24, minimum=0, maximum=80)
+survive_min = life_hypercubic.integer("survive_min", initial=14, minimum=0, maximum=80)
 life_hypercubic.torus([size, size, size, size], "moore")
 cell = life_hypercubic.patches("cell", alive=u8(0))
 @life_hypercubic.setup(0x3d3d)

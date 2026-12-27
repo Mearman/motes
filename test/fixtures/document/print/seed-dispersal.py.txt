@@ -28,10 +28,10 @@ from motes.model import (
 # Plants that never move scatter seeds across a torus with a wind-biased distance kernel; a seed anchors where it lands if the cell is free, so the dispersal distance sets how clumped the plants lie.
 seed_dispersal = model("seed-dispersal")
 dispersal = seed_dispersal.real("dispersal", initial=3, minimum=0.5, maximum=24)
-fecundity = seed_dispersal.real("fecundity", initial=0.5, minimum=0, maximum=8)
-founders = seed_dispersal.integer("founders", initial=12, minimum=1, maximum=500)
+fecundity = seed_dispersal.real("fecundity", initial=0.25, minimum=0, maximum=8)
+founders = seed_dispersal.integer("founders", initial=60, minimum=1, maximum=500)
 maturity = seed_dispersal.integer("maturity", initial=8, minimum=1, maximum=60)
-mortality = seed_dispersal.real("mortality", initial=0.02, minimum=0, maximum=0.5)
+mortality = seed_dispersal.real("mortality", initial=0.05, minimum=0, maximum=0.5)
 size = seed_dispersal.integer("size", initial=48, minimum=16, maximum=128)
 wind = seed_dispersal.real("wind", initial=0, minimum=0, maximum=1)
 seed_dispersal.torus([size, size], "von-neumann")

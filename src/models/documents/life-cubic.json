@@ -63,7 +63,7 @@
       "t": "int"
     },
     {
-      "def": 7,
+      "def": 5,
       "id": "birth_min",
       "max": 26,
       "min": 0,

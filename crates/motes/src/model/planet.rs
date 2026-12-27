@@ -23,19 +23,19 @@ use std::sync::Arc;
 
 const FREQUENCY_MIN: f64 = 2.0;
 const FREQUENCY_MAX: f64 = 16.0;
-const FREQUENCY_DEFAULT: f64 = 6.0;
+const FREQUENCY_DEFAULT: f64 = 10.0;
 const ORGANISMS_MAX: f64 = 400.0;
 const ORGANISMS_DEFAULT: f64 = 60.0;
 const SOIL_MAX: f64 = 16.0;
-const SOIL_DEFAULT: f64 = 12.0;
+const SOIL_DEFAULT: f64 = 15.0;
 const UPLIFT_MAX: f64 = 4.0;
 const UPLIFT_DEFAULT: f64 = 1.0;
 const EVAPORATION_MAX: f64 = 8.0;
-const EVAPORATION_DEFAULT: f64 = 1.0;
+const EVAPORATION_DEFAULT: f64 = 6.0;
 const HARSHNESS_MIN: f64 = 1.0;
 const HARSHNESS_MAX: f64 = 8.0;
 const HARSHNESS_DEFAULT: f64 = 2.0;
-const MUTATION_DEFAULT: f64 = 0.1;
+const MUTATION_DEFAULT: f64 = 0.25;
 const BASELINE_TICKS: u64 = 200;
 /// Separates the streams that shape the planet and place its organisms from the world's own stream, which no initial state may consume.
 const INITIAL_STATE_SALT: u32 = 0x9a1e;
