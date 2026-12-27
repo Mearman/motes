@@ -8,6 +8,7 @@ import {
 } from "../../src/document/index.ts";
 import type { Rng } from "@mearman/motes-wasm";
 import type {
+  Constant,
   Expression,
   Field,
   Kind,
@@ -224,6 +225,25 @@ interface Kinds {
 }
 
 /**
+ * Constants of each form: a number, another constant and arithmetic over one.
+ * @param d - The draw.
+ * @returns The constants, each after those it reads.
+ */
+function constantsOf(d: Draw): readonly Constant[] {
+  const trivia = d.trivia();
+  const fixed: Constant = { e: d.pick(NUMBERS), id: "fixed_one" };
+
+  return [
+    trivia === undefined ? fixed : { ...fixed, trivia },
+    { e: { k: "const", name: "fixed_one" }, id: "fixed_same" },
+    {
+      e: { a: { k: "const", name: "fixed_same" }, b: d.pick(NUMBERS), k: "arith", op: "+" },
+      id: "fixed_sum",
+    },
+  ];
+}
+
+/**
  * Reporters that give a mote of a kind and a list of them, each from the other.
  * @param kind - The patches kind.
  * @returns The reporters, `first_of` a list and those `around` a patch.
@@ -262,12 +282,20 @@ class Blocks {
   /** The text each choice parameter with text choices can be compared with: the parameter and one of its texts to draw from. */
   readonly #texts: readonly { readonly id: string; readonly texts: readonly string[] }[];
 
+  readonly #constants: readonly Constant[];
+
   /** Whether the document has the reporters of {@link patchReporters}, which a mote or a list may come from. */
   readonly #reporters: boolean;
 
-  public constructor(draw: Draw, kindsOf: Kinds, params: readonly Parameter[], reporters: boolean) {
+  public constructor(
+    draw: Draw,
+    kindsOf: Kinds,
+    params: readonly Parameter[],
+    declared: Readonly<{ constants: readonly Constant[]; reporters: boolean }>,
+  ) {
     this.#draw = draw;
-    this.#reporters = reporters;
+    this.#constants = declared.constants;
+    this.#reporters = declared.reporters;
     this.#texts = params.flatMap((parameter) =>
       parameter.t === "choice"
         ? [
@@ -367,6 +395,9 @@ class Blocks {
     }
     if (this.#numeric.length > 0) {
       leaves.push(() => ({ k: "param", name: d.pick(this.#numeric).id }));
+    }
+    if (this.#constants.length > 0) {
+      leaves.push(() => ({ k: "const", name: d.pick(this.#constants).id }));
     }
     if (!scope.reporter) {
       leaves.push(() => ({ k: "random" }));
@@ -756,7 +787,8 @@ export function randomDocument(seed: number): MotesDocument {
   const kindsOf = kinds(d);
   const { agent, patch } = kindsOf;
   const reporters = d.chance(ODDS.coinFlip);
-  const blocks = new Blocks(d, kindsOf, params, reporters);
+  const constants = d.chance(ODDS.coinFlip) ? constantsOf(d) : [];
+  const blocks = new Blocks(d, kindsOf, params, { constants, reporters });
   const rules = [patch, ...(agent === undefined ? [] : [agent])].map((kind, index) => {
     const rule = { kind, sequential: !kind.patch || d.chance(ODDS.coinFlip) };
     const trivia = d.trivia();
@@ -787,6 +819,7 @@ export function randomDocument(seed: number): MotesDocument {
               label: d.pick(TEXT_LABELS),
             },
           ],
+    ...(constants.length === 0 ? {} : { constants: [...constants] }),
     kinds: agent === undefined ? [patch] : [patch, agent],
     layers: [
       {

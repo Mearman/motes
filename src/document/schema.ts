@@ -70,6 +70,7 @@ const parameterSchema = z.discriminatedUnion("t", [
     trivia,
   }),
 ]);
+const constantSchema = z.strictObject({ e: expression, id: identifier, trivia });
 const latticeSchema = z.strictObject({
   edge: z.union([z.enum(["torus", "bounded"]), choiceNode]),
   nbr: z.union([neighbourhood, paramNode]),
@@ -290,6 +291,7 @@ const projectionSchema = z.strictObject({
 /** The schema of each declaration of a document, by the kind of block that declares it. */
 export const declarationSchemas = {
   agentLayer: agentLayerSchema,
+  constant: constantSchema,
   coupling: couplingSchema,
   field: fieldSchema,
   kind: kindSchema,
@@ -313,6 +315,8 @@ const positionSchema = z.strictObject({ x: z.number(), y: z.number() });
  */
 export const documentSchema = z.strictObject({
   agentLayers: z.array(agentLayerSchema),
+  /** The named constants of the model, each worked out from the parameters and the constants before it, in a document that has any. */
+  constants: z.optional(z.array(constantSchema)),
   /** The couplings between the tiers of a document of tiers. */
   couplings: z.optional(z.array(couplingSchema)),
   kinds: z.array(kindSchema),
@@ -338,6 +342,8 @@ export const documentSchema = z.strictObject({
 export type MotesDocument = z.infer<typeof documentSchema>;
 /** A parameter declaration. */
 export type Parameter = z.infer<typeof parameterSchema>;
+/** A named constant: a number worked out from numbers, the parameters and the constants declared before it when a world is built. */
+export type Constant = z.infer<typeof constantSchema>;
 /** The space declaration. */
 export type Space = z.infer<typeof spaceSchema>;
 /** A cubic lattice space: its edge, neighbourhood and the size of each axis. */

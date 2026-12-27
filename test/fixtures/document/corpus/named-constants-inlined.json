@@ -1,0 +1,245 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "chunk": 8,
+          "e": {
+            "a": {
+              "at": {
+                "k": "at",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "axis": 1,
+              "k": "coordinate"
+            },
+            "b": {
+              "fn": "min",
+              "k": "math",
+              "x": {
+                "k": "param",
+                "name": "share"
+              },
+              "y": 0.5
+            },
+            "k": "arith",
+            "op": "*"
+          },
+          "id": "height",
+          "t": "generated"
+        },
+        {
+          "id": "mark",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "height",
+      "kind": "cell",
+      "label": "Height",
+      "palette": "terrain",
+      "range": [
+        0,
+        {
+          "a": {
+            "k": "param",
+            "name": "size"
+          },
+          "b": 2,
+          "k": "arith",
+          "op": "+"
+        }
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "height",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "height"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "mark",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "mark"
+    },
+    {
+      "body": [],
+      "e": {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": 2,
+        "k": "arith",
+        "op": "+"
+      },
+      "id": "side"
+    }
+  ],
+  "name": "named-constants-inlined",
+  "params": [
+    {
+      "def": 5,
+      "id": "size",
+      "max": 20,
+      "min": 2,
+      "t": "int"
+    },
+    {
+      "def": 0.75,
+      "id": "share",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "mark",
+                  "k": "change",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "fn": "min",
+                    "k": "math",
+                    "x": {
+                      "k": "param",
+                      "name": "share"
+                    },
+                    "y": 0.5
+                  }
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "field": "height",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": 2
+                        }
+                      ],
+                      "when": {
+                        "k": "chance",
+                        "p": {
+                          "fn": "min",
+                          "k": "math",
+                          "x": {
+                            "k": "param",
+                            "name": "share"
+                          },
+                          "y": 0.5
+                        }
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "b": {
+                    "a": {
+                      "k": "param",
+                      "name": "size"
+                    },
+                    "b": 2,
+                    "k": "arith",
+                    "op": "+"
+                  },
+                  "k": "rem"
+                },
+                "b": {
+                  "a": {
+                    "a": {
+                      "k": "param",
+                      "name": "size"
+                    },
+                    "b": 2,
+                    "k": "arith",
+                    "op": "+"
+                  },
+                  "b": 1,
+                  "k": "arith",
+                  "op": "-"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "weather",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [],
+    "salt": 3
+  },
+  "space": {
+    "edge": "bounded",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": 2,
+        "k": "arith",
+        "op": "+"
+      },
+      {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": 2,
+        "k": "arith",
+        "op": "+"
+      }
+    ]
+  },
+  "v": 2
+}

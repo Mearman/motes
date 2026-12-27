@@ -15,6 +15,8 @@ export const VALIDATION_RULES = {
   "colour-class": "An agent layer's colour class is one of the categorical palette's classes.",
   "comment-form":
     "A comment block carries blank lines before it and nothing else, and is not directly followed (no blank line between) by a block that is not a comment, since the comment would read back as that block's own comment line.",
+  "constant-value":
+    "A constant is worked out from numbers, numeric parameters, the constants declared before it, arithmetic and maths only.",
   "conserved-write":
     "A conserved field changes only through a transfer in a rule; only the setup writes it, to establish the total.",
   "coupling-effect":
@@ -22,7 +24,7 @@ export const VALIDATION_RULES = {
   "dense-visit":
     "A tier that can have more cells than a tick may visit has its patches visited only by a rule with a halo, and no block lists them all.",
   "duplicate-name":
-    "A name is declared once in its namespace: parameters and kinds share one, fields are per kind, rules and metrics are one each, and a spawn names a field once.",
+    "A name is declared once in its namespace: parameters, constants and kinds share one, fields are per kind, rules and metrics are one each, and a spawn names a field once.",
   "effect-place":
     "An agent is removed and a conserved field transferred only in a rule, by a block or by a call, and the field is of the kind the rule visits.",
   "field-init":
@@ -34,7 +36,7 @@ export const VALIDATION_RULES = {
   "immutable-local": "A loop variable is never assigned.",
   "kind-mismatch": "A list or mote has the kind the block names.",
   "layer-range":
-    "A layer's fixed range has its low end below its high end, and an end that is not a number reads numbers, numeric parameters, arithmetic and maths only.",
+    "A layer's fixed range has its low end below its high end, and an end that is not a number reads numbers, numeric parameters, constants, arithmetic and maths only.",
   "ledger-field":
     "A ledger joins a conserved field of the parent tier to a conserved field of the child tier with the same quantum.",
   "loop-control":
@@ -65,7 +67,7 @@ export const VALIDATION_RULES = {
   "read-place":
     "A rule never counts a kind, totals a field over one or lists all its agents, and a coupling reads fields and totals, never how many agents there are or where, whether by a block or by a call.",
   "redeclared-local":
-    "A local is declared once, never again while it is in scope, and never under the name of a parameter or kind.",
+    "A local is declared once, never again while it is in scope, and never under the name of a parameter, constant or kind.",
   "repeat-count":
     "A constant repeat count is a whole number from 0 to the most passes a loop may have, which is twice the cells of the largest registered world, a constant radius in steps of a cell is a non-negative whole number, and a constant radius of near is a finite distance of at least 0.",
   "reporter-effect":
@@ -84,7 +86,7 @@ export const VALIDATION_RULES = {
   "space-neighbourhood":
     "A neighbourhood given by a parameter names a choice parameter whose choices are all moore or von-neumann.",
   "space-size":
-    "A size is a whole number of at least 1, an integer parameter whose smallest value is at least 1, or arithmetic and maths over numbers and parameters, which is computed when a world is built; the extent and bin of a continuous space are lengths, finite and positive, as a number, a numeric parameter or such arithmetic; and a topopolis can have at least 3 segments, and 1 cell around it or a multiple of 4.",
+    "A size is a whole number of at least 1, an integer parameter whose smallest value is at least 1, or a constant, arithmetic and maths over numbers and parameters, which is computed when a world is built; the extent and bin of a continuous space are lengths, finite and positive, as a number, a numeric parameter or such arithmetic; and a topopolis can have at least 3 segments, and 1 cell around it or a multiple of 4.",
   "stop-position":
     "A stop ends a rule, the setup or a procedure, never a metric or a reporter, which must give a value.",
   "tier-kind":
@@ -94,6 +96,7 @@ export const VALIDATION_RULES = {
   "transfer-field": "A transfer moves a conserved field.",
   "type-mismatch":
     "Every input has the type its block takes: number, condition, mote, list or position.",
+  "unknown-constant": "A constant named is declared, before the constant that reads it.",
   "unknown-field": "A field named is declared on the kind.",
   "unknown-kind": "A kind named is declared.",
   "unknown-local": "A local named is declared earlier in the same or an enclosing block.",

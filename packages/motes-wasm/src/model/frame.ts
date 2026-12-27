@@ -178,6 +178,8 @@ export interface Declaration {
   readonly options: ModelOptions;
   readonly parameters: Map<string, ParameterSpec>;
   readonly defaults: Map<string, ParameterValue>;
+  /** The names of the constants, which no parameter may have. */
+  readonly constants: Set<string>;
   /** Every kind of every tier: a kind's name is unique across the tiers, so it names its tier. */
   readonly kinds: Map<string, KindDeclaration>;
   /** The tiers, in order: one unnamed tier for a model of one world. */

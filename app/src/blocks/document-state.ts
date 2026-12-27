@@ -28,7 +28,7 @@ function countBlocks(state: BlockState | undefined): number {
 }
 
 /**
- * The document as a workspace: the model hat holding the parameters, the space and the kinds; a hat for each routine, the setup and each rule; the outputs hat holding the metrics and layers; and the projection, when there is one. Every expression socket holds a shadow, a number is the shadow's own value, and each block's id is the path of its node. A hat sits where the document's `ui` puts it, or else in a column in the document's order; the model hat records both, so reading the workspace back writes `ui` only for a hat that has moved.
+ * The document as a workspace: the model hat holding the parameters, the constants, the space and the kinds; a hat for each routine, the setup and each rule; the outputs hat holding the metrics and layers; and the projection, when there is one. Every expression socket holds a shadow, a number is the shadow's own value, and each block's id is the path of its node. A hat sits where the document's `ui` puts it, or else in a column in the document's order; the model hat records both, so reading the workspace back writes `ui` only for a hat that has moved.
  * @param document - A document the schema accepts, whether or not the validator does.
  * @returns The workspace's JSON.
  */
@@ -41,8 +41,11 @@ export function documentToState(document: MotesDocument): WorkspaceState {
     [],
   );
   const space = writer.node("space", document.space, ["space"]);
-  const sections = (key: "kinds" | "params", kind: BlockKind): Record<string, InputState> => {
-    const stack = writer.stack(document[key], [key], () => kind);
+  const sections = (
+    key: "constants" | "kinds" | "params",
+    kind: BlockKind,
+  ): Record<string, InputState> => {
+    const stack = writer.stack(document[key] ?? [], [key], () => kind);
 
     return stack === undefined ? {} : { [key]: stack };
   };
@@ -52,6 +55,7 @@ export function documentToState(document: MotesDocument): WorkspaceState {
     inputs: {
       ...model.inputs,
       ...sections("params", "parameter"),
+      ...sections("constants", "constant"),
       ...sections("kinds", "kind"),
       space: { block: space },
     },
@@ -278,9 +282,11 @@ export function stateToDocument(state: unknown): WorkspaceReading {
       space: reader.block(memberOf(memberOf(hat.inputs, "space"), "block"), [...path, "space"]),
     };
   });
+  const constants = reader.stack(modelInputs.constants, ["constants"]);
   const draft = {
     ...(isRecord(head) ? head : {}),
     agentLayers: reader.stack(outputInputs.agentLayers, ["agentLayers"]),
+    ...(constants.length === 0 ? {} : { constants }),
     ...(couplings.length === 0
       ? {}
       : {

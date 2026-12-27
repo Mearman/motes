@@ -1,5 +1,6 @@
 import type { AgentLayerSpec, LayerSpec, ParameterSpec, ParameterValue } from "../models.ts";
 import { agentLayersOf, checkValue, buildWorld, layersOf } from "./build.ts";
+import { DeclaredConstant } from "./constants.ts";
 import { checkedCell, current, currentValues, kindOf, spaceOf, spendWork } from "./frame.ts";
 import type {
   CouplingDeclaration,
@@ -219,6 +220,23 @@ function declareKind<F extends Fields>(
 }
 
 /**
+ * Checks that neither a parameter nor a constant has a name, since a model reads both by theirs.
+ * @param declaration - The model's declaration.
+ * @param name - The name.
+ * @throws RangeError when one has.
+ */
+function checkUnused(declaration: Readonly<Declaration>, name: string): void {
+  for (const [what, names] of [
+    ["parameter", declaration.parameters],
+    ["constant", declaration.constants],
+  ] as const) {
+    if (names.has(name)) {
+      throw new RangeError(`${declaration.id} already has a ${what} ${name}`);
+    }
+  }
+}
+
+/**
  * Records a parameter's declaration.
  * @param declaration - The model's declaration.
  * @param name - The parameter's name.
@@ -233,9 +251,7 @@ function declareParameter(
   initial: ParameterValue,
 ): void {
   checkName("a parameter", name, PARAMETER_NAME);
-  if (declaration.parameters.has(name)) {
-    throw new RangeError(`${declaration.id} already has a parameter ${name}`);
-  }
+  checkUnused(declaration, name);
   checkValue(declaration.id, name, spec, initial);
   declaration.parameters.set(name, spec);
   declaration.defaults.set(name, initial);
@@ -554,6 +570,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
   checkName("the model id", id, MODEL_ID);
   const declaration: Declaration = {
     agentLayers: [],
+    constants: new Set(),
     couplings: [],
     projection: undefined,
     defaults: new Map(),
@@ -594,6 +611,13 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
       );
 
       return new ChoiceParameter(name);
+    },
+    constant: (name, value) => {
+      checkName("a constant", name, IDENTIFIER);
+      checkUnused(declaration, name);
+      declaration.constants.add(name);
+
+      return new DeclaredConstant(name, value);
     },
     coupling: (name, { child, ledgers, parent, period }) => {
       checkName("a coupling", name, MODEL_ID);

@@ -292,9 +292,9 @@ export const RANGE_OPTIONS: Options = [
   ["from", "fixed"],
 ];
 
-/** The document sections a hat holds, beside the members of its own node: the model hat holds the parameters, the space and the kinds, and the outputs hat the metrics and layers. */
+/** The document sections a hat holds, beside the members of its own node: the model hat holds the parameters, the constants, the space and the kinds, and the outputs hat the metrics and layers. */
 export interface Section {
-  readonly key: "agentLayers" | "kinds" | "layers" | "metrics" | "params" | "space";
+  readonly key: "agentLayers" | "constants" | "kinds" | "layers" | "metrics" | "params" | "space";
   readonly check: StackCheck;
   readonly label: string;
 }
@@ -311,6 +311,7 @@ export const SECTIONS: Readonly<Record<string, readonly Section[]>> = {
   ],
   motes_model: [
     { check: "Parameter", key: "params", label: "parameters" },
+    { check: "Constant", key: "constants", label: "constants" },
     { check: "Space", key: "space", label: "space" },
     { check: "Kind", key: "kinds", label: "kinds" },
   ],

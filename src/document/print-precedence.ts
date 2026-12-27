@@ -85,6 +85,7 @@ export const PRECEDENCE: Readonly<Record<Exclude<ExpressionKind, "arith" | "numb
   of: ATOM,
   or: BOTH(LEVEL.or),
   orbitPosition: ATOM,
+  const: ATOM,
   param: ATOM,
   pick: ATOM,
   pos: ATOM,

@@ -22,9 +22,10 @@ const SPHERE_POLES = 2;
 /** The docks a topopolis ring has, which its star system places one body at each of: the engine's `DOCK_COUNT`. */
 const RING_DOCKS = 9;
 
-/** The kinds of expression a size may hold besides a number and a parameter: arithmetic and maths over them, which the model API computes when a world is built from the parameters alone. */
+/** The kinds of expression a size may hold: numbers, parameters, constants and arithmetic and maths over them, which the model API computes when a world is built from the parameters alone. */
 const SIZE_KINDS: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
   "arith",
+  "const",
   "math",
   "number",
   "param",
@@ -56,7 +57,7 @@ function sizeOperands(
 }
 
 /**
- * The expressions a size holds, at any depth, that it may not: anything but numbers, parameters, arithmetic and maths.
+ * The expressions a size holds, at any depth, that it may not: anything but numbers, parameters, constants, arithmetic and maths.
  * @param node - The size.
  * @param path - Its path.
  * @returns Each such expression's kind and path.
@@ -78,7 +79,31 @@ export function sizeOutsiders(
   ];
 }
 
-function checkSize(size: Expression, path: DocumentPath, c: Context): void {
+/**
+ * What a constant stands for: the number, the parameter or the computed value at the end of the constants that name one another.
+ * @param node - A size, a length or an end of a range.
+ * @param c - The context.
+ * @returns The expression, which is the node itself unless it names a constant; a constant that is not declared before the one that reads it stands for itself, which its own check reports.
+ */
+export function standsFor(node: Expression, c: Context): Expression {
+  const names = [...c.model.constants.keys()];
+  let found = node;
+  let before = names.length;
+  while (typeof found === "object" && found.k === "const") {
+    const at = names.indexOf(found.name);
+    const constant = c.model.constants.get(found.name);
+    if (constant === undefined || at >= before) {
+      return found;
+    }
+    before = at;
+    found = constant.e;
+  }
+
+  return found;
+}
+
+function checkSize(given: Expression, path: DocumentPath, c: Context): void {
+  const size = standsFor(given, c);
   if (typeof size === "number") {
     if (!Number.isInteger(size) || size < 1) {
       c.report(path, "space-size", `${String(size)} is not a whole number of at least 1.`);
@@ -89,7 +114,7 @@ function checkSize(size: Expression, path: DocumentPath, c: Context): void {
   if (size.k === "param") {
     const parameter = c.model.params.get(size.name);
     if (parameter === undefined) {
-      c.report(path, "unknown-parameter", `The parameter ${size.name} is not declared.`);
+      asNumber(given, path, c, "A size");
     } else if (parameter.t !== "int" || parameter.min < 1) {
       c.report(
         path,
@@ -100,26 +125,27 @@ function checkSize(size: Expression, path: DocumentPath, c: Context): void {
 
     return;
   }
-  const outsiders = sizeOutsiders(size, path);
+  const outsiders = sizeOutsiders(given, path);
   for (const outsider of outsiders) {
     c.report(
       outsider.path,
       "space-size",
-      `A computed size reads numbers, parameters, arithmetic and maths only, not ${outsider.kind}.`,
+      `A computed size reads numbers, parameters, constants, arithmetic and maths only, not ${outsider.kind}.`,
     );
   }
   if (outsiders.length === 0) {
-    asNumber(size, path, c, "A size");
+    asNumber(given, path, c, "A size");
   }
 }
 
 /**
  * Checks a length of a continuous space, its extent or its bin: a number, a numeric parameter or a computed size, finite and positive.
- * @param length - The length.
+ * @param given - The length.
  * @param path - Its path.
  * @param c - The context.
  */
-function checkLength(length: Expression, path: DocumentPath, c: Context): void {
+function checkLength(given: Expression, path: DocumentPath, c: Context): void {
+  const length = standsFor(given, c);
   if (typeof length === "number") {
     if (!(Number.isFinite(length) && length > 0)) {
       c.report(path, "space-size", `${String(length)} is not a finite positive length.`);
@@ -130,7 +156,7 @@ function checkLength(length: Expression, path: DocumentPath, c: Context): void {
   if (length.k === "param") {
     const parameter = c.model.params.get(length.name);
     if (parameter === undefined) {
-      c.report(path, "unknown-parameter", `The parameter ${length.name} is not declared.`);
+      asNumber(given, path, c, "A length");
     } else if (parameter.t === "choice" || !(parameter.min > 0)) {
       c.report(
         path,
@@ -141,16 +167,16 @@ function checkLength(length: Expression, path: DocumentPath, c: Context): void {
 
     return;
   }
-  const outsiders = sizeOutsiders(length, path);
+  const outsiders = sizeOutsiders(given, path);
   for (const outsider of outsiders) {
     c.report(
       outsider.path,
       "space-size",
-      `A computed length reads numbers, parameters, arithmetic and maths only, not ${outsider.kind}.`,
+      `A computed length reads numbers, parameters, constants, arithmetic and maths only, not ${outsider.kind}.`,
     );
   }
   if (outsiders.length === 0) {
-    asNumber(length, path, c, "A length");
+    asNumber(given, path, c, "A length");
   }
 }
 
@@ -162,12 +188,13 @@ const RING_SLACK = 2;
 const REWIRING_RANGE = [0, 1] as const;
 
 /**
- * The least and greatest value a number or a numeric parameter can have, which a computed expression has none of.
- * @param node - A size or a rewiring.
+ * The least and greatest value a number, a numeric parameter or a constant that stands for one can have, which a computed expression has none of.
+ * @param given - A size or a rewiring.
  * @param c - The context.
  * @returns The bounds, or `undefined` for anything else.
  */
-function boundsOf(node: Expression, c: Context): readonly [number, number] | undefined {
+function boundsOf(given: Expression, c: Context): readonly [number, number] | undefined {
+  const node = standsFor(given, c);
   if (typeof node === "number") {
     return [node, node];
   }
@@ -220,24 +247,17 @@ function checkRing(space: TopopolisSpace, path: DocumentPath, c: Context): void 
 function checkNetwork(space: SmallWorldSpace, path: DocumentPath, c: Context): void {
   checkSize(space.nodes, [...path, "nodes"], c);
   checkSize(space.reach, [...path, "reach"], c);
-  if (typeof space.rewiring !== "number" && space.rewiring.k !== "param") {
-    const outsiders = sizeOutsiders(space.rewiring, [...path, "rewiring"]);
-    for (const outsider of outsiders) {
-      c.report(
-        outsider.path,
-        "space-size",
-        `A computed rewiring reads numbers, parameters, arithmetic and maths only, not ${outsider.kind}.`,
-      );
-    }
-    if (outsiders.length === 0) {
-      asNumber(space.rewiring, [...path, "rewiring"], c, "The rewiring");
-    }
-  } else if (typeof space.rewiring !== "number" && !c.model.params.has(space.rewiring.name)) {
+  const rewired = [...path, "rewiring"];
+  const outsiders = sizeOutsiders(space.rewiring, rewired);
+  for (const outsider of outsiders) {
     c.report(
-      [...path, "rewiring"],
-      "unknown-parameter",
-      `The parameter ${space.rewiring.name} is not declared.`,
+      outsider.path,
+      "space-size",
+      `A computed rewiring reads numbers, parameters, constants, arithmetic and maths only, not ${outsider.kind}.`,
     );
+  }
+  if (outsiders.length === 0) {
+    asNumber(space.rewiring, rewired, c, "The rewiring");
   }
   const nodes = boundsOf(space.nodes, c);
   const reach = boundsOf(space.reach, c);

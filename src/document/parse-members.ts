@@ -6,7 +6,7 @@ import type { Expr } from "./parse-syntax.ts";
 import type { Expression } from "./schema-nodes.ts";
 
 /**
- * Reads a member of a value written without a call: a parameter's value, a mote's position, slot or field, or in Python the patch under a mote.
+ * Reads a member of a value written without a call: a parameter's or a constant's value, a mote's position, slot or field, or in Python the patch under a mote.
  * @param context - The parse.
  * @param node - The member read.
  * @param path - Its path.
@@ -23,6 +23,10 @@ export function memberRead(
     const parameter = context.parameterVariables.get(object.name);
     if (parameter !== undefined) {
       return { k: "param", name: parameter };
+    }
+    const constant = context.constantVariables.get(object.name);
+    if (constant !== undefined) {
+      return { k: "const", name: constant };
     }
   }
   if (property !== "cell" && property !== "slot" && RESERVED_FIELD_NAMES.includes(property)) {

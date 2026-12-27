@@ -1,5 +1,5 @@
 import { metric, rule, setup } from "./parse-callbacks.ts";
-import { agentLayer, kind, layer, parameter } from "./parse-declarations.ts";
+import { agentLayer, constant, kind, layer, parameter } from "./parse-declarations.ts";
 import { projection } from "./parse-projection.ts";
 import { space } from "./parse-spaces.ts";
 import { routine } from "./parse-routines.ts";
@@ -11,19 +11,20 @@ import type { DeclarationKind } from "./schema.ts";
 
 /** The place of each kind of declaration in a program: they come in this order. */
 const SECTIONS = {
-  agentLayer: 11,
-  coupling: 8,
-  kind: 4,
-  layer: 10,
-  metric: 9,
+  agentLayer: 12,
+  constant: 2,
+  coupling: 9,
+  kind: 5,
+  layer: 11,
+  metric: 10,
   model: 0,
   parameter: 1,
-  projection: 12,
-  routine: 5,
-  rule: 7,
-  setup: 6,
-  space: 3,
-  tier: 2,
+  projection: 13,
+  routine: 6,
+  rule: 8,
+  setup: 7,
+  space: 4,
+  tier: 3,
 } as const;
 
 /**
@@ -37,6 +38,7 @@ export const DECLARATION_RECOGNISERS: Readonly<
     read: agentLayer,
     section: SECTIONS.agentLayer,
   },
+  constant: { methods: ["constant"], read: constant, section: SECTIONS.constant },
   kind: { methods: ["agents", "patches"], read: kind, section: SECTIONS.kind },
   layer: { methods: ["layer"], read: layer, section: SECTIONS.layer },
   metric: { methods: ["metric"], read: metric, section: SECTIONS.metric },

@@ -63,6 +63,7 @@ export { triviaSchema } from "./schema-primitives.ts";
 export type {
   AgentLayer,
   BlockKind,
+  Constant,
   ContinuousSpace,
   DeclarationKind,
   Field,

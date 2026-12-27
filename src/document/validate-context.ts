@@ -1,5 +1,13 @@
 import type { DocumentPath, RuleId } from "./diagnostics.ts";
-import type { Field, Kind, Parameter, Routine, RoutineParameter, RoutineResult } from "./schema.ts";
+import type {
+  Constant,
+  Field,
+  Kind,
+  Parameter,
+  Routine,
+  RoutineParameter,
+  RoutineResult,
+} from "./schema.ts";
 import type { Expression } from "./schema-nodes.ts";
 
 /** What a value is: a number, a list of numbers, a condition (never stored), a position, a mote of a kind or a list of motes of a kind. */
@@ -104,6 +112,8 @@ export interface Model {
   /** The tier of each kind, by name. */
   readonly kindTiers: ReadonlyMap<string, number>;
   readonly params: ReadonlyMap<string, Parameter>;
+  /** The constants a block may read, by name in the order they are declared: every one, or those before a constant that is itself being checked. */
+  readonly constants: ReadonlyMap<string, Constant>;
   readonly routines: ReadonlyMap<string, RoutineInfo>;
   /** Each tier, by index: one for a document of one world. */
   readonly tiers: readonly TierModel[];

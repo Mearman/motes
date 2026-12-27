@@ -2,6 +2,7 @@ import { MATH_FUNCTIONS } from "@mearman/motes/document";
 import type { ExpressionKind } from "@mearman/motes/document";
 import {
   CONDITION,
+  CONSTANT,
   FIELD,
   KIND,
   LIST,
@@ -152,6 +153,12 @@ export const EXPRESSION_SPECS: Readonly<Record<ExpressionKind, readonly BlockSpe
     message: "if %when then %then else %otherwise",
     shape: VALUE,
     tooltip: "One of two values, by a condition.",
+  }),
+  const: single("const", {
+    members: { name: CONSTANT },
+    message: "constant %name",
+    shape: VALUE,
+    tooltip: "The value of a constant.",
   }),
   contains: single("contains", {
     members: { list: LIST, value: NUMBER },

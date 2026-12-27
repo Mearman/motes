@@ -235,6 +235,11 @@
       "typescript": "choice"
     },
     {
+      "python": "constant",
+      "scope": "model",
+      "typescript": "constant"
+    },
+    {
       "python": "torus",
       "scope": "model",
       "typescript": "torus"

@@ -37,6 +37,7 @@ export const PURE_EXPRESSIONS: ReadonlySet<string> = new Set([
   "choice",
   "cmp",
   "cond",
+  "const",
   "contains",
   "coordinate",
   "false",

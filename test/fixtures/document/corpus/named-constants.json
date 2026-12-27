@@ -1,0 +1,243 @@
+{
+  "agentLayers": [],
+  "constants": [
+    {
+      "e": 2,
+      "id": "border"
+    },
+    {
+      "e": {
+        "a": {
+          "k": "param",
+          "name": "size"
+        },
+        "b": {
+          "k": "const",
+          "name": "border"
+        },
+        "k": "arith",
+        "op": "+"
+      },
+      "id": "side"
+    },
+    {
+      "e": {
+        "a": {
+          "k": "const",
+          "name": "side"
+        },
+        "b": 1,
+        "k": "arith",
+        "op": "-"
+      },
+      "id": "last"
+    },
+    {
+      "e": {
+        "fn": "min",
+        "k": "math",
+        "x": {
+          "k": "param",
+          "name": "share"
+        },
+        "y": 0.5
+      },
+      "id": "rate"
+    }
+  ],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "chunk": 8,
+          "e": {
+            "a": {
+              "at": {
+                "k": "at",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              "axis": 1,
+              "k": "coordinate"
+            },
+            "b": {
+              "k": "const",
+              "name": "rate"
+            },
+            "k": "arith",
+            "op": "*"
+          },
+          "id": "height",
+          "t": "generated"
+        },
+        {
+          "id": "mark",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    }
+  ],
+  "layers": [
+    {
+      "field": "height",
+      "kind": "cell",
+      "label": "Height",
+      "palette": "terrain",
+      "range": [
+        0,
+        {
+          "k": "const",
+          "name": "side"
+        }
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "height",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "height"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "mark",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "mark"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "const",
+        "name": "side"
+      },
+      "id": "side"
+    }
+  ],
+  "name": "named-constants",
+  "params": [
+    {
+      "def": 5,
+      "id": "size",
+      "max": 20,
+      "min": 2,
+      "t": "int"
+    },
+    {
+      "def": 0.75,
+      "id": "share",
+      "max": 1,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "mark",
+                  "k": "change",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": {
+                    "k": "const",
+                    "name": "rate"
+                  }
+                },
+                {
+                  "clauses": [
+                    {
+                      "body": [
+                        {
+                          "field": "height",
+                          "k": "set",
+                          "mote": {
+                            "k": "me"
+                          },
+                          "value": {
+                            "k": "const",
+                            "name": "border"
+                          }
+                        }
+                      ],
+                      "when": {
+                        "k": "chance",
+                        "p": {
+                          "k": "const",
+                          "name": "rate"
+                        }
+                      }
+                    }
+                  ],
+                  "k": "if",
+                  "otherwise": []
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "cellIndex",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "b": {
+                    "k": "const",
+                    "name": "side"
+                  },
+                  "k": "rem"
+                },
+                "b": {
+                  "k": "const",
+                  "name": "last"
+                },
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        }
+      ],
+      "mode": "sync",
+      "name": "weather",
+      "on": "cell"
+    }
+  ],
+  "setup": {
+    "body": [],
+    "salt": 3
+  },
+  "space": {
+    "edge": "bounded",
+    "nbr": "moore",
+    "sizes": [
+      {
+        "k": "const",
+        "name": "side"
+      },
+      {
+        "k": "const",
+        "name": "side"
+      }
+    ]
+  },
+  "v": 2
+}

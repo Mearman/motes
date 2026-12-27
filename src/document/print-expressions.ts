@@ -220,6 +220,9 @@ export function expressionTable(syntax: ExpressionSyntax): ExpressionTable {
       p.expression(node.b, [...path, "b"], rightOperand(comparison));
     },
     cond: syntax.cond,
+    const: (node, p) => {
+      p.writer.write(`${p.name(node.name)}.value`);
+    },
     contains: (node, p, path) => {
       callApi(p, "includesValue", [
         argument(p, node.list, [...path, "list"]),

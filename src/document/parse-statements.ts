@@ -350,11 +350,17 @@ function listWrite(
 }
 
 function checkNotShadowing(context: ParseContext, at: Range, local: string): void {
-  if ([...context.parameterVariables.values(), ...context.kindsById.keys()].includes(local)) {
+  if (
+    [
+      ...context.parameterVariables.values(),
+      ...context.constantVariables.values(),
+      ...context.kindsById.keys(),
+    ].includes(local)
+  ) {
     context.reject(
       at,
       `a local named ${local}`,
-      `${local} is the name of a parameter or a kind; a local needs a name of its own`,
+      `${local} is the name of a parameter, a constant or a kind; a local needs a name of its own`,
     );
   }
 }

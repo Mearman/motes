@@ -8,6 +8,7 @@ import type { Facts } from "./mote-kinds.ts";
 import type { Language, Slot } from "./print-precedence.ts";
 import type {
   AgentLayer,
+  Constant,
   Coupling,
   DeclarationKind,
   Field,
@@ -36,6 +37,7 @@ import type { Trivia } from "./schema-primitives.ts";
 /** What each kind of declaration is printed from: the document for the model, and the node of the kind otherwise. */
 export interface DeclarationNodes {
   readonly agentLayer: AgentLayer;
+  readonly constant: Constant;
   readonly coupling: Coupling;
   readonly field: Field;
   readonly kind: Kind;

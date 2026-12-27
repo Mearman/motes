@@ -178,6 +178,15 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
     ],
     path: [...RULE_BODY, 2],
   },
+  "constant-value": {
+    edits: [
+      {
+        path: ["constants"],
+        value: [{ e: { a: 1, b: { k: "tick" }, k: "arith", op: "+" }, id: "moving" }],
+      },
+    ],
+    path: ["constants", 0, "e", "b"],
+  },
   "conserved-write": {
     edits: [
       { path: ["kinds", 0, "fields", 1], value: { exp: -20, id: "heat", init: 0, t: "conserved" } },
@@ -382,6 +391,18 @@ const REJECTIONS: Readonly<Record<RuleId, Rejection>> = {
   "type-mismatch": {
     edits: [{ path: [...RULE_BODY, 1, "value", "when"], value: NOT_A_CONDITION }],
     path: [...RULE_BODY, 1, "value", "when"],
+  },
+  "unknown-constant": {
+    edits: [
+      {
+        path: ["constants"],
+        value: [
+          { e: { k: "const", name: "later" }, id: "sooner" },
+          { e: 1, id: "later" },
+        ],
+      },
+    ],
+    path: ["constants", 0, "e"],
   },
   "unknown-field": {
     edits: [{ path: [...RULE_BODY, 1, "field"], value: "missing" }],

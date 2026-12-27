@@ -307,6 +307,36 @@ def case_model_choice() -> None:
     raises(ValueError, lambda: probe.m.choice("other", initial="x", choices=["y"]))
 
 
+def case_model_constant() -> None:
+    """Check that a constant is worked out for the world that reads it, and is no parameter."""
+    probe = Probe()
+    half = probe.m.constant("half", 0.5)
+    same = probe.m.constant("same", probe.size)
+    side = probe.m.constant("side", lambda: same.value + half.value * 2)
+    expect.equal(side.name, "side")
+    raises(RuntimeError, lambda: side.value)
+    for taken in ("half", "size"):
+        raises(ValueError, partial(probe.m.constant, taken, 1))
+    raises(ValueError, lambda: probe.m.real("half", initial=0, minimum=0, maximum=1))
+    raises(ValueError, lambda: probe.m.constant("Half", 1))
+    probe.m.layer(probe.cell.heat, "Heat", "sequential", (half, side))
+    probe.m.metric("side", lambda: side.value)
+    definition = probe.m.definition()
+    expect.equal(set(definition["parameters"]) & {"half", "same", "side"}, set())
+    expect.equal(definition["layers"][0]["range"], (0.5, SIDE + 1))
+    world = probe.m.build(SEED, {"size": 6})
+    expect.equal(world.metrics()["side"], 7.0)
+    expect.equal(world.layers[0]["range"], (0.5, 7.0))
+    expect.equal(set(world.values) & {"half", "same", "side"}, set())
+    m = api.model("sized")
+    rows = m.integer("rows", initial=SIDE, minimum=1, maximum=6)
+    ring = m.constant("ring", lambda: rows.value + 2)
+    m.bounded([ring, SIDE])
+    m.patches("cell", mark=api.f64(0))
+    expect.equal(m.build(SEED).space()["axisSizes"], [6, SIDE])
+    expect.equal(m.build(SEED, {"rows": 1}).space()["axisSizes"], [3, SIDE])
+
+
 def case_model_definition() -> None:
     """Check that the definition is the model as plain data, and a copy."""
     probe = Probe()
@@ -1720,6 +1750,7 @@ CASES: dict[str, Callable[[], None]] = {
     "model.bounded": case_model_bounded,
     "model.build": case_model_build,
     "model.choice": case_model_choice,
+    "model.constant": case_model_constant,
     "model.definition": case_model_definition,
     "model.id": case_model_id,
     "model.integer": case_model_integer,

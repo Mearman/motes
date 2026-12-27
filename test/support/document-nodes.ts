@@ -41,6 +41,7 @@ const EXPRESSION_MEMBERS: Readonly<Record<Exclude<ExpressionKind, "number">, rea
   choice: [],
   cmp: ["a", "b"],
   cond: ["when", "then", "otherwise"],
+  const: [],
   contains: ["list", "value"],
   coordinate: ["at", "axis"],
   count: [],
@@ -265,6 +266,11 @@ export function printedPaths(document: MotesDocument): DocumentPath[] {
     ["name"],
     ...(document.title === undefined ? [] : [["title"]]),
     ...listed("params", document.params),
+    ...(document.constants ?? []).flatMap((constant, index) => [
+      ["constants", index],
+      ...triviaPaths(["constants", index], constant),
+      ...expressionPaths(constant.e, ["constants", index, "e"]),
+    ]),
     ...(document.tier === undefined ? [] : [["tier"]]),
     ...(document.tiers ?? []).flatMap((tier, index) => [
       ["tiers", index],

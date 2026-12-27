@@ -9,6 +9,7 @@ import {
   createTopopolisSpace,
 } from "../space.ts";
 import type { Neighbourhood, Space, TopopolisSpace } from "../space.ts";
+import { numberOf } from "./constants.ts";
 import { withValues } from "./frame.ts";
 import type { Declaration, SpaceDeclaration } from "./frame.ts";
 import type { SpaceSize } from "./types.ts";
@@ -23,20 +24,6 @@ const MIN_SIZE = 1;
  */
 function isNeighbourhood(value: ParameterValue | undefined): value is Neighbourhood {
   return value === "moore" || value === "von-neumann";
-}
-
-/**
- * What the size of an axis is for some values.
- * @param size - A number, a parameter or a function of the parameters.
- * @param values - The values of the world being built.
- * @returns The number, or the value the parameter has, which is not yet checked to be one.
- */
-export function sizeOf(size: SpaceSize, values: Values): ParameterValue | undefined {
-  if (typeof size === "number") {
-    return size;
-  }
-
-  return typeof size === "function" ? size() : values[size.name];
 }
 
 /** The canonical geometry of a topopolis, which a declared topopolis takes with its own counts. */
@@ -58,7 +45,7 @@ const CANONICAL_RING = {
  * @throws RangeError when it is not a whole number of at least 1.
  */
 function wholeCount(what: string, size: SpaceSize, values: Values): number {
-  const value = withValues(values, () => sizeOf(size, values));
+  const value = withValues(values, () => numberOf(size, values));
   if (typeof value !== "number" || !Number.isInteger(value) || value < MIN_SIZE) {
     throw new RangeError(
       `the ${what} is a whole number of at least ${String(MIN_SIZE)}, not ${String(value)}`,
@@ -94,7 +81,7 @@ function spaceOf(
   }
   if (given.shape === "continuous") {
     const length = (what: string, size: SpaceSize): number => {
-      const value = withValues(values, () => sizeOf(size, values));
+      const value = withValues(values, () => numberOf(size, values));
       if (typeof value !== "number") {
         throw new RangeError(`the ${what} of the continuous space is not a number`);
       }
@@ -161,7 +148,7 @@ function spaceOf(
   }
   if (given.shape === "smallWorld") {
     const count = (what: string, size: SpaceSize): number => {
-      const value = withValues(values, () => sizeOf(size, values));
+      const value = withValues(values, () => numberOf(size, values));
       if (typeof value !== "number") {
         throw new RangeError(`the ${what} of the network is not a number`);
       }
@@ -177,7 +164,7 @@ function spaceOf(
     });
   }
   const sizes = given.sizes.map((size) => {
-    const value = withValues(values, () => sizeOf(size, values));
+    const value = withValues(values, () => numberOf(size, values));
     if (typeof value !== "number") {
       throw new RangeError("a size of the space is not a number");
     }
