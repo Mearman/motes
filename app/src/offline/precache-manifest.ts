@@ -1,5 +1,5 @@
 /** The query parameter Workbox adds to a precache entry's address to key it by revision. */
-const REVISION_PARAMETER = "__WB_REVISION__";
+export const REVISION_PARAMETER = "__WB_REVISION__";
 
 /** One file the service worker precaches. */
 export interface PrecacheEntry {
