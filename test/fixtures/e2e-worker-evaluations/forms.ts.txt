@@ -1,0 +1,38 @@
+import type { Page, Worker } from "@playwright/test";
+
+/** A type of the check's own that a page and a worker both fit. */
+interface Scope {
+  evaluate: (expression: string) => Promise<unknown>;
+}
+
+async function read(scope: Scope): Promise<unknown> {
+  return scope.evaluate("1"); // allowed
+}
+
+export async function forms(page: Page, worker: Worker, either: Page | Worker): Promise<void> {
+  await worker.evaluate("1"); // flagged
+  await worker.evaluateHandle("1"); // flagged
+  await worker["evaluate"]("1"); // flagged
+  await either.evaluate("1"); // flagged
+  await page.workers()[0]?.evaluate("1"); // flagged
+  await page.context().serviceWorkers()[0]?.evaluate("1"); // flagged
+  await page.waitForEvent("worker").then(async (started) => started.evaluate("1")); // flagged
+  const bound = worker.evaluate.bind(worker); // flagged
+  await bound("1"); // allowed
+  const { evaluate } = worker; // flagged
+  await evaluate("1"); // allowed
+  const { evaluateHandle: renamed } = worker; // flagged
+  await renamed("1"); // allowed
+  const frozen: Readonly<Worker> = worker; // allowed
+  await frozen.evaluate("1"); // flagged
+  await read(worker); // flagged
+  const scope: Scope = worker; // flagged
+  await scope.evaluate("1"); // allowed
+  await read(page); // allowed
+  await read({ evaluate: async (expression) => page.evaluate(expression) }); // allowed
+  await page.evaluate("1"); // allowed
+  await page.mainFrame().evaluate("1"); // allowed
+  worker.on("close", () => {}); // allowed
+  worker.url(); // allowed
+  // A comment naming worker.evaluate( is not a use. // allowed
+}

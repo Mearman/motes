@@ -5,29 +5,15 @@ import playwrightConfig from "../playwright.config.ts";
 import {
   E2E,
   MODIFIERS,
+  MS_PER_SOURCE,
+  MS_TO_LOAD_TYPES,
   NON_MODIFIERS,
   e2eSources,
+  markedLines,
   modifierCalls,
   playwrightCallableMembers,
 } from "./support/playwright-modifiers.ts";
 import { budgetFor } from "./support/test-budget.ts";
-
-/** What each browser check adds to the program that type-checks them all, with the loading of the types counted in, on an idle host in milliseconds, taken as the slowest of repeated runs there. */
-const MS_PER_SOURCE = 90;
-/** What building the program over Playwright's types and one fixture costs on an idle host in milliseconds, taken as the slowest of repeated runs there: it loads the types, which every program pays once. */
-const MS_TO_LOAD_TYPES = 4000;
-
-/**
- * The lines of a fixture that end with a marker comment.
- * @param text - The fixture's text.
- * @param marker - The marker, without its comment slashes.
- * @returns The one-based line numbers.
- */
-function markedLines(text: string, marker: string): number[] {
-  return text
-    .split("\n")
-    .flatMap((line, index) => (line.endsWith(`// ${marker}`) ? [index + 1] : []));
-}
 
 describe("the browser checks", () => {
   it(
