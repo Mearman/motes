@@ -1,11 +1,11 @@
 import type { ApiTypes } from "@mearman/motes/blocks";
 
-/** The TypeScript library declarations, each loaded as text on first use. */
+/** The TypeScript library declarations, each loaded as text when asked for. */
 const LIBRARIES = import.meta.glob<string>("../../node_modules/typescript/lib/lib.*.d.ts", {
   import: "default",
   query: "?raw",
 });
-/** The engine package's manifest and the sources its declarations are, each loaded as text on first use: a model imports the engine by its package name, `@mearman/motes-wasm`, and the model API by its subpath, `@mearman/motes-wasm/model`. */
+/** The engine package's manifest and the sources its declarations are, each loaded as text when asked for: a model imports the engine by its package name, `@mearman/motes-wasm`, and the model API by its subpath, `@mearman/motes-wasm/model`. */
 const ENGINE = import.meta.glob<string>(
   ["../../../packages/motes-wasm/package.json", "../../../packages/motes-wasm/src/**/*.ts"],
   { import: "default", query: "?raw" },
@@ -32,9 +32,6 @@ async function loadAll(
   return Object.fromEntries(entries);
 }
 
-let loaded: Promise<ApiTypes> | undefined;
-let loadedModules: Promise<ApiTypes> | undefined;
-
 async function loadModules(): Promise<Record<string, string>> {
   return {
     ...(await loadAll(ENGINE, (path) => `${ENGINE_DIRECTORY}${path.slice(ENGINE_PREFIX.length)}`)),
@@ -43,24 +40,13 @@ async function loadModules(): Promise<Record<string, string>> {
 }
 
 /**
- * Loads the declarations the editor's palette checks a model against: the TypeScript library, the engine package installed at `/node_modules/@mearman/motes-wasm/` so a model imports it by name, and the stubs of the motes Python package at `/motes/`. Vite splits them into their own chunks, fetched only when the editor first asks.
- * @returns The declarations, loaded once.
+ * Loads the declarations the editor's palette checks a model against: the TypeScript library, the engine package installed at `/node_modules/@mearman/motes-wasm/` so a model imports it by name, and the stubs of the motes Python package at `/motes/`. Vite splits them into their own chunks, fetched only when this is called. Nothing is remembered between calls: the palette's server keeps the service made from the declarations and asks again only after a load that failed.
+ * @returns The declarations.
+ * @throws Error when a chunk cannot be fetched.
  */
 export async function loadMotesApiTypes(): Promise<ApiTypes> {
-  loaded ??= (async () => ({
+  return {
     libraries: await loadAll(LIBRARIES, (path) => path.slice(LIBRARY_PREFIX.length)),
     modules: await loadModules(),
-  }))();
-
-  return loaded;
-}
-
-/**
- * Loads the declarations of the motes packages only, without the TypeScript library: what a palette that reads no TypeScript library, such as Python's, checks a model against.
- * @returns The declarations, loaded once.
- */
-export async function loadMotesModuleTypes(): Promise<ApiTypes> {
-  loadedModules ??= (async () => ({ libraries: {}, modules: await loadModules() }))();
-
-  return loadedModules;
+  };
 }

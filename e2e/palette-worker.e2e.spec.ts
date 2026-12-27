@@ -6,6 +6,10 @@ import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
 const MODEL_ROUTE = "#/model/flocking";
 /** A line that reads as TypeScript but gives a value of the wrong type, which only the type check finds. */
 const MISTYPED = '\nconst wrong: number = "text";\n';
+/** A line that changes the program's text and nothing it means, so the program is checked again. */
+const REMARK = "\n// Checked again.\n";
+/** The request of one library declaration chunk, whatever hash the build gave it. */
+const ONE_LIBRARY_CHUNK = "**/assets/lib.es5.d-*.js";
 /** Loading the editor's chunks, the parser and drawing the blocks on a loaded machine. */
 const EDITOR_OPEN_MS = 60_000;
 /** The file names of the library declaration chunks the build writes, which only the palette's worker loads. */
@@ -63,4 +67,31 @@ test("the TypeScript view is type checked in a worker, which alone loads the lib
       },
     )
     .toBeGreaterThan(0);
+});
+
+test.describe("a library declaration whose request fails", () => {
+  // The service worker answers the worker's requests out of the route's sight, so the page goes without one.
+  test.use({ serviceWorkers: "block" });
+
+  test("fails one type check, and the next edit's check loads it again", async ({ page }) => {
+    let requests = 0;
+    await page.route(ONE_LIBRARY_CHUNK, async (route) => {
+      requests += 1;
+      await (requests === 1 ? route.abort() : route.continue());
+    });
+    await page.goto(`/${MODEL_ROUTE}`);
+    await expect(page.getByRole("region", { name: "Model editor" })).toBeVisible({
+      timeout: EDITOR_OPEN_MS,
+    });
+    await showOnly(page, "TypeScript");
+    // The failed check is reported as one problem.
+    expect(await typeProblems(page)).toBe(1);
+
+    await viewFrame(page, "TypeScript").getByRole("textbox", { name: "TypeScript" }).click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.insertText(REMARK);
+    await expect(viewFrame(page, "TypeScript").locator('[data-type-problems="0"]')).toBeVisible({
+      timeout: EDITOR_OPEN_MS,
+    });
+  });
 });

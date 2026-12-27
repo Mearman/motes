@@ -2724,6 +2724,11 @@
     "firefox": 8.8,
     "webkit": 20.3
   },
+  "palette-worker.e2e.spec.ts › a library declaration whose request fails › fails one type check, and the next edit's check loads it again": {
+    "chromium": 7.2,
+    "firefox": 7.2,
+    "webkit": 12
+  },
   "palette-worker.e2e.spec.ts › the TypeScript view is type checked in a worker, which alone loads the library declarations, and marks the problems it finds": {
     "chromium": 7.1,
     "firefox": 10,
