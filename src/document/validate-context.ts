@@ -130,8 +130,8 @@ export type Use =
       readonly does:
         "count" | "die" | "draw" | "list" | "near" | "occupants" | "position" | "spawn" | "total";
     }
-  /** The mote whose pen changes, or `undefined` for one a routine found itself, which no call can give. */
-  | { readonly does: "pen"; readonly mote: Expression | undefined }
+  /** The mote whose pen changes, that is removed or whose field is written, or `undefined` for one a routine found itself, which no call can give. */
+  | { readonly does: "pen" | "remove" | "write"; readonly mote: Expression | undefined }
   /** A block of the space of the tier it runs in. */
   | { readonly does: "space"; readonly block: SpaceBlock }
   | { readonly does: "transfer"; readonly kind: string };

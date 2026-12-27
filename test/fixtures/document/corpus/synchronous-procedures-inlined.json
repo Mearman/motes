@@ -1,0 +1,387 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "grass",
+          "init": 0,
+          "t": "u8"
+        },
+        {
+          "id": "age",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "exp": -10,
+          "id": "heat",
+          "init": 0,
+          "t": "conserved"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "energy",
+          "init": 3,
+          "t": "f64"
+        }
+      ],
+      "id": "ant",
+      "patch": false
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "k": "count",
+        "kind": "ant"
+      },
+      "id": "ants"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "energy",
+        "k": "total",
+        "kind": "ant"
+      },
+      "id": "energy"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "grass",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "grass"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "heat",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "heat"
+    }
+  ],
+  "name": "synchronous-procedures-inlined",
+  "params": [
+    {
+      "def": 1,
+      "id": "rate",
+      "max": 4,
+      "min": 0,
+      "t": "real"
+    }
+  ],
+  "routines": [],
+  "rules": [
+    {
+      "body": [
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "grass",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 0
+                },
+                {
+                  "field": "age",
+                  "k": "set",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 0
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "grass",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 0,
+                "k": "cmp",
+                "op": ">"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "field": "age",
+              "k": "change",
+              "mote": {
+                "k": "me"
+              },
+              "value": {
+                "k": "param",
+                "name": "rate"
+              }
+            },
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "field": "grass",
+                      "k": "set",
+                      "mote": {
+                        "k": "me"
+                      },
+                      "value": 1
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "field": "age",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": 2,
+                    "k": "cmp",
+                    "op": ">"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ]
+        },
+        {
+          "body": [
+            {
+              "amount": {
+                "fn": "max",
+                "k": "math",
+                "x": {
+                  "a": {
+                    "a": {
+                      "field": "heat",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
+                    "b": {
+                      "field": "heat",
+                      "k": "of",
+                      "mote": {
+                        "k": "local",
+                        "name": "next"
+                      }
+                    },
+                    "k": "arith",
+                    "op": "-"
+                  },
+                  "b": 16,
+                  "k": "arith",
+                  "op": "/"
+                },
+                "y": 0
+              },
+              "field": "heat",
+              "from": {
+                "k": "me"
+              },
+              "k": "transfer",
+              "kind": "cell",
+              "to": {
+                "k": "local",
+                "name": "next"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "k": "neighbours",
+            "of": {
+              "k": "me"
+            }
+          },
+          "var": "next"
+        }
+      ],
+      "mode": "sync",
+      "name": "grow",
+      "on": "cell"
+    },
+    {
+      "body": [
+        {
+          "field": "energy",
+          "k": "change",
+          "mote": {
+            "k": "me"
+          },
+          "value": -1
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "die",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              ],
+              "when": {
+                "a": {
+                  "field": "energy",
+                  "k": "of",
+                  "mote": {
+                    "k": "me"
+                  }
+                },
+                "b": 1,
+                "k": "cmp",
+                "op": "<"
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [
+            {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "at": {
+                        "k": "at",
+                        "mote": {
+                          "k": "me"
+                        }
+                      },
+                      "fields": [
+                        {
+                          "field": "energy",
+                          "value": 4
+                        }
+                      ],
+                      "k": "spawn",
+                      "kind": "ant"
+                    }
+                  ],
+                  "when": {
+                    "k": "chance",
+                    "p": 0.25
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            }
+          ]
+        }
+      ],
+      "mode": "sync",
+      "name": "live",
+      "on": "ant"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "age",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "plot"
+            },
+            "value": {
+              "k": "below",
+              "n": 3
+            }
+          },
+          {
+            "field": "heat",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "plot"
+            },
+            "value": {
+              "k": "below",
+              "n": 8
+            }
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "at": {
+                      "k": "local",
+                      "name": "plot"
+                    },
+                    "fields": [
+                      {
+                        "field": "energy",
+                        "value": {
+                          "a": {
+                            "k": "below",
+                            "n": 5
+                          },
+                          "b": 1,
+                          "k": "arith",
+                          "op": "+"
+                        }
+                      }
+                    ],
+                    "k": "spawn",
+                    "kind": "ant"
+                  }
+                ],
+                "when": {
+                  "k": "chance",
+                  "p": 0.5
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "plot"
+      }
+    ],
+    "salt": 17
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "von-neumann",
+    "sizes": [
+      8,
+      8
+    ]
+  },
+  "v": 2
+}

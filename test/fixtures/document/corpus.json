@@ -885,6 +885,19 @@
       "id": "ring-view",
       "seed": 5,
       "ticks": 12
+    },
+    {
+      "document": "corpus/synchronous-procedures.json",
+      "equals": "synchronous-procedures-inlined",
+      "id": "synchronous-procedures",
+      "seed": 5,
+      "ticks": 20
+    },
+    {
+      "document": "corpus/synchronous-procedures-inlined.json",
+      "id": "synchronous-procedures-inlined",
+      "seed": 5,
+      "ticks": 20
     }
   ]
 }
