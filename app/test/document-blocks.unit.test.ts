@@ -862,7 +862,7 @@ describe("fields in place of JSON text", () => {
           heading: ["alive", "alive"],
           kind: "cell",
           label: "Marks",
-          size: { field: "alive", range: "auto" },
+          size: { field: "alive", range: [0, { k: "param", name: "size" }] },
         },
         { colour: { by: "class", class: FIRST_CLASS }, kind: "cell", label: "Plain" },
       ],
@@ -878,7 +878,8 @@ describe("fields in place of JSON text", () => {
     }
     expect(marks.getFieldValue("colour_by")).toBe("field");
     expect(marks.getFieldValue("colour_palette")).toBe("diverging");
-    expect(marks.getFieldValue("colour_range_min")).toBe(-1);
+    expect(marks.getInputTargetBlock("colour_range_min")?.getFieldValue("value")).toBe(-1);
+    expect(marks.getInputTargetBlock("size_range_max")?.type).toBe("motes_param");
     expect(marks.getFieldValue("heading1")).toBe("alive");
     expect(marks.getFieldValue("size_by")).toBe("field");
     expect(plain.getFieldValue("colour_class")).toBe(FIRST_CLASS);

@@ -251,12 +251,12 @@ export interface AgentLayerOptions {
   readonly colourBy?: string;
   /** The palette of `colourBy`; sequential when absent. */
   readonly palette?: PaletteName;
-  /** The range of `colourBy`; fitted to what is shown when absent. */
-  readonly colourRange?: readonly [number, number];
+  /** The range of `colourBy`, each end evaluated for each world built as a cell layer's are; fitted to what is shown when absent. */
+  readonly colourRange?: readonly [LayerBound, LayerBound];
   /** The field sizing each mark, its low end smallest. */
   readonly sizeBy?: string;
-  /** The range of `sizeBy`; fitted to what is shown when absent. */
-  readonly sizeRange?: readonly [number, number];
+  /** The range of `sizeBy`, as `colourRange` is of `colourBy`. */
+  readonly sizeRange?: readonly [LayerBound, LayerBound];
   /** The fields holding each mote's heading, one per coordinate of the space. */
   readonly heading?: readonly string[];
 }
@@ -602,7 +602,7 @@ export interface Model extends TierMembers {
    * @param kind - The free kind drawn.
    * @param label - Its name in an interface.
    * @param options - Colour, size and heading.
-   * @throws RangeError unless exactly one of `class` and `colourBy` is given, or for a field the kind lacks.
+   * @throws RangeError unless exactly one of `class` and `colourBy` is given, or for a field the kind lacks; and when a world is built, for a range whose low end is not below its high end.
    */
   agentLayer: (kind: KindRef, label: string, options: Readonly<AgentLayerOptions>) => void;
   /**

@@ -1,10 +1,12 @@
-import type { AgentLayerSpec, LayerSpec, ParameterSpec, ParameterValue } from "../models.ts";
+import type { ParameterSpec, ParameterValue } from "../models.ts";
 import { agentLayersOf, checkValue, buildWorld, layersOf } from "./build.ts";
 import { DeclaredConstant } from "./constants.ts";
 import { checkedCell, current, currentValues, kindOf, spaceOf, spendWork } from "./frame.ts";
 import type {
   CouplingDeclaration,
   Declaration,
+  DeclaredAgentLayer,
+  DeclaredRange,
   KindDeclaration,
   ProjectionDeclaration,
   SpaceDeclaration,
@@ -17,6 +19,7 @@ import type {
   FieldRef,
   Fields,
   KindMembers,
+  LayerBound,
   Model,
   ModelOptions,
   MoteList,
@@ -260,9 +263,9 @@ function declareParameter(
 /**
  * A layer's range: both ends, or neither for a range fitted to what is shown.
  * @param bounds - The low and high ends, or `undefined`.
- * @returns The range.
+ * @returns The range, its ends not yet evaluated.
  */
-function rangeOf(bounds: readonly [number, number] | undefined): LayerSpec["range"] {
+function rangeOf(bounds: readonly [LayerBound, LayerBound] | undefined): DeclaredRange {
   return bounds === undefined ? "auto" : [bounds[0], bounds[1]];
 }
 
@@ -290,7 +293,7 @@ function agentLayerOf(
   declared: Readonly<KindDeclaration>,
   label: string,
   options: Readonly<Parameters<Model["agentLayer"]>[2]>,
-): AgentLayerSpec {
+): DeclaredAgentLayer {
   if (declared.anchored) {
     throw new RangeError(`${declared.name} is a patch kind: draw it with layer`);
   }
@@ -303,7 +306,7 @@ function agentLayerOf(
       checkField(declared, field);
     }
   }
-  const colour: AgentLayerSpec["colour"] =
+  const colour: DeclaredAgentLayer["colour"] =
     colourBy === undefined
       ? { by: "class", class: options.class ?? 0 }
       : {
@@ -649,7 +652,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
       });
     },
     definition: () => ({
-      agentLayers: agentLayersOf(declaration),
+      agentLayers: agentLayersOf(declaration, Object.fromEntries(declaration.defaults)),
       baselineTicks: options.baselineTicks ?? DEFAULT_BASELINE_TICKS,
       category: options.category ?? "showcase",
       defaults: Object.fromEntries(declaration.defaults),
@@ -681,7 +684,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
         kind: field.kind,
         label,
         palette,
-        range: bounds === undefined ? "auto" : [bounds[0], bounds[1]],
+        range: rangeOf(bounds),
       });
     },
     projection: (view) => {

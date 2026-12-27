@@ -32,6 +32,8 @@ import { inFrame, kindOf, withValues } from "./frame.ts";
 import type {
   CouplingDeclaration,
   Declaration,
+  DeclaredAgentLayer,
+  DeclaredRange,
   Frame,
   KindDeclaration,
   TierDeclaration,
@@ -107,6 +109,35 @@ function resolveValues(declaration: Readonly<Declaration>, chosen: Values): Valu
 }
 
 /**
+ * A layer's range for some values: each end evaluated.
+ * @param what - What the range is of, for an error.
+ * @param range - The range as declared.
+ * @param values - The values of the world being built, or the defaults.
+ * @returns The range.
+ * @throws RangeError when an end is not a number or the low end is not below the high end.
+ */
+function rangeOf(what: string, range: DeclaredRange, values: Values): LayerSpec["range"] {
+  if (range === "auto") {
+    return "auto";
+  }
+  const [low, high] = range.map((bound) => {
+    const value = withValues(values, () => numberOf(bound, values));
+    if (typeof value !== "number") {
+      throw new RangeError(`an end of the range of ${what} is not a number`);
+    }
+
+    return value;
+  });
+  if (low === undefined || high === undefined || !(low < high)) {
+    throw new RangeError(
+      `the range of ${what} has its low end ${String(low)} at or above its high end ${String(high)}`,
+    );
+  }
+
+  return [low, high];
+}
+
+/**
  * The layers a declaration describes, for some values: each end of a range evaluated.
  * @param declaration - The declaration.
  * @param values - The values of the world being built, or the defaults.
@@ -114,35 +145,54 @@ function resolveValues(declaration: Readonly<Declaration>, chosen: Values): Valu
  * @throws RangeError when an end is not a number or the low end is not below the high end.
  */
 export function layersOf(declaration: Readonly<Declaration>, values: Values): LayerSpec[] {
-  return declaration.layers.map((layer) => {
-    if (layer.range === "auto") {
-      return { ...layer, range: "auto" };
-    }
-    const [low, high] = layer.range.map((bound) => {
-      const value = withValues(values, () => numberOf(bound, values));
-      if (typeof value !== "number") {
-        throw new RangeError(`an end of the range of the ${layer.label} layer is not a number`);
-      }
-
-      return value;
-    });
-    if (low === undefined || high === undefined || !(low < high)) {
-      throw new RangeError(
-        `the range of the ${layer.label} layer has its low end ${String(low)} at or above its high end ${String(high)}`,
-      );
-    }
-
-    return { ...layer, range: [low, high] };
-  });
+  return declaration.layers.map((layer) => ({
+    ...layer,
+    range: rangeOf(`the ${layer.label} layer`, layer.range, values),
+  }));
 }
 
 /**
- * The agent layers a declaration describes: those declared, then one for each free kind no layer of either sort draws, named for the kind and in the first class no other agent layer has, so every mote of a world is seen.
- * @param declaration - The declaration.
- * @returns The layers as a registered model lists them.
+ * An agent layer for some values: each end of the ranges of its colour and its size evaluated.
+ * @param layer - The layer as declared.
+ * @param values - The values of the world being built, or the defaults.
+ * @returns The layer as a registered model lists it.
+ * @throws RangeError when an end is not a number or a low end is not below its high end.
  */
-export function agentLayersOf(declaration: Readonly<Declaration>): AgentLayerSpec[] {
-  const declared = declaration.agentLayers.map((layer) => ({ ...layer }));
+function agentLayerFor(layer: DeclaredAgentLayer, values: Values): AgentLayerSpec {
+  const { colour, size, ...rest } = layer;
+
+  return {
+    ...rest,
+    colour:
+      colour.by === "class"
+        ? colour
+        : {
+            ...colour,
+            range: rangeOf(`the colour of the ${layer.label} layer`, colour.range, values),
+          },
+    ...(size === undefined
+      ? {}
+      : {
+          size: {
+            ...size,
+            range: rangeOf(`the size of the ${layer.label} layer`, size.range, values),
+          },
+        }),
+  };
+}
+
+/**
+ * The agent layers a declaration describes, for some values: those declared, then one for each free kind no layer of either sort draws, named for the kind and in the first class no other agent layer has, so every mote of a world is seen.
+ * @param declaration - The declaration.
+ * @param values - The values of the world being built, or the defaults.
+ * @returns The layers as a registered model lists them.
+ * @throws RangeError when an end of a range is not a number or a low end is not below its high end.
+ */
+export function agentLayersOf(
+  declaration: Readonly<Declaration>,
+  values: Values,
+): AgentLayerSpec[] {
+  const declared = declaration.agentLayers.map((layer) => agentLayerFor(layer, values));
   const drawn = new Set([...declaration.layers, ...declared].map(({ kind }) => kind));
   const undrawn = [...declaration.kinds.values()].filter(
     ({ anchored, name }) => !anchored && !drawn.has(name),
@@ -381,7 +431,7 @@ export function buildWorld(
     return store;
   };
   const layers = layersOf(declaration, values);
-  const agentLayers = agentLayersOf(declaration);
+  const agentLayers = agentLayersOf(declaration, values);
   const layerData = (kind: string, field: string): LayerData => {
     const { anchored } = kindOf(declaration, kind);
     const store = storeOf(kind);

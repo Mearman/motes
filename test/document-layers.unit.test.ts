@@ -75,40 +75,68 @@ describe("a layer of a free kind", () => {
   });
 });
 
-describe("the ends of a layer's range", () => {
+/** An agent layer whose marks are coloured and sized by a field, each over a range. */
+const MARKS: readonly Edit[] = [
+  { path: ["kinds", 1], value: AGENT_KIND },
+  {
+    path: ["agentLayers", 0],
+    value: {
+      colour: { by: "field", field: "energy", palette: "sequential", range: "auto" },
+      kind: "ant",
+      label: "Ants",
+      size: { field: "energy", range: "auto" },
+    },
+  },
+];
+
+describe.each([
+  ["a layer's range", RANGE],
+  ["the range of an agent layer's colour", ["agentLayers", 0, "colour", "range"] as const],
+  ["the range of an agent layer's size", ["agentLayers", 0, "size", "range"] as const],
+])("the ends of %s", (_what, at) => {
+  const given = (range: unknown, ...edits: readonly Edit[]): readonly Diagnostic[] =>
+    findings([...MARKS, ...edits, { path: at, value: range }]);
+
   it.each([
     ["a parameter", [0, SIZE]],
     ["arithmetic over the parameters", [NEGATED_SIZE, SIZE]],
     ["a real parameter", [0, DENSITY]],
     ["two numbers", [-1, 1]],
   ])("accepts %s", (_name, range) => {
-    expect(findings([{ path: RANGE, value: range }])).toEqual([]);
+    expect(given(range)).toEqual([]);
+  });
+
+  it("prints and reads back as the same document from either language", () => {
+    const document = documentOf([...MARKS, { path: at, value: [NEGATED_SIZE, SIZE] }]);
+    for (const read of [
+      parseTypeScript(printTypeScript(document).text),
+      parsePython(printPython(document).text),
+    ]) {
+      expect(read.ok ? read.document : read.diagnostics).toEqual(document);
+    }
   });
 
   it("refuses an end that reads a parameter that is not declared", () => {
-    expect(findings([{ path: RANGE, value: [0, { k: "param", name: "ghost" }] }])).toContainEqual(
-      expect.objectContaining({ path: [...RANGE, 1], rule: "unknown-parameter" }),
+    expect(given([0, { k: "param", name: "ghost" }])).toContainEqual(
+      expect.objectContaining({ path: [...at, 1], rule: "unknown-parameter" }),
     );
   });
 
   it("refuses an end that reads a choice parameter", () => {
     expect(
-      findings([
-        { path: ["params", 2], value: RULE_CHOICE },
-        { path: RANGE, value: [{ k: "param", name: "rule" }, 1] },
-      ]),
-    ).toContainEqual(expect.objectContaining({ path: [...RANGE, 0], rule: "layer-range" }));
+      given([{ k: "param", name: "rule" }, 1], { path: ["params", 2], value: RULE_CHOICE }),
+    ).toContainEqual(expect.objectContaining({ path: [...at, 0], rule: "layer-range" }));
   });
 
   it("refuses an end that reads more than numbers, parameters, arithmetic and maths", () => {
-    expect(findings([{ path: RANGE, value: [0, { k: "random" }] }])).toContainEqual(
-      expect.objectContaining({ path: [...RANGE, 1], rule: "layer-range" }),
+    expect(given([0, { k: "random" }])).toContainEqual(
+      expect.objectContaining({ path: [...at, 1], rule: "layer-range" }),
     );
   });
 
   it("refuses two numbers whose low end is not below the high end", () => {
-    expect(findings([{ path: RANGE, value: [1, 1] }])).toContainEqual(
-      expect.objectContaining({ path: RANGE, rule: "layer-range" }),
+    expect(given([1, 1])).toContainEqual(
+      expect.objectContaining({ path: at, rule: "layer-range" }),
     );
   });
 });

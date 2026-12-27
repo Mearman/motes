@@ -167,13 +167,13 @@ export const SIZE_BY: Options = [
   ["a field", "field"],
 ];
 
-/** The names of the fields of a number range typed into a block: the dropdown of its mode and its two ends. */
-export function numberRangeNames(key: string): {
-  readonly max: string;
-  readonly min: string;
-  readonly mode: string;
-} {
-  return { max: `${key}_max`, min: `${key}_min`, mode: `${key}_mode` };
+/**
+ * The name of the range of an agent layer's colour or size, which its names are made from.
+ * @param key - The member's name.
+ * @returns The range's name.
+ */
+export function agentRangeKey(key: string): string {
+  return `${key}_range`;
 }
 
 /** The names of the fields of an agent layer's colour. */
@@ -379,14 +379,13 @@ function socketCheck(member: Extract<Member, { m: "value" | "values" }>): InputP
   return member.socket === "condition" ? CONDITION_CHECK : null;
 }
 
-/** Plans a range of numbers typed into the block: its mode, then the ends it holds when fixed. */
-function planNumberRange(planner: Planner, key: string): void {
-  const names = numberRangeNames(key);
-  planner.field({ field: "label", text: "over" });
+/** Plans a range: its mode, then a socket for each of the ends it holds when fixed. */
+function planRange(planner: Planner, key: string): void {
+  const names = rangeNames(key);
   planner.field({ field: "dropdown", name: names.mode, options: RANGE_OPTIONS });
-  planner.field({ field: "number", name: names.min });
+  planner.input(names.min, "value");
   planner.field({ field: "label", text: "to" });
-  planner.field({ field: "number", name: names.max });
+  planner.input(names.max, "value");
 }
 
 /** Plans the fields and inputs one member draws. */
@@ -553,7 +552,8 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       planner.field({ field: "names", name: names.field, of: "field" });
       planner.field({ field: "label", text: "in" });
       planner.field({ field: "dropdown", name: names.palette, options: PALETTE_OPTIONS });
-      planNumberRange(planner, `${key}_range`);
+      planner.field({ field: "label", text: "over" });
+      planRange(planner, agentRangeKey(key));
       planner.input(endName(key), "endRow");
       break;
     }
@@ -570,7 +570,8 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       planner.field({ field: "dropdown", name: names.by, options: SIZE_BY });
       planner.field({ field: "label", text: "field" });
       planner.field({ field: "names", name: names.field, of: "field" });
-      planNumberRange(planner, `${key}_range`);
+      planner.field({ field: "label", text: "over" });
+      planRange(planner, agentRangeKey(key));
       break;
     }
     case "number": {
@@ -609,11 +610,7 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       break;
     }
     case "range": {
-      const names = rangeNames(key);
-      planner.field({ field: "dropdown", name: names.mode, options: RANGE_OPTIONS });
-      planner.input(names.min, "value");
-      planner.field({ field: "label", text: "to" });
-      planner.input(names.max, "value");
+      planRange(planner, key);
       break;
     }
     case "const": {

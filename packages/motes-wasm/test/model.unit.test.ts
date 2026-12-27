@@ -132,39 +132,6 @@ const CASES: Readonly<Record<string, () => void>> = {
     probe.m.metric("sum", () => probe.cell.all().sum(probe.cell.heat));
     expect(probe.m.build(SEED).metrics().sum).toBe(CELLS);
   },
-  "model.agentLayer": () => {
-    const probe = declare();
-    probe.m.agentLayer(probe.walker, "Walkers", { class: 1, sizeBy: "energy" });
-    probe.m.agentLayer(probe.walker, "Energy", {
-      colourBy: "energy",
-      colourRange: [0, FOUR],
-      heading: ["energy"],
-      palette: "diverging",
-    });
-    expect(probe.m.definition().agentLayers).toStrictEqual([
-      {
-        colour: { by: "class", class: 1 },
-        kind: "walker",
-        label: "Walkers",
-        size: { field: "energy", range: "auto" },
-      },
-      {
-        colour: { by: "field", field: "energy", palette: "diverging", range: [0, FOUR] },
-        heading: ["energy"],
-        kind: "walker",
-        label: "Energy",
-      },
-    ]);
-    expect(() => {
-      probe.m.agentLayer(probe.walker, "None", {});
-    }).toThrow(RangeError);
-    expect(() => {
-      probe.m.agentLayer(probe.walker, "Both", { class: 1, colourBy: "energy" });
-    }).toThrow(RangeError);
-    expect(() => {
-      probe.m.agentLayer(probe.walker, "Missing", { class: 1, sizeBy: "mass" });
-    }).toThrow(RangeError);
-  },
   "model.agents": () => {
     const probe = declare();
     expect(() => probe.m.agents("walker", {})).toThrow(RangeError);

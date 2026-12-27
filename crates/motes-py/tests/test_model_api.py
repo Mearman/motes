@@ -264,6 +264,37 @@ def case_model_agent_layer() -> None:
     )
 
 
+def test_an_agent_layer_scales_with_the_parameters() -> None:
+    """Check that an agent layer's ranges are evaluated for the world that is built."""
+    scaled = Probe()
+    scaled.m.agent_layer(
+        scaled.walker,
+        "Scaled",
+        colour_by="energy",
+        colour_range=(0, scaled.size),
+        size_by="energy",
+        size_range=(scaled.rate, lambda: scaled.size.value + 1),
+    )
+
+    def ranges(values: dict[str, float]) -> list[object]:
+        layer = scaled.m.build(SEED, values).agent_layers[0]
+        colour = layer["colour"]
+        return [colour["range"] if colour["by"] == "field" else None, layer["size"]["range"]]
+
+    expect.equal(ranges({}), [(0, SIDE), (0.5, SIDE + 1)])
+    expect.equal(ranges({"rate": 0, "size": SIDE + 1}), [(0, SIDE + 1), (0, SIDE + 2)])
+    expect.equal(scaled.m.definition()["agentLayers"][0]["size"]["range"], (0.5, SIDE + 1))
+    inverted = Probe()
+    inverted.m.agent_layer(
+        inverted.walker,
+        "Inverted",
+        class_=1,
+        size_by="energy",
+        size_range=(inverted.size, inverted.rate),
+    )
+    raises(ValueError, lambda: inverted.m.build(SEED))
+
+
 def case_model_agents() -> None:
     """Check that a kind name is used once and a field may not be named for a member."""
     probe = Probe()

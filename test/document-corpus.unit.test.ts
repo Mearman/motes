@@ -183,6 +183,7 @@ describe("the printed TypeScript on the engine", () => {
         using world = built;
         using registered = createModelWorld(entry.registered ?? "", entry.values ?? {}, entry.seed);
         expect(world.layers).toEqual(registered.layers);
+        expect(world.agentLayers).toEqual(registered.agentLayers);
       });
     }
 

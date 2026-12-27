@@ -261,9 +261,11 @@ class AgentLayerOptions(TypedDict, total=False):
 
     `colour_by` is the field colouring each mark through `palette` (sequential when absent).
 
-    `colour_range` is its range, fitted to what is shown when absent.
+    `colour_range` is its range, fitted to what is shown when absent. Each end is a number, a
+    parameter, a constant or a function of them, evaluated for each world built.
 
-    `size_by` is the field sizing each mark over `size_range`, its low end smallest.
+    `size_by` is the field sizing each mark over `size_range`, its low end smallest and its ends
+    as those of `colour_range`.
 
     `heading` names the fields holding each mote's heading, one per coordinate of the space.
     """
@@ -271,9 +273,9 @@ class AgentLayerOptions(TypedDict, total=False):
     class_: int
     colour_by: str
     palette: _Palette
-    colour_range: tuple[float, float]
+    colour_range: tuple[LayerBound, LayerBound]
     size_by: str
-    size_range: tuple[float, float]
+    size_range: tuple[LayerBound, LayerBound]
     heading: Sequence[str]
 
 
@@ -366,7 +368,9 @@ class Constant:
     that of the world whose rule, setup or metric is running.
     """
 
-    def __init__(self, name: str, given: float | Parameter | Constant | Callable[[], float]) -> None:
+    def __init__(
+        self, name: str, given: float | Parameter | Constant | Callable[[], float]
+    ) -> None:
         """Make the constant of a name from its value."""
         self.name = name
         self._given = given
@@ -546,6 +550,15 @@ class _DeclaredLayer:
 
 
 @dataclass
+class _DeclaredAgentLayer:
+    """An agent layer as declared, the ends of its ranges not yet evaluated."""
+
+    spec: AgentLayerSpec
+    colour_bounds: tuple[LayerBound, LayerBound] | None
+    size_bounds: tuple[LayerBound, LayerBound] | None
+
+
+@dataclass
 class _Declaration:
     id: str
     title: str
@@ -558,7 +571,7 @@ class _Declaration:
     kinds: dict[str, _Kind] = field(default_factory=dict)
     metrics: dict[str, Callable[[], float]] = field(default_factory=dict)
     layers: list[_DeclaredLayer] = field(default_factory=list)
-    agent_layers: list[AgentLayerSpec] = field(default_factory=list)
+    agent_layers: list[_DeclaredAgentLayer] = field(default_factory=list)
     tiers: list[_Tier] = field(default_factory=lambda: [_Tier(None)])
     couplings: list[_Coupling] = field(default_factory=list)
     projection: _Projection | None = None
@@ -2196,6 +2209,27 @@ def _number_for(what: str, given: SpaceSize, values: Values) -> float:
     return value
 
 
+def _resolved_range(
+    what: str,
+    bounds: tuple[LayerBound, LayerBound] | None,
+    values: Values,
+) -> tuple[float, float] | Literal["auto"]:
+    """Return a layer's range with each end evaluated, "auto" when it declares none.
+
+    Raises:
+        ValueError: When an end is not a number or the low end is not below the high end.
+
+    """
+    if bounds is None:
+        return "auto"
+    low = _number_for(f"the low end of {what}", bounds[0], values)
+    high = _number_for(f"the high end of {what}", bounds[1], values)
+    if not low < high:
+        message = f"the range of {what} has its low end {low} at or above its high end {high}"
+        raise ValueError(message)
+    return (low, high)
+
+
 def _resolved_layers(layers: Sequence[_DeclaredLayer], values: Values) -> list[LayerSpec]:
     """Return the layers as a registered model lists them, each end of a range evaluated.
 
@@ -2203,27 +2237,16 @@ def _resolved_layers(layers: Sequence[_DeclaredLayer], values: Values) -> list[L
         ValueError: When an end is not a number or the low end is not below the high end.
 
     """
-    resolved: list[LayerSpec] = []
-    for layer in layers:
-        spec: LayerSpec = {
+    return [
+        {
             "kind": layer.kind,
             "field": layer.field,
             "label": layer.label,
             "palette": layer.palette,
-            "range": "auto",
+            "range": _resolved_range(f"the {layer.label} layer", layer.bounds, values),
         }
-        if layer.bounds is not None:
-            low = _number_for(f"the low end of the {layer.label} layer", layer.bounds[0], values)
-            high = _number_for(f"the high end of the {layer.label} layer", layer.bounds[1], values)
-            if not low < high:
-                message = (
-                    f"the range of the {layer.label} layer has its low end {low} at or above "
-                    f"its high end {high}"
-                )
-                raise ValueError(message)
-            spec["range"] = (low, high)
-        resolved.append(spec)
-    return resolved
+        for layer in layers
+    ]
 
 
 def _whole_count(count: float, what: str) -> int:
@@ -2524,13 +2547,38 @@ def _sparse_chunk_size(kind: _Kind) -> int | None:
     )
 
 
-def _resolved_agent_layers(declaration: _Declaration) -> list[AgentLayerSpec]:
-    """Return the agent layers a declaration describes.
+def _agent_layer_for(layer: _DeclaredAgentLayer, values: Values) -> AgentLayerSpec:
+    """Return an agent layer with each end of the ranges of its colour and its size evaluated.
+
+    Raises:
+        ValueError: When an end is not a number or a low end is not below its high end.
+
+    """
+    spec = layer.spec.copy()
+    label = spec["label"]
+    colour = spec["colour"]
+    if colour["by"] == "field":
+        spec["colour"] = {
+            **colour,
+            "range": _resolved_range(
+                f"the colour of the {label} layer", layer.colour_bounds, values
+            ),
+        }
+    if "size" in spec:
+        spec["size"] = {
+            "field": spec["size"]["field"],
+            "range": _resolved_range(f"the size of the {label} layer", layer.size_bounds, values),
+        }
+    return spec
+
+
+def _resolved_agent_layers(declaration: _Declaration, values: Values) -> list[AgentLayerSpec]:
+    """Return the agent layers a declaration describes, for some values.
 
     They are those declared, then one for each free kind no layer of either sort draws, named for
     the kind and in the first class no other agent layer has, so every mote of a world is seen.
     """
-    declared = [layer.copy() for layer in declaration.agent_layers]
+    declared = [_agent_layer_for(layer, values) for layer in declaration.agent_layers]
     drawn = {layer["kind"] for layer in declared} | {layer.kind for layer in declaration.layers}
     undrawn = [
         kind.name
@@ -2655,20 +2703,20 @@ class _RingView:
 
     def __init__(
         self,
-        declaration: _Declaration,
-        spaces: Sequence[_Lattice],
-        stores: Sequence[_TierStore],
+        source: _ViewSource,
         index: int,
         system: int | None,
     ) -> None:
         """View the ring of tier `index`, among the bodies of the star system of tier `system`."""
+        declaration = source.declaration
+        spaces = source.spaces
         ring = spaces[index]
         if not isinstance(ring, _motes.TopopolisSpace):
             message = f"the ring of {declaration.id} is not a topopolis"
             raise TypeError(message)
         self._declaration = declaration
-        self._agent_layers = _resolved_agent_layers(declaration)
-        self._stores = stores
+        self._agent_layers = source.agent_layers
+        self._stores = source.stores
         self._index = index
         self._ring = ring
         # A ring other than the one the projection names is drawn as if there were no projection.
@@ -3065,6 +3113,8 @@ class _ViewSource:
     """What the view of a tier reads of its world."""
 
     declaration: _Declaration
+    # The agent layers, the ends of their ranges evaluated for the world.
+    agent_layers: Sequence[AgentLayerSpec]
     spaces: Sequence[_Lattice]
     # Each tier's store.
     stores: Sequence[_TierStore]
@@ -3095,9 +3145,7 @@ class TierView:
             None
             if self._about is None
             else _RingView(
-                source.declaration,
-                source.spaces,
-                source.stores,
+                source,
                 self._about,
                 _system_tier(source.declaration, tier) if self._about == tier else tier,
             )
@@ -3221,7 +3269,7 @@ class Simulation:
         self._declaration = declaration
         self._values = _resolve_values(declaration, chosen)
         self._layers = _resolved_layers(declaration.layers, self._values)
-        self._agent_layers = _resolved_agent_layers(declaration)
+        self._agent_layers = _resolved_agent_layers(declaration, self._values)
         self._seed = seed & _UINT32_MASK
         self._spaces = _tier_spaces(declaration, self._values, self._seed)
         rules = _RuleAccess()
@@ -3265,6 +3313,7 @@ class Simulation:
         view = TierView(
             _ViewSource(
                 declaration=self._declaration,
+                agent_layers=self._agent_layers,
                 spaces=self._spaces,
                 stores=self._stores,
                 describe=self.tier_space,
@@ -3622,19 +3671,6 @@ _IDENTIFIER = r"[a-z][a-z0-9_]*"
 _METRIC_NAME = r"[a-z][A-Za-z0-9_]*"
 _PARAMETER_NAME = r"[a-z][A-Za-z0-9_]*"
 _MODEL_ID = r"[a-z][a-z0-9_-]*"
-
-
-def _range_of(
-    what: str,
-    low: float | None,
-    high: float | None,
-) -> tuple[float, float] | Literal["auto"]:
-    if low is None and high is None:
-        return "auto"
-    if low is None or high is None:
-        message = f"{what} needs both ends of its range or neither"
-        raise ValueError(message)
-    return (low, high)
 
 
 class _TierMembers:
@@ -4182,7 +4218,7 @@ class Model(_TierMembers):
         declaration.defaults[name] = initial
 
     def _check_unused(self, name: str) -> None:
-        """Check that neither a parameter nor a constant has a name: a model reads both by theirs."""
+        """Check that no parameter or constant has a name yet, as a model reads both by name."""
         for what, names in (
             ("parameter", self._declaration.parameters),
             ("constant", self._declaration.constants),
@@ -4349,7 +4385,7 @@ class Model(_TierMembers):
                 "by": "field",
                 "field": colour_by,
                 "palette": options.get("palette", "sequential"),
-                "range": _range_of("colour_range", *options.get("colour_range", (None, None))),
+                "range": "auto",
             }
         elif class_ is not None:
             colour = {"by": "class", "class": class_}
@@ -4361,11 +4397,13 @@ class Model(_TierMembers):
         if size_by is not None:
             layer["size"] = {
                 "field": size_by,
-                "range": _range_of("size_range", *options.get("size_range", (None, None))),
+                "range": "auto",
             }
         if "heading" in options:
             layer["heading"] = list(options["heading"])
-        self._declaration.agent_layers.append(layer)
+        self._declaration.agent_layers.append(
+            _DeclaredAgentLayer(layer, options.get("colour_range"), options.get("size_range")),
+        )
 
     def definition(self) -> ModelDefinition:
         """Return the model as plain data, as a registered model carries it."""
@@ -4379,7 +4417,7 @@ class Model(_TierMembers):
             "defaults": dict(declaration.defaults),
             "baselineTicks": declaration.baseline_ticks,
             "layers": _resolved_layers(declaration.layers, declaration.defaults),
-            "agentLayers": _resolved_agent_layers(declaration),
+            "agentLayers": _resolved_agent_layers(declaration, declaration.defaults),
         }
         if len(declaration.tiers) > 1:
             definition["multiTier"] = True

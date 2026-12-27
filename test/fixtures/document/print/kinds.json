@@ -22,6 +22,41 @@
             "field": "energy",
             "range": "auto"
           }
+        },
+        {
+          "colour": {
+            "by": "field",
+            "field": "energy",
+            "palette": "sequential",
+            "range": [
+              0,
+              {
+                "k": "param",
+                "name": "size"
+              }
+            ]
+          },
+          "heading": [
+            "vx",
+            "vx"
+          ],
+          "kind": "sheep",
+          "label": "Sizes",
+          "size": {
+            "field": "energy",
+            "range": [
+              1,
+              {
+                "a": {
+                  "k": "param",
+                  "name": "size"
+                },
+                "b": 2,
+                "k": "arith",
+                "op": "*"
+              }
+            ]
+          }
         }
       ],
       "kinds": [
@@ -98,10 +133,12 @@
       "v": 1
     },
     "python": [
-      "probe.agent_layer(sheep, \"Sheep\", colour_by=\"energy\", palette=\"sequential\", colour_range=(0, 10), size_by=\"energy\", heading=[\"vx\", \"vx\"])"
+      "probe.agent_layer(sheep, \"Sheep\", colour_by=\"energy\", palette=\"sequential\", colour_range=(0, 10), size_by=\"energy\", heading=[\"vx\", \"vx\"])",
+      "probe.agent_layer(sheep, \"Sizes\", colour_by=\"energy\", palette=\"sequential\", colour_range=(0, size), size_by=\"energy\", size_range=(1, lambda: size.value * 2.0), heading=[\"vx\", \"vx\"])"
     ],
     "typescript": [
-      "probe.agentLayer(sheep, \"Sheep\", { colourBy: \"energy\", palette: \"sequential\", colourRange: [0, 10], sizeBy: \"energy\", heading: [\"vx\", \"vx\"] });"
+      "probe.agentLayer(sheep, \"Sheep\", { colourBy: \"energy\", palette: \"sequential\", colourRange: [0, 10], sizeBy: \"energy\", heading: [\"vx\", \"vx\"] });",
+      "probe.agentLayer(sheep, \"Sizes\", { colourBy: \"energy\", palette: \"sequential\", colourRange: [0, size], sizeBy: \"energy\", sizeRange: [1, () => size.value * 2], heading: [\"vx\", \"vx\"] });"
     ]
   },
   "all": {

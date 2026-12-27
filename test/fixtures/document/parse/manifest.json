@@ -4368,7 +4368,7 @@
       "language": "typescript",
       "line": 23,
       "origin": "dialect",
-      "reason": "a layer's range has a low end and a high end, each a number, a parameter or a function of the parameters"
+      "reason": "a layer's range has a low end and a high end, each a number, a parameter, a constant or a function of the parameters"
     },
     {
       "base": "life",
@@ -4384,7 +4384,7 @@
       "language": "python",
       "line": 22,
       "origin": "dialect",
-      "reason": "a layer's range has a low end and a high end, each a number, a parameter or a function of the parameters"
+      "reason": "a layer's range has a low end and a high end, each a number, a parameter, a constant or a function of the parameters"
     },
     {
       "base": "life",
