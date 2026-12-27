@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { test } from "./stall-diagnostics.ts";
 import type { BrowserContext, Page } from "@playwright/test";
 import { precacheEntries } from "../../app/src/offline/precache-manifest.ts";
-import { withEvidence } from "./failure-report.ts";
+import { describeRefusal, withEvidence } from "./failure-report.ts";
 
 /** One visit's download of the whole app, the Python runtime included, about thirty megabytes, on a shared machine or across the internet; this only guards against a hang. */
 export const READY_MS = 300_000;
@@ -94,6 +94,11 @@ const READ_OFFLINE_STATE = `(async () => {
 export interface FaultWatch {
   readonly faults: Faults;
   /**
+   * Every answer so far that was not a success, with what the host's edge said of it.
+   * @returns One description per answer, in order.
+   */
+  readonly refused: () => readonly string[];
+  /**
    * Describes how far the service worker got, for a first visit that never became ready: its registration and install states, the caches' entry counts, the status element, every response that was not a success and every request that failed (cancelled ones too), and the console's errors and warnings from the page and its workers.
    * @returns The description, one fact per line.
    */
@@ -129,7 +134,13 @@ export async function watchFaults(
   });
   context.on("response", (response) => {
     if (!response.ok() && response.status() !== NOT_MODIFIED) {
-      refused.push(`${String(response.status())} ${response.url()}`);
+      refused.push(
+        describeRefusal({
+          headers: response.headers(),
+          status: response.status(),
+          url: response.url(),
+        }),
+      );
     }
   });
   context.on("requestfailed", (request) => {
@@ -154,7 +165,8 @@ export async function watchFaults(
   });
   page.on("console", (message) => {
     if (message.type() === "error" && !leaving) {
-      faults.errors.push(`${page.url()}: ${message.text()}`);
+      // The message of a file the host refused does not name the file; where it was logged from does.
+      faults.errors.push(`${page.url()}: ${message.text()} (${message.location().url})`);
     }
   });
   page.on("pageerror", (error) => {
@@ -178,6 +190,7 @@ export async function watchFaults(
       ].join("\n");
     },
     faults,
+    refused: () => [...refused],
     leave: async () => {
       leaving = true;
       await page.goto("about:blank");

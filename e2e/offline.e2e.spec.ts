@@ -840,7 +840,10 @@ test("after one visit, every route, a model, a Python model and an experiment wo
           .filter((path) => !NEVER_CACHED.some(({ pattern }) => pattern.test(path.slice(1)))),
       ).toEqual([]);
     }
-    expect(watch.faults).toEqual({ errors: [], failed: [], foreign: [] });
+    expect(
+      watch.faults,
+      `answers that were not a success: ${JSON.stringify(watch.refused())}`,
+    ).toEqual({ errors: [], failed: [], foreign: [] });
   } finally {
     await server?.close();
   }
