@@ -9,8 +9,9 @@ import {
   spaceShape,
   volumeLayout,
 } from "@mearman/motes/web";
-import type { DrawnSpace, ViewMode, ViewSelection, WorkerResponse } from "@mearman/motes/web";
+import type { DrawnSpace, ViewMode, ViewSelection, WorkerRequest, WorkerResponse } from "@mearman/motes/web";
 import { shapeChanges } from "../../test/support/shape-changes.ts";
+import { failingModel, FAILS_AFTER } from "../../test/support/failing-models.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 import { loadPrintedModel } from "../src/runtime/printed-model.ts";
 import { createRunner } from "../src/runner.ts";
@@ -281,6 +282,85 @@ describe("the runner of a loaded program", () => {
         type: "error",
       },
     ]);
+  });
+});
+
+/** The slice the failing program's world is drawn as. */
+const FAILING_VIEW = {
+  axes: [0, 1],
+  cells: true,
+  fixed: [0, 0],
+  hiddenAgents: [],
+  layer: 0,
+} as const;
+/** A tick past the one the failing program fails in. */
+const PAST_FAILURE = FAILS_AFTER + 1;
+/** A speed at which a frame draws several ticks, so the run fails with ticks computed that no frame has drawn. */
+const FAST = 240;
+
+/**
+ * Builds the program whose rule fails after {@link FAILS_AFTER} ticks.
+ * @param tick - The tick its build goes to.
+ * @returns What the runner says, and a function that asks it something more and settles once it has answered.
+ */
+async function failingRunner(tick: number): Promise<{
+  readonly ask: (request: WorkerRequest) => Promise<void>;
+  readonly received: WorkerResponse[];
+}> {
+  const received: WorkerResponse[] = [];
+  const handle = createRunner((response) => {
+    received.push(response);
+  });
+  const ask = async (request: WorkerRequest): Promise<void> =>
+    new Promise((answered) => {
+      handle(request, answered);
+    });
+  await ask({
+    model: "grazing",
+    seed: SEED,
+    source: failingModel("rule"),
+    tick,
+    type: "init",
+    values: {},
+    view: FAILING_VIEW,
+  });
+
+  return { ask, received };
+}
+
+describe("the last whole tick of a run that fails", () => {
+  const WAYS: readonly {
+    readonly from: number;
+    readonly request?: WorkerRequest;
+    readonly way: string;
+  }[] = [
+    { from: PAST_FAILURE, way: "a link opens past it" },
+    { from: 0, request: { tick: PAST_FAILURE, type: "seek" }, way: "the scrubber goes past it" },
+    { from: FAILS_AFTER, request: { type: "step" }, way: "a step goes past it" },
+    {
+      from: 0,
+      request: { ticksPerSecond: FAST, type: "play" },
+      way: "a run plays past it, several ticks to a frame",
+    },
+  ];
+  it.each(WAYS)("is drawn before the failure is said when $way", async ({ from, request }) => {
+    const { ask, received } = await failingRunner(from);
+    if (request !== undefined) {
+      await ask(request);
+    }
+    await expect.poll(() => received.at(-1)?.type).toBe("error");
+    expect(received.at(-1)).toMatchObject({ tick: FAILS_AFTER, type: "error" });
+    const whole = await failingRunner(FAILS_AFTER);
+    const expected = frames(whole.received).at(-1);
+    const shown = frames(received).at(-1);
+    expect(received.at(-2)).toBe(shown);
+    expect(shown).toMatchObject({
+      digest: expected?.digest,
+      metrics: expected?.metrics,
+      playing: false,
+      tick: FAILS_AFTER,
+    });
+    expect(Array.from(shown?.values ?? [])).toEqual(Array.from(expected?.values ?? []));
   });
 });
 

@@ -185,6 +185,14 @@ test("a model that stopped cannot be played, says why, and names the tick it sto
   await expect(play).toBeDisabled();
   await expect(play).toHaveAccessibleDescription(/another seed or another parameter value/u);
   await expect(page.getByRole("button", { name: "Run model" })).toBeDisabled();
+  // What is drawn, read out and scrubbed to is the tick the alert names, not an empty world at tick 0.
+  await expect(
+    page.getByRole("img", { name: `at tick ${String(FAILS_AFTER)}` }),
+  ).toBeVisible();
+  await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(FAILS_AFTER)}`);
+  const scrubber = page.locator('[role="slider"][aria-label="Tick"]');
+  await expect(scrubber).toHaveAttribute("aria-valuenow", String(FAILS_AFTER));
+  await expect(play).toHaveAccessibleDescription(/stopped at this tick/u);
 
   // The same for a model that ran, until it came to the tick it fails in.
   await page.goto(`/${await codeLink("typescript", { source: failingModel("rule"), tick: 0 })}`);
