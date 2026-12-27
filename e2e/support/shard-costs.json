@@ -2449,6 +2449,11 @@
     "firefox": 9,
     "webkit": 8.4
   },
+  "offline-retry.e2e.spec.ts › a file the server refuses is named in the faults, which its message on the console leaves out": {
+    "chromium": 0.2,
+    "firefox": 1.1,
+    "webkit": 0.3
+  },
   "offline-retry.e2e.spec.ts › a service worker that fails to install once is registered again and the app still becomes ready for offline use": {
     "chromium": 9,
     "firefox": 7.5,

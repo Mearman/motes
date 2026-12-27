@@ -50,6 +50,32 @@ function servedWheel(): string {
   return `/${PYODIDE_DIRECTORY}${wheel}`;
 }
 
+test("a file the server refuses is named in the faults, which its message on the console leaves out", async ({
+  browserName,
+  context,
+  page,
+}) => {
+  const server = await serveBuild(DIST);
+  try {
+    const address = new URL("version.json", server.origin).href;
+    const watch = await watchFaults(context, page, new URL(server.origin).origin);
+    // An image rather than the app, whose own requests would be among the answers.
+    await page.goto(new URL(precachedIcon(), server.origin).href);
+    server.failOnce("/version.json");
+    await page.evaluate("fetch('/version.json').then((response) => response.status)");
+
+    await expect.poll(() => watch.refused()).toEqual([`503 ${address}`]);
+    // Firefox writes nothing on the console for a request the page made itself.
+    if (browserName === "firefox") {
+      expect(watch.faults.errors).toEqual([]);
+    } else {
+      await expect.poll(() => watch.faults.errors).toEqual([expect.stringContaining(address)]);
+    }
+  } finally {
+    await server.close();
+  }
+});
+
 test("a service worker that fails to install once is registered again and the app still becomes ready for offline use", async ({
   context,
   page,
