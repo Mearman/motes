@@ -51,7 +51,10 @@ test("a model whose Python cannot be downloaded says so and leaves no error unca
 }) => {
   const uncaught = await withoutPython(page);
   await page.goto(`/${await codeLink("python")}`);
-  await page.getByRole("button", { name: "Run the code" }).click({ timeout: OPEN_MS });
+  await page
+    .getByRole("region", { name: "Model pane" })
+    .getByRole("button", { name: "Run the code" })
+    .click({ timeout: OPEN_MS });
   await expect(page.getByText("Python could not be downloaded").first()).toBeVisible({
     timeout: OPEN_MS,
   });

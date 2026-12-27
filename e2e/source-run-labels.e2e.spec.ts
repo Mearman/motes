@@ -56,9 +56,9 @@ test("the Source panel's button that runs the model and the Python form's button
   // Play stays in the bar above the source, and does what the header's button does.
   const play = page.getByRole("button", { exact: true, name: "Play" });
   await expect(play).toBeInViewport();
-  const fillOf = `(button) => getComputedStyle(button).backgroundColor`;
-  expect(fills[0], "Play alone is filled as the way to run the model").not.toBe(
-    await play.evaluate<unknown>(fillOf),
+  await expect(play, "Play alone is filled as the way to run the model").not.toHaveCSS(
+    "background-color",
+    String(fills[0]),
   );
   // What checks the code against the stage stands apart from the seed and the ticks, which it does not read.
   const fields = page.getByRole("group", { name: "From the first tick" });

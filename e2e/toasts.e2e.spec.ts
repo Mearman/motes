@@ -18,6 +18,10 @@ const TRY_MS = 1000;
  * @param page - The page.
  */
 async function open(page: Page): Promise<void> {
+  // A link the clipboard refuses is shown to be copied by hand in a toast that does not close itself, and engines differ in whether they refuse, so the clipboard takes every link.
+  await page.addInitScript(() => {
+    Reflect.set(navigator, "clipboard", { writeText: async () => Promise.resolve() });
+  });
   await page.clock.install();
   await page.goto("/#/model/life");
   await expect(page.getByRole("status", { name: "Digest" })).toBeVisible({
