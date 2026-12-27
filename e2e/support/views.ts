@@ -216,6 +216,24 @@ export async function sidewaysOf(page: Page, view: Exclude<View, "Blocks">): Pro
 }
 
 /**
+ * Scrolls a code view sideways to a distance from the start of its lines.
+ * @param page - The model's page, with the view shown.
+ * @param view - The view, with a line that reaches past its edge by at least that distance.
+ * @param left - The distance in pixels.
+ */
+export async function scrollSideways(
+  page: Page,
+  view: Exclude<View, "Blocks">,
+  left: number,
+): Promise<void> {
+  await viewFrame(page, view)
+    .locator(".cm-scroller")
+    .evaluate((scroller: Readonly<Scroller>, to: number) => {
+      scroller.scrollTo({ left: to });
+    }, left);
+}
+
+/**
  * Scrolls a code view to the end of its longest line, as reading it does, which takes the start of every line out of sight.
  * @param page - The model's page, with the view shown.
  * @param view - The view, with a line longer than it is wide.

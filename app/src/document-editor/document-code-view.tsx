@@ -17,6 +17,7 @@ import type { CodeLanguage } from "./controller.ts";
 import { linkedLines, linkLines } from "./linked-lines.ts";
 import { onceShown, scrollToLine } from "./reveal.ts";
 import type { CodeTarget } from "./reveal.ts";
+import { wordInView } from "./word-in-view.ts";
 
 /** The props of a code view of the document. */
 export interface DocumentCodeViewProps {
@@ -98,6 +99,7 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
           basicSetup,
           lintGutter(),
           linkedLines,
+          wordInView(),
           first.language === "python" ? python() : javascript(),
           theme.current.of(codeTheme(first.dark ? "dark" : "light")),
           lock.current.of(lockOf(first.readOnly)),

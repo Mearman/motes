@@ -16,6 +16,7 @@ import { textProblems } from "./support/page-contrast.ts";
 import { popupProblems, restingProblems } from "./support/popup-legibility.ts";
 import { settleColoursInPlace } from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
+import { scrollSideways, sidewaysOf } from "./support/views.ts";
 
 const SCHEMES = ["light", "dark"] as const;
 /** The windows a popup is read in: a phone, a desktop, and a screen wide enough for two views of the source but not three. */
@@ -26,6 +27,8 @@ const WINDOWS = {
 } as const;
 /** Gives up on tooltips that never stay open to be read, which is a defect worth failing on; it only guards against a hang. */
 const READ_HANG_GUARD_MS = 60_000;
+/** A sideways scroll of the code past the padding before a line's text and short of two letters, in pixels. */
+const NAME_START_HIDDEN_PX = 12;
 /** The narrowest window with the workbench's docks, which a phone has not. */
 const NARROWEST_DOCKED = { height: 1024, width: 768 } as const;
 /** The state whose tooltips belong to a dock. */
@@ -148,3 +151,20 @@ for (const name of namesOf(OPEN)) {
     }
   }
 }
+
+test("the completions of a name show while a sideways scroll had hidden the name's start", async ({
+  page,
+}) => {
+  const popup = "code completions";
+  const { selector } = POPUPS[popup];
+  await page.setViewportSize(WINDOWS.desktop);
+  await OPEN[popup](page);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(selector)).toHaveCount(0);
+  // As far as a caret two letters into a line lets the editor stay scrolled: the caret shows and the line's start does not.
+  await scrollSideways(page, "TypeScript", NAME_START_HIDDEN_PX);
+  expect(await sidewaysOf(page, "TypeScript")).toBe(NAME_START_HIDDEN_PX);
+  await page.keyboard.type("n");
+  await expect(page.locator(selector).filter({ visible: true }).first()).toBeVisible();
+  await expect.poll(async () => outsideWindow(page, selector)).toEqual([]);
+});
