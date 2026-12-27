@@ -34,6 +34,11 @@ export const NON_MODIFIERS: ReadonlySet<string> = new Set([
   "use",
 ]);
 
+/** What each browser check adds to the program that type-checks them all, with the loading of the types counted in, on an idle host in milliseconds, taken as the slowest of repeated runs there. */
+export const MS_PER_SOURCE = 90;
+/** What building the program over Playwright's types and one fixture costs on an idle host in milliseconds, taken as the slowest of repeated runs there: it loads the types, which every program pays once. */
+export const MS_TO_LOAD_TYPES = 4000;
+
 /** A source file to analyse: a path inside the repository and, for one that is not on disk, its text. */
 export interface SourceFile {
   readonly path: string;
@@ -58,11 +63,23 @@ export function e2eSources(): readonly SourceFile[] {
 }
 
 /**
+ * The lines of a fixture that end with a marker comment.
+ * @param text - The fixture's text.
+ * @param marker - The marker, without its comment slashes.
+ * @returns The one-based line numbers.
+ */
+export function markedLines(text: string, marker: string): number[] {
+  return text
+    .split("\n")
+    .flatMap((line, index) => (line.endsWith(`// ${marker}`) ? [index + 1] : []));
+}
+
+/**
  * Builds a program over the given files with the repository's compiler options.
  * @param files - The files to analyse; one with text is served from memory, so a fixture needs no file of its own.
  * @returns The program.
  */
-function programOf(files: readonly SourceFile[]): ts.Program {
+export function programOf(files: readonly SourceFile[]): ts.Program {
   const configPath = join(ROOT, "tsconfig.json");
   const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
   const options = ts.parseJsonConfigFileContent(read.config, ts.sys, ROOT).options;
