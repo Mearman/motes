@@ -169,14 +169,14 @@
   "name": "reaction-diffusion",
   "params": [
     {
-      "def": 0.035,
+      "def": 0.042,
       "id": "feed",
       "max": 0.1,
       "min": 0,
       "t": "real"
     },
     {
-      "def": 0.065,
+      "def": 0.0615,
       "id": "kill",
       "max": 0.1,
       "min": 0,

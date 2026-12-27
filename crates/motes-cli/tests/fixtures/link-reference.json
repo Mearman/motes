@@ -56,14 +56,14 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoiZHJvcGxldHMiLCJwIjp7ImNhcGFjaXR5IjoxLCJyYWluIjowLjA0LCJyZWxpZWYiOjYsInNpemUiOjI0fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzEzLDEzXSwibCI6MH19",
+    "fragment": "3.eyJtIjoiZHJvcGxldHMiLCJwIjp7ImNhcGFjaXR5IjozLCJyYWluIjowLjA0LCJyZWxpZWYiOjYsInNpemUiOjI0fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzEzLDEzXSwibCI6MH19",
     "fromModel": true,
     "model": "droplets",
     "name": "droplets defaults",
     "seed": 1,
     "tick": 0,
     "values": {
-      "capacity": 1,
+      "capacity": 3,
       "rain": 0.04,
       "relief": 6,
       "size": 24
@@ -135,18 +135,18 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoiZmlyZS1zdWNjZXNzaW9uIiwicCI6eyJsaWdodG5pbmciOjAuMDAwMDAyLCJtYXR1cml0eSI6NjAsIm5laWdoYm91cmhvb2QiOiJ2b24tbmV1bWFubiIsInNpemUiOjQ4LCJzcHJlYWQiOjAuNn0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsyNCwyNF0sImwiOjB9fQ",
+    "fragment": "3.eyJtIjoiZmlyZS1zdWNjZXNzaW9uIiwicCI6eyJsaWdodG5pbmciOjAuMDAwMDEsIm1hdHVyaXR5Ijo2MCwibmVpZ2hib3VyaG9vZCI6InZvbi1uZXVtYW5uIiwic2l6ZSI6NDgsInNwcmVhZCI6MC41NH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsyNCwyNF0sImwiOjB9fQ",
     "fromModel": true,
     "model": "fire-succession",
     "name": "fire-succession defaults",
     "seed": 1,
     "tick": 0,
     "values": {
-      "lightning": 0.000002,
+      "lightning": 0.00001,
       "maturity": 60,
       "neighbourhood": "von-neumann",
       "size": 48,
-      "spread": 0.6
+      "spread": 0.54
     },
     "view": {
       "axes": [
@@ -161,17 +161,17 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoiZmxvY2tpbmciLCJwIjp7ImFsaWdubWVudCI6MC4zLCJjb2hlc2lvbiI6MC4xLCJjb3VudCI6NjAsInNlcGFyYXRpb24iOjAuNCwic2VwYXJhdGlvbkRpc3RhbmNlIjoxLjUsInNpemUiOjI0LCJzcGVlZExpbWl0IjowLjQsInZpc2lvbiI6M30sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxMiwxMl0sImwiOjB9fQ",
+    "fragment": "3.eyJtIjoiZmxvY2tpbmciLCJwIjp7ImFsaWdubWVudCI6MC44LCJjb2hlc2lvbiI6MC4xLCJjb3VudCI6NzUsInNlcGFyYXRpb24iOjAuNywic2VwYXJhdGlvbkRpc3RhbmNlIjoxLjUsInNpemUiOjI0LCJzcGVlZExpbWl0IjowLjQsInZpc2lvbiI6M30sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxMiwxMl0sImwiOjB9fQ",
     "fromModel": true,
     "model": "flocking",
     "name": "flocking defaults",
     "seed": 1,
     "tick": 0,
     "values": {
-      "alignment": 0.3,
+      "alignment": 0.8,
       "cohesion": 0.1,
-      "count": 60,
-      "separation": 0.4,
+      "count": 75,
+      "separation": 0.7,
       "separationDistance": 1.5,
       "size": 24,
       "speedLimit": 0.4,
@@ -272,7 +272,7 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoiaGVhdmVucy1yaXZlciIsInAiOnsiZm9jdXNTZWdtZW50Ijo5MDAwMDAsInJpdmVyRmxvdyI6MSwic2VnbWVudHMiOjE4MDAwMDAsInN0b3JtSW50ZW5zaXR5IjowLjcsInN1cnZlaWxsYW5jZSI6MC42NSwidGVjaERyaWZ0IjowLjM1fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzkwMDAwMCwwLDBdLCJsIjowfX0",
+    "fragment": "3.eyJtIjoiaGVhdmVucy1yaXZlciIsInAiOnsiZm9jdXNTZWdtZW50Ijo5MDAwMDAsInJpdmVyRmxvdyI6MSwic2VnbWVudHMiOjE4MDAwMDAsInN0b3JtSW50ZW5zaXR5IjowLjcsInN1cnZlaWxsYW5jZSI6MC41MSwidGVjaERyaWZ0IjowLjM1fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzkwMDAwMCwwLDBdLCJsIjowfX0",
     "fromModel": true,
     "model": "heavens-river",
     "name": "heavens-river defaults",
@@ -283,7 +283,7 @@
       "riverFlow": 1,
       "segments": 1800000,
       "stormIntensity": 0.7,
-      "surveillance": 0.65,
+      "surveillance": 0.51,
       "techDrift": 0.35
     },
     "view": {
@@ -346,7 +346,7 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoibGlmZS1jdWJpYyIsInAiOnsiYmlydGhfbWF4Ijo3LCJiaXJ0aF9taW4iOjcsImRlbnNpdHkiOjAuMSwic2l6ZSI6MTYsInN1cnZpdmVfbWF4Ijo3LCJzdXJ2aXZlX21pbiI6NH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOls4LDgsOF0sImwiOjB9fQ",
+    "fragment": "3.eyJtIjoibGlmZS1jdWJpYyIsInAiOnsiYmlydGhfbWF4Ijo3LCJiaXJ0aF9taW4iOjUsImRlbnNpdHkiOjAuMSwic2l6ZSI6MTYsInN1cnZpdmVfbWF4Ijo3LCJzdXJ2aXZlX21pbiI6NH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOls4LDgsOF0sImwiOjB9fQ",
     "fromModel": true,
     "model": "life-cubic",
     "name": "life-cubic defaults",
@@ -354,7 +354,7 @@
     "tick": 0,
     "values": {
       "birth_max": 7,
-      "birth_min": 7,
+      "birth_min": 5,
       "density": 0.1,
       "size": 16,
       "survive_max": 7,
@@ -374,19 +374,19 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoibGlmZS1oeXBlcmN1YmljIiwicCI6eyJiaXJ0aF9tYXgiOjcsImJpcnRoX21pbiI6NywiZGVuc2l0eSI6MC4xLCJzaXplIjo3LCJzdXJ2aXZlX21heCI6MTIsInN1cnZpdmVfbWluIjo2fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzMsMywzLDNdLCJsIjowfX0",
+    "fragment": "3.eyJtIjoibGlmZS1oeXBlcmN1YmljIiwicCI6eyJiaXJ0aF9tYXgiOjgsImJpcnRoX21pbiI6NywiZGVuc2l0eSI6MC4xLCJzaXplIjo3LCJzdXJ2aXZlX21heCI6MjQsInN1cnZpdmVfbWluIjoxNH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlszLDMsMywzXSwibCI6MH19",
     "fromModel": true,
     "model": "life-hypercubic",
     "name": "life-hypercubic defaults",
     "seed": 1,
     "tick": 0,
     "values": {
-      "birth_max": 7,
+      "birth_max": 8,
       "birth_min": 7,
       "density": 0.1,
       "size": 7,
-      "survive_max": 12,
-      "survive_min": 6
+      "survive_max": 24,
+      "survive_min": 14
     },
     "view": {
       "axes": [
@@ -456,14 +456,14 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoicGVyY29sYXRpb24iLCJwIjp7Im9jY3VwYXRpb24iOjAuNiwic2l6ZSI6NDh9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0",
+    "fragment": "3.eyJtIjoicGVyY29sYXRpb24iLCJwIjp7Im9jY3VwYXRpb24iOjAuNjgsInNpemUiOjQ4fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzI0LDI0XSwibCI6MH19",
     "fromModel": true,
     "model": "percolation",
     "name": "percolation defaults",
     "seed": 1,
     "tick": 0,
     "values": {
-      "occupation": 0.6,
+      "occupation": 0.68,
       "size": 48
     },
     "view": {
@@ -479,19 +479,19 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoicGxhbmV0IiwicCI6eyJldmFwb3JhdGlvbiI6MSwiaGFyc2huZXNzIjoyLCJtdXRhdGlvbiI6MC4xLCJvcmdhbmlzbXMiOjYwLCJzaXplIjo2LCJzb2lsIjoxMiwidXBsaWZ0IjoxfSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwwXSwiZiI6W10sImwiOjB9fQ",
+    "fragment": "3.eyJtIjoicGxhbmV0IiwicCI6eyJldmFwb3JhdGlvbiI6NiwiaGFyc2huZXNzIjoyLCJtdXRhdGlvbiI6MC4yNSwib3JnYW5pc21zIjo2MCwic2l6ZSI6MTAsInNvaWwiOjE1LCJ1cGxpZnQiOjF9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDBdLCJmIjpbXSwibCI6MH19",
     "fromModel": true,
     "model": "planet",
     "name": "planet defaults",
     "seed": 1,
     "tick": 0,
     "values": {
-      "evaporation": 1,
+      "evaporation": 6,
       "harshness": 2,
-      "mutation": 0.1,
+      "mutation": 0.25,
       "organisms": 60,
-      "size": 6,
-      "soil": 12,
+      "size": 10,
+      "soil": 15,
       "uplift": 1
     },
     "view": {
@@ -504,7 +504,7 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoicHJlZGF0b3ItcHJleSIsInAiOnsiaW5pdGlhbF9zaGVlcCI6MTAwLCJpbml0aWFsX3dvbHZlcyI6MzAsInJlZ3Jvd3RoX3RpbWUiOjMwLCJzaGVlcF9nYWluIjo0LCJzaGVlcF9yZXByb2R1Y3Rpb24iOjAuMDUsInNpemUiOjMyLCJ3b2xmX2dhaW4iOjMwLCJ3b2xmX3JlcHJvZHVjdGlvbiI6MC4wNX0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxNiwxNl0sImwiOjB9fQ",
+    "fragment": "3.eyJtIjoicHJlZGF0b3ItcHJleSIsInAiOnsiaW5pdGlhbF9zaGVlcCI6MTAwLCJpbml0aWFsX3dvbHZlcyI6MzAsInJlZ3Jvd3RoX3RpbWUiOjI1LCJzaGVlcF9nYWluIjo2LjUsInNoZWVwX3JlcHJvZHVjdGlvbiI6MC4xNCwic2l6ZSI6MzIsIndvbGZfZ2FpbiI6MTQsIndvbGZfcmVwcm9kdWN0aW9uIjowLjA1fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzE2LDE2XSwibCI6MH19",
     "fromModel": true,
     "model": "predator-prey",
     "name": "predator-prey defaults",
@@ -513,11 +513,11 @@
     "values": {
       "initial_sheep": 100,
       "initial_wolves": 30,
-      "regrowth_time": 30,
-      "sheep_gain": 4,
-      "sheep_reproduction": 0.05,
+      "regrowth_time": 25,
+      "sheep_gain": 6.5,
+      "sheep_reproduction": 0.14,
       "size": 32,
-      "wolf_gain": 30,
+      "wolf_gain": 14,
       "wolf_reproduction": 0.05
     },
     "view": {
@@ -561,14 +561,14 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoicmFpbi1mbG93IiwicCI6eyJyYWluIjowLjAxLCJyZWxpZWYiOjYsInNpemUiOjI0fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzEzLDEzXSwibCI6MH19",
+    "fragment": "3.eyJtIjoicmFpbi1mbG93IiwicCI6eyJyYWluIjowLjAwMiwicmVsaWVmIjo2LCJzaXplIjoyNH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxMywxM10sImwiOjB9fQ",
     "fromModel": true,
     "model": "rain-flow",
     "name": "rain-flow defaults",
     "seed": 1,
     "tick": 0,
     "values": {
-      "rain": 0.01,
+      "rain": 0.002,
       "relief": 6,
       "size": 24
     },
@@ -585,15 +585,15 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoicmVhY3Rpb24tZGlmZnVzaW9uIiwicCI6eyJmZWVkIjowLjAzNSwia2lsbCI6MC4wNjUsInNpemUiOjQ4fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzI0LDI0XSwibCI6MH19",
+    "fragment": "3.eyJtIjoicmVhY3Rpb24tZGlmZnVzaW9uIiwicCI6eyJmZWVkIjowLjA0Miwia2lsbCI6MC4wNjE1LCJzaXplIjo0OH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsyNCwyNF0sImwiOjB9fQ",
     "fromModel": true,
     "model": "reaction-diffusion",
     "name": "reaction-diffusion defaults",
     "seed": 1,
     "tick": 0,
     "values": {
-      "feed": 0.035,
-      "kill": 0.065,
+      "feed": 0.042,
+      "kill": 0.0615,
       "size": 48
     },
     "view": {
@@ -656,7 +656,7 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoic2VlZC1kaXNwZXJzYWwiLCJwIjp7ImRpc3BlcnNhbCI6MywiZmVjdW5kaXR5IjowLjUsImZvdW5kZXJzIjoxMiwibWF0dXJpdHkiOjgsIm1vcnRhbGl0eSI6MC4wMiwic2l6ZSI6NDgsIndpbmQiOjB9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDFdLCJmIjpbMjQsMjRdLCJsIjowfX0",
+    "fragment": "3.eyJtIjoic2VlZC1kaXNwZXJzYWwiLCJwIjp7ImRpc3BlcnNhbCI6MywiZmVjdW5kaXR5IjowLjI1LCJmb3VuZGVycyI6NjAsIm1hdHVyaXR5Ijo4LCJtb3J0YWxpdHkiOjAuMDUsInNpemUiOjQ4LCJ3aW5kIjowfSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzI0LDI0XSwibCI6MH19",
     "fromModel": true,
     "model": "seed-dispersal",
     "name": "seed-dispersal defaults",
@@ -664,10 +664,10 @@
     "tick": 0,
     "values": {
       "dispersal": 3,
-      "fecundity": 0.5,
-      "founders": 12,
+      "fecundity": 0.25,
+      "founders": 60,
       "maturity": 8,
-      "mortality": 0.02,
+      "mortality": 0.05,
       "size": 48,
       "wind": 0
     },
@@ -813,14 +813,14 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoidHJhZmZpYyIsInAiOnsiZGVuc2l0eSI6MC4yLCJsZW5ndGgiOjEwMCwibWF4U3BlZWQiOjUsInNsb3dkb3duIjowLjN9LCJzIjoxLCJ0IjowLCJ2Ijp7ImEiOlswLDBdLCJmIjpbNTBdLCJsIjowfX0",
+    "fragment": "3.eyJtIjoidHJhZmZpYyIsInAiOnsiZGVuc2l0eSI6MC4zOCwibGVuZ3RoIjoxMDAsIm1heFNwZWVkIjo1LCJzbG93ZG93biI6MC4zfSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwwXSwiZiI6WzUwXSwibCI6MH19",
     "fromModel": true,
     "model": "traffic",
     "name": "traffic defaults",
     "seed": 1,
     "tick": 0,
     "values": {
-      "density": 0.2,
+      "density": 0.38,
       "length": 100,
       "maxSpeed": 5,
       "slowdown": 0.3
@@ -911,14 +911,14 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoid2F0ZXJzaGVkIiwicCI6eyJyYWluIjowLjAxLCJyZWxpZWYiOjYsInNpemUiOjI0fSwicyI6MSwidCI6MCwidiI6eyJhIjpbMCwxXSwiZiI6WzEzLDEzXSwibCI6MH19",
+    "fragment": "3.eyJtIjoid2F0ZXJzaGVkIiwicCI6eyJyYWluIjowLjAwMiwicmVsaWVmIjo2LCJzaXplIjoyNH0sInMiOjEsInQiOjAsInYiOnsiYSI6WzAsMV0sImYiOlsxMywxM10sImwiOjB9fQ",
     "fromModel": true,
     "model": "watershed",
     "name": "watershed defaults",
     "seed": 1,
     "tick": 0,
     "values": {
-      "rain": 0.01,
+      "rain": 0.002,
       "relief": 6,
       "size": 24
     },
@@ -1140,7 +1140,7 @@
     }
   },
   {
-    "fragment": "3.eyJtIjoiaGVhdmVucy1yaXZlciIsInAiOnsiZm9jdXNTZWdtZW50Ijo5MDAwMDAsInJpdmVyRmxvdyI6MSwic2VnbWVudHMiOjE4MDAwMDAsInN0b3JtSW50ZW5zaXR5IjowLjcsInN1cnZlaWxsYW5jZSI6MC42NSwidGVjaERyaWZ0IjowLjM1fSwicyI6NywidCI6MjAsInYiOnsiYSI6WzAsMV0sImYiOls5MDAwMDAsMCwwXSwibCI6MH19",
+    "fragment": "3.eyJtIjoiaGVhdmVucy1yaXZlciIsInAiOnsiZm9jdXNTZWdtZW50Ijo5MDAwMDAsInJpdmVyRmxvdyI6MSwic2VnbWVudHMiOjE4MDAwMDAsInN0b3JtSW50ZW5zaXR5IjowLjcsInN1cnZlaWxsYW5jZSI6MC41MSwidGVjaERyaWZ0IjowLjM1fSwicyI6NywidCI6MjAsInYiOnsiYSI6WzAsMV0sImYiOls5MDAwMDAsMCwwXSwibCI6MH19",
     "fromModel": true,
     "model": "heavens-river",
     "name": "heavens-river at a later tick",
@@ -1151,7 +1151,7 @@
       "riverFlow": 1,
       "segments": 1800000,
       "stormIntensity": 0.7,
-      "surveillance": 0.65,
+      "surveillance": 0.51,
       "techDrift": 0.35
     },
     "view": {

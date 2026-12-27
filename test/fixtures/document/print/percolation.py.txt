@@ -19,7 +19,7 @@ from motes.model import (
 
 # Site percolation: cells are occupied at random and neighbouring occupied cells form clusters, which span the lattice from top to bottom above a critical occupation probability.
 percolation = model("percolation")
-occupation = percolation.real("occupation", initial=0.6, minimum=0, maximum=1)
+occupation = percolation.real("occupation", initial=0.68, minimum=0, maximum=1)
 size = percolation.integer("size", initial=48, minimum=8, maximum=256)
 percolation.bounded([size, size], "von-neumann")
 cell = percolation.patches("cell", occupied=u8(0))

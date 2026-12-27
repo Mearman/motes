@@ -20,7 +20,7 @@ use std::sync::Arc;
 const LENGTH_MIN: f64 = 20.0;
 const LENGTH_MAX: f64 = 1000.0;
 const LENGTH_DEFAULT: f64 = 100.0;
-const DENSITY_DEFAULT: f64 = 0.2;
+const DENSITY_DEFAULT: f64 = 0.38;
 const SPEED_MAX: f64 = 10.0;
 const SPEED_DEFAULT: f64 = 5.0;
 const SLOWDOWN_DEFAULT: f64 = 0.3;

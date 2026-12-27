@@ -80,7 +80,7 @@
   "name": "percolation",
   "params": [
     {
-      "def": 0.6,
+      "def": 0.68,
       "id": "occupation",
       "max": 1,
       "min": 0,

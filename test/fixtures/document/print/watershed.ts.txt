@@ -20,7 +20,7 @@ import {
 
 // Every cell of a generated terrain is labelled by the basin it drains to, showing the drainage divides, while rain pools in the basins without moving them.
 const watershed = model("watershed");
-const rain = watershed.real("rain", { initial: 0.01, min: 0, max: 0.125 });
+const rain = watershed.real("rain", { initial: 0.002, min: 0, max: 0.125 });
 const relief = watershed.real("relief", { initial: 6, min: 0, max: 32 });
 const size = watershed.integer("size", { initial: 24, min: 8, max: 64 });
 watershed.bounded([() => size.value + 2, () => size.value + 2], "von-neumann");

@@ -24,7 +24,7 @@ pub const STORM_INTENSITY_DEFAULT: f64 = 0.7;
 /// Default Quinlan technology drift factor.
 pub const TECH_DRIFT_DEFAULT: f64 = 0.35;
 /// Default ANEC-23 surveillance level.
-pub const SURVEILLANCE_DEFAULT: f64 = 0.65;
+pub const SURVEILLANCE_DEFAULT: f64 = 0.51;
 /// Stored baseline tick horizon.
 pub const BASELINE_TICKS: u64 = 40;
 

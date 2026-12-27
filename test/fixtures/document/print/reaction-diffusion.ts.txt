@@ -12,8 +12,8 @@ import {
 
 // The Gray-Scott reaction-diffusion system: a seeded square of one substance spreads through a field of another.
 const reaction_diffusion = model("reaction-diffusion");
-const feed = reaction_diffusion.real("feed", { initial: 0.035, min: 0, max: 0.1 });
-const kill = reaction_diffusion.real("kill", { initial: 0.065, min: 0, max: 0.1 });
+const feed = reaction_diffusion.real("feed", { initial: 0.042, min: 0, max: 0.1 });
+const kill = reaction_diffusion.real("kill", { initial: 0.0615, min: 0, max: 0.1 });
 const size = reaction_diffusion.integer("size", { initial: 48, min: 16, max: 256 });
 reaction_diffusion.torus([size, size], "von-neumann");
 const cell = reaction_diffusion.patches("cell", { u: f64(1), v: f64(0) });

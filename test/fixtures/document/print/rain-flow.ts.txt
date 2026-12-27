@@ -19,7 +19,7 @@ import {
 
 // Rain falls on generated terrain from a reservoir and runs downhill into pools, over the edge of a ring of sink cells.
 const rain_flow = model("rain-flow");
-const rain = rain_flow.real("rain", { initial: 0.01, min: 0, max: 0.125 });
+const rain = rain_flow.real("rain", { initial: 0.002, min: 0, max: 0.125 });
 const relief = rain_flow.real("relief", { initial: 6, min: 0, max: 32 });
 const size = rain_flow.integer("size", { initial: 24, min: 8, max: 64 });
 rain_flow.bounded([() => size.value + 2, () => size.value + 2], "von-neumann");

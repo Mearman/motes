@@ -2,11 +2,11 @@ import { below, count, i32, model, random, total, u8 } from "@mearman/motes-wasm
 
 // Grass, shrub and forest on a torus: stands age from grass to forest and burn more readily as they do, and fire sets them back to grass, so large burns are followed by waves of regrowth.
 const fire_succession = model("fire-succession");
-const lightning = fire_succession.real("lightning", { initial: 0.000002, min: 0, max: 0.01 });
+const lightning = fire_succession.real("lightning", { initial: 0.00001, min: 0, max: 0.01 });
 const maturity = fire_succession.integer("maturity", { initial: 60, min: 6, max: 300 });
 const neighbourhood = fire_succession.choice("neighbourhood", { initial: "von-neumann", choices: ["von-neumann", "moore"] });
 const size = fire_succession.integer("size", { initial: 48, min: 8, max: 256 });
-const spread = fire_succession.real("spread", { initial: 0.6, min: 0, max: 1 });
+const spread = fire_succession.real("spread", { initial: 0.54, min: 0, max: 1 });
 fire_succession.torus([size, size], neighbourhood);
 // The state is 0 for grass, 1 for shrub, 2 for forest and 3 for a cell on fire; the age counts ticks since the cell last burnt.
 const cell = fire_succession.patches("cell", { age: i32(0), burnt: i32(0), state: u8(0) });
@@ -29,11 +29,13 @@ fire_succession.rule("succession", cell, "synchronous", (me) => {
   me.set(cell.state, stage);
   // Older stands are drier: grass ignites at 0.3 of the forest's rate and shrub at 0.6.
   let flammability = stage === 2 ? 1 : stage === 1 ? 0.6 : 0.3;
+  // Fire that reaches eight neighbours passes to each half as readily as fire that reaches four, so a burning cell sets as many alight.
+  let reach = neighbourhood.value === "moore" ? spread.value / 2 : spread.value;
   // The lightning draw is always taken, and a draw is taken for a burning neighbour only until the first that ignites the cell.
   let ignited = random() < lightning.value * flammability ? 1 : 0;
   if (ignited === 0) {
     for (const n of me.neighbours()) {
-      if (n.state === 3 && random() < spread.value * flammability) {
+      if (n.state === 3 && random() < reach * flammability) {
         ignited = 1;
         break;
       }

@@ -637,7 +637,7 @@
   "name": "droplets",
   "params": [
     {
-      "def": 1,
+      "def": 3,
       "id": "capacity",
       "max": 4,
       "min": 0.25,

@@ -129,7 +129,7 @@
   "name": "traffic",
   "params": [
     {
-      "def": 0.2,
+      "def": 0.38,
       "id": "density",
       "max": 1,
       "min": 0,

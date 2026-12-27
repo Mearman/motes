@@ -24,7 +24,7 @@ const SIZE_DEFAULT: f64 = 16.0;
 const DENSITY_DEFAULT: f64 = 0.1;
 const SURVIVE_MIN_DEFAULT: f64 = 4.0;
 const SURVIVE_MAX_DEFAULT: f64 = 7.0;
-const BIRTH_MIN_DEFAULT: f64 = 7.0;
+const BIRTH_MIN_DEFAULT: f64 = 5.0;
 const BIRTH_MAX_DEFAULT: f64 = 7.0;
 /// The largest count of living neighbours a cell of a three-dimensional torus can have: 3^3 - 1.
 const MAX_NEIGHBOURS: f64 = 26.0;
@@ -184,7 +184,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 
 /// The three-dimensional life model.
 ///
-/// Parameters: `size` (cells a side of the cubic torus), `density` (the share of cells alive at the start) and the Bays rule as `survive_min`, `survive_max`, `birth_min` and `birth_max` (the neighbour counts out of 26 at which a living cell survives and a dead cell is born). The default rule, survival with four to seven neighbours and birth with exactly seven, lets small clusters settle into still structures from a sparse random start. Metrics: `alive` (living cells) and `density` (their share).
+/// Parameters: `size` (cells a side of the cubic torus), `density` (the share of cells alive at the start) and the Bays rule as `survive_min`, `survive_max`, `birth_min` and `birth_max` (the neighbour counts out of 26 at which a living cell survives and a dead cell is born). Under the default rule, survival with four to seven neighbours and birth with five to seven, births and deaths go on through the cube for good, and they do so under every rule a count away from it. With birth at exactly seven instead, small clusters settle into still structures from a sparse random start. Metrics: `alive` (living cells) and `density` (their share).
 ///
 /// A viewer draws it through the slice of [`VIEW_AXES`] at [`centre_cut`]; the lattice has no cell a flat picture could show in full.
 ///
@@ -276,7 +276,8 @@ mod tests {
     const SEEDS: u32 = 6;
     const CONWAY: BaysRule =
         BaysRule { survive_min: 2, survive_max: 3, birth_min: 3, birth_max: 3 };
-    const DEFAULT_RULE: BaysRule =
+    /// A rule under which the clusters of a sparse random start settle into still structures and small oscillators.
+    const SETTLING_RULE: BaysRule =
         BaysRule { survive_min: 4, survive_max: 7, birth_min: 7, birth_max: 7 };
     const RUN_TICKS: u64 = 40;
     const PAUSE: u64 = 17;
@@ -306,16 +307,16 @@ mod tests {
     }
 
     #[test]
-    fn keeps_a_two_cell_cube_still_under_the_default_rule() -> TestResult {
+    fn keeps_a_two_cell_cube_still_under_the_settling_rule() -> TestResult {
         let block = cube(3, 2);
-        let mut world = tiny(3, 7, DEFAULT_RULE, &block)?;
+        let mut world = tiny(3, 7, SETTLING_RULE, &block)?;
         world.run(6)?;
         assert_eq!(living(&world, 3, 7)?, set(&block));
         Ok(())
     }
 
     #[test]
-    fn flips_a_found_oscillator_between_two_states_under_the_default_rule() -> TestResult {
+    fn flips_a_found_oscillator_between_two_states_under_the_settling_rule() -> TestResult {
         // A pattern whose evolution settles into a period-two oscillator on a torus 8 cells a side, found by searching small random patterns.
         let start: Vec<Vec<usize>> = [
             [0, 1, 1],
@@ -336,7 +337,7 @@ mod tests {
         .iter()
         .map(|cell| cell.to_vec())
         .collect();
-        let mut world = tiny(3, 8, DEFAULT_RULE, &start)?;
+        let mut world = tiny(3, 8, SETTLING_RULE, &start)?;
         world.run(SETTLE_TICKS)?;
         let state = living(&world, 3, 8)?;
         world.step()?;
@@ -352,7 +353,7 @@ mod tests {
 
     #[test]
     fn applies_the_birth_and_survival_ranges_at_and_beside_their_ends() -> TestResult {
-        let rule = DEFAULT_RULE;
+        let rule = SETTLING_RULE;
         // The 26 neighbours of the middle cell of a 5-cube, in a fixed order; the first `count` are alive.
         let ring: Vec<Vec<usize>> = (0..27_usize)
             .filter(|&n| n != 13)
@@ -418,8 +419,13 @@ mod tests {
     #[test]
     fn settles_a_sparse_random_start_into_still_structures_over_seeds() -> TestResult {
         let model = life_3d()?;
+        let settling = Values::new()
+            .with("birth_max", js::usize_to_f64(SETTLING_RULE.birth_max))
+            .with("birth_min", js::usize_to_f64(SETTLING_RULE.birth_min))
+            .with("survive_max", js::usize_to_f64(SETTLING_RULE.survive_max))
+            .with("survive_min", js::usize_to_f64(SETTLING_RULE.survive_min));
         for seed in seeds(SEEDS) {
-            let mut instance = instantiate(&model, &Values::new(), seed)?;
+            let mut instance = instantiate(&model, &settling, seed)?;
             instance.run(RUN_TICKS)?;
             let mut previous = metric(&instance.metrics()?, "alive")?;
             let mut changed = false;

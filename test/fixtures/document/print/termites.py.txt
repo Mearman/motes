@@ -29,8 +29,8 @@ size = termites_2.integer("size", initial=24, minimum=8, maximum=128)
 termites = termites_2.integer("termites", initial=40, minimum=1, maximum=500)
 termites_2.torus([size, size], "moore")
 patch = termites_2.patches("patch", chip=u8(0))
-# A termite writes only itself: it records the action it took, the tick of it and the cell it put a chip down on, and the cells settle the books in a second pass. The tick of a termite that has not acted is -1, which no tick equals.
-termite = termites_2.agents("termite", action=u8(0), action_tick=i32(-1), carrying=u8(0), drop_cell=i32(0))
+# A termite writes only itself: it records the action it took, the tick of it and the cell it put a chip down on, and the cells settle the books in a second pass. The tick of a termite that has not acted is -21, so long before the first tick that it has walked away already.
+termite = termites_2.agents("termite", action=u8(0), action_tick=i32(-21), carrying=u8(0), drop_cell=i32(0))
 # Whether another termite took this action on this tick, so no chip is taken twice and none is put on a full cell.
 def acted(other: termite, taken: float) -> bool:
     return other.action_tick == tick() and other.action == taken
@@ -82,6 +82,9 @@ def setup():
 def forage_rule(me):
     here = pick(me.cell.neighbours())
     me.move_to(here)
+    # A termite that has just taken a chip or put one down walks away before it minds another, so it carries chips from pile to pile rather than round the edge of one.
+    if tick() - me.action_tick <= 20.0:
+        return
     if chips_after_actions(here) == 0.0:
         return
     now = tick()

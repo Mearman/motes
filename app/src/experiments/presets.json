@@ -47,10 +47,10 @@
       "values": {
         "initial_sheep": 100,
         "initial_wolves": 30,
-        "regrowth_time": 30,
-        "sheep_gain": 4,
+        "regrowth_time": 25,
+        "sheep_gain": 6.5,
         "size": 32,
-        "wolf_gain": 30
+        "wolf_gain": 14
       }
     },
     "id": "predator-prey-coexistence",

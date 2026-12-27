@@ -428,7 +428,7 @@
   "name": "planet",
   "params": [
     {
-      "def": 1,
+      "def": 6,
       "id": "evaporation",
       "max": 8,
       "min": 0,
@@ -442,7 +442,7 @@
       "t": "int"
     },
     {
-      "def": 0.1,
+      "def": 0.25,
       "id": "mutation",
       "max": 1,
       "min": 0,
@@ -456,14 +456,14 @@
       "t": "int"
     },
     {
-      "def": 6,
+      "def": 10,
       "id": "size",
       "max": 16,
       "min": 2,
       "t": "int"
     },
     {
-      "def": 12,
+      "def": 15,
       "id": "soil",
       "max": 16,
       "min": 0,

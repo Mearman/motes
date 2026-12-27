@@ -44,7 +44,7 @@ focusSegment = heavens_river.integer("focusSegment", initial=900000, minimum=0, 
 riverFlow = heavens_river.real("riverFlow", initial=1, minimum=0.1, maximum=2)
 segments = heavens_river.integer("segments", initial=1800000, minimum=360, maximum=1800000)
 stormIntensity = heavens_river.real("stormIntensity", initial=0.7, minimum=0, maximum=2)
-surveillance = heavens_river.real("surveillance", initial=0.65, minimum=0, maximum=1)
+surveillance = heavens_river.real("surveillance", initial=0.51, minimum=0, maximum=1)
 techDrift = heavens_river.real("techDrift", initial=0.35, minimum=0, maximum=1)
 orbital = heavens_river.tier("orbital")
 macro = heavens_river.tier("macro")
@@ -239,17 +239,17 @@ def segment_dynamics_rule(me):
     drift = techDrift.value * 0.02 * (0.5 + 0.5 * resistance)
     next_tech = clamp(tech + drift - crackdown + transit * 0.05)
     me.set(segment.tech, next_tech)
-    maintenance = 0.012 * (1.0 - alert * 0.25)
+    maintenance = 0.024 * (1.0 - alert * 0.25)
     rain = 0.01 * riverFlow.value * (1.0 + 0.2 * phase)
-    erosion = clamp(me.erosion + rain - maintenance)
+    erosion = clamp(me.erosion + rain - maintenance * me.erosion)
     me.set(segment.erosion, erosion)
     excess = maximum(0.0, next_tech - 0.5)
     signal = surveillance.value * 0.04 * excess
     next_alert = clamp(alert * 0.96 + signal + comms * 0.1)
     me.set(segment.alert, next_alert)
-    me.set(segment.resistance, clamp(resistance + 0.008 * excess - crackdown * 0.5))
+    me.set(segment.resistance, clamp(resistance + 0.008 * excess - crackdown * 0.5 * resistance))
     me.set(segment.diaphragm, 0.25 if next_alert > 0.72 else 1.0)
-    me.set(segment.population, maximum(0.25, me.population + 0.005 * phase - erosion * 0.004))
+    me.set(segment.population, maximum(0.25, me.population + 0.005 * phase - erosion * 0.005 * me.population))
     comm = link_targets(5.0)
     if fmod(tick(), 10.0) == 0.0 and next_alert > 0.2 and length_of(comm) > 0.0 and item_at(comm, 0.0) != slot:
         emit(channel=5.0, kind=1.0, source=slot, target=item_at(comm, 0.0), arrives=tick() + maximum(light_delay(slot, item_at(comm, 0.0)), 1.0), value=next_alert * 0.5)
@@ -289,7 +289,7 @@ def interior_physics_rule(me):
     me.set(patch.wind, (1.0 if phase > 0.5 else -1.0) * stormIntensity.value * (0.5 + absolute(gradient) * 0.125))
     relief = 1.0 - surveillance.value * 0.2
     gain = me.erosion + riverFlow.value * 0.005
-    erosion = clamp(gain - 0.004 * relief)
+    erosion = clamp(gain - 0.01 * relief * me.erosion)
     me.set(patch.erosion, erosion)
     elevation = me.elevation
     sculpted = (elevation_at(axial, circ, shell) - elevation) * 0.125

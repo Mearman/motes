@@ -18,7 +18,7 @@ from motes.model import (
 
 # The Nagel-Schreckenberg model of cars on a ring road: acceleration, braking to the gap and random slowdown produce jams that drift backwards.
 traffic = model("traffic")
-density = traffic.real("density", initial=0.2, minimum=0, maximum=1)
+density = traffic.real("density", initial=0.38, minimum=0, maximum=1)
 length = traffic.integer("length", initial=100, minimum=20, maximum=1000)
 maxSpeed = traffic.integer("maxSpeed", initial=5, minimum=1, maximum=10)
 slowdown = traffic.real("slowdown", initial=0.3, minimum=0, maximum=1)

@@ -40,12 +40,12 @@ def is_edge(index: float) -> bool:
 # The column of the dam, two thirds of the way along the land, rounded down.
 def dam_column() -> float:
     return floor(divide(size.value * 2.0, 3.0))
-# The land the storm rains on: the columns above the dam, without a quarter of the rows at each side.
+# The land the storm rains on: the columns between the head wall and the dam, without a quarter of the rows at each side.
 def in_catchment(index: float) -> bool:
     column = fmod(index, size.value + 2.0) - 1.0
     row = floor(divide(index, size.value + 2.0)) - 1.0
-    return column < dam_column() and row >= floor(divide(size.value, 4.0)) and row < size.value - floor(divide(size.value, 4.0))
-# The valley: a floor that falls along it, walls that rise to each side, a ripple of noise and a dam across it, rounded to a 256th. The ring is 0.
+    return column < dam_column() and row >= floor(divide(size.value, 4.0)) and row < size.value - floor(divide(size.value, 4.0)) and column > 0.0
+# The valley: a floor that falls along it, walls that rise to each side and across its head, a ripple of noise and a dam across it, rounded to a 256th. The ring is 0.
 def valley_height(index: float, x: float, y: float) -> float:
     length = size.value
     centre = divide(length - 1.0, 2.0)
@@ -57,7 +57,7 @@ def valley_height(index: float, x: float, y: float) -> float:
     column = fmod(index, size.value + 2.0) - 1.0
     fall = 4.0 * (1.0 - divide(dam_column(), length))
     crest = fall + damHeight.value
-    height = maximum(natural, crest) if column >= dam_column() and column < dam_column() + 2.0 else natural
+    height = natural + 12.0 if column == 0.0 else maximum(natural, crest) if column >= dam_column() and column < dam_column() + 2.0 else natural
     return nearest(divide(height, 0.00390625)) * 0.00390625 if is_land(index) else 0.0
 @reservoir_valley.setup(0x1)
 def setup():

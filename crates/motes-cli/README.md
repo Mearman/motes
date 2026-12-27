@@ -86,7 +86,7 @@ For multi-tier models such as `heavens-river`, `--tier N` validates the tier ind
 
 ```console
 $ motes run heavens-river --ticks 20 --tier 1
-{"tick":20,"metrics":{"active_segments":0.0,"boojums":9.0,"crew":8.0,"focus_alert":0.6213349879090152,"focus_resistance":0.1548236686449816,"focus_tech":0.20366039306084868,"interior_mean_surv":0.6236659800500063,"interior_mean_tech":0.2029358525409853,"interior_mean_wind":0.11666666666666581,"monorail_pods":8.0,"orbital_heat":40384.0,"patch_heat":331264.0,"patch_water":1596.0,"quin_ir":0.12415079247827762,"quinlans":24.0,"wildlife":16.0},"tierSpace":{"tier":1,"dimensions":3,"cellCount":1800000,"axisSizes":[1800000,1,1],"spaceKind":{"kind":"topopolis","strands":3,"twists":2,"segments":1800000,"segmentLengthMiles":560.0,"tubeRadiusMiles":56.0,"orbitRadiusAu":1.0,"braidRadiusAu":0.08,"axialCells":1,"circumferentialCells":1,"radialShells":1}}}
+{"tick":20,"metrics":{"active_segments":0.0,"boojums":9.0,"crew":8.0,"focus_alert":0.5076029221250051,"focus_resistance":0.194370590531484,"focus_tech":0.23180255618676945,"interior_mean_surv":0.5095446307777404,"interior_mean_tech":0.23134763955396537,"interior_mean_wind":0.11666666666666581,"monorail_pods":8.0,"orbital_heat":40384.0,"patch_heat":331264.0,"patch_water":1596.0,"quin_ir":0.12164139102141783,"quinlans":24.0,"wildlife":16.0},"tierSpace":{"tier":1,"dimensions":3,"cellCount":1800000,"axisSizes":[1800000,1,1],"spaceKind":{"kind":"topopolis","strands":3,"twists":2,"segments":1800000,"segmentLengthMiles":560.0,"tubeRadiusMiles":56.0,"orbitRadiusAu":1.0,"braidRadiusAu":0.08,"axialCells":1,"circumferentialCells":1,"radialShells":1}}}
 $ motes run heavens-river --ticks 20 --tier 1 --segment 900000
 ```
 

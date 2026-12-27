@@ -2,11 +2,11 @@ from motes.model import below, count, divide, i32, model, random, total, u8
 
 # Grass, shrub and forest on a torus: stands age from grass to forest and burn more readily as they do, and fire sets them back to grass, so large burns are followed by waves of regrowth.
 fire_succession = model("fire-succession")
-lightning = fire_succession.real("lightning", initial=0.000002, minimum=0, maximum=0.01)
+lightning = fire_succession.real("lightning", initial=0.00001, minimum=0, maximum=0.01)
 maturity = fire_succession.integer("maturity", initial=60, minimum=6, maximum=300)
 neighbourhood = fire_succession.choice("neighbourhood", initial="von-neumann", choices=["von-neumann", "moore"])
 size = fire_succession.integer("size", initial=48, minimum=8, maximum=256)
-spread = fire_succession.real("spread", initial=0.6, minimum=0, maximum=1)
+spread = fire_succession.real("spread", initial=0.54, minimum=0, maximum=1)
 fire_succession.torus([size, size], neighbourhood)
 # The state is 0 for grass, 1 for shrub, 2 for forest and 3 for a cell on fire; the age counts ticks since the cell last burnt.
 cell = fire_succession.patches("cell", age=i32(0), burnt=i32(0), state=u8(0))
@@ -28,11 +28,13 @@ def succession_rule(me):
     me.set(cell.state, stage)
     # Older stands are drier: grass ignites at 0.3 of the forest's rate and shrub at 0.6.
     flammability = 1.0 if stage == 2.0 else 0.6 if stage == 1.0 else 0.3
+    # Fire that reaches eight neighbours passes to each half as readily as fire that reaches four, so a burning cell sets as many alight.
+    reach = divide(spread.value, 2.0) if neighbourhood.value == "moore" else spread.value
     # The lightning draw is always taken, and a draw is taken for a burning neighbour only until the first that ignites the cell.
     ignited = 1.0 if random() < lightning.value * flammability else 0.0
     if ignited == 0.0:
         for n in me.neighbours():
-            if n.state == 3.0 and random() < spread.value * flammability:
+            if n.state == 3.0 and random() < reach * flammability:
                 ignited = 1.0
                 break
     if ignited == 1.0:

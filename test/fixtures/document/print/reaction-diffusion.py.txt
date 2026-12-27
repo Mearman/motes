@@ -14,8 +14,8 @@ from motes.model import (
 
 # The Gray-Scott reaction-diffusion system: a seeded square of one substance spreads through a field of another.
 reaction_diffusion = model("reaction-diffusion")
-feed = reaction_diffusion.real("feed", initial=0.035, minimum=0, maximum=0.1)
-kill = reaction_diffusion.real("kill", initial=0.065, minimum=0, maximum=0.1)
+feed = reaction_diffusion.real("feed", initial=0.042, minimum=0, maximum=0.1)
+kill = reaction_diffusion.real("kill", initial=0.0615, minimum=0, maximum=0.1)
 size = reaction_diffusion.integer("size", initial=48, minimum=16, maximum=256)
 reaction_diffusion.torus([size, size], "von-neumann")
 cell = reaction_diffusion.patches("cell", u=f64(1), v=f64(0))

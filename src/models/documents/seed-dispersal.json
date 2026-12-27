@@ -104,14 +104,14 @@
       "t": "real"
     },
     {
-      "def": 0.5,
+      "def": 0.25,
       "id": "fecundity",
       "max": 8,
       "min": 0,
       "t": "real"
     },
     {
-      "def": 12,
+      "def": 60,
       "id": "founders",
       "max": 500,
       "min": 1,
@@ -125,7 +125,7 @@
       "t": "int"
     },
     {
-      "def": 0.02,
+      "def": 0.05,
       "id": "mortality",
       "max": 0.5,
       "min": 0,
