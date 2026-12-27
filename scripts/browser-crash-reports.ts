@@ -1,3 +1,5 @@
+/** Where the kernel writes a crashed process's core on Linux, once a job has asked it to. */
+export const LINUX_DUMPS = "/tmp/browser-crash-dumps";
 /** The most frames of the crashed thread's stack printed: a stack that overflowed is told by its first ones. */
 const CRASHED_FRAMES = 60;
 /** The most frames printed of each thread's stack. */

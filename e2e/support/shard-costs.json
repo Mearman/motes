@@ -4549,6 +4549,11 @@
     "firefox": 4.9,
     "webkit": 7.3
   },
+  "stall-diagnostics.e2e.spec.ts › a WebKit page that stops answering without crashing is ended so its stacks are kept, where the machine keeps them": {
+    "chromium": 8.4,
+    "firefox": 8.6,
+    "webkit": 15.5
+  },
   "stall-diagnostics.e2e.spec.ts › a page's diagnostics keep each request that failed, with the browser's reason, once it is no longer in flight": {
     "chromium": 0.2,
     "firefox": 0.8,

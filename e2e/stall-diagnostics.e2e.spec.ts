@@ -1,3 +1,7 @@
+import { readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { LINUX_DUMPS } from "../scripts/browser-crash-reports.ts";
+import { keepsCores } from "./support/hung-renderer.ts";
 import type { Attaching, Diagnostics, PageReport } from "./support/stall-diagnostics.ts";
 import { watchWorkers } from "./support/worker-failures.ts";
 import { expect } from "@playwright/test";
@@ -205,6 +209,34 @@ test("a worker held in one task is reported as not answering and an idle one as 
   } finally {
     // Ended by the page that started it, so the check does not rely on closing the page to stop a worker that never yields.
     await watched.evaluate("globalThis.held.terminate()");
+  }
+});
+
+test("a WebKit page that stops answering without crashing is ended so its stacks are kept, where the machine keeps them", async ({
+  browserName,
+  diagnostics,
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate("void setTimeout(() => { for (;;); }, 0)");
+
+  const { abortedForStacks, crashedAfterMs, page: read } = await diagnostics.collect();
+
+  expect(read).toEqual({ unreadable: expect.stringContaining("did not answer") });
+  // The page hung; the end it was given is not reported as a crash of its own.
+  expect(crashedAfterMs).toBeNull();
+  if (browserName !== "webkit" || !keepsCores()) {
+    expect(abortedForStacks).toEqual([]);
+
+    return;
+  }
+  expect(abortedForStacks).not.toEqual([]);
+  const cores = readdirSync(LINUX_DUMPS);
+  for (const pid of abortedForStacks) {
+    const core = cores.filter((name) => name.includes(`.${String(pid)}.`));
+    expect(core).toHaveLength(1);
+    // Removed, so a job that fails on another check does not report this one's.
+    rmSync(join(LINUX_DUMPS, String(core[0])));
   }
 });
 

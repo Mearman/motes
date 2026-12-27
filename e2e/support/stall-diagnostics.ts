@@ -1,5 +1,6 @@
 import { test as base } from "@playwright/test";
 import type { Page, Request, TestInfo, Worker } from "@playwright/test";
+import { abortWebProcesses } from "./hung-renderer.ts";
 
 /** The name of the attachment a failed test carries. */
 export const DIAGNOSTICS_ATTACHMENT = "stall-diagnostics";
@@ -195,6 +196,8 @@ export interface Diagnostics {
   readonly page: PageReport | { readonly unreadable: string };
   /** How long after the page was first observed its renderer crashed, in milliseconds, or null when it did not: a crashed page answers nothing, and when it crashed places the crash against the test's own steps. */
   readonly crashedAfterMs: number | null;
+  /** The processes ended so the system kept their stacks, for a WebKit page that neither answered nor crashed on a machine that keeps cores: each has a report in the job's crash reports, named by its number. Empty for any other page. */
+  readonly abortedForStacks: readonly number[];
 }
 
 /** What a failed test's diagnostics need of the test's information: whether it failed, and a way to attach a file. */
@@ -209,24 +212,27 @@ export interface Collector {
  * Waits for a read, or says it was not answered in time.
  * @param read - Starts the read.
  * @param answerMs - How long to wait for it.
- * @returns What it returned, or why it gave nothing.
+ * @returns What it returned, or why it gave nothing and whether that was its silence.
  */
 async function answeredWithin<T>(
   read: () => Promise<T>,
   answerMs: number,
-): Promise<{ readonly answer: T } | { readonly unanswered: string }> {
+): Promise<{ readonly answer: T } | { readonly silent: boolean; readonly unanswered: string }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const silent = new Promise<{ readonly unanswered: string }>((resolve) => {
+  const silence = new Promise<{ readonly silent: true; readonly unanswered: string }>((resolve) => {
     timer = setTimeout(() => {
-      resolve({ unanswered: `did not answer within ${String(answerMs)} ms` });
+      resolve({ silent: true, unanswered: `did not answer within ${String(answerMs)} ms` });
     }, answerMs);
   });
   const answered = read().then(
     (answer) => ({ answer }),
-    (error: unknown) => ({ unanswered: error instanceof Error ? error.message : String(error) }),
+    (error: unknown) => ({
+      silent: false,
+      unanswered: error instanceof Error ? error.message : String(error),
+    }),
   );
   try {
-    return await Promise.race([answered, silent]);
+    return await Promise.race([answered, silence]);
   } finally {
     clearTimeout(timer);
   }
@@ -328,10 +334,18 @@ export async function observe(page: Page): Promise<Collector> {
         async () => page.evaluate<PageReport>(READ_PAGE),
         READ_HANG_GUARD_MS,
       );
+      // Read before the abort, which is itself reported as a crash.
+      const crashed = crashedAfterMs;
+      const isHung =
+        "silent" in read &&
+        read.silent &&
+        crashed === null &&
+        page.context().browser()?.browserType().name() === "webkit";
 
       return {
+        abortedForStacks: isHung ? await abortWebProcesses() : [],
         console: messages,
-        crashedAfterMs,
+        crashedAfterMs: crashed,
         failedRequests: failed,
         page: "answer" in read ? read.answer : { unreadable: read.unanswered },
         pageErrors: errors,
