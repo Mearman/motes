@@ -91,6 +91,34 @@ fn a_crackdown_holds_the_resistance_down_and_never_wipes_it_out() -> TestResult 
     Ok(())
 }
 
+#[test]
+fn erosion_and_population_settle_inside_their_ranges() -> TestResult {
+    // An open segment and the focus, whose patches wear on their own: both come to the same state from either end.
+    let model = heavens_river()?;
+    for segment in [10, 180] {
+        let mut settled = Vec::new();
+        for (worn, people) in [(0.02, 0.3), (0.98, 3.0)] {
+            let mut instance = instantiate(&model, &small_ring(), 1)?;
+            let ring = instance.tier_mut(1)?;
+            ring.write(SEGMENT, segment, EROSION, worn)?;
+            ring.write(SEGMENT, segment, POPULATION, people)?;
+            instance.run(3000)?;
+            let ring = instance.tier(1)?;
+            let erosion = ring.read(SEGMENT, segment, EROSION)?;
+            let population = ring.read(SEGMENT, segment, POPULATION)?;
+            assert!(erosion > 0.1 && erosion < 0.9, "segment {segment}: erosion {erosion}");
+            assert!(population > 0.5 && population < 2.0, "segment {segment}: {population}");
+            settled.push((erosion, population));
+        }
+        let [(low, few), (high, many)] = settled.as_slice() else {
+            return Err("two starts".into());
+        };
+        assert!((low - high).abs() < 0.05, "segment {segment}: erosion {low} and {high}");
+        assert!((few - many).abs() < 0.05, "segment {segment}: population {few} and {many}");
+    }
+    Ok(())
+}
+
 /// The smallest ring, whose dock segments and focus window are woken from the start.
 fn small_ring() -> Values {
     Values::new().with("segments", 360.0).with("focusSegment", 180.0)
