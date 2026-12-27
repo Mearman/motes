@@ -1,0 +1,35 @@
+{
+  "behaviour": "The diggers go on lowering the terrain cell by cell, and the cells they changed stay a part of it.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 1500,
+          "metric": "dug_volume.drift"
+        },
+        {
+          "atLeast": 1000,
+          "metric": "edits"
+        },
+        {
+          "atLeast": 200,
+          "metric": "edits.drift"
+        },
+        {
+          "atLeast": 4,
+          "metric": "deepest"
+        }
+      ],
+      "name": "the digging goes on",
+      "observe": {
+        "every": 20,
+        "from": 0
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000
+    }
+  ],
+  "model": "terrain-dig"
+}

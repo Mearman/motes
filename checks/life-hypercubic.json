@@ -1,0 +1,35 @@
+{
+  "behaviour": "Births and deaths go on through the hypercube, so structures appear in the slice, move through it and vanish; the pattern neither dies, freezes nor fills it.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.02,
+          "metric": "density.min"
+        },
+        {
+          "atMost": 0.6,
+          "metric": "density.max"
+        },
+        {
+          "atLeast": 10,
+          "metric": "alive.sd"
+        },
+        {
+          "atLeast": 20,
+          "metric": "alive.crossings"
+        }
+      ],
+      "name": "births and deaths go on",
+      "observe": {
+        "every": 1,
+        "from": 50
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 400
+    }
+  ],
+  "model": "life-hypercubic"
+}

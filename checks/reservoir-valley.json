@@ -1,0 +1,78 @@
+{
+  "behaviour": "The dam holds a lake behind it and what is over its crest floods some of the valley below, so its height trades stored water for flooded land; a high enough dam holds the whole storm.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 40,
+          "metric": "storedVolume.min"
+        },
+        {
+          "atLeast": 5,
+          "atMost": 100,
+          "metric": "floodedArea"
+        },
+        {
+          "atLeast": 5,
+          "metric": "overflow.start"
+        }
+      ],
+      "name": "the dam stores part of the storm and floods part of the land",
+      "observe": {
+        "every": 100,
+        "from": 400
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 4000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 5,
+          "metric": "storedVolume"
+        }
+      ],
+      "name": "without a dam the valley floods and drains",
+      "observe": {
+        "every": 100,
+        "from": 400
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 4000,
+      "values": {
+        "damHeight": 0
+      }
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "overflow.max"
+        },
+        {
+          "atMost": 0,
+          "metric": "floodedArea"
+        },
+        {
+          "atLeast": 200,
+          "metric": "storedVolume.min"
+        }
+      ],
+      "name": "the highest dam holds the whole storm",
+      "observe": {
+        "every": 100,
+        "from": 400
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 4000,
+      "values": {
+        "damHeight": 8
+      }
+    }
+  ],
+  "model": "reservoir-valley"
+}

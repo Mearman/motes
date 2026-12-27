@@ -1,0 +1,39 @@
+{
+  "behaviour": "The organisms live and go on evolving on the soil their ancestors left while the land rises and wears, with the water and the matter adding up to what there was.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 20,
+          "metric": "organisms.min"
+        },
+        {
+          "atLeast": 0.2,
+          "metric": "appetite.min"
+        },
+        {
+          "atMost": 0,
+          "metric": "matter.sd"
+        },
+        {
+          "atMost": 0,
+          "metric": "water.sd"
+        },
+        {
+          "atLeast": 1,
+          "metric": "relief.drift"
+        }
+      ],
+      "name": "life lasts as the land changes",
+      "observe": {
+        "every": 50,
+        "from": 100
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 6000
+    }
+  ],
+  "model": "planet"
+}

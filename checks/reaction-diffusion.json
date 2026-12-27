@@ -1,0 +1,52 @@
+{
+  "behaviour": "The seeded square grows into a pattern of v that spreads over the field and lasts, rather than fading out or filling it evenly.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.004,
+          "metric": "varianceV.min"
+        },
+        {
+          "atLeast": 0.1,
+          "atMost": 0.25,
+          "metric": "meanV"
+        },
+        {
+          "atLeast": 0.006,
+          "metric": "varianceV"
+        }
+      ],
+      "name": "a pattern spreads and lasts",
+      "observe": {
+        "every": 300,
+        "from": 300
+      },
+      "perturb": 0.04,
+      "replicates": 1,
+      "seed": 1,
+      "ticks": 12000
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 0.004,
+          "metric": "varianceV.min"
+        },
+        {
+          "atLeast": 0.006,
+          "metric": "varianceV"
+        }
+      ],
+      "name": "it does so from other seeds",
+      "observe": {
+        "every": 300,
+        "from": 300
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 3000
+    }
+  ],
+  "model": "reaction-diffusion"
+}

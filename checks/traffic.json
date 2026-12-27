@@ -1,0 +1,58 @@
+{
+  "behaviour": "Jams form, last and move on the busy ring while the cars between them go on driving; a sparse road has none.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 1,
+          "metric": "jams.min"
+        },
+        {
+          "atLeast": 4,
+          "metric": "jams.mean"
+        },
+        {
+          "atLeast": 0.2,
+          "metric": "flow.min"
+        },
+        {
+          "atMost": 0,
+          "metric": "cars.sd"
+        }
+      ],
+      "name": "jams form and the traffic goes on",
+      "observe": {
+        "every": 1,
+        "from": 200
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0.5,
+          "metric": "jams.mean"
+        },
+        {
+          "atLeast": 4,
+          "metric": "meanSpeed.mean"
+        }
+      ],
+      "name": "a sparse road runs free",
+      "observe": {
+        "every": 1,
+        "from": 200
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000,
+      "values": {
+        "density": 0.08
+      }
+    }
+  ],
+  "model": "traffic"
+}

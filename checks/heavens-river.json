@@ -1,0 +1,79 @@
+{
+  "behaviour": "Water and heat move round their closed ledgers without loss, day and night alternate, and the contest of the Quinlans' technology and resistance with the surveillance over them goes on: none of the three is wiped out or fills its range.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "patch_water.sd"
+        },
+        {
+          "atMost": 0,
+          "metric": "patch_heat.sd"
+        },
+        {
+          "atMost": 0,
+          "metric": "orbital_heat.sd"
+        },
+        {
+          "atLeast": 24,
+          "metric": "quinlans.min"
+        },
+        {
+          "atLeast": 0.05,
+          "metric": "interior_mean_tech.min"
+        }
+      ],
+      "name": "the ledgers hold on the whole ring",
+      "observe": {
+        "every": 40,
+        "from": 0
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 400
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 0.3,
+          "metric": "interior_mean_tech.min"
+        },
+        {
+          "atMost": 0.95,
+          "metric": "interior_mean_tech.max"
+        },
+        {
+          "atMost": 0.95,
+          "metric": "interior_mean_surv.max"
+        },
+        {
+          "atLeast": 0.05,
+          "metric": "focus_resistance.min"
+        },
+        {
+          "atMost": 0.95,
+          "metric": "focus_resistance.max"
+        },
+        {
+          "atMost": 0,
+          "metric": "patch_water.sd"
+        }
+      ],
+      "name": "the contest goes on",
+      "observe": {
+        "every": 50,
+        "from": 1500
+      },
+      "perturb": 0.05,
+      "replicates": 1,
+      "seed": 1,
+      "ticks": 3000,
+      "values": {
+        "focusSegment": 180,
+        "segments": 360
+      }
+    }
+  ],
+  "model": "heavens-river"
+}

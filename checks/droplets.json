@@ -1,0 +1,63 @@
+{
+  "behaviour": "The droplets run downhill and gather in the hollows of the low ground, where a full cell sheds its surplus over its rim, so pools form, last and never pile up beyond it, and rain and drainage balance.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atMost": 4.5,
+          "metric": "deepest.max"
+        },
+        {
+          "atLeast": 0.5,
+          "metric": "lowlandShare.min"
+        },
+        {
+          "atLeast": 0.15,
+          "metric": "wetShare.min"
+        },
+        {
+          "atMost": 0.75,
+          "metric": "wetShare.max"
+        },
+        {
+          "atLeast": 2,
+          "metric": "droplets.min"
+        },
+        {
+          "atLeast": -20,
+          "atMost": 20,
+          "metric": "stored.drift"
+        }
+      ],
+      "name": "pools form in the low ground and stay within their rims",
+      "observe": {
+        "every": 20,
+        "from": 100
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 0.8,
+          "metric": "wetShare.min"
+        }
+      ],
+      "name": "on a flat plane the water lies everywhere",
+      "observe": {
+        "every": 20,
+        "from": 300
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 1000,
+      "values": {
+        "relief": 0
+      }
+    }
+  ],
+  "model": "droplets"
+}

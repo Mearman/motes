@@ -1,0 +1,51 @@
+{
+  "behaviour": "The chips gather from a scatter into fewer and larger piles that last, and none is lost.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "chips.sd"
+        },
+        {
+          "atLeast": 8,
+          "metric": "meanPileSize.mean"
+        },
+        {
+          "atMost": 30,
+          "metric": "clusters.max"
+        }
+      ],
+      "name": "the chips gather into piles",
+      "observe": {
+        "every": 100,
+        "from": 1000
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 10000
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 20,
+          "metric": "clusters.start"
+        },
+        {
+          "atMost": 8,
+          "metric": "meanPileSize.start"
+        }
+      ],
+      "name": "they start as a scatter",
+      "observe": {
+        "every": 1,
+        "from": 0
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 1
+    }
+  ],
+  "model": "termites"
+}

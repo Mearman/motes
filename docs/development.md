@@ -41,6 +41,26 @@ Lint keeps three things out of the TypeScript models in [`examples/typescript`](
 
 A registered model with a template under [`src/models/documents`](../src/models/documents) has no program written by hand: its TypeScript and Python are the ones the template prints, and the tests hold them to the registered model's world. The programs in `examples` are written with the model API outside the block dialect, which no template prints.
 
+## Changing a model's defaults
+
+[`checks`](../checks/README.md) says what each shipped model is meant to do at its defaults, and CI holds every model to it. After changing a default, or a rule:
+
+1. Write the value in the model's Rust source under [`crates/motes/src/model`](../crates/motes/src/model) and in its template under [`src/models/documents`](../src/models/documents).
+2. Run `cargo run --release -p motes-cli -- check checks/<model>.json --jobs 4`.
+3. Regenerate what is pinned to the default world, and review the diff. The scripts need `pnpm build:wasm` and `cargo build --release -p motes-cli` first:
+
+   ```sh
+   cargo run --release -p motes --example baselines
+   node scripts/print-templates.ts
+   node scripts/link-reference.ts
+   node scripts/document-link-reference.ts
+   node scripts/parameter-shape-digests.ts target/release/motes
+   ```
+
+   A log under `app/test/fixtures/cli` whose model changed is written again by `motes search` with the options `searches.json` gives for it.
+
+4. Say in [`upgrading.md`](upgrading.md) which links open another world. A run link holds every parameter's value, so a new default leaves it alone; a changed rule does not, and a link to an edited template is refused once its template changes.
+
 ## Commits and releases
 
 Commits follow Conventional Commits. CI cuts a release from `main`. [`publishing.md`](publishing.md) describes the release and the one-time registry setup.

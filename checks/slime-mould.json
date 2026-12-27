@@ -1,0 +1,50 @@
+{
+  "behaviour": "The cells gather into a few aggregates that last; cells that sense nothing never do.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.2,
+          "metric": "largestAggregate.min"
+        },
+        {
+          "atMost": 1,
+          "metric": "meanNearestNeighbour.max"
+        }
+      ],
+      "name": "the cells aggregate and stay together",
+      "observe": {
+        "every": 20,
+        "from": 500
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0.2,
+          "metric": "largestAggregate.max"
+        },
+        {
+          "atLeast": 1,
+          "metric": "meanNearestNeighbour.min"
+        }
+      ],
+      "name": "cells that sense nothing stay apart",
+      "observe": {
+        "every": 20,
+        "from": 500
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000,
+      "values": {
+        "sensitivity": 0
+      }
+    }
+  ],
+  "model": "slime-mould"
+}

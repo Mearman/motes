@@ -1,0 +1,54 @@
+{
+  "behaviour": "The ants bring all the food home, and sooner by the trails they lay than by searching alone. The food is finite, so the foraging ends when it is gone.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 100,
+          "metric": "foodInNest"
+        }
+      ],
+      "name": "the trail brings the food home",
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 750
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "foodRemaining"
+        },
+        {
+          "atLeast": 10,
+          "metric": "foodInNest.drift"
+        }
+      ],
+      "name": "no food is left out in the end",
+      "observe": {
+        "every": 50,
+        "from": 0
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 100,
+          "metric": "foodInNest"
+        }
+      ],
+      "name": "without a trail the food comes home slowly",
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 750,
+      "values": {
+        "deposit": 0
+      }
+    }
+  ],
+  "model": "ant-foraging"
+}

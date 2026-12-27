@@ -1,0 +1,39 @@
+{
+  "behaviour": "Sheep and wolves both last, their numbers rising and falling, and neither dies out nor overruns the pasture.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 5,
+          "metric": "sheep.min"
+        },
+        {
+          "atLeast": 5,
+          "metric": "wolves.min"
+        },
+        {
+          "atMost": 600,
+          "metric": "sheep.max"
+        },
+        {
+          "atLeast": 40,
+          "metric": "sheep.crossings"
+        },
+        {
+          "atLeast": 20,
+          "metric": "wolves.crossings"
+        }
+      ],
+      "name": "both populations rise, fall and last",
+      "observe": {
+        "every": 10,
+        "from": 200
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 5000
+    }
+  ],
+  "model": "predator-prey"
+}

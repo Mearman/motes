@@ -1,0 +1,44 @@
+{
+  "behaviour": "One cluster spans the lattice from top to bottom above the critical occupation, among smaller ones it leaves apart; below it none does.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 1,
+          "metric": "spans"
+        },
+        {
+          "atLeast": 8,
+          "metric": "clusters"
+        },
+        {
+          "atLeast": 0.4,
+          "atMost": 0.9,
+          "metric": "largestFraction",
+          "share": 0.9
+        }
+      ],
+      "name": "one cluster spans among others",
+      "perturb": 0.04,
+      "replicates": 32,
+      "seed": 1,
+      "ticks": 0
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "spans"
+        }
+      ],
+      "name": "below the threshold none does",
+      "replicates": 32,
+      "seed": 1,
+      "ticks": 0,
+      "values": {
+        "occupation": 0.5
+      }
+    }
+  ],
+  "model": "percolation"
+}

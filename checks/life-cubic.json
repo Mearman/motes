@@ -1,0 +1,35 @@
+{
+  "behaviour": "Births and deaths go on through the cube at every tick, so a slice of it always shows cells come and go; the pattern neither dies, freezes nor fills it.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.05,
+          "metric": "density.min"
+        },
+        {
+          "atMost": 0.5,
+          "metric": "density.max"
+        },
+        {
+          "atLeast": 20,
+          "metric": "alive.sd"
+        },
+        {
+          "atLeast": 40,
+          "metric": "alive.crossings"
+        }
+      ],
+      "name": "births and deaths go on",
+      "observe": {
+        "every": 1,
+        "from": 50
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 400
+    }
+  ],
+  "model": "life-cubic"
+}

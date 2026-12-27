@@ -1,0 +1,68 @@
+{
+  "behaviour": "Trees grow back between fires that clear them, over and over: neither a full forest nor bare ground lasts, whichever neighbours the fire spreads to.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.03,
+          "metric": "treeFraction.min"
+        },
+        {
+          "atLeast": 0.4,
+          "atMost": 0.9,
+          "metric": "treeFraction.max"
+        },
+        {
+          "atLeast": 20,
+          "metric": "burning.max"
+        },
+        {
+          "atLeast": 20,
+          "metric": "burning.crossings"
+        }
+      ],
+      "name": "fires and regrowth go on",
+      "observe": {
+        "every": 5,
+        "from": 200
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 4000
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 0.03,
+          "metric": "treeFraction.min"
+        },
+        {
+          "atLeast": 0.4,
+          "atMost": 0.9,
+          "metric": "treeFraction.max"
+        },
+        {
+          "atLeast": 20,
+          "metric": "burning.max"
+        },
+        {
+          "atLeast": 20,
+          "metric": "burning.crossings"
+        }
+      ],
+      "name": "they go on with fire spreading to eight neighbours",
+      "observe": {
+        "every": 5,
+        "from": 200
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 4000,
+      "values": {
+        "neighbourhood": "moore"
+      }
+    }
+  ],
+  "model": "forest-fire"
+}

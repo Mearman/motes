@@ -1,0 +1,85 @@
+{
+  "behaviour": "The plants last at a number the torus has room beside, and lie in clumps when their seeds fall near and apart when they fly far.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 80,
+          "metric": "population.min"
+        },
+        {
+          "atMost": 1700,
+          "metric": "population.max"
+        },
+        {
+          "atLeast": 0.5,
+          "metric": "meanFlight.min"
+        }
+      ],
+      "name": "the plants last with room between them",
+      "observe": {
+        "every": 50,
+        "from": 300
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 0.73,
+          "metric": "clumping.mean"
+        }
+      ],
+      "name": "they lie closer together when the seeds fall near",
+      "observe": {
+        "every": 50,
+        "from": 300
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 2000,
+      "values": {
+        "dispersal": 2
+      }
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0.7,
+          "metric": "clumping.mean"
+        }
+      ],
+      "name": "they lie apart when the seeds fly far",
+      "observe": {
+        "every": 50,
+        "from": 300
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 2000,
+      "values": {
+        "dispersal": 8
+      }
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 46,
+          "metric": "population"
+        }
+      ],
+      "name": "the torus shows them from the start",
+      "observe": {
+        "every": 1,
+        "from": 20
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 20
+    }
+  ],
+  "model": "seed-dispersal"
+}

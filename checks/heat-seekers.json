@@ -1,0 +1,46 @@
+{
+  "behaviour": "The bugs climb to the heat source and stay round it; without their drive they wander.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.85,
+          "metric": "nearSource.min"
+        },
+        {
+          "atLeast": 50,
+          "metric": "meanTemperature.min"
+        }
+      ],
+      "name": "the bugs gather at the source and stay",
+      "observe": {
+        "every": 20,
+        "from": 300
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 2000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0.3,
+          "metric": "nearSource.max"
+        }
+      ],
+      "name": "without drive they wander",
+      "observe": {
+        "every": 20,
+        "from": 300
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 2000,
+      "values": {
+        "drive": 0
+      }
+    }
+  ],
+  "model": "heat-seekers"
+}

@@ -1,0 +1,40 @@
+{
+  "behaviour": "The rain gathers in pools and rivers on the low ground, with dry land between them, until as much drains over the edge as falls.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.3,
+          "metric": "wetShare.min"
+        },
+        {
+          "atMost": 0.85,
+          "metric": "wetShare.max"
+        },
+        {
+          "atLeast": 0.6,
+          "metric": "lowlandShare.min"
+        },
+        {
+          "atLeast": 0.4,
+          "metric": "deepest.min"
+        },
+        {
+          "atLeast": -5,
+          "atMost": 5,
+          "metric": "stored.drift"
+        }
+      ],
+      "name": "pools and rivers form and dry land stays",
+      "observe": {
+        "every": 100,
+        "from": 2000
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 4000
+    }
+  ],
+  "model": "rain-flow"
+}
