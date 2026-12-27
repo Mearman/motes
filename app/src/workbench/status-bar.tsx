@@ -44,6 +44,10 @@ function describeRun(run: RunState | undefined): string {
   if (run.error !== undefined) {
     return "Stopped by an error";
   }
+  // A run has a tick once its first frame is drawn: until then its model is being built, and there is nothing to have paused.
+  if (run.tick === undefined) {
+    return "Building";
+  }
 
   return run.playing ? "Playing" : "Paused";
 }

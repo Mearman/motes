@@ -38,6 +38,9 @@ test("the run controls that act on the model are disabled, with the reason, unti
     "The run controls are unavailable until the model is built.",
   );
 
+  const running = page.getByRole("contentinfo", { name: "Status bar" });
+  await expect(running).toContainText("Building");
+
   release();
 
   const step = toolbar.getByRole("button", { name: "Step" });
@@ -50,6 +53,7 @@ test("the run controls that act on the model are disabled, with the reason, unti
     }),
   );
   await expect(tick).toBeEnabled();
+  await expect(running).toContainText("Paused");
   await step.click();
   await expect(toolbar.getByText("1", { exact: true })).toBeVisible();
 });
