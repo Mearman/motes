@@ -1,6 +1,6 @@
 //! Fire and succession on a torus: grass gives way to shrub and shrub to forest as stands age, and fire sets them back to grass.
 //!
-//! It is the [`forest_fire`](super::forest_fire) model with the trees given an age. A burnt cell regrows as grass at age 0, becomes shrub a third of the way to maturity and forest at maturity. Older stands are drier, so they ignite more readily, from lightning and from burning neighbours alike: grass burns at 0.3 of the forest's rate and shrub at 0.6. Left alone the landscape turns to forest, and the fires that follow burn forest, so large burns are followed by a wave of regrowth that ages together.
+//! It is the [`forest_fire`](super::forest_fire) model with the trees given an age. A burnt cell regrows as grass at age 0, becomes shrub a third of the way to maturity and forest at maturity. A burning cell passes fire to each of its four neighbours at the spread rate, and to each of eight at half of it, so that it sets as many alight either way. Older stands are drier, so they ignite more readily, from lightning and from burning neighbours alike: grass burns at 0.3 of the forest's rate and shrub at 0.6. Left alone the landscape turns to forest, and the fires that follow burn forest, so large burns are followed by a wave of regrowth that ages together.
 //!
 //! Every cell reads the state from the start of the tick, so fire advances one cell per tick, as in the forest fire.
 
@@ -32,6 +32,8 @@ const VON_NEUMANN: &str = "von-neumann";
 const MOORE: &str = "moore";
 /// Shrub appears at this fraction of the age of maturity.
 const SHRUB_FRACTION: f64 = 1.0 / 3.0;
+/// How many times as many neighbours a Moore cell has as a von Neumann one, by which the chance fire passes to each is divided.
+const MOORE_REACH: f64 = 2.0;
 /// How readily each stage ignites, as a fraction of the forest's rate.
 const GRASS_FLAMMABILITY: f64 = 0.3;
 const SHRUB_FLAMMABILITY: f64 = 0.6;
@@ -90,10 +92,10 @@ pub fn fire_succession_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
     let maturity = values.number("maturity")?;
     let lightning = values.number("lightning")?;
     let spread = values.number("spread")?;
-    let neighbourhood = if values.text("neighbourhood")? == MOORE {
-        Neighbourhood::Moore
+    let (neighbourhood, reach) = if values.text("neighbourhood")? == MOORE {
+        (Neighbourhood::Moore, spread / MOORE_REACH)
     } else {
-        Neighbourhood::VonNeumann
+        (Neighbourhood::VonNeumann, spread)
     };
     let space = Arc::new(square_torus(size, neighbourhood)?);
     let rule = SystemSpec::synchronous("succession", CELL, move |mote| {
@@ -110,7 +112,7 @@ pub fn fire_succession_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         if !ignited {
             for neighbour in mote.space().neighbours(mote.slot())? {
                 if js::equal(mote.read(CELL, neighbour, STATE)?, BURNING)
-                    && mote.rng().next_float() < spread * flammability
+                    && mote.rng().next_float() < reach * flammability
                 {
                     ignited = true;
                     break;
@@ -185,7 +187,7 @@ fn build(values: &Values, seed: u32) -> Result<ModelInstance> {
 
 /// The fire succession model.
 ///
-/// Parameters: `lightning` (the chance a forest cell is struck each tick; grass and shrub are struck less), `maturity` (ticks for a burnt cell to regrow as forest), `neighbourhood` (`"von-neumann"` or `"moore"`), `size` (cells a side) and `spread` (the chance fire passes from a burning cell to a forest neighbour each tick; grass and shrub catch less). Metrics: `burning`, `forest`, `grass` and `shrub` (the shares of cells at each stage), `burnt` (burns so far, summed over cells) and `meanAge` (ticks since the cells last burnt).
+/// Parameters: `lightning` (the chance a forest cell is struck each tick; grass and shrub are struck less), `maturity` (ticks for a burnt cell to regrow as forest), `neighbourhood` (`"von-neumann"` or `"moore"`), `size` (cells a side) and `spread` (the chance fire passes from a burning cell to each of four forest neighbours, and twice the chance it passes to each of eight; grass and shrub catch less). Metrics: `burning`, `forest`, `grass` and `shrub` (the shares of cells at each stage), `burnt` (burns so far, summed over cells) and `meanAge` (ticks since the cells last burnt).
 ///
 /// # Errors
 ///
