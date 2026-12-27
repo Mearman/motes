@@ -14,12 +14,12 @@ const KEPT_MESSAGES = 50;
 /** The most of a console message kept, in characters. */
 const MESSAGE_CHARS = 300;
 /** How long reading the page may take, in milliseconds. A page whose main thread is stuck answers nothing, and that silence is itself the finding, so this only guards against waiting on it. */
-export const READ_HANG_GUARD_MS = 5000;
-/** Run in a worker: settles once the worker's event loop runs a task queued now. Merely running a script is no sign the worker is free, since Firefox runs a debugger's script in a worker busy in a task, by interrupting it; a queued task runs only once the current one ends, in every engine. */
-const WORKER_TURN = "new Promise((resolve) => { setTimeout(() => { resolve(1); }, 0); })";
+const READ_HANG_GUARD_MS = 5000;
 
 /**
- * Run in every document before the app does: records the main thread's stalls twice over, as `longtask` entries where the engine has the Long Tasks API and as late ticks of a timer where it has not (WebKit). It is page script, so it is written as text, outside this file's types.
+ * Run in every document before the app does: records the main thread's stalls twice over, as `longtask` entries where the engine has the Long Tasks API and as late ticks of a timer where it has not (WebKit), and the messages that pass between the page and each worker it starts. It is page script, so it is written as text, outside this file's types.
+ *
+ * The workers are read from the page's side and never by evaluating in them: Playwright's Firefox crashes the page when a script is evaluated in a worker busy in a task, which is the very worker a failure needs described. The messages are passed on untouched, and a received one is counted without reading its data, so the page and the worker see what they would without the record.
  */
 const RECORDER = `
 (() => {
@@ -41,10 +41,35 @@ const RECORDER = `
     if (late > ${String(STALL_MS)}) keep(record.lateTicks, { startMs: Math.round(last), durationMs: Math.round(late) });
     last = now;
   }, ${String(TICK_MS)});
+  const workers = new Set();
+  Object.defineProperty(globalThis, "__motesWorkers", { value: workers });
+  globalThis.Worker = class extends globalThis.Worker {
+    #messages;
+    constructor(url, options) {
+      super(url, options);
+      this.#messages = { url: new URL(url, document.baseURI).href, startedMs: Math.round(performance.now()), received: 0, lastReceivedMs: null, posted: 0, lastPostedMs: null, postedSinceReceived: 0 };
+      workers.add(this.#messages);
+      this.addEventListener("message", () => {
+        this.#messages.received += 1;
+        this.#messages.lastReceivedMs = Math.round(performance.now());
+        this.#messages.postedSinceReceived = 0;
+      });
+    }
+    postMessage(...message) {
+      super.postMessage(...message);
+      this.#messages.posted += 1;
+      this.#messages.lastPostedMs = Math.round(performance.now());
+      this.#messages.postedSinceReceived += 1;
+    }
+    terminate() {
+      super.terminate();
+      workers.delete(this.#messages);
+    }
+  };
 })();
 `;
 
-/** Run in the page at a failure: its stall record, its service worker registrations and their states. */
+/** Run in the page at a failure: its stall record, the messages of its workers, its service worker registrations and their states. */
 const READ_PAGE = `
 (async () => {
   const worker = (instance) => (instance === null ? null : instance.state);
@@ -60,7 +85,7 @@ const READ_PAGE = `
         })),
       }
     : { supported: false };
-  return { url: location.href, readyState: document.readyState, stalls: globalThis.__motesStalls ?? null, serviceWorker };
+  return { url: location.href, readMs: Math.round(performance.now()), readyState: document.readyState, stalls: globalThis.__motesStalls ?? null, workers: [...(globalThis.__motesWorkers ?? [])], serviceWorker };
 })()
 `;
 
@@ -103,9 +128,26 @@ export interface Stall {
   readonly durationMs: number;
 }
 
+/** The messages between the page and a worker it started and has not terminated, counted on the page's side. Every time is in milliseconds on the page's own clock. */
+export interface WorkerMessages {
+  /** The worker's script. */
+  readonly url: string;
+  readonly startedMs: number;
+  /** How many messages the page has received from it. */
+  readonly received: number;
+  readonly lastReceivedMs: number | null;
+  /** How many messages the page has posted to it. */
+  readonly posted: number;
+  readonly lastPostedMs: number | null;
+  /** How many of those the page posted after the last message it received: above zero for a worker that owes an answer, which one held in a task never gives. A worker that is itself waiting, as for a file, owes its answer in the same way, so the count says that the worker is silent and not why. */
+  readonly postedSinceReceived: number;
+}
+
 /** What the page reports of itself. */
 export interface PageReport {
   readonly url: string;
+  /** When the page gave this account, on its own clock: less a worker's {@link WorkerMessages.lastReceivedMs}, it is how long that worker has been silent, which is what shows a worker stuck while it sends messages unasked, as the runner sends the frames of a playing run. */
+  readonly readMs: number;
   readonly readyState: string;
   /** Null when the recorder had not run, which is a finding in itself. */
   readonly stalls: {
@@ -113,6 +155,8 @@ export interface PageReport {
     readonly longTasks: readonly Stall[];
     readonly lateTicks: readonly Stall[];
   } | null;
+  /** The workers it started and has not terminated, in the order they started. One that ended itself stays listed, and is missing from {@link Diagnostics.workers}. */
+  readonly workers: readonly WorkerMessages[];
   readonly serviceWorker:
     | { readonly supported: false }
     | {
@@ -127,14 +171,6 @@ export interface PageReport {
       };
 }
 
-/** A worker the page started and had not ended: whether its event loop came round to run a task the check queued, which an idle worker does at once and a worker held in one task never does. */
-export interface WorkerReport {
-  readonly url: string;
-  readonly answered: boolean;
-  /** Why it gave no answer, when it gave none. */
-  readonly detail?: string;
-}
-
 /** A message the page wrote to its console. */
 export interface ConsoleEntry {
   readonly type: string;
@@ -143,8 +179,8 @@ export interface ConsoleEntry {
 
 /** What a failed test carries about the page it drove. */
 export interface Diagnostics {
-  /** The page's workers, read from the test's side: the runner's and the Python engine's are among them, and one that does not answer is held in a task. */
-  readonly workers: readonly WorkerReport[];
+  /** The scripts of the page's workers that have not ended, read from the test's side so they are known even when the page answers nothing: the runner's and the Python engine's are among them. Which of them is silent is in the page's own account, {@link PageReport.workers}. */
+  readonly workers: readonly string[];
   /** The last messages of the page's console, oldest first. */
   readonly console: readonly ConsoleEntry[];
   /** The uncaught errors of the page. */
@@ -222,7 +258,7 @@ async function watchServiceWorkers(
 }
 
 /**
- * Tracks what a page does from the test's side, where a stuck page cannot hide it: the requests it makes until each finishes, those that failed, its service workers' runs, the workers it starts until each ends, its console, its uncaught errors and when its renderer crashed. Also gives the page the recorder of main-thread stalls, which must run before the page's own script, so call this before the first navigation.
+ * Tracks what a page does from the test's side, where a stuck page cannot hide it: the requests it makes until each finishes, those that failed, its service workers' runs, the workers it starts until each ends, its console, its uncaught errors and when its renderer crashed. Also gives the page the recorder of main-thread stalls and of its workers' messages, which must run before the page's own script, so call this before the first navigation.
  * @param page - The page.
  * @returns A collector of the page's diagnostics, which keeps counting from now.
  */
@@ -288,20 +324,10 @@ export async function observe(page: Page): Promise<Collector> {
         resourceType: request.resourceType(),
         url: request.url(),
       }));
-      // Asked together, so a page and its workers that are all stuck cost one wait.
-      const [read, ...reports] = await Promise.all([
-        answeredWithin(async () => page.evaluate<PageReport>(READ_PAGE), READ_HANG_GUARD_MS),
-        ...[...workers].map(async (worker): Promise<WorkerReport> => {
-          const reply = await answeredWithin(
-            async () => worker.evaluate(WORKER_TURN),
-            READ_HANG_GUARD_MS,
-          );
-
-          return "answer" in reply
-            ? { answered: true, url: worker.url() }
-            : { answered: false, detail: reply.unanswered, url: worker.url() };
-        }),
-      ]);
+      const read = await answeredWithin(
+        async () => page.evaluate<PageReport>(READ_PAGE),
+        READ_HANG_GUARD_MS,
+      );
 
       return {
         console: messages,
@@ -311,7 +337,7 @@ export async function observe(page: Page): Promise<Collector> {
         pageErrors: errors,
         pendingRequests,
         serviceWorkerRuns: reportsRuns ? runs : null,
-        workers: reports,
+        workers: [...workers].map((worker) => worker.url()),
       };
     },
   };
