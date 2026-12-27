@@ -10,6 +10,7 @@ import { basePathFrom } from "./base-path.ts";
 import { buildIdFrom } from "./build-id.ts";
 import { libraryAliases } from "./library-aliases.ts";
 import { NO_ADDRESS, precacheGlobs } from "./offline-assets.ts";
+import { manifestIcons } from "./pwa-assets.config.ts";
 import { pythonRuntime } from "./python-runtime.ts";
 import { BLOCKLY_MEDIA_DIRECTORY, PYODIDE_DIRECTORY, VERSION_FILE } from "./src/offline/paths.ts";
 import { colorSchemeScript } from "./src/theme/color-scheme.ts";
@@ -164,6 +165,7 @@ export default defineConfig({
         scope: BASE_PATH,
         theme_color: BROWSER_CHROME.dark,
         background_color: BROWSER_CHROME.dark,
+        icons: await manifestIcons(),
       },
       workbox: {
         // Every file the build writes is precached except the Python runtime, which is cached at run time, and the files `offline-assets.ts` leaves out.

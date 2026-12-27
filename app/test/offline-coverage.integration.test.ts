@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -5,7 +6,7 @@ import { basePathFrom } from "../base-path.ts";
 import { NEVER_CACHED } from "../offline-assets.ts";
 import { pythonRuntime } from "../python-runtime.ts";
 import { PYODIDE_DIRECTORY, VERSION_FILE } from "../src/offline/paths.ts";
-import { precacheEntries } from "../src/offline/precache-manifest.ts";
+import { precacheEntries, REVISION_PARAMETER } from "../src/offline/precache-manifest.ts";
 import { serviceWorkerHost } from "./support/service-worker-host.ts";
 
 /** The app's build, which this check reads: `pnpm --filter motes-app build` writes it. */
@@ -124,6 +125,19 @@ describe("the offline coverage of the app's build", () => {
     expect(entries).toEqual(expect.arrayContaining(["index.html", "manifest.webmanifest"]));
     expect(entries.filter((entry) => !files.includes(entry))).toEqual([]);
     expect(entries.some((entry) => entry.endsWith(".wasm"))).toBe(true);
+  });
+
+  it("gives every precached file the revision of the content the build wrote", () => {
+    const entries = precacheEntries(source, SERVED_AT.href);
+    expect(entries).not.toEqual([]);
+    const expected = entries.map(({ url }) => {
+      const content = readFileSync(join(DIST, url.slice(SERVED_AT.href.length)));
+      const key = new URL(url);
+      key.searchParams.set(REVISION_PARAMETER, createHash("md5").update(content).digest("hex"));
+
+      return key.href;
+    });
+    expect(entries.map(({ key }) => key)).toEqual(expected);
   });
 
   it("builds every Python runtime file and caches each in the runtime's cache on first request", () => {
