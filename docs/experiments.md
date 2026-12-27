@@ -28,7 +28,11 @@ Each objective names:
 
 - A metric, such as `density` for `life`.
 - A direction, `minimise` or `maximise`.
-- Optionally, a bound. A candidate whose mean breaks a bound is infeasible. The searchers penalise it and the views mark it.
+- Optionally, a bound. A candidate that breaks a bound is infeasible. The searchers penalise it and the views mark it.
+
+A candidate is judged by the mean of its replicates or by its worst one. The worst makes a bound hold at every seed, so one run in which a population dies out rules its candidate out.
+
+A metric is read at the end of a run. "Observe each run on its way" also samples it from a tick on and at every so many ticks after that, and gives every metric statistics over the samples, which the objectives and the sensitivity analysis offer beside the metric: `sheep.min`, `sheep.max`, `sheep.mean`, `sheep.sd`, `sheep.start`, `sheep.drift` (the mean of the later half of the samples less that of the earlier half) and `sheep.crossings` (the passes through the mean, which count the swings of a cycle). They tell a behaviour that lasts from one that happens to show on the last tick. The [command line README](../crates/motes-cli/README.md#observing-runs) describes them under `--observe`.
 
 The searcher is one of grid, random, Latin hypercube, Sobol sequence, simulated annealing, genetic algorithm, NSGA-II, CMA-ES and Bayesian optimisation. Annealing, the genetic algorithm, CMA-ES and Bayesian optimisation optimise a single objective.
 
@@ -40,10 +44,9 @@ The rest of the form sets how much work the search does:
 - Every replicate index uses the same seed for every candidate (common random numbers).
 - The batch size and the shard (`i` of `n`) are part of what makes the search reproducible, as with `motes search --batch-size` and `--shard`. The shard also applies to the sensitivity analysis, as with `motes analyse --shard`.
 
-Under "The same search on the command line", the page shows the `motes search` command for the experiment. A model that is not the library's has no such command, since the command line searches models by name. The page also names any setting the command line has no flag for, because with one of those the command runs a different search. Those settings are:
+Under "The same search on the command line", the page shows the `motes search` command for the experiment. A model that is not the library's has no such command, since the command line searches models by name. The page also names any setting the command line has no flag for, because with one of those the command runs a different search. Those settings are the searcher's other than `--levels`, `--population`, `--initial-temperature`, `--final-temperature` and `--step-size`.
 
-- An objective's bound.
-- Searcher settings other than `--levels`, `--population`, `--initial-temperature`, `--final-temperature` and `--step-size`.
+The command line also has `motes check`, which says whether given values meet criteria at every seed, and at small steps around them.
 
 ## Links
 
@@ -52,7 +55,7 @@ Everything an experiment is lives in the address as `#/experiment/1.<payload>`. 
 - The model, the fixed values and the ranges. A library model is held by its id; an edited one, a model of the user's own and code are held whole.
 - The objectives, the searcher and its settings.
 - The budget, replicates, seed, batch size and shard.
-- Ticks per run and the sensitivity analysis.
+- Ticks per run, when a run is observed, how replicates are judged and the sensitivity analysis.
 
 The payload is the experiment's JSON with every object's keys sorted. It is compressed with raw deflate (`deflateCodec` in `@mearman/motes/web`) and written in unpadded base64url. These are the conventions of the run links (`#/run/...`) in [`src/web/url-state.ts`](../src/web/url-state.ts).
 

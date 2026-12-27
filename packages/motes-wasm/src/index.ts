@@ -168,6 +168,8 @@ export {
   evaluateRun,
   mergeAnalysisLogs,
   mergeLogs,
+  observedMetrics,
+  observedNames,
   recordLink,
   recordLinks,
   runSearch,
@@ -175,6 +177,7 @@ export {
   summariseLog,
 } from "./search.ts";
 export type {
+  Aggregate,
   Analysis,
   AnalysisOptions,
   AnalysisOutcome,
@@ -189,6 +192,7 @@ export type {
   ModelRun,
   ObjectiveRequest,
   ObjectiveSpec,
+  Observation,
   RangeSpec,
   ReplicateSummary,
   ReproductionSpec,

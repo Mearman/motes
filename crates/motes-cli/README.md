@@ -6,7 +6,7 @@
 
 Each example below runs as a test: a line starting with `$ motes` is executed, and the lines under it, when there are any, are exactly what it prints.
 
-Contents: [Install](#install), [Synopsis](#synopsis), [Models](#models), [Running a model](#running-a-model), [Digest](#digest), [Share links](#share-links), [Searching](#searching), [Sensitivity analysis](#sensitivity-analysis), [Reference](#reference), [Determinism](#determinism), [Licence](#licence).
+Contents: [Install](#install), [Synopsis](#synopsis), [Models](#models), [Running a model](#running-a-model), [Digest](#digest), [Share links](#share-links), [Searching](#searching), [Sensitivity analysis](#sensitivity-analysis), [Checking models](#checking-models), [Reference](#reference), [Determinism](#determinism), [Licence](#licence).
 
 ## Install
 
@@ -28,6 +28,7 @@ motes search <model> --searcher <grid|random|lhs|sobol|annealing|genetic|nsga2|c
 motes search merge SHARD... [--out FILE] [--expect N]
 motes analyse merge SHARD... [--out FILE]
 motes analyse <model> --method <morris|sobol> --objective METRIC --param-range NAME=RANGE ... [options]
+motes check FILE... [--case NAME ...] [--param NAME=VALUE ...] [--seed N] [--replicates N] [--perturb SHARE] [--jobs J]
 motes link <model> [--param NAME=VALUE ...] [--seed N] [--tick N] [--base-url URL]
 motes digest <model> [--param NAME=VALUE ...] [--seed N] [--ticks N]
 ```
@@ -144,7 +145,8 @@ https://mearman.uk/motes/#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXp
 The other flags that shape a search are:
 
 - `--budget N` is the most model runs to spend.
-- `--replicates R` runs each candidate R times with seeds shared between candidates, and averages the runs.
+- `--replicates R` runs each candidate R times with seeds shared between candidates. `--aggregate mean`, the default, judges the candidate by the mean of its runs, and `--aggregate worst` by the worst of them.
+- `--bound METRIC=VALUE` constrains an objective: a candidate above it when minimising, or below it when maximising, is infeasible and ranks after every feasible one. With `--aggregate worst` the bound holds at every seed.
 - `--seed S` seeds the search.
 - `--ticks` sets the length of each run.
 
@@ -163,6 +165,26 @@ The searchers are `grid`, `random`, `lhs` (Latin hypercube, also `latin-hypercub
 ```console
 $ motes search life --searcher grid --objective density:min --param-range density=0.1:0.6 --param-range size=8:16 --ticks 5 --budget 16 --out grid.jsonl
 $ motes search life --searcher genetic --objective density:max --param-range density=0.1:0.6 --param size=8 --ticks 5 --budget 32 --population 8 --jobs 2 --out genetic.jsonl --csv genetic.csv
+```
+
+### Observing runs
+
+A metric is read at the end of a run, which cannot tell a population that lasts from one that happens to be alive on the last tick. `--observe FROM:EVERY` also samples each run at tick `FROM` and every `EVERY` ticks after it, and gives every metric statistics over the samples. They are named after the metric, so an objective, a bound or an analysis takes them as it takes a metric:
+
+| Statistic          | What it is                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `METRIC.min`       | The smallest sample.                                                                    |
+| `METRIC.max`       | The largest sample.                                                                     |
+| `METRIC.mean`      | The mean of the samples.                                                                |
+| `METRIC.sd`        | Their standard deviation: 0 for a metric that stands still.                             |
+| `METRIC.start`     | The first sample.                                                                       |
+| `METRIC.drift`     | The mean of the later half of the samples less that of the earlier half.                |
+| `METRIC.crossings` | How many times the samples pass from one side of their mean to the other, as in cycles. |
+
+This search asks for the starting densities that keep the most cells alive through ticks 20 to 40, at the worst of two seeds, and rules out those that fall below five living cells:
+
+```console
+$ motes search life --searcher grid --objective alive.min:max --bound alive.min=5 --aggregate worst --observe 20:5 --ticks 40 --replicates 2 --param-range density=0.1:0.6 --param size=16 --budget 8 --out lasting.jsonl
 ```
 
 ### Resuming
@@ -216,6 +238,39 @@ $ motes analyse life --method morris --objective density --param-range density=0
 $ motes analyse merge a1.jsonl a2.jsonl --out merged.json
 ```
 
+## Checking models
+
+`motes check` says whether a model does what it is meant to: it runs the cases of a check file and judges each one's metrics against criteria, at every seed. A check file names the model, its behaviour in words and its cases:
+
+```json
+{
+  "model": "life",
+  "behaviour": "Births and deaths go on while the pattern settles, and some cells go on living.",
+  "cases": [
+    {
+      "name": "defaults",
+      "ticks": 600,
+      "observe": { "from": 100, "every": 10 },
+      "criteria": [
+        { "metric": "alive.min", "atLeast": 1 },
+        { "metric": "alive.sd", "atLeast": 1, "share": 0.75 }
+      ],
+      "seed": 1,
+      "replicates": 4,
+      "perturb": 0.1
+    }
+  ]
+}
+```
+
+- `values` changes parameters from the model's defaults; the others follow the defaults when they move. A case with a mechanism switched off is the control the behaviour is told apart from.
+- `ticks` is the length of a run, the model's baseline when absent, and `observe` samples it as [`--observe`](#observing-runs) does.
+- A criterion has `atLeast`, `atMost` or both, and must hold at every seed, or at the `share` of them it gives.
+- `seed` and `replicates` choose the seeds as a search does.
+- `perturb` also runs the case with each numeric parameter moved down and up by that share of its value, one at a time and within its range, so a behaviour that lies on an edge fails. A parameter at 0 moves by the share of its range. An integer moves to the nearest whole number and is left out when that is where it is, and a choice has no small step, so it is left out too.
+
+Every point prints one line of JSON: the model, the case, the parameter `moved`, whether it `passed`, and for each criterion the number of seeds that `held` and the `lowest`, `mean` and `highest` value. The exit status is 1 when a point fails.
+
 ## Reference
 
 Every command, flag and default, in the order `motes <command> --help` lists them. A flag marked "repeat" may appear more than once. A default of "none" means the flag is optional and absent unless given.
@@ -224,7 +279,7 @@ Every command accepts `-h` and `--help`, which print its help and exit with stat
 
 ### `motes`
 
-The commands are `models`, `run`, `search`, `analyse`, `link`, `digest` and `help`. `motes search merge` and `motes analyse merge` merge shard logs and are documented under their own headings.
+The commands are `models`, `run`, `search`, `analyse`, `check`, `link`, `digest` and `help`. `motes search merge` and `motes analyse merge` merge shard logs and are documented under their own headings.
 
 ### `motes models`
 
@@ -274,28 +329,31 @@ Takes the model's id as a positional argument and prints the final metrics as on
 
 Takes the model's id as a positional argument and writes one JSON line per model run.
 
-| Flag                    | Value                          | Default                 | What it does                                                                                          |
-| ----------------------- | ------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------- |
-| `--param`               | `NAME=VALUE`                   | model defaults          | Fixes a parameter. Repeat once per parameter.                                                         |
-| `--searcher`            | one of the nine names          | required                | The strategy: `grid`, `random`, `lhs`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes`, `bayesian`. |
-| `--objective`           | `METRIC:min` or `METRIC:max`   | required, repeat        | What to optimise. One objective for `annealing`, `genetic`, `cmaes` and `bayesian`.                   |
-| `--budget`              | `N`                            | required                | The most model runs to spend. A candidate costs `--replicates` of them.                               |
-| `--replicates`          | `R`                            | `1`                     | Model runs per candidate, averaged. Replicate `r` uses the same seed for every candidate.             |
-| `--seed`                | `S`                            | `1`                     | The seed of the search.                                                                               |
-| `--ticks`               | `N`                            | the model's baseline    | How many ticks each run lasts.                                                                        |
-| `--param-range`         | `NAME=MIN:MAX` or `NAME=A,B,C` | none, repeat            | Searches a parameter over a range, or over listed choices. At least one is required.                  |
-| `--shard`               | `i/n`                          | `1/1`                   | Keeps the records of shard `i` of `n`, with 1 <= i <= n.                                              |
-| `--out`                 | `FILE`                         | standard output         | Writes the log here.                                                                                  |
-| `--resume`              | `FILE`                         | none                    | Continues from the log of an earlier run with the same flags. Only the runs it lacks are evaluated.   |
-| `--csv`                 | `FILE`                         | none                    | Also writes the log as CSV.                                                                           |
-| `--batch-size`          | `B`                            | `8`                     | How many candidates the searcher proposes at once. Use the same value to resume or to shard.          |
-| `--jobs`                | `J`                            | `1`                     | Worker threads. The log is the same whatever the number.                                              |
-| `--levels`              | `L`                            | derived from the budget | Grid levels per parameter. `grid` only.                                                               |
-| `--population`          | `P`                            | the searcher's own      | Individuals per generation for `genetic`, `nsga2` and `cmaes`.                                        |
-| `--initial-temperature` | `T`                            | `1.0`                   | `annealing`: the temperature at the first move, in the units of the objective.                        |
-| `--final-temperature`   | `T`                            | `0.01`                  | `annealing`: the temperature the schedule cools to.                                                   |
-| `--step-size`           | `S`                            | `0.1`                   | `annealing`: the standard deviation of a step in each coordinate of the unit cube.                    |
-| `--base-url`            | `URL`                          | none                    | Puts this address before every row's share link.                                                      |
+| Flag                    | Value                          | Default                 | What it does                                                                                                                  |
+| ----------------------- | ------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `--param`               | `NAME=VALUE`                   | model defaults          | Fixes a parameter. Repeat once per parameter.                                                                                 |
+| `--searcher`            | one of the nine names          | required                | The strategy: `grid`, `random`, `lhs`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes`, `bayesian`.                         |
+| `--objective`           | `METRIC:min` or `METRIC:max`   | required, repeat        | What to optimise. One objective for `annealing`, `genetic`, `cmaes` and `bayesian`.                                           |
+| `--bound`               | `METRIC=VALUE`                 | none, repeat            | A bound on an objective: a candidate beyond it is infeasible.                                                                 |
+| `--budget`              | `N`                            | required                | The most model runs to spend. A candidate costs `--replicates` of them.                                                       |
+| `--replicates`          | `R`                            | `1`                     | Model runs per candidate. Replicate `r` uses the same seed for every candidate.                                               |
+| `--aggregate`           | `mean` or `worst`              | `mean`                  | How the replicates of a candidate become the value of each objective.                                                         |
+| `--seed`                | `S`                            | `1`                     | The seed of the search.                                                                                                       |
+| `--ticks`               | `N`                            | the model's baseline    | How many ticks each run lasts.                                                                                                |
+| `--observe`             | `FROM:EVERY`                   | none                    | Also samples each run at tick `FROM` and every `EVERY` ticks after it, for the [statistics](#observing-runs) of every metric. |
+| `--param-range`         | `NAME=MIN:MAX` or `NAME=A,B,C` | none, repeat            | Searches a parameter over a range, or over listed choices. At least one is required.                                          |
+| `--shard`               | `i/n`                          | `1/1`                   | Keeps the records of shard `i` of `n`, with 1 <= i <= n.                                                                      |
+| `--out`                 | `FILE`                         | standard output         | Writes the log here.                                                                                                          |
+| `--resume`              | `FILE`                         | none                    | Continues from the log of an earlier run with the same flags. Only the runs it lacks are evaluated.                           |
+| `--csv`                 | `FILE`                         | none                    | Also writes the log as CSV.                                                                                                   |
+| `--batch-size`          | `B`                            | `8`                     | How many candidates the searcher proposes at once. Use the same value to resume or to shard.                                  |
+| `--jobs`                | `J`                            | `1`                     | Worker threads. The log is the same whatever the number.                                                                      |
+| `--levels`              | `L`                            | derived from the budget | Grid levels per parameter. `grid` only.                                                                                       |
+| `--population`          | `P`                            | the searcher's own      | Individuals per generation for `genetic`, `nsga2` and `cmaes`.                                                                |
+| `--initial-temperature` | `T`                            | `1.0`                   | `annealing`: the temperature at the first move, in the units of the objective.                                                |
+| `--final-temperature`   | `T`                            | `0.01`                  | `annealing`: the temperature the schedule cools to.                                                                           |
+| `--step-size`           | `S`                            | `0.1`                   | `annealing`: the standard deviation of a step in each coordinate of the unit cube.                                            |
+| `--base-url`            | `URL`                          | none                    | Puts this address before every row's share link.                                                                              |
 
 ### `motes search merge`
 
@@ -310,21 +368,22 @@ Takes the shard logs as positional arguments. It reads them, checks that togethe
 
 Takes the model's id as a positional argument and prints one JSON object.
 
-| Flag            | Value                          | Default                         | What it does                                                                                     |
-| --------------- | ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `--param`       | `NAME=VALUE`                   | model defaults                  | Fixes a parameter. Repeat once per parameter.                                                    |
-| `--method`      | `morris` or `sobol`            | required                        | The analysis method.                                                                             |
-| `--objective`   | `METRIC`                       | required                        | The metric whose sensitivity is analysed.                                                        |
-| `--samples`     | `N`                            | `10` for Morris, `64` for Sobol | Morris: the number of trajectories. Sobol: the rows of each sample matrix.                       |
-| `--levels`      | `L`                            | `4`                             | Morris: the levels per parameter, an even number.                                                |
-| `--seed`        | `S`                            | `1`                             | The seed of the design and of the replicates.                                                    |
-| `--replicates`  | `R`                            | `1`                             | Model runs per design point, averaged.                                                           |
-| `--ticks`       | `N`                            | the model's baseline            | How many ticks each run lasts.                                                                   |
-| `--param-range` | `NAME=MIN:MAX` or `NAME=A,B,C` | none, repeat                    | Analyses a parameter. At least one is required.                                                  |
-| `--shard`       | `i/n`                          | `1/1`                           | Runs only the model runs of shard `i` of `n` and writes them as a log for `motes analyse merge`. |
-| `--out`         | `FILE`                         | standard output                 | Writes the result, or the shard log, here.                                                       |
-| `--base-url`    | `URL`                          | none                            | Puts this address before the share link of every run in a shard log.                             |
-| `--jobs`        | `J`                            | `1`                             | Worker threads. The result is the same whatever the number.                                      |
+| Flag            | Value                          | Default                         | What it does                                                                                                                  |
+| --------------- | ------------------------------ | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `--param`       | `NAME=VALUE`                   | model defaults                  | Fixes a parameter. Repeat once per parameter.                                                                                 |
+| `--method`      | `morris` or `sobol`            | required                        | The analysis method.                                                                                                          |
+| `--objective`   | `METRIC`                       | required                        | The metric whose sensitivity is analysed.                                                                                     |
+| `--samples`     | `N`                            | `10` for Morris, `64` for Sobol | Morris: the number of trajectories. Sobol: the rows of each sample matrix.                                                    |
+| `--levels`      | `L`                            | `4`                             | Morris: the levels per parameter, an even number.                                                                             |
+| `--seed`        | `S`                            | `1`                             | The seed of the design and of the replicates.                                                                                 |
+| `--replicates`  | `R`                            | `1`                             | Model runs per design point, averaged.                                                                                        |
+| `--ticks`       | `N`                            | the model's baseline            | How many ticks each run lasts.                                                                                                |
+| `--observe`     | `FROM:EVERY`                   | none                            | Also samples each run at tick `FROM` and every `EVERY` ticks after it, for the [statistics](#observing-runs) of every metric. |
+| `--param-range` | `NAME=MIN:MAX` or `NAME=A,B,C` | none, repeat                    | Analyses a parameter. At least one is required.                                                                               |
+| `--shard`       | `i/n`                          | `1/1`                           | Runs only the model runs of shard `i` of `n` and writes them as a log for `motes analyse merge`.                              |
+| `--out`         | `FILE`                         | standard output                 | Writes the result, or the shard log, here.                                                                                    |
+| `--base-url`    | `URL`                          | none                            | Puts this address before the share link of every run in a shard log.                                                          |
+| `--jobs`        | `J`                            | `1`                             | Worker threads. The result is the same whatever the number.                                                                   |
 
 ### `motes analyse merge`
 
@@ -333,6 +392,19 @@ Takes the shard logs of one analysis as positional arguments. It reads them, che
 | Flag    | Value  | Default         | What it does             |
 | ------- | ------ | --------------- | ------------------------ |
 | `--out` | `FILE` | standard output | Writes the indices here. |
+
+### `motes check`
+
+Takes check files as positional arguments and prints one JSON line per point of each case. [Checking models](#checking-models) describes the files.
+
+| Flag           | Value        | Default         | What it does                                                                       |
+| -------------- | ------------ | --------------- | ---------------------------------------------------------------------------------- |
+| `--case`       | `NAME`       | every case      | Runs only the case of this name. Repeat for several.                               |
+| `--param`      | `NAME=VALUE` | each case's own | Sets a parameter over every case's own values. Repeat once per parameter.          |
+| `--seed`       | `S`          | each case's own | The seed the replicates' seeds are drawn from.                                     |
+| `--replicates` | `R`          | each case's own | The seeds each point runs with.                                                    |
+| `--perturb`    | `SHARE`      | each case's own | Also runs each case with every numeric parameter moved by this share of its value. |
+| `--jobs`       | `J`          | `1`             | Worker threads. The report is the same whatever the number.                        |
 
 ### `motes link`
 

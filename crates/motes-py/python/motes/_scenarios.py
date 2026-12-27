@@ -209,6 +209,19 @@ class Searches:
         """Summarise the complete candidates of a search's log, which may still be growing."""
         return _motes.summarise_search_log(options, records)
 
+    def observed(
+        self,
+        samples: Sequence[Mapping[str, float]],
+        last: Mapping[str, float],
+    ) -> Metrics:
+        """Return the metrics of an observed run whose model the caller ran.
+
+        They are those read at its end, `last`, and each one's statistics over the `samples`.
+
+        A search over a registered model with `observe` in its options reports the same names.
+        """
+        return _motes.observed_metrics(samples, last)
+
     def analysis_runs(self, options: Mapping[str, object]) -> builtins.list[RunRequest]:
         """Return every run of a sensitivity analysis's design."""
         return _motes.analysis_runs(options)

@@ -7,12 +7,15 @@ export {
   createSearch,
   evaluateRun,
   mergeLogs,
+  observedMetrics,
+  observedNames,
   recordLink,
   recordLinks,
   runSearch,
   shareLink,
 } from "@mearman/motes-wasm";
 export type {
+  Aggregate,
   Analysis,
   AnalysisOptions,
   AnalysisOutcome,
@@ -25,6 +28,7 @@ export type {
   ModelRun,
   ObjectiveRequest,
   ObjectiveSpec,
+  Observation,
   ParameterSpace,
   ParameterSpec,
   ParameterValue,

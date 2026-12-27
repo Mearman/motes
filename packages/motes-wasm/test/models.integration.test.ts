@@ -281,6 +281,47 @@ describe("the step API", () => {
     expect(() => motes.summariseLog(options, [...outcome.log, ...outcome.log])).toThrow(RangeError);
   });
 
+  test(
+    "an observed run's statistics are the ones a caller gets from the samples it read",
+    { timeout: budgetFor(TICKS * REPLICATES * 2, MS_PER_TICK) },
+    () => {
+      const values = { size: SIZE };
+      const observe = { every: HALF_TICKS, from: 0 };
+      const options = {
+        aggregate: "worst",
+        budget: REPLICATES,
+        model: "life",
+        objectives: [{ bound: 0, direction: "maximise", name: "alive.min" }],
+        observe,
+        ranges: { density: { max: 1, min: 0 } },
+        replicates: REPLICATES,
+        searcher: { name: "random" },
+        seed: SEED,
+        ticks: TICKS,
+        values,
+      } as const satisfies SearchOptions;
+      const { evaluations, log } = motes.runSearch(options);
+      const least = log.map(({ candidate, metrics, seed }) => {
+        using world = motes.createModelWorld("life", { ...values, ...candidate.values }, seed);
+        const samples = [world.metrics()];
+        while (world.tick < TICKS) {
+          world.run(HALF_TICKS);
+          samples.push(world.metrics());
+        }
+        const expected = motes.observedMetrics(samples, world.metrics());
+        expect(metrics).toEqual(expected);
+        expect(Object.keys(metrics)).toEqual(motes.observedNames(["alive", "density"]));
+
+        return expected["alive.min"] ?? Number.NaN;
+      });
+      expect(evaluations?.[0]?.objectives).toEqual([-Math.min(...least)]);
+      expect(motes.summariseLog(options, log).candidates[0]?.objectives).toEqual(
+        evaluations?.[0]?.objectives,
+      );
+      expect(() => motes.observedMetrics([], { alive: 1 })).toThrow(RangeError);
+    },
+  );
+
   test("records cross with every bit, negative zero included", () => {
     const seen: (readonly EvaluationRecord[])[] = [];
     const outcome = motes.runSearch(spaceSearch({ name: "random" }), {

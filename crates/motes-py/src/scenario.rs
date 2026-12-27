@@ -4,8 +4,9 @@
 
 use crate::errors::{ValidCellId, lock_mutex, py_result};
 use crate::world::Stroke;
+use motes::search::observe::observed_metrics;
 use motes::search::parameter::Values;
-use motes::search::run::EvaluationRecord;
+use motes::search::run::{EvaluationRecord, Metrics};
 use motes::{CellId, Error};
 use motes_host::analysis::{
     AnalysisRequest, merge_analysis_logs, run_model_analysis as analyse, run_model_analysis_shard,
@@ -405,6 +406,19 @@ pub fn summarise_search_log(
     loads(py, summarise_log(&request, &records))
 }
 
+/// The metrics of an observed run a host performed itself: those read at its end with each one's statistics over the samples.
+#[pyfunction]
+#[pyo3(name = "observed_metrics")]
+pub fn observed_run_metrics(
+    py: Python<'_>,
+    samples: &Bound<'_, PyAny>,
+    last: &Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    let samples: Vec<Metrics> = read(samples)?;
+    let last: Metrics = read(last)?;
+    loads(py, observed_metrics(&samples, &last))
+}
+
 /// The runs of an analysis's design.
 #[pyfunction]
 pub fn analysis_runs(py: Python<'_>, options: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
@@ -470,6 +484,7 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(record_link, module)?)?;
     module.add_function(wrap_pyfunction!(record_links, module)?)?;
     module.add_function(wrap_pyfunction!(summarise_search_log, module)?)?;
+    module.add_function(wrap_pyfunction!(observed_run_metrics, module)?)?;
     module.add_function(wrap_pyfunction!(analysis_runs, module)?)?;
     module.add_function(wrap_pyfunction!(analysis_finish, module)?)?;
     module.add_function(wrap_pyfunction!(run_model_analysis, module)?)?;

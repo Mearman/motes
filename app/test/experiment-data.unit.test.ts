@@ -181,7 +181,8 @@ describe("experiments", () => {
 
   it("ship presets the engine accepts", () => {
     for (const preset of PRESETS) {
-      expect(problems(preset.experiment, ["any"])).toEqual([]);
+      const metrics = libraryTarget(preset.experiment.model).metrics(preset.experiment.values);
+      expect(problems(preset.experiment, metrics)).toEqual([]);
       const search = createSearch(librarySearch(preset.experiment));
       expect(search.done).toBe(false);
       search[Symbol.dispose]();
@@ -192,17 +193,42 @@ describe("experiments", () => {
     for (const preset of PRESETS) {
       const { command, unsupported } = commandOf(preset.experiment);
       expect(command.startsWith(`motes search ${preset.experiment.model} --searcher `)).toBe(true);
-      const bounded = preset.experiment.objectives.filter(
-        (objective) => objective.bound !== undefined,
-      );
-      expect(unsupported).toEqual(bounded.map((objective) => `the bound on ${objective.name}`));
+      expect(unsupported).toEqual([]);
+      for (const { bound, name } of preset.experiment.objectives) {
+        expect(command.includes(` --bound ${name}=${String(bound)}`)).toBe(bound !== undefined);
+      }
+      expect(command).not.toMatch(/--observe|--aggregate/u);
     }
+    const lasting = commandOf({
+      ...LIFE_LIKE,
+      aggregate: "worst",
+      observe: { every: TEN, from: HUNDRED },
+    });
+    expect(lasting.command).toContain("--observe 100:10 --aggregate worst");
+    expect(lasting.unsupported).toEqual([]);
     const genetic = commandOf({
       ...LIFE_LIKE,
       searcher: { eliteCount: 1, name: "genetic", populationSize: TEN },
     });
     expect(genetic.command).toContain(`--population ${String(TEN)}`);
     expect(genetic.unsupported).toEqual(["the searcher setting eliteCount"]);
+  });
+
+  it("keep when they observe their runs and how they judge the replicates in their links, and links without either", async () => {
+    if (PRESET === undefined) {
+      throw new Error("no presets");
+    }
+    const { experiment } = PRESET;
+    const observed = {
+      ...experiment,
+      aggregate: "worst",
+      observe: { every: 5, from: 20 },
+    } as const;
+    expect(await decodeExperiment(await encodeExperiment(observed))).toEqual(observed);
+    expect(canonicalJson(experiment)).not.toMatch(/observe|aggregate/u);
+    const search = createSearch(librarySearch(observed));
+    expect(search.done).toBe(false);
+    search[Symbol.dispose]();
   });
 
   it("list what the command line has no flag for as a sentence does", () => {
@@ -228,11 +254,23 @@ describe("experiments", () => {
       replicates: TWO_REPLICATES,
       searcher: { name: "cmaes" as const },
     };
-    expect(problems(bad, ["any"])).toEqual([
+    const reported = libraryTarget(PRESET.experiment.model).metrics(PRESET.experiment.values);
+    expect(problems(bad, reported)).toEqual([
       "Vary at least one parameter.",
       "This searcher optimises one objective, but 2 are chosen.",
       "An objective appears twice.",
       "A budget of 1 cannot pay for one candidate of 2 replicates.",
+    ]);
+    const { sensitivity, ticks } = PRESET.experiment;
+    const unread = {
+      ...PRESET.experiment,
+      observe: { every: 0, from: ticks + 1 },
+      sensitivity: { ...sensitivity, metric: "wolves.min" },
+    };
+    expect(problems(unread, reported)).toEqual([
+      "The runs report no wolves.min: choose another metric, or observe the runs for its statistics.",
+      "Leave at least 1 tick between samples.",
+      `A run of ${String(ticks)} ticks cannot be observed from tick ${String(ticks + 1)}.`,
     ]);
   });
 });

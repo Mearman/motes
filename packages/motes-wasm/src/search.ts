@@ -6,6 +6,16 @@ import type { Metrics, ParameterSpace, ParameterValue, Values } from "./models.t
 export type RangeSpec =
   { readonly min: number; readonly max: number } | { readonly choices: readonly ParameterValue[] };
 
+/** When a run is also sampled on its way: at tick `from` and every `every` ticks after it, up to its last. Each metric then gains statistics over the samples, named after it: `alive.min`, `alive.max`, `alive.mean`, `alive.sd`, `alive.start`, `alive.drift` (the mean of the later half less that of the earlier) and `alive.crossings` (the passes through the mean). */
+export interface Observation {
+  readonly from: number;
+  /** At least one. */
+  readonly every: number;
+}
+
+/** How a candidate's replicates become the value of an objective: their mean, or the worst of them in the objective's direction, which makes a bound hold at every seed. */
+export type Aggregate = "mean" | "worst";
+
 /** What is searched or analysed: a registered model (with some parameters fixed and others ranged) or a space whose runs the caller evaluates. */
 export type Subject =
   | {
@@ -17,6 +27,8 @@ export type Subject =
       readonly ranges?: Readonly<Record<string, RangeSpec>>;
       /** The ticks each run lasts; the model's baseline ticks when absent. */
       readonly ticks?: number;
+      /** When each run is also sampled on its way; never when absent. */
+      readonly observe?: Observation;
     }
   | {
       /** The parameters; every run is evaluated by the caller. */
@@ -90,8 +102,10 @@ export type SearchOptions = Subject & {
   readonly searcher: SearcherRequest;
   /** The most runs to spend; a candidate costs `replicates` of them. */
   readonly budget: number;
-  /** Runs per candidate, averaged, each replicate with the same seed for every candidate; one when absent. */
+  /** Runs per candidate, each replicate with the same seed for every candidate; one when absent. */
   readonly replicates?: number;
+  /** How the replicates become the value of each objective; their mean when absent. */
+  readonly aggregate?: Aggregate;
   readonly seed: number;
   /** Candidates asked for at once; part of what makes a search reproducible. */
   readonly batchSize?: number;
@@ -117,7 +131,7 @@ export interface EvaluationRecord extends RunRequest {
   readonly metrics: Metrics;
 }
 
-/** A candidate's objectives averaged over its replicates and oriented so smaller is better. */
+/** A candidate's objectives aggregated over its replicates and oriented so smaller is better. */
 export interface Evaluation {
   readonly candidate: Candidate;
   readonly objectives: readonly number[];
@@ -333,7 +347,7 @@ export interface CandidateSummary {
   readonly candidate: Candidate;
   /** Each metric averaged over the replicates, by name in sorted order. */
   readonly metrics: Metrics;
-  /** The objectives the searcher is told: averaged, oriented so smaller is better, and penalised when a bound is broken. */
+  /** The objectives the searcher is told: aggregated over the replicates, oriented so smaller is better, and penalised when a bound is broken. */
   readonly objectives: readonly number[];
   /** Whether every objective's bound holds. */
   readonly feasible: boolean;
@@ -361,6 +375,26 @@ export function summariseLog(
   records: readonly EvaluationRecord[],
 ): LogSummary {
   return engine().summariseLog(toEngineJson(options), toEngineJson(records));
+}
+
+/**
+ * The metrics of an observed run the caller performed: those read at its end with each one's statistics over the samples, to the bit as the engine's own observed runs report them.
+ * @param samples - The metrics read on the way, in order; at least one.
+ * @param last - The metrics read at the end.
+ * @returns The metrics and their statistics, by name in sorted order.
+ * @throws RangeError when there are no samples or one lacks a metric.
+ */
+export function observedMetrics(samples: readonly Metrics[], last: Metrics): Metrics {
+  return engine().observedMetrics(toEngineJson(samples), toEngineJson(last));
+}
+
+/**
+ * The names an observed run reports for the metrics a model reports.
+ * @param metrics - The model's metrics.
+ * @returns Each metric and its statistics, sorted.
+ */
+export function observedNames(metrics: readonly string[]): readonly string[] {
+  return engine().observedNames(toEngineJson(metrics));
 }
 
 /** A sensitivity method and its settings. */

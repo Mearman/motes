@@ -62,10 +62,11 @@ export async function finishShortSearch(page: Page, limit = SEARCH_MS): Promise<
 }
 
 /**
- * Opens an experiment's command where the command line has no flag for some of its settings, so the page shows the warning that the command runs another search.
- * @param page - The experiment page.
+ * Gives a Latin hypercube search a number of samples, which the command line has no flag for, and opens its command, so the page shows the warning that the command runs another search.
+ * @param page - The page of an experiment with a Latin hypercube search.
  */
 export async function openCommandWarning(page: Page): Promise<void> {
+  await page.getByLabel("Samples", { exact: true }).fill(String(SHORT_BUDGET));
   await page.getByRole("button", { name: "The same search on the command line" }).click();
   await expect(
     page.getByRole("note").filter({ hasText: "This command runs a different search" }),

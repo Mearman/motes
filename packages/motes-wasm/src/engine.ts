@@ -384,6 +384,8 @@ export interface Engine {
   recordLink: (request: string, record: string, baseUrl: string | undefined) => string;
   recordLinks: (request: string, records: string, baseUrl: string | undefined) => string[];
   summariseLog: (request: string, records: string) => LogSummary;
+  observedMetrics: (samples: string, last: string) => Metrics;
+  observedNames: (metrics: string) => string[];
   analysisRuns: (request: string) => readonly RunRequest[];
   analysisFinish: (request: string, records: string) => AnalysisOutcome;
   runModelAnalysis: (request: string) => AnalysisOutcome;

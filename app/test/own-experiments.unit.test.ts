@@ -44,12 +44,14 @@ const TRAJECTORIES = 2;
 /** How many times the answered run is performed: by the program and by the engine's own model. */
 const EVALUATIONS = 2;
 
-/** A genetic search, whose candidates follow from every result, with values held away from their defaults, ticks away from the baseline, and the ranges named in another order than the model declares its parameters. */
+/** A genetic search, whose candidates follow from every result, on a statistic of its observed runs at the worst seed, with values held away from their defaults, ticks away from the baseline, and the ranges named in another order than the model declares its parameters. */
 const LIBRARY: LibraryExperiment = {
+  aggregate: "worst",
   batchSize: 3,
   budget: 12,
   model: MODEL,
-  objectives: [{ direction: "maximise", name: "sheep" }],
+  objectives: [{ direction: "maximise", name: "sheep.min" }],
+  observe: { every: 2, from: 1 },
   ranges: {
     wolf_reproduction: { max: 0.2, min: 0 },
     initial_sheep: { max: 200, min: 10 },
@@ -92,7 +94,11 @@ async function evaluator(document: MotesDocument, experiment: Experiment): Promi
   const build = await loadPrintedModel(printTypeScript(document).text);
 
   return (run) =>
-    evaluateProgram(build, { ticks: experiment.ticks, values: experiment.values }, run);
+    evaluateProgram(
+      build,
+      { observe: experiment.observe, ticks: experiment.ticks, values: experiment.values },
+      run,
+    );
 }
 
 function logOf(options: SearchOptions, perform: Perform): string {
@@ -266,7 +272,11 @@ describe("a worker that runs programs", () => {
     async () => {
       const source = printTypeScript(templateOf(MODEL)).text;
       const run: RunRequest = { candidate: { id: 0, values: {} }, replicate: 0, seed: SEED };
-      const settings = { ticks: TICKS, values: { size: HELD_SIZE } };
+      const settings = {
+        observe: LIBRARY.observe,
+        ticks: TICKS,
+        values: { size: HELD_SIZE },
+      };
       expect(
         await answerProgram(loadProgram, { id: 1, kind: "run", run, settings, source }),
       ).toEqual({ id: 1, kind: "record", record: evaluateRun(librarySearch(LIBRARY), run) });

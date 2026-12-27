@@ -57,7 +57,11 @@ export function jobOf(experiment: Experiment, target: Pick<Target, "parameters" 
     : {
         kind: "program",
         program: target.program,
-        settings: { ticks: experiment.ticks, values: experiment.values },
+        settings: {
+          observe: experiment.observe,
+          ticks: experiment.ticks,
+          values: experiment.values,
+        },
       };
 }
 

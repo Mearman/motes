@@ -109,6 +109,7 @@ __all__ = [
     "mean_nearest_neighbour",
     "merge_analysis",
     "merge_logs",
+    "observed_metrics",
     "pow_int",
     "power",
     "record_link",
@@ -1233,6 +1234,10 @@ def summarise_search_log(
     options: Mapping[str, object],
     records: Sequence[EvaluationRecord],
 ) -> LogSummary: ...
+def observed_metrics(
+    samples: Sequence[Mapping[str, float]],
+    last: Mapping[str, float],
+) -> Metrics: ...
 def analysis_runs(options: Mapping[str, object]) -> list[RunRequest]: ...
 def analysis_finish(
     options: Mapping[str, object],

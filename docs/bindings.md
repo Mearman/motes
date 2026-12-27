@@ -28,6 +28,8 @@ Every double crosses with its bits:
 
 New models need no binding change, because both packages enumerate the registry.
 
+An option `observe` (`{ from, every }`) samples each run on its way and gives every metric its statistics, and `aggregate` (`"mean"` or `"worst"`) says how a candidate's replicates become the value of an objective. The [command line README](../crates/motes-cli/README.md#observing-runs) names the statistics. A caller that performs the runs itself hands the samples it read and the metrics at the end to `observedMetrics(samples, last)` (`motes.search.observed` in Python), which gives the names and bits of the engine's own observed runs.
+
 ## Searches a step at a time
 
 A browser runs WebAssembly on one thread. A search over a pool of Web Workers therefore cannot hand the library's driver an executor that waits for results.

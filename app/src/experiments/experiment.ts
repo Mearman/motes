@@ -1,9 +1,11 @@
 import { DEFAULT_BASELINE_TICKS } from "@mearman/motes-wasm/model";
 import type { ModelReference } from "@mearman/motes/web";
 import type {
+  Aggregate,
   AnalysisOptions,
   MethodSpec,
   ObjectiveSpec,
+  Observation,
   ParameterSpace,
   ParameterSpec,
   ParameterValue,
@@ -50,11 +52,15 @@ export interface Experiment {
   readonly ranges: Readonly<Record<string, RangeSpec>>;
   /** The ticks a run lasts before its metrics are read. */
   readonly ticks: number;
+  /** When each run is also sampled on its way, which gives every metric its statistics; absent when it is not. */
+  readonly observe?: Observation;
   readonly objectives: readonly ObjectiveSpec[];
   readonly searcher: SearcherSpec;
   /** The most model runs to spend; a candidate costs `replicates` of them. */
   readonly budget: number;
   readonly replicates: number;
+  /** How the replicates of a candidate become the value of each objective; their mean when absent. */
+  readonly aggregate?: Aggregate;
   readonly seed: number;
   readonly batchSize: number;
   readonly shard: ShardSpec;
@@ -160,6 +166,7 @@ function subjectOf(experiment: Experiment, model: Pick<SearchedModel, "parameter
         ranges: experiment.ranges,
         ticks: experiment.ticks,
         values: experiment.values,
+        ...(experiment.observe === undefined ? {} : { observe: experiment.observe }),
       }
     : { space: searchedSpace(experiment, model.parameters) };
 }
@@ -177,6 +184,7 @@ export function searchOptions(
 ): SearchOptions {
   return {
     ...subjectOf(experiment, model),
+    ...(experiment.aggregate === undefined ? {} : { aggregate: experiment.aggregate }),
     batchSize: experiment.batchSize,
     budget: experiment.budget,
     objectives: experiment.objectives,
@@ -296,6 +304,21 @@ export function problems(experiment: Experiment, metrics: readonly string[]): st
   if (new Set(names).size !== names.length) {
     found.push("An objective appears twice.");
   }
+  const analysed = experiment.sensitivity.metric;
+  const unknown = [...new Set([...names, analysed])].filter((name) => !metrics.includes(name));
+  if (metrics.length > 0 && unknown.length > 0) {
+    found.push(
+      `The runs report no ${listed(unknown)}: choose another metric, or observe the runs for its statistics.`,
+    );
+  }
+  if (experiment.observe !== undefined && experiment.observe.every < 1) {
+    found.push("Leave at least 1 tick between samples.");
+  }
+  if (experiment.observe !== undefined && experiment.observe.from > experiment.ticks) {
+    found.push(
+      `A run of ${String(experiment.ticks)} ticks cannot be observed from tick ${String(experiment.observe.from)}.`,
+    );
+  }
   if (experiment.replicates < 1) {
     found.push("Run each candidate at least once.");
   }
@@ -375,7 +398,7 @@ export function commandLine(experiment: Experiment): CommandLine | undefined {
       `${objective.name}:${objective.direction === "minimise" ? "min" : "max"}`,
     );
     if (objective.bound !== undefined) {
-      unsupported.push(`the bound on ${objective.name}`);
+      words.push("--bound", `${objective.name}=${String(objective.bound)}`);
     }
   }
   for (const [key, value] of Object.entries(experiment.searcher)) {
@@ -388,6 +411,13 @@ export function commandLine(experiment: Experiment): CommandLine | undefined {
     } else {
       words.push(flag, String(value));
     }
+  }
+  if (experiment.observe !== undefined) {
+    const { every, from } = experiment.observe;
+    words.push("--observe", `${String(from)}:${String(every)}`);
+  }
+  if (experiment.aggregate !== undefined) {
+    words.push("--aggregate", experiment.aggregate);
   }
   words.push(
     "--budget",
