@@ -89,6 +89,9 @@ export const toolbar = style({
   padding: `${rem(TOOLBAR_PAD_PX)} ${vars.spacing.xs}`,
 });
 
+/** The buttons that play and step the model. They keep to the top of their row, beside the seed's field, when what a refused seed says makes the row taller. */
+export const transport = style({ alignSelf: "flex-start" });
+
 /** Subtle hairline divider separating logical control groups when the toolbar spans one row. */
 export const toolbarDivider = style({
   backgroundColor: workbench.divider,

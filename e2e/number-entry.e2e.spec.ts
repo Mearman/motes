@@ -4,8 +4,10 @@ import type { Page } from "@playwright/test";
 import { decodeState, deflateCodec } from "../src/web/index.ts";
 import { diskTemplates } from "../test/support/documents.ts";
 import type { ViewerState } from "../src/web/index.ts";
+import { controlsCovered, outsideWindow } from "./support/floating.ts";
 
 const DESKTOP = { height: 900, width: 1440 } as const;
+const PHONE = { height: 812, width: 375 } as const;
 const SCHEMES = ["light", "dark"] as const;
 const PREFIX = "#/run/";
 /** The model whose size parameter declares a range, in `src/models/documents/sandpile.json`. */
@@ -102,12 +104,27 @@ for (const text of REFUSED_SEEDS) {
 
     await seed.fill(text);
     await expect(seed).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByRole("tooltip").getByText(SEED_MESSAGE)).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: SEED_MESSAGE })).toBeVisible();
     // The address follows a change after a short pause, so a seed taken from this text would show by now.
     await page.waitForTimeout(REFUSAL_SETTLE_MS);
     expect((await stateOf(page))?.seed).toBe(SEED);
   });
 }
+
+test("what a refused seed says on a phone covers no control and is whole in the window", async ({
+  page,
+}) => {
+  await open(page);
+  await page.setViewportSize(PHONE);
+  await page.getByRole("textbox", { exact: true, name: "Seed" }).fill("none");
+  const said = page.getByRole("alert").filter({ hasText: SEED_MESSAGE });
+  await expect(said).toBeVisible();
+  const selector = `[id="${String(await said.getAttribute("id"))}"]`;
+  expect(await controlsCovered(page, selector)).toEqual([]);
+  expect(await outsideWindow(page, selector)).toEqual([]);
+  await page.getByRole("radiogroup", { name: "Show" }).getByText("Source", { exact: true }).click();
+  await expect(page.getByRole("region", { name: "Model editor" })).toBeVisible();
+});
 
 test("rerolling the seed replaces a refused entry with the new seed", async ({ page }) => {
   await open(page);
@@ -144,7 +161,7 @@ for (const text of REFUSED_SIZES) {
 
     await size.fill(text);
     await expect(size).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByRole("tooltip").getByText(SIZE_MESSAGE)).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: SIZE_MESSAGE })).toBeVisible();
     await page.waitForTimeout(REFUSAL_SETTLE_MS);
     expect((await stateOf(page))?.values.size).toBe(DEFAULT_SIZE);
   });
