@@ -12,6 +12,14 @@ export function nameEditor(editor: Element, field: Blockly.Field): void {
 /** A field that chooses from a list, whose open list is named. */
 export class NamedDropdown extends Blockly.FieldDropdown {
   /**
+   * Updates how the field is read out once it is drawn. Blockly tries before then too, at each value the field is given and each time its block is, and finds out by catching the error its own lookup throws, whose stack trace costs more than the label.
+   * @returns Whether the field is read out.
+   */
+  public override recomputeAriaContext(): boolean {
+    return this.getSvgRoot() !== null && super.recomputeAriaContext();
+  }
+
+  /**
    * Opens the list and names it.
    * @param event - The press that opened it, or undefined when a key did.
    */
@@ -30,6 +38,14 @@ export class NamedNumber extends Blockly.FieldNumber {
   public constructor() {
     super(0);
     this.setAriaTypeName("number");
+  }
+
+  /**
+   * Updates how the field is read out once it is drawn. Blockly tries before then too, at each value the field is given and each time its block is, and finds out by catching the error its own lookup throws, whose stack trace costs more than the label.
+   * @returns Whether the field is read out.
+   */
+  public override recomputeAriaContext(): boolean {
+    return this.getSvgRoot() !== null && super.recomputeAriaContext();
   }
 
   /**
