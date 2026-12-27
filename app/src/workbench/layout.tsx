@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -19,6 +20,7 @@ import {
   serialise,
 } from "./dock-layout.ts";
 import type {
+  Action,
   Dock,
   EVENTS_TAB,
   Layout,
@@ -84,6 +86,12 @@ export interface LayoutActions {
   readonly toggle: (panel: Panel) => void;
   /** Shows a tab of a dock: a panel docked there, the events of the bottom dock, or the world of the main area. */
   readonly showTab: (dock: Dock, tab: DockTab) => void;
+  /**
+   * Makes changes to the arrangement that can be taken back together.
+   * @param change - Makes them, through these actions.
+   * @returns Takes them back: every part the changes set goes back to what it was, except one set again since.
+   */
+  readonly undoable: (change: () => void) => () => void;
   /** Restores every size, view and place to where a first visit opens them. */
   readonly reset: () => void;
 }
@@ -132,7 +140,9 @@ interface LayoutProviderProps {
  */
 export function LayoutProvider(props: LayoutProviderProps): ReactElement {
   const [loaded] = useState(readStored);
-  const [stored, dispatch] = useReducer(layoutReducer, loaded.stored);
+  const [stored, apply] = useReducer(layoutReducer, loaded.stored);
+  /** The changes made since an undoable one began, or undefined outside one. */
+  const recording = useRef<Action[] | undefined>(undefined);
   const narrowSide = useMediaQuery(NARROW_SIDE_QUERY, false, { getInitialValueInEffect: false });
   const sourceBelow = useMediaQuery(SOURCE_BELOW_QUERY, false, { getInitialValueInEffect: false });
   const roomForTwoViews = useMediaQuery(TWO_VIEWS_QUERY, false, { getInitialValueInEffect: false });
@@ -168,6 +178,10 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
   }, [stored]);
 
   const value = useMemo((): Layout & LayoutActions => {
+    const dispatch = (action: Action): void => {
+      recording.current?.push(action);
+      apply(action);
+    };
     const place = (panel: Panel, dock: Dock): void => {
       dispatch({ dock, panel, type: "place" });
       // The source needs more room than the events; docking it below grows a short panel to the least height the editor works in.
@@ -223,8 +237,22 @@ export function LayoutProvider(props: LayoutProviderProps): ReactElement {
           type: "side",
         });
       },
+      undoable: (change) => {
+        const actions: Action[] = [];
+        recording.current = actions;
+        try {
+          change();
+        } finally {
+          recording.current = undefined;
+        }
+        const after = actions.reduce(layoutReducer, stored);
+
+        return () => {
+          dispatch({ after, before: stored, type: "undo" });
+        };
+      },
     };
-  }, [resolved]);
+  }, [resolved, stored]);
 
   return <LayoutContext value={value}>{props.children}</LayoutContext>;
 }

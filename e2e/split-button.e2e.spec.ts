@@ -103,8 +103,16 @@ test("Split says that it moves the source to the main area where it has no room 
   await expect(show.getByRole("radio", { name: "Source" })).toBeChecked();
   // The side panel had not to give way, so it stays, and the world is one press away.
   await expect(page.getByRole("button", { name: /^Hide the side panel/u })).toBeVisible();
+  const world = page.getByRole("img", { name: / at tick \d+$/u });
   await show.getByText("World", { exact: true }).click();
-  await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible();
+  await expect(world).toBeVisible();
+  await show.getByText("Source", { exact: true }).click();
+  await expect(split).toHaveAccessibleDescription(/as it was before the split$/u);
+  // The next press takes the split back whole: the source is beside the world again.
+  await split.click();
+  await expect(split).toHaveAttribute("aria-pressed", "false");
+  await expect(show).toHaveCount(0);
+  await expect(world).toBeVisible();
 });
 
 test("Split hides the side panel as well where a wide one leaves the main area too little", async ({
@@ -115,7 +123,11 @@ test("Split hides the side panel as well where a wide one leaves the main area t
   await split.click();
   await expect(split).toHaveAttribute("aria-pressed", "true");
   expect(await codeViews(page)).toBe(1);
-  await expect(page.getByRole("button", { name: /^Hide the side panel/u })).toHaveCount(0);
+  const hideSide = page.getByRole("button", { name: /^Hide the side panel/u });
+  await expect(hideSide).toHaveCount(0);
+  await split.click();
+  await expect(split).toHaveAttribute("aria-pressed", "false");
+  await expect(hideSide).toBeVisible();
 });
 
 test("a source split in the main area and moved back beside the world shows the one view that fits there", async ({
@@ -148,6 +160,12 @@ test("Split docked in the side panel moves the source out of it rather than hidi
   await expect(
     page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Source" }),
   ).toBeChecked();
+  await split.click();
+  await expect(page.getByRole("tab", { exact: true, name: "Source" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("img", { name: / at tick \d+$/u })).toBeVisible();
 });
 
 test("Split says why it cannot be pressed where the window has no room for two views", async ({
@@ -159,7 +177,7 @@ test("Split says why it cannot be pressed where the window has no room for two v
   await hoverUntilShown(
     page,
     split,
-    page.getByRole("tooltip").filter({ hasText: "Make the window wider" }),
+    page.getByRole("tooltip").filter({ hasText: /Make the window wider\.$/u }),
   );
 });
 

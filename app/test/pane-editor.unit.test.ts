@@ -21,6 +21,13 @@ const ALL_VIEWS_WIDTH_PX = 1300;
 const ALL_VIEWS_MIN_PX = PANE_MIN_PX.blocks + PANE_MIN_PX.typescript + PANE_MIN_PX.python;
 const SAMPLE_HEIGHT_PX = 400;
 
+/** A place whose changes cannot be taken back, which the checks here do not ask of it. */
+function undoable(change: () => void): () => void {
+  change();
+
+  return () => undefined;
+}
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -337,6 +344,8 @@ describe("the pane editor's Split button", () => {
   const FIXED: Grow = {
     changes: [],
     measured: true,
+    undoable,
+    widest: undefined,
     room: 0,
     widen: vi.fn<(pixels: number) => void>(),
   };
@@ -375,9 +384,45 @@ describe("the pane editor's Split button", () => {
     expect(shownPaneNames()).toEqual(["Blocks", "Python"]);
     expect(splitButton()?.getAttribute("aria-pressed")).toBe("true");
 
+    expect(splitDescription()).toMatch(/^Show one view again/u);
+
     pressSplit();
-    expect(shownPaneNames()).toEqual(["Blocks"]);
+    expect(shownPaneNames()).toEqual(["Python"]);
     expect(splitButton()?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("takes back what it changed of the page at the next press, and only that press's changes", () => {
+    const undo = vi.fn<() => void>();
+    const make = vi.fn<(pixels: number) => void>();
+    renderIn(
+      {
+        ...FIXED,
+        changes: [hiding(make, ALL_VIEWS_WIDTH_PX)],
+        undoable: (change) => {
+          change();
+
+          return undo;
+        },
+      },
+      NARROW_WIDTH_PX,
+    );
+    pressSplit();
+    expect(make).toHaveBeenCalledTimes(1);
+    resizeTo(TWO_VIEW_WIDTH_PX);
+    expect(splitDescription()).toMatch(/as it was before the split$/u);
+    expect(undo).not.toHaveBeenCalled();
+    pressSplit();
+    expect(undo).toHaveBeenCalledTimes(1);
+
+    // A split changed by hand is not that press's any more.
+    resizeTo(NARROW_WIDTH_PX);
+    pressSplit();
+    resizeTo(TWO_VIEW_WIDTH_PX);
+    clickToggle("Blocks");
+    clickToggle("Blocks");
+    expect(splitDescription()).toBe("Show one view again");
+    pressSplit();
+    expect(undo).toHaveBeenCalledTimes(1);
   });
 
   it("widens its place, or makes the wider change it offers, for the two views", () => {
@@ -409,7 +454,10 @@ describe("the pane editor's Split button", () => {
     renderIn(FIXED, MID_WIDTH_PX);
     const button = splitButton();
     expect(button?.getAttribute("aria-disabled")).toBe("true");
-    expect(splitDescription()).toMatch(/no room/u);
+    expect(splitDescription()).toMatch(/no room.*Make the window wider\.$/u);
+    // Closing panels is offered only where that alone gives the room.
+    renderIn({ ...FIXED, widest: TWO_VIEW_WIDTH_PX }, MID_WIDTH_PX);
+    expect(splitDescription()).toMatch(/or close the other panels\.$/u);
     pressSplit();
     expect(shownPaneNames()).toEqual(["Blocks"]);
   });
@@ -459,6 +507,8 @@ describe("the pane editor in a place that can widen", () => {
     renderGrowing(TWO_VIEW_WIDTH_PX, {
       changes: [],
       measured: true,
+      undoable,
+      widest: undefined,
       room: ALL_VIEWS_WIDTH_PX,
       widen,
     });
@@ -475,6 +525,8 @@ describe("the pane editor in a place that can widen", () => {
     renderGrowing(TWO_VIEW_WIDTH_PX, {
       changes: [hiding(make, ALL_VIEWS_WIDTH_PX)],
       measured: true,
+      undoable,
+      widest: undefined,
       room: 0,
       widen: vi.fn<(pixels: number) => void>(),
     });
@@ -491,6 +543,8 @@ describe("the pane editor in a place that can widen", () => {
     renderGrowing(TWO_VIEW_WIDTH_PX, {
       changes: [hiding(vi.fn<(pixels: number) => void>(), 1)],
       measured: true,
+      undoable,
+      widest: undefined,
       room: 0,
       widen: vi.fn<(pixels: number) => void>(),
     });

@@ -48,7 +48,7 @@ export const TOOLTIPS = {
   source: { file: "workbench/workbench.tsx", says: /^Open a model to see its source$/u },
   split: {
     file: "document-editor/pane-editor.tsx",
-    says: /^(?:Show the blocks and the code side by side|There is no room here)/u,
+    says: /^(?:Show (?:the blocks and the code side by side|one view again)|There is no room here)/u,
   },
   stepBack: { file: "components/stage.tsx", says: /^Back one tick/u },
   stepOn: { file: "components/stage.tsx", says: /^Step forward one tick/u },
