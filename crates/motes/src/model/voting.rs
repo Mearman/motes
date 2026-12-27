@@ -134,7 +134,7 @@ pub fn voting() -> Result<ModelDefinition> {
     define_model(ModelDefinition {
         id: "voting".to_owned(),
         title: "Voting".to_owned(),
-        summary: "Cells copy a random neighbour's opinion, or adopt the neighbourhood's majority: domains of agreement coarsen until one opinion remains.".to_owned(),
+        summary: "Cells copy a random neighbour's opinion, or adopt the neighbourhood's majority: domains of agreement coarsen until one opinion remains, or under the majority rule until no cell is outvoted.".to_owned(),
         category: ModelCategory::Social,
         parameters: ParameterSpace::new()
             .with("size", ParameterSpec::integer(SIZE_MIN, SIZE_MAX))
