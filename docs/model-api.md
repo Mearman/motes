@@ -135,7 +135,7 @@ Lists of numbers are plain arrays in TypeScript and lists of floats in Python, t
 
 A mote's type carries the fields of its own kind: `Mote<F>` has `neighbours` and `within` giving `MoteList<F>`, so a list of patches made with `emptyMotes(patches)` and one the engine gave are the same type, and the functions that take a mote of any kind (`cellIndex`, `spawn`, `transfer`, `moveTo`) take a `MoteReference`, which every mote is. `cell` has the fields of no kind in particular; `PatchKind.at(cellIndex(mote))` is the patch under a mote with its kind's fields. A local that starts as an empty list of numbers needs its type written (`let seen: number[] = []`), since TypeScript cannot read one from no elements.
 
-A model builds a list of motes with `emptyMotes(kind)` and `withAppended`, which gives a list of the engine's own type, so `sum`, `countWhere`, `best` and iteration work on it as on a list the engine gave. `itemAt`, `takeFirst` and `without` take lists of motes as well as lists of numbers: `itemAt` never counts from the end (a list's own `at` does), and `without` leaves out the motes of the second list by identity, the same kind and slot, keeping the first list's order.
+A model builds a list of motes with `emptyMotes(kind)` and `withAppended`, which gives a list of the engine's own type, so `sum`, `countWhere`, `best` and iteration work on it as on a list the engine gave. `itemAt`, `withItemAt`, `takeFirst`, `includesValue` and `without` take lists of motes as well as lists of numbers: `itemAt` never counts from the end (a list's own `at` does), `includesValue` finds a mote by identity, the same kind and slot, and `without` leaves out the motes of the second list by it, keeping the first list's order.
 
 ## How a ring is drawn
 

@@ -91,6 +91,12 @@ export const GENERATION_CASES: Readonly<Record<string, () => void>> = {
         expect(() => api.itemAt(evens, index)).toThrow(RangeError);
       }
       expect(() => api.takeFirst(evens, -1)).toThrow(RangeError);
+      const swapped = api.withItemAt(evens, 1, probe.cell.at(FIVE));
+      expect(slots(swapped).slice(0, THREE)).toStrictEqual([0, FIVE, FOUR]);
+      expect(swapped.sum(probe.cell.heat)).toBe(evens.length);
+      expect(api.includesValue(swapped, probe.cell.at(FIVE))).toBe(true);
+      expect(api.includesValue(evens, probe.cell.at(FIVE))).toBe(false);
+      expect(() => api.withItemAt(evens, evens.length, probe.cell.at(0))).toThrow(RangeError);
       expect(slots(evens)).toStrictEqual(seen[0]);
       const only = api.withAppended(api.emptyMotes(probe.cell), probe.cell.at(FIVE));
       expect(api.pick(only).slot).toBe(FIVE);

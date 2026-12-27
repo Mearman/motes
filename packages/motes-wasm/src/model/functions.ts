@@ -240,20 +240,41 @@ export function withAppended<F extends Fields>(
 }
 
 /**
- * A list of numbers with one element replaced. Lists are values: the list given is left as it is.
- * @param list - The list.
+ * A list with one element replaced. Lists are values: the list given is left as it is.
+ * @param list - A list of numbers or of motes.
  * @param index - A whole number from 0 below the length.
- * @param value - The new element.
+ * @param value - The new element: a number for a list of numbers, a mote of the list's kind for a list of motes.
  * @returns A new list.
- * @throws RangeError for any other index.
+ * @throws RangeError for any other index; TypeError for a value that is not the kind of element the list holds.
  */
-export function withItemAt(list: readonly number[], index: number, value: number): number[] {
+export function withItemAt(list: readonly number[], index: number, value: number): number[];
+export function withItemAt<F extends Fields>(
+  list: Readonly<MoteList<F>>,
+  index: number,
+  value: Mote<F>,
+): MoteList<F>;
+export function withItemAt<F extends Fields>(
+  list: readonly number[] | Readonly<MoteList<F>>,
+  index: number,
+  value: Mote<F> | number,
+): MoteList<F> | number[] {
   if (!Number.isInteger(index) || index < NONE || index >= list.length) {
     throw new RangeError(noSuch("withItemAt: the list", ITEM, list.length, index));
   }
+  if (isNumbers(list)) {
+    if (typeof value !== "number") {
+      throw new TypeError("a list of numbers takes a number");
+    }
+    spendWork(ONE);
+
+    return list.map((element, at) => (at === index ? value : element));
+  }
+  if (typeof value === "number") {
+    throw new TypeError("a list of motes takes a mote");
+  }
   spendWork(ONE);
 
-  return list.map((element, at) => (at === index ? value : element));
+  return listOf(Array.from(list, (element, at) => (at === index ? value : element)));
 }
 
 /**
@@ -310,15 +331,35 @@ export function takeFirst<F extends Fields>(
 }
 
 /**
- * Whether a list of numbers holds a number, by IEEE equality: NaN is never found and minus zero equals plus zero.
- * @param list - The list.
- * @param value - The number.
- * @returns True when some element equals it.
+ * Whether a list holds a value: a number by IEEE equality, so NaN is never found and minus zero equals plus zero, and a mote by identity (the same kind and slot).
+ * @param list - A list of numbers or of motes.
+ * @param value - A number for a list of numbers, a mote of the list's kind for a list of motes.
+ * @returns True when some element is it.
+ * @throws TypeError for a value that is not the kind of element the list holds.
  */
-export function includesValue(list: readonly number[], value: number): boolean {
+export function includesValue(list: readonly number[], value: number): boolean;
+export function includesValue<F extends Fields>(
+  list: Readonly<MoteList<F>>,
+  value: Mote<F>,
+): boolean;
+export function includesValue<F extends Fields>(
+  list: readonly number[] | Readonly<MoteList<F>>,
+  value: Mote<F> | number,
+): boolean {
+  if (isNumbers(list)) {
+    if (typeof value !== "number") {
+      throw new TypeError("a list of numbers takes a number");
+    }
+    spendWork(list.length);
+
+    return holds(list, value);
+  }
+  if (typeof value === "number") {
+    throw new TypeError("a list of motes takes a mote");
+  }
   spendWork(list.length);
 
-  return holds(list, value);
+  return Array.from(list).some((mote) => mote.slot === value.slot);
 }
 
 /**

@@ -190,6 +190,33 @@ describe("a list of motes a rule builds", () => {
     );
   });
 
+  it("has an element replaced by a mote of its kind, and is asked whether it holds one", () => {
+    const replaced = (value: unknown): readonly Diagnostic[] =>
+      findings([ADD_ANT, ...withBuilt({ index: 0, k: "setItem", name: "vacant", value })]);
+    const held = (value: unknown): readonly Diagnostic[] =>
+      findings([
+        ADD_ANT,
+        ...withBuilt({
+          clauses: [{ body: [], when: { k: "contains", list: VACANT, value } }],
+          k: "if",
+          otherwise: [],
+        }),
+      ]);
+    const at = [...RULE_BODY, AFTER_THE_RULE_BODY + built.length];
+    const ant = { k: "moteAt", kind: "ant", slot: 0 };
+    expect(replaced(ME)).toEqual([]);
+    expect(replaced(1)).toEqual([
+      expect.objectContaining({ path: [...at, "value"], rule: "type-mismatch" }),
+    ]);
+    expect(replaced(ant)).toEqual([
+      expect.objectContaining({ path: [...at, "value"], rule: "kind-mismatch" }),
+    ]);
+    const value = [...at, "clauses", 0, "when", "value"];
+    expect(held(ME)).toEqual([]);
+    expect(held(1)).toEqual([expect.objectContaining({ path: value, rule: "type-mismatch" })]);
+    expect(held(ant)).toEqual([expect.objectContaining({ path: value, rule: "kind-mismatch" })]);
+  });
+
   it("is left out of by a list of the same kind only", () => {
     expect(
       findings([

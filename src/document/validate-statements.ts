@@ -4,6 +4,7 @@ import { draws } from "./print-context.ts";
 import {
   asAgentMote,
   asCondition,
+  asElement,
   asMote,
   asNumber,
   checkCall,
@@ -12,7 +13,6 @@ import {
 import { checkUses } from "./validate-places.ts";
 import {
   NUMBER,
-  NUMBERS,
   Scope,
   describe,
   equal,
@@ -25,6 +25,7 @@ import type { DocumentPath } from "./diagnostics.ts";
 import type { Field } from "./schema.ts";
 import type { Expression, Statement, StatementKind, StatementNode } from "./schema-nodes.ts";
 import type { Binding, Context, LoopNest, Ty } from "./validate-context.ts";
+import type { ListOrNumbers } from "./validate-expressions.ts";
 
 // Statements.
 
@@ -189,8 +190,14 @@ function writeTarget(
   asNumber(node.value, [...path, "value"], c, "The value written");
 }
 
-/** Checks that a statement changes a local that holds a list of numbers. */
-function numbersLocal(name: string, path: DocumentPath, c: Context): void {
+/**
+ * The list a statement changes, held in a local.
+ * @param name - The local's name.
+ * @param path - The statement's path.
+ * @param c - The context.
+ * @returns The list's type, or `undefined` once a local that is not declared or holds no list was reported.
+ */
+function listLocal(name: string, path: DocumentPath, c: Context): ListOrNumbers | undefined {
   const binding = c.scope.lookup(name);
   if (binding === undefined) {
     c.report(
@@ -198,13 +205,21 @@ function numbersLocal(name: string, path: DocumentPath, c: Context): void {
       "unknown-local",
       `The local ${name} is not declared in this block or one around it.`,
     );
-  } else if (!same(binding.type, NUMBERS)) {
+
+    return undefined;
+  }
+  const { type } = binding;
+  if (type.t !== "list" && type.t !== "numbers") {
     c.report(
       [...path, "name"],
       "type-mismatch",
-      `${name} is a ${describe(binding.type)}, and only a list of numbers is changed here.`,
+      `${name} is a ${describe(type)}, and only a list of numbers or of motes is changed here.`,
     );
+
+    return undefined;
   }
+
+  return type;
 }
 
 /** The statements that change the world, which a metric never runs. */
@@ -242,32 +257,10 @@ type StatementHandler<K extends StatementKind> = (
 /** How each kind of statement is checked. The mapped type makes this table exactly the kinds the schema defines. */
 const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } = {
   append: (node, path, c) => {
-    const binding = c.scope.lookup(node.name);
-    if (binding === undefined) {
-      c.report(
-        [...path, "name"],
-        "unknown-local",
-        `The local ${node.name} is not declared in this block or one around it.`,
-      );
-      asNumber(node.value, [...path, "value"], c, "The element");
-    } else if (binding.type.t === "list") {
-      const mote = asMote(node.value, [...path, "value"], c, "The element");
-      if (mote !== undefined && mote.kind !== binding.type.kind) {
-        c.report(
-          [...path, "value"],
-          "kind-mismatch",
-          `${node.name} holds motes of ${binding.type.kind}, and the element is of ${mote.kind}.`,
-        );
-      }
-    } else if (binding.type.t === "numbers") {
-      asNumber(node.value, [...path, "value"], c, "The element");
-    } else {
-      c.report(
-        [...path, "name"],
-        "type-mismatch",
-        `${node.name} is a ${describe(binding.type)}, and only a list of numbers or of motes is appended to.`,
-      );
-    }
+    asElement(node.value, listLocal(node.name, path, c), c, {
+      path: [...path, "value"],
+      what: "The element",
+    });
   },
   assign: (node, path, c) => {
     const binding = c.scope.lookup(node.name);
@@ -456,9 +449,9 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
     }
   },
   setItem: (node, path, c) => {
-    numbersLocal(node.name, path, c);
+    const list = listLocal(node.name, path, c);
     asNumber(node.index, [...path, "index"], c, "The index");
-    asNumber(node.value, [...path, "value"], c, "The element");
+    asElement(node.value, list, c, { path: [...path, "value"], what: "The element" });
   },
   spawn: (node, path, c) => {
     checkUses([{ does: "spawn" }], path, c);
