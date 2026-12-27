@@ -25,8 +25,8 @@ describe("the views a command that lays the source out asks for", () => {
 });
 
 /** A place whose changes cannot be taken back, which the checks here do not ask of it. */
-function undoable(change: () => void): () => void {
-  change();
+function undoable(make: () => void): () => void {
+  make();
 
   return () => undefined;
 }
