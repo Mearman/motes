@@ -1025,6 +1025,12 @@ def case_module_empty_motes() -> None:
         for index in (-1, 0.5, len(evens), math.nan):
             raises(ValueError, partial(api.item_at, evens, index))
         raises(ValueError, lambda: api.take_first(evens, -1))
+        swapped = api.with_item_at(evens, 1, probe.cell.at(5))
+        expect.equal(slots(swapped)[:3], [0, 5, 4])
+        expect.equal(swapped.sum(probe.cell.heat), float(len(evens)))
+        held = [api.includes_value(motes, probe.cell.at(5)) for motes in (swapped, evens)]
+        expect.equal(held, [True, False])
+        raises(ValueError, partial(api.with_item_at, evens, len(evens), probe.cell.at(0)))
         expect.equal(slots(evens), seen[0])
         only = api.with_appended(api.empty_motes(probe.cell), probe.cell.at(5))
         expect.equal(api.pick(only).slot, 5)

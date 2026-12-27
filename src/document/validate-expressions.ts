@@ -19,7 +19,7 @@ import {
 import type { DocumentPath } from "./diagnostics.ts";
 import type { Kind, RoutineParameter } from "./schema.ts";
 import type { Expression, ExpressionKind, ExpressionNode } from "./schema-nodes.ts";
-import type { Context, ListTy, MoteTy, Ty } from "./validate-context.ts";
+import type { Context, ListTy, MoteTy, Site, Ty } from "./validate-context.ts";
 
 /** The blocks that read the signals and links of the visited mote's cell, which exist only while a rule visits it. */
 const RULE_ONLY: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
@@ -159,6 +159,9 @@ export function asAgentMote(
   return mote;
 }
 
+/** The type of a list: of numbers, or of the motes of a kind. */
+export type ListOrNumbers = Extract<Ty, { readonly t: "list" | "numbers" }>;
+
 /**
  * A list of numbers or a list of motes.
  * @param node - The expression.
@@ -166,11 +169,7 @@ export function asAgentMote(
  * @param c - The context.
  * @returns Its type, or `undefined` when it is neither or an error was already reported.
  */
-function anyList(
-  node: Expression,
-  path: DocumentPath,
-  c: Context,
-): Extract<Ty, { readonly t: "list" | "numbers" }> | undefined {
+function anyList(node: Expression, path: DocumentPath, c: Context): ListOrNumbers | undefined {
   const type = expression(node, path, c);
   if (type === undefined) {
     return undefined;
@@ -186,6 +185,36 @@ function anyList(
   }
 
   return type;
+}
+
+/**
+ * Checks a value put in a list or looked for in one: a number for a list of numbers, a mote of the list's kind for a list of motes.
+ * @param node - The value.
+ * @param list - The list's type, or `undefined` once an error was reported, when the value is checked for its own mistakes only.
+ * @param c - The context.
+ * @param at - The value's path and what a refusal calls it.
+ */
+export function asElement(
+  node: Expression,
+  list: ListOrNumbers | undefined,
+  c: Context,
+  at: Site,
+): void {
+  const { path, what } = at;
+  if (list === undefined) {
+    expression(node, path, c);
+  } else if (list.t === "numbers") {
+    asNumber(node, path, c, what);
+  } else {
+    const mote = asMote(node, path, c, what);
+    if (mote !== undefined && mote.kind !== list.kind) {
+      c.report(
+        path,
+        "kind-mismatch",
+        `The list holds motes of ${list.kind}, and ${what.charAt(0).toLowerCase()}${what.slice(1)} is of ${mote.kind}.`,
+      );
+    }
+  }
 }
 
 /** A list given with the kind and field a block reads: the kind is the list's own, and the field is one of its fields. */
@@ -380,8 +409,8 @@ const expressionHandlers: {
     return then;
   },
   contains: (node, path, c) => {
-    asNumbers(node.list, [...path, "list"], c, "The list");
-    asNumber(node.value, [...path, "value"], c, "The value looked for");
+    const list = anyList(node.list, [...path, "list"], c);
+    asElement(node.value, list, c, { path: [...path, "value"], what: "The value looked for" });
 
     return CONDITION;
   },

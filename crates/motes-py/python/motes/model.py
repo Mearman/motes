@@ -1564,16 +1564,40 @@ def with_appended(
     return [*items, float(value)]
 
 
-def with_item_at(items: Sequence[float], index: float, value: float) -> list[float]:
-    """Return a new list of numbers with one element replaced; the list given is left as it is.
+@overload
+def with_item_at(items: Sequence[float], index: float, value: float) -> list[float]: ...
+
+
+@overload
+def with_item_at(items: MoteList, index: float, value: ModelMote) -> MoteList: ...
+
+
+def with_item_at(
+    items: Sequence[float] | MoteList,
+    index: float,
+    value: float | ModelMote,
+) -> list[float] | MoteList:
+    """Return a new list with one element replaced; the list given is left as it is.
+
+    A list of numbers takes a number and a list of motes takes a mote.
 
     Raises:
         ValueError: For an index that is not a whole number from 0 below the length.
+        TypeError: For a value that is not the kind of element the list holds.
 
     """
     at = _index("with_item_at: the list", _ITEM, len(items), index)
+    if isinstance(items, MoteList):
+        if not isinstance(value, ModelMote):
+            message = "a list of motes takes a mote"
+            raise TypeError(message)
+        _spend_work(1)
+        return MoteList([*items[:at], value, *items[at + 1 :]])
+    if isinstance(value, ModelMote):
+        message = "a list of numbers takes a number"
+        raise TypeError(message)
     _spend_work(1)
-    return [float(value) if position == at else element for position, element in enumerate(items)]
+    return [*items[:at], float(value), *items[at + 1 :]]
 
 
 def _total_order(value: float) -> tuple[int, float, int]:
@@ -1617,8 +1641,33 @@ def take_first(items: Sequence[float] | MoteList, length: float) -> list[float] 
     return list(items[: int(length)])
 
 
-def includes_value(items: Sequence[float], value: float) -> bool:
-    """Return whether a list of numbers holds a number, by IEEE equality: NaN is never found."""
+@overload
+def includes_value(items: Sequence[float], value: float) -> bool: ...
+
+
+@overload
+def includes_value(items: MoteList, value: ModelMote) -> bool: ...
+
+
+def includes_value(items: Sequence[float] | MoteList, value: float | ModelMote) -> bool:
+    """Return whether a list holds a value.
+
+    A number is found by IEEE equality, so NaN never is, and a mote by identity: the same kind and
+    slot.
+
+    Raises:
+        TypeError: For a value that is not the kind of element the list holds.
+
+    """
+    if isinstance(items, MoteList):
+        if not isinstance(value, ModelMote):
+            message = "a list of motes takes a mote"
+            raise TypeError(message)
+        _spend_work(len(items))
+        return any(mote.slot == value.slot for mote in items)
+    if isinstance(value, ModelMote):
+        message = "a list of numbers takes a number"
+        raise TypeError(message)
     _spend_work(len(items))
     return _holds(items, value)
 
