@@ -7,7 +7,8 @@ import { DockTabs } from "./dock-tabs.tsx";
 import { EVENTS_TAB } from "./dock-layout.ts";
 import { useLayout } from "./layout.tsx";
 import { scrollRegion } from "../components/scroll-region.ts";
-import { announce, clearLog, useOutputLog } from "./output-log.ts";
+import { copyText } from "./copy-text.ts";
+import { clearLog, useOutputLog } from "./output-log.ts";
 import type { OutputLevel } from "./output-log.ts";
 import { outputDot, outputEntry, outputList, outputProblem } from "./workbench.css.ts";
 
@@ -89,15 +90,7 @@ export function BottomPanel(props: BottomPanelProps): ReactElement {
     const text = entries
       .map((entry) => `${entry.at.toLocaleTimeString("en-GB")} [${entry.level}] ${entry.message}`)
       .join("\n");
-    try {
-      await navigator.clipboard.writeText(text);
-      announce("success", "Events copied to the clipboard.");
-    } catch (error) {
-      announce(
-        "problem",
-        `Events could not be copied: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
+    await copyText("list of events", text);
   };
 
   return (

@@ -22,6 +22,7 @@ import { DOCK_PHRASES, PANEL_LABELS } from "./dock-labels.ts";
 import { movePanel } from "./panel-focus.ts";
 import { DOCKS, EVENTS_TAB, PANELS } from "./dock-layout.ts";
 import { NARROW_QUERY, useLayout } from "./layout.tsx";
+import { copyText } from "./copy-text.ts";
 import { announce } from "./output-log.ts";
 import { sendToRunner, useWorkbenchStatus } from "./status-store.ts";
 import { askForSource } from "./trace-store.ts";
@@ -174,15 +175,7 @@ export async function copyLink(): Promise<void> {
 
     return;
   }
-  try {
-    await navigator.clipboard.writeText(readiness.link ?? window.location.href);
-    announce("success", "Link copied to the clipboard.");
-  } catch (error) {
-    announce(
-      "problem",
-      `The link could not be copied: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
+  await copyText("link", readiness.link ?? window.location.href);
 }
 
 /** The commands that lay out the source's views, by what they ask for. */
