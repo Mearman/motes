@@ -1,4 +1,4 @@
-import { Button, Group, Text, Tooltip } from "@mantine/core";
+import { Button, Text, Tooltip } from "@mantine/core";
 import { fnv1a64 } from "@mearman/motes/web";
 import IconEqual from "@tabler/icons-react/icons/IconEqual";
 import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
@@ -10,10 +10,12 @@ import { useStageRuns } from "../workbench/status-store.ts";
 import { NumberEntryField } from "./number-entry-field.tsx";
 import {
   pythonButton,
+  pythonCheckPart,
   pythonField,
   pythonLabel,
   pythonPanel,
   pythonRow,
+  pythonRunPart,
   wideOnly,
 } from "./python-run-form.css.ts";
 
@@ -79,74 +81,78 @@ export function PythonRunForm(props: PythonRunFormProps): ReactElement {
 
   return (
     <form aria-label="Run in Python" className={pythonPanel} onSubmit={run}>
-      <Group className={pythonRow} gap="xs" wrap="nowrap">
-        <NumberEntryField
-          aria-label="Seed"
-          className={pythonField}
-          leftSection={
-            <Text c="dimmed" component="span" size="xs">
-              Seed
-            </Text>
-          }
-          leftSectionWidth={SEED_LABEL_PX}
-          limits={SEED_LIMITS}
-          onValue={python.setSeed}
-          size="xs"
-          subject="The seed"
-          value={python.seed}
-        />
-        <NumberEntryField
-          aria-label="Ticks"
-          className={pythonField}
-          leftSection={
-            <Text c="dimmed" component="span" size="xs">
-              Ticks
-            </Text>
-          }
-          leftSectionWidth={TICKS_LABEL_PX}
-          limits={TICKS_LIMITS}
-          onValue={python.setTicks}
-          size="xs"
-          subject="The tick count"
-          value={python.ticks}
-        />
-        <Button
-          className={pythonButton}
-          disabled={busy}
-          loading={type === "running"}
-          size="xs"
-          type="submit"
-          // Drawn lighter than the button on the stage that starts a model's code, so the two runs are told apart at a glance.
-          variant="light"
-        >
-          <span className={pythonLabel}>
-            <IconPlayerPlay aria-hidden className={wideOnly} size={ICON} />
-            Run in Python
-          </span>
-        </Button>
+      <div className={pythonRow}>
+        <div aria-label="From the first tick" className={pythonRunPart} role="group">
+          <NumberEntryField
+            aria-label="Seed"
+            className={pythonField}
+            leftSection={
+              <Text c="dimmed" component="span" size="xs">
+                Seed
+              </Text>
+            }
+            leftSectionWidth={SEED_LABEL_PX}
+            limits={SEED_LIMITS}
+            onValue={python.setSeed}
+            size="xs"
+            subject="The seed"
+            value={python.seed}
+          />
+          <NumberEntryField
+            aria-label="Ticks"
+            className={pythonField}
+            leftSection={
+              <Text c="dimmed" component="span" size="xs">
+                Ticks
+              </Text>
+            }
+            leftSectionWidth={TICKS_LABEL_PX}
+            limits={TICKS_LIMITS}
+            onValue={python.setTicks}
+            size="xs"
+            subject="The tick count"
+            value={python.ticks}
+          />
+          <Button
+            className={pythonButton}
+            disabled={busy}
+            loading={type === "running"}
+            size="xs"
+            type="submit"
+            // Drawn lighter than the button on the stage that starts a model's code, so the two runs are told apart at a glance.
+            variant="light"
+          >
+            <span className={pythonLabel}>
+              <IconPlayerPlay aria-hidden className={wideOnly} size={ICON} />
+              Run in Python
+            </span>
+          </Button>
+        </div>
         {checkable === undefined ? undefined : (
-          <Tooltip label="Check in Python: compare this code with the stage at its seed, values and tick">
-            <Button
-              aria-label="Check in Python"
-              className={pythonButton}
-              disabled={busy || !checkable || !staged}
-              loading={type === "checking"}
-              onClick={() => {
-                python.check(source);
-              }}
-              size="xs"
-              variant="default"
-            >
-              <span className={pythonLabel}>
-                <IconEqual aria-hidden className={wideOnly} size={ICON} />
-                <span>
-                  Check<span className={wideOnly}> in Python</span>
+          <div className={pythonCheckPart}>
+            <Tooltip label="Check in Python: compare this code with the stage at its seed, values and tick">
+              <Button
+                aria-label="Check in Python"
+                className={pythonButton}
+                disabled={busy || !checkable || !staged}
+                loading={type === "checking"}
+                onClick={() => {
+                  python.check(source);
+                }}
+                size="xs"
+                variant="default"
+              >
+                <span className={pythonLabel}>
+                  <IconEqual aria-hidden className={wideOnly} size={ICON} />
+                  <span>
+                    Check<span className={wideOnly}> in Python</span>
+                  </span>
                 </span>
-              </span>
-            </Button>
-          </Tooltip>
+              </Button>
+            </Tooltip>
+          </div>
         )}
-      </Group>
+      </div>
       <Text
         aria-label="Python run"
         c={failed ? "red" : "dimmed"}

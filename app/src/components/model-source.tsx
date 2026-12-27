@@ -58,7 +58,7 @@ export function SourceHeader(props: SourceHeaderProps): ReactElement {
       ) : undefined}
       <Button
         aria-describedby={stuck ? reasonId : undefined}
-        color={running ? "red" : "moss"}
+        {...(running ? { color: "red" } : {})}
         disabled={stuck}
         leftSection={
           running ? (
@@ -69,7 +69,8 @@ export function SourceHeader(props: SourceHeaderProps): ReactElement {
         }
         onClick={togglePlaying}
         size="compact-sm"
-        variant={running ? "light" : "filled"}
+        // Play above the world does the same and is in view with it, so only that one is filled.
+        variant={running ? "light" : "default"}
       >
         {running ? "Stop model" : "Run model"}
       </Button>
