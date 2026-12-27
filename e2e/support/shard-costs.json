@@ -1464,6 +1464,11 @@
     "firefox": 6,
     "webkit": 10.9
   },
+  "floating-fit.e2e.spec.ts › the completions of a name show while a sideways scroll had hidden the name's start": {
+    "chromium": 2.8,
+    "firefox": 4.6,
+    "webkit": 6.7
+  },
   "floating-fit.e2e.spec.ts › the deletion of a model is whole in a window 1440 wide in the dark scheme, with every control in reach": {
     "chromium": 4.2,
     "firefox": 4.6,
