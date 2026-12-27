@@ -513,7 +513,15 @@ async function framing(page: Page): Promise<Framing> {
     const scale = Number(/scale\\(([0-9.]+)\\)/u.exec(canvas.getAttribute("transform"))[1]);
     // A toolbox that is put away has no box, and the blocks have the whole view.
     const left = Math.max(svg.left, toolbox === null ? svg.left : toolbox.getBoundingClientRect().right);
-    const all = [...canvas.querySelectorAll(".blocklyBlock")].map((block) => block.querySelector(":scope > .blocklyPath").getBoundingClientRect());
+    // A block's own shape: the box an element is drawn in counts its outline as well, which the framing leaves to the margin.
+    const all = [...canvas.querySelectorAll(".blocklyBlock")].map((block) => {
+      const path = block.querySelector(":scope > .blocklyPath");
+      const shape = path.getBBox();
+      const place = path.getScreenCTM();
+      const left = place.a * shape.x + place.e;
+      const top = place.d * shape.y + place.f;
+      return { bottom: top + place.d * shape.height, left, right: left + place.a * shape.width, top };
+    });
     const top = Math.min(...all.map((rect) => rect.top));
     const start = Math.min(...all.map((rect) => rect.left));
     const firstScreen = all.filter((rect) => (rect.top - top) / scale < svg.height / ${String(FIRST_FRAME.minScale)});
