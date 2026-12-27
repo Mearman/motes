@@ -215,7 +215,10 @@ life.metric("alive", () => total(cell.alive));
 life.metric("density", () => total(cell.alive) / count(cell));
 life.layer(cell.alive, "Alive", "binary", [0, 1]);
 
-using world = life.build(7, { size: 32 });
+// What the app builds the model from when this is pasted into it.
+export const build = life.build;
+
+const world = build(7, { size: 32 });
 world.run(20);
 console.log(world.metrics());
 ```

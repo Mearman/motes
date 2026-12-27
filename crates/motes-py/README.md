@@ -154,7 +154,10 @@ life.metric("alive", lambda: total(cell.alive))
 life.metric("density", lambda: total(cell.alive) / count(cell))
 life.layer(cell.alive, "Alive", "binary", (0, 1))
 
-world = life.build(seed=7, values={"size": 32})
+# What the app builds the model from when this is pasted into it.
+build = life.build
+
+world = build(seed=7, values={"size": 32})
 world.run(20)
 print(world.metrics())
 ```

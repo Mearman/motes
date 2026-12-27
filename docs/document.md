@@ -4,7 +4,7 @@
 
 A block model is a document, and nothing else is stored. The block editor and the TypeScript and Python views are all projections of it, so everything that decides whether a model is well formed lives here once. The design is in [issue 110](https://github.com/Mearman/motes/issues/110), sections A and B.
 
-This checks a document and prints its hash, or what is wrong with it. In a folder where `@mearman/motes` is installed, save this as `check.ts` beside a document such as [`life.json`](../src/models/documents/life.json) and run `node check.ts life.json`:
+This checks a document and prints its hash, or what is wrong with it. In a folder where `@mearman/motes` is installed, save this as `check.ts` beside a document such as [`life.json`](../src/models/documents/life.json), which is a file of this repository to download, not part of the package, and run `node check.ts life.json`:
 
 ```ts
 import { readFileSync } from "node:fs";

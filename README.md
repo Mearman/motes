@@ -20,7 +20,7 @@ From there you can change the parameters, and press the "Copy link" button in th
 
 The "My models" button above the list of models opens the models you make, which stay in the browser you made them in. There are these ways to begin one:
 
-- Press "New block model" for an empty one.
+- Press "New block model" for a small model to build on, whose one rule does nothing yet. Press "Save to My models" to keep it.
 - Press "Copy to My models" on a library model's page to copy that model as it stands, with your edits.
 - Paste TypeScript or Python into the field "A model's code" and press "Open the code", or press "Import a file". Code that the blocks can show opens as blocks and code and is kept in "My models". Other code opens as code alone, kept in its address.
 

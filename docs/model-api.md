@@ -35,7 +35,10 @@ life.metric("alive", () => total(cell.alive));
 life.metric("density", () => total(cell.alive) / count(cell));
 life.layer(cell.alive, "Alive", "binary", [0, 1]);
 
-using world = life.build(7, { size: 32 });
+// What the app builds the model from when this is pasted into it.
+export const build = life.build;
+
+const world = build(7, { size: 32 });
 world.run(20);
 console.log(world.metrics());
 ```
@@ -75,7 +78,10 @@ life.metric("alive", lambda: total(cell.alive))
 life.metric("density", lambda: total(cell.alive) / count(cell))
 life.layer(cell.alive, "Alive", "binary", (0, 1))
 
-world = life.build(seed=7, values={"size": 32})
+# What the app builds the model from when this is pasted into it.
+build = life.build
+
+world = build(seed=7, values={"size": 32})
 world.run(20)
 print(world.metrics())
 ```
@@ -85,6 +91,8 @@ It prints:
 ```text
 {'alive': 183.0, 'density': 0.1787109375}
 ```
+
+To run a model in [the app](app.md), paste its program into "My models". The app draws the worlds of what the program names `build`: an export in TypeScript, a name of the module in Python. Without one it says that the program has no build. `node` and `python` need no such name.
 
 `build(seed, values)` returns a world at tick 0. Its `values` are the defaults with whatever you chose over them, each checked against the parameter's range.
 
@@ -179,7 +187,9 @@ m.projection({
   elsewhere: [[patch.water, (segment, axial) => segment + axial / 4]],
 });
 
-const world = m.build(7);
+export const build = m.build;
+
+const world = build(7);
 // The window simulates segment 5, so its own water is drawn there; segment 9 is outside it, so `elsewhere` gives the water.
 console.log(world.segmentFrame(5, "water")?.values);
 console.log(world.segmentFrame(9, "water")?.values);
