@@ -56,7 +56,10 @@ async function openBlocks(
   if (await enlarge.isVisible()) {
     await enlarge.click();
   }
-  await expect(blocks.locator(".blocklyDraggable").first()).toBeVisible({ timeout: OPEN_MS });
+  // Enlarging the panel mounts the workspace a moment later, and its first screen shows before the rest is drawn, so this waits for a workspace that says it is whole.
+  await expect(blocks.locator('[data-drawing="false"] .blocklyDraggable').first()).toBeVisible({
+    timeout: OPEN_MS,
+  });
   await settleColours(page);
 
   return blocks;

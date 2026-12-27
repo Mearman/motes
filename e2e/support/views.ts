@@ -83,9 +83,10 @@ export async function showView(page: Page, view: View): Promise<void> {
     }
     await expect(frame).toBeVisible({ timeout: TRY_MS });
   }).toPass({ timeout: VIEW_MS });
+  // The blocks of the first screen show before those below are drawn, and a check that reads or counts the blocks reads all of them.
   await expect(
     view === "Blocks"
-      ? frame.locator(".blocklyDraggable").first()
+      ? frame.locator('[data-drawing="false"] .blocklyDraggable').first()
       : frame.getByRole("textbox", { name: view }),
   ).toBeVisible({ timeout: VIEW_MS });
 }

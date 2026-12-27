@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 export interface BlocksHost {
   /** How many blocks are drawn on the workspace. */
   readonly blocks: number;
-  /** The workspace's `data-drawing` marker: "true" while a document is drawn in steps, "false" once it is whole, absent before the view has started. */
+  /** The workspace's `data-drawing` marker: "true" while a document is drawn in steps and hidden, "rest" while the hats below its first screen are drawn, "false" once it is whole, absent before the view has started. */
   readonly drawing: string | null;
   /** Whether the workspace takes no input. */
   readonly inert: boolean;
@@ -128,7 +128,7 @@ async function readBlocks(page: Page): Promise<BlocksSnapshot> {
 }
 
 /**
- * Waits until the blocks on the page are whole (see {@link blocksVerdict}): a page marked source-ready is not enough, as its document has loaded but its blocks are drawn a hat at a time and hidden until whole.
+ * Waits until the blocks on the page are whole (see {@link blocksVerdict}): a page marked source-ready is not enough, as its document has loaded but its blocks are drawn a hat at a time, those below the first screen after it shows.
  * @param page - The page.
  * @param timeoutMs - How long to wait before failing, which only guards against a hang.
  * @throws Error when the blocks are not whole in that time, naming what was missing.

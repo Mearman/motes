@@ -20,10 +20,12 @@ import { rangeNames } from "../src/blocks/plan.ts";
 import { BLOCKS_THEMES } from "../src/theme/blockly-theme.ts";
 import { BLOCK_SPECS, messageParts } from "../src/blocks/specs.ts";
 import { EditGate } from "../src/blocks/edit-gate.ts";
+import { HAT_ORDER } from "../src/blocks/hat-order.ts";
 import { markedBlock } from "../src/blocks/marks.ts";
 import { NameField } from "../src/blocks/names.ts";
+import { SteppedDrawing } from "../src/blocks/stepped-drawing.ts";
 import { toolboxBlocks } from "../src/blocks/toolbox.ts";
-import { loadDocument, loadSteps, readWorkspace, updateDocument } from "../src/blocks/workspace.ts";
+import { loadDocument, readWorkspace, updateDocument } from "../src/blocks/workspace.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -461,30 +463,85 @@ describe("the look of the blocks", () => {
   });
 });
 
+/** The hats of a workspace by their ids, in the order they were drawn. */
+function hatIds(workspace: Blockly.Workspace): readonly string[] {
+  return workspace.getTopBlocks(false).map((hat) => hat.id);
+}
+
 describe("drawing a document in steps", () => {
   it.each(TEMPLATE_DOCUMENTS)(
-    "draws %s one hat a step, ending as a whole load does",
+    "draws %s one hat a step, ending with every hat of the document",
     { timeout: DOCUMENT_BUDGET_MS },
     (_, document) => {
       const workspace = new Blockly.Workspace();
       Blockly.serialization.blocks.append({ type: "motes_true" }, workspace);
-      const steps = loadSteps(workspace, document);
-      const [clear, ...hats] = steps;
-      if (clear === undefined) {
-        throw new Error("no step clears the workspace");
+      const drawing = new SteppedDrawing(workspace, document);
+      for (let hats = 1; hats <= drawing.total; hats++) {
+        expect(drawing.whole).toBe(false);
+        drawing.step();
+        expect(drawing.done).toBe(hats);
+        expect(hatIds(workspace)).toHaveLength(hats);
       }
-      clear();
-      expect(workspace.getTopBlocks(false)).toHaveLength(0);
-      hats.forEach((step, index) => {
-        step();
-        expect(workspace.getTopBlocks(false)).toHaveLength(index + 1);
-      });
-      expect(Blockly.serialization.workspaces.save(workspace)).toEqual(
-        Blockly.serialization.workspaces.save(drawn(document)),
-      );
+      expect(drawing.whole).toBe(true);
+      expect(hatIds(workspace).toSorted()).toEqual(hatIds(drawn(document)).toSorted());
+      // The positions are the view's, which records them once it has laid the hats out.
+      const read = schemaDocument(readWorkspace(workspace).draft);
+      expect({ ...read, ui: undefined }).toEqual({ ...document, ui: undefined });
       expect(workspace.getUndoStack()).toEqual([]);
     },
   );
+
+  it("draws the hats down the column the view lays them out in, so each is drawn where it stays", () => {
+    const workspace = new Blockly.Workspace();
+    const drawing = new SteppedDrawing(workspace, LIFE);
+    while (!drawing.whole) {
+      drawing.step();
+    }
+    const rows = workspace
+      .getTopBlocks(false)
+      .map((hat) => HAT_ORDER.findIndex((types) => types.includes(hat.type)));
+    expect(rows).toEqual(rows.toSorted((left, right) => left - right));
+    const tops = workspace.getTopBlocks(false).map((hat) => hat.getRelativeToSurfaceXY().y);
+    expect(tops).toEqual(tops.toSorted((left, right) => left - right));
+    expect(new Set(tops).size).toBe(tops.length);
+  });
+
+  it("keeps the order of the rules when the document places only the last of them, which is then drawn first", () => {
+    const document = TEMPLATE_DOCUMENTS.map(([, template]) => template).find(
+      ({ rules }) => rules.length > 1,
+    );
+    const last = document?.rules.at(-1);
+    if (document === undefined || last === undefined) {
+      throw new Error("no template has two rules");
+    }
+    const placed = { ...document, ui: { [`rule:${last.name}`]: { x: 900, y: 40 } } };
+    const workspace = new Blockly.Workspace();
+    const drawing = new SteppedDrawing(workspace, placed);
+    drawing.step();
+    expect(workspace.getTopBlocks(false).map((hat) => String(hat.getFieldValue("name")))).toEqual([
+      last.name,
+    ]);
+    while (!drawing.whole) {
+      drawing.step();
+    }
+    const read = schemaDocument(readWorkspace(workspace).draft);
+    expect({ ...read, ui: undefined }).toEqual({ ...document, ui: undefined });
+  });
+
+  it("reaches the foot of the first screen once a hat of the column starts below it, and not before the hats the document places are drawn", () => {
+    const placed = { ...LIFE, ui: { outputs: { x: 900, y: -400 } } };
+    const drawing = new SteppedDrawing(new Blockly.Workspace(), placed);
+    drawing.step();
+    // The one hat drawn is the placed one: where the column starts may still be left of it.
+    expect(drawing.reaches(0)).toBe(false);
+    drawing.step();
+    expect(drawing.reaches(0)).toBe(true);
+    expect(drawing.reaches(Number.MAX_SAFE_INTEGER)).toBe(false);
+    while (!drawing.whole) {
+      drawing.step();
+    }
+    expect(drawing.reaches(Number.MAX_SAFE_INTEGER)).toBe(true);
+  });
 });
 
 describe("the layout of the hats", () => {
