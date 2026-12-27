@@ -219,9 +219,12 @@ pub struct RunArgs {
     /// How many ticks to run; the model's baseline length when absent. With --resume these are further ticks.
     #[arg(long)]
     pub ticks: Option<u64>,
-    /// Save the final world to this file. An existing file is replaced.
+    /// Save the final world to this file. An existing file is refused unless --force is given.
     #[arg(long, value_name = "FILE")]
     pub snapshot: Option<PathBuf>,
+    /// Replace the files the command writes when they exist.
+    #[arg(long)]
+    pub force: bool,
     /// Also print the metrics at every multiple of this many ticks.
     #[arg(long, value_name = "K")]
     pub metrics_every: Option<u64>,
@@ -324,9 +327,12 @@ pub struct MergeArgs {
     /// The shard logs.
     #[arg(required = true, value_name = "SHARD")]
     pub inputs: Vec<PathBuf>,
-    /// Write the merged log here instead of to standard output. An existing file is replaced.
+    /// Write the merged log here instead of to standard output. An existing file is refused unless --force is given.
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
+    /// Replace the files the command writes when they exist.
+    #[arg(long)]
+    pub force: bool,
     /// Fail unless the merged log has exactly this many records.
     #[arg(long, value_name = "N")]
     pub expect: Option<u64>,
@@ -343,9 +349,12 @@ pub struct AnalyseMergeArgs {
     /// The shard logs.
     #[arg(required = true, value_name = "SHARD")]
     pub inputs: Vec<PathBuf>,
-    /// Write the indices here instead of to standard output. An existing file is replaced.
+    /// Write the indices here instead of to standard output. An existing file is refused unless --force is given.
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
+    /// Replace the files the command writes when they exist.
+    #[arg(long)]
+    pub force: bool,
 }
 
 /// The default of `--initial-temperature`.
@@ -438,15 +447,18 @@ pub struct SearchArgs {
     /// Keep the records of shard i of n: i/n, with 1 <= i <= n.
     #[arg(long, value_name = "i/n", value_parser = Shard::parse, default_value = "1/1")]
     pub shard: Shard,
-    /// Write the log here instead of to standard output. An existing file is replaced.
+    /// Write the log here instead of to standard output. An existing file is refused unless --force is given.
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
     /// Continue from the log of an earlier run with the same flags; only the runs it lacks are evaluated.
     #[arg(long, value_name = "FILE")]
     pub resume: Option<PathBuf>,
-    /// Also write the log to this file as CSV. An existing file is replaced.
+    /// Also write the log to this file as CSV. An existing file is refused unless --force is given.
     #[arg(long, value_name = "FILE")]
     pub csv: Option<PathBuf>,
+    /// Replace the files the command writes when they exist.
+    #[arg(long)]
+    pub force: bool,
     /// How many candidates the searcher proposes at once. Part of what makes a search reproducible: use the same value to resume or to shard.
     #[arg(long, default_value_t = motes::search::run::DEFAULT_BATCH_SIZE)]
     pub batch_size: usize,
@@ -518,9 +530,12 @@ pub struct AnalyseArgs {
     /// Run only the model runs of shard i of n, i/n with 1 <= i <= n, and write them as a log for `motes analyse merge`.
     #[arg(long, value_name = "i/n", value_parser = Shard::parse, default_value = "1/1")]
     pub shard: Shard,
-    /// Write the result here instead of to standard output. An existing file is replaced.
+    /// Write the result here instead of to standard output. An existing file is refused unless --force is given.
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
+    /// Replace the files the command writes when they exist.
+    #[arg(long)]
+    pub force: bool,
     /// Put this address before the share link of every run in a shard log.
     #[arg(long, value_name = "URL")]
     pub base_url: Option<String>,

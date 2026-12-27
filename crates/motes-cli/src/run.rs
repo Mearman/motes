@@ -179,6 +179,7 @@ pub fn run(args: &RunArgs) -> Result<()> {
     if args.metrics_every == Some(0) {
         return Err(CliError::usage("--metrics-every must be at least 1"));
     }
+    output::check(&[("--snapshot", args.snapshot.as_ref())], args.force)?;
     let mut instance = instantiate(&model, &chosen, args.seed)?;
     if let Some(tier) = args.tier
         && tier >= instance.tier_count()
@@ -223,7 +224,7 @@ pub fn run(args: &RunArgs) -> Result<()> {
         sample(&mut instance, Extras { tier_space, segment_frame, drawing: args.drawing })?;
     }
     if let Some(path) = &args.snapshot {
-        output::file(path, &instance.serialise()?)?;
+        output::file(path, &instance.serialise()?, args.force)?;
     }
     Ok(())
 }
