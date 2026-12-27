@@ -521,7 +521,13 @@ fn assert_errors(cases: Vec<ErrorCase>) -> TestResult {
     for (arguments, status, message) in cases {
         let stderr = motes_fails(&arguments, status)?;
         assert!(stderr.contains(message), "{arguments:?}: {stderr}");
-        if stderr.starts_with("motes: ") {
+        // No command at all is answered with the help.
+        if arguments.is_empty() {
+            continue;
+        }
+        assert!(stderr.starts_with("motes: "), "{arguments:?}: {stderr}");
+        // A mistake in the flags themselves is followed by how to write the command.
+        if !stderr.contains("For more information") {
             assert_eq!(stderr.trim_end().lines().count(), 1, "{arguments:?}: {stderr}");
         }
     }
@@ -733,9 +739,10 @@ fn analyse_shards_merge_into_the_unsharded_analysis_for_both_methods() -> TestRe
             let mut merge = vec!["analyse", "merge"];
             merge.extend(names.iter().map(String::as_str));
             assert_eq!(motes_ok_in(&directory, &merge)?, whole, "{method} in {count} shards");
-            merge.extend(["--out", "merged.json"]);
+            let merged = format!("merged-{method}-{count}.json");
+            merge.extend(["--out", &merged]);
             assert_eq!(motes_ok_in(&directory, &merge)?, "");
-            assert_eq!(read(&directory, "merged.json")?, whole, "{method} in {count} shards");
+            assert_eq!(read(&directory, &merged)?, whole, "{method} in {count} shards");
         }
     }
     Ok(())
@@ -1027,7 +1034,7 @@ fn a_range_the_model_or_library_refuses_names_its_flag() -> TestResult {
 }
 
 #[test]
-fn replacing_a_file_is_said_on_standard_error_and_writing_a_new_one_is_not() -> TestResult {
+fn a_file_that_exists_is_replaced_only_with_force_which_says_so_on_standard_error() -> TestResult {
     let directory = scratch("replaced")?;
     let log = [
         "search",
@@ -1067,19 +1074,73 @@ fn replacing_a_file_is_said_on_standard_error_and_writing_a_new_one_is_not() -> 
         "--out",
         "indices.json",
     ];
+    let shard = |shard: &'static str, out: &'static str| {
+        let whole = analyse.iter().take(analyse.len() - 1).copied();
+        whole.chain([out, "--shard", shard]).collect::<Vec<_>>()
+    };
     for (arguments, files) in [
-        (&log[..], &["log.csv", "log.jsonl"][..]),
-        (&run[..], &["world.bin"][..]),
-        (&merge[..], &["merged.jsonl"][..]),
-        (&analyse[..], &["indices.json"][..]),
+        (log.to_vec(), &["log.csv", "log.jsonl"][..]),
+        (run.to_vec(), &["world.bin"][..]),
+        (merge.to_vec(), &["merged.jsonl"][..]),
+        (analyse.to_vec(), &["indices.json"][..]),
+        (shard("1/2", "one.jsonl"), &["one.jsonl"][..]),
+        (shard("2/2", "two.jsonl"), &["two.jsonl"][..]),
+        (
+            vec!["analyse", "merge", "one.jsonl", "two.jsonl", "--out", "whole.json"],
+            &["whole.json"][..],
+        ),
     ] {
-        let first = motes_in(&directory, arguments)?;
+        let first = motes_in(&directory, &arguments)?;
         assert_eq!((first.status, first.stderr.as_str()), (Some(0), ""), "{arguments:?}");
-        let again = motes_in(&directory, arguments)?;
+        for file in files {
+            let kept = std::fs::read(directory.join(file))?;
+            let refused = motes_in(&directory, &arguments)?;
+            assert_eq!((refused.status, refused.stdout.as_str()), (Some(2), ""), "{arguments:?}");
+            assert!(
+                refused.stderr.ends_with(": the file exists, and only --force replaces it\n"),
+                "{arguments:?}: {}",
+                refused.stderr
+            );
+            assert_eq!(std::fs::read(directory.join(file))?, kept, "{arguments:?}: {file}");
+        }
+        let again = motes_in(&directory, &[&arguments[..], &["--force"]].concat())?;
         let said: String =
             files.iter().map(|file| ["motes: replaced ", file, "\n"].concat()).collect();
         assert_eq!((again.status, again.stderr), (Some(0), said), "{arguments:?}");
     }
+    Ok(())
+}
+
+#[test]
+fn a_command_that_cannot_keep_its_files_is_refused_before_it_runs() -> TestResult {
+    let directory = scratch("kept")?;
+    std::fs::write(directory.join("log.csv"), "written by hand")?;
+    // A budget no test could spend, so the refusal can only have come first.
+    let search = |files: &[&'static str]| {
+        let flags = "search life --searcher random --objective density:max --param-range density=0.1:0.6 --budget 1000000000 --jobs 1";
+        motes_in(&directory, &flags.split(' ').chain(files.iter().copied()).collect::<Vec<_>>())
+    };
+    for (files, message) in [
+        (
+            &["--out", "log.jsonl", "--csv", "log.csv"][..],
+            "motes: --csv log.csv: the file exists, and only --force replaces it\n",
+        ),
+        (&["--out", "same", "--csv", "./same"][..], "motes: --out and --csv both write ./same\n"),
+        (
+            &["--out", "same", "--csv", "same", "--force"][..],
+            "motes: --out and --csv both write same\n",
+        ),
+    ] {
+        let refused = search(files)?;
+        assert_eq!((refused.status, refused.stderr.as_str()), (Some(2), message), "{files:?}");
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn a_device_is_written_without_force() -> TestResult {
+    motes(&["run", "life", "--ticks", "1", "--snapshot", "/dev/null"])?;
     Ok(())
 }
 
@@ -1153,7 +1214,7 @@ fn a_searcher_is_listed_under_every_name_it_is_accepted_by() -> TestResult {
 }
 
 #[test]
-fn the_help_of_every_file_a_command_writes_says_that_it_replaces_one() -> TestResult {
+fn the_help_of_every_file_a_command_writes_says_what_replaces_one() -> TestResult {
     for (command, options) in [
         (&["run"][..], &["--snapshot"][..]),
         (&["search"][..], &["--out", "--csv"][..]),
@@ -1164,7 +1225,10 @@ fn the_help_of_every_file_a_command_writes_says_that_it_replaces_one() -> TestRe
         let help = motes(&[command, &["--help"]].concat())?;
         for option in options {
             let text = option_help(&help, option)?;
-            assert!(text.contains("An existing file is replaced"), "{command:?} {option}: {text}");
+            assert!(
+                text.contains("refused unless --force is given"),
+                "{command:?} {option}: {text}"
+            );
         }
     }
     Ok(())
@@ -1327,11 +1391,10 @@ fn an_analysis_takes_a_statistic_of_an_observed_run_and_its_shards_keep_the_wind
     let whole = motes_ok_in(&directory, &[&base[..], &["--observe", "2:2"]].concat())?;
     assert_eq!(at(&json(&whole)?, "/observe"), serde_json::json!({"from": 2, "every": 2}));
     let shard = |index: &str, every: &str| {
-        motes_ok_in(
-            &directory,
-            &[&base[..], &["--observe", every, "--shard", &format!("{index}/2"), "--out", index]]
-                .concat(),
-        )
+        // Forced, as the second shard is written again with another window.
+        let own = format!("{index}/2");
+        let flags = ["--observe", every, "--shard", &own, "--out", index, "--force"];
+        motes_ok_in(&directory, &[&base[..], &flags].concat())
     };
     shard("1", "2:2")?;
     shard("2", "2:2")?;

@@ -74,7 +74,7 @@ fn print_help(under: &[&str], help: &HelpArgs) -> Result<()> {
 ///
 /// As [`search::merge`].
 pub fn execute_merge(args: &MergeArgs) -> Result<()> {
-    search::merge(&args.inputs, args.out.as_ref(), args.expect)
+    search::merge(args)
 }
 
 /// Merges the shard logs of an analysis: `motes analyse merge`.
@@ -83,7 +83,7 @@ pub fn execute_merge(args: &MergeArgs) -> Result<()> {
 ///
 /// As [`analyse::merge`].
 pub fn execute_analyse_merge(args: &AnalyseMergeArgs) -> Result<()> {
-    analyse::merge(&args.inputs, args.out.as_ref())
+    analyse::merge(args)
 }
 
 /// Parses the arguments, runs the command and returns the exit status: 0 on success, 1 for a failure, 2 for a usage mistake.
@@ -108,8 +108,14 @@ pub fn main_with(arguments: impl IntoIterator<Item = OsString>) -> u8 {
             // An exit code beyond a byte is reported as the usage failure code.
             let code_found = u8::try_from(error.exit_code()).ok();
             let code = code_found.unwrap_or(2);
-            // Printing can only fail when the stream is closed, which leaves nothing to report to.
-            let _ = error.print();
+            let rendered = error.render().to_string();
+            // Every error of this command starts the same way, so clap's own word for one gives way; help, which clap also returns here, starts with neither.
+            if let Some(mistake) = rendered.strip_prefix("error: ") {
+                eprint!("motes: {mistake}");
+            } else {
+                // Printing can only fail when the stream is closed, which leaves nothing to report to.
+                let _ = error.print();
+            }
             return code;
         }
     };

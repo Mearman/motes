@@ -23,17 +23,17 @@ Releases publish no prebuilt binaries. Check the install with `motes --version`,
 ```text
 motes models list [--json]
 motes models show <model> [--json]
-motes run <model> [--param NAME=VALUE ...] [--seed N] [--ticks N] [--snapshot FILE] [--metrics-every K] [--resume FILE] [--tier N] [--segment S] [--drawing]
+motes run <model> [--param NAME=VALUE ...] [--seed N] [--ticks N] [--snapshot FILE] [--force] [--metrics-every K] [--resume FILE] [--tier N] [--segment S] [--drawing]
 motes search <model> --searcher <grid|random|lhs|sobol|annealing|genetic|nsga2|cmaes|bayesian> --objective METRIC:min|max ... --budget N --param-range NAME=RANGE ... [options]
-motes search merge SHARD... [--out FILE] [--expect N]
-motes analyse merge SHARD... [--out FILE]
+motes search merge SHARD... [--out FILE] [--force] [--expect N]
+motes analyse merge SHARD... [--out FILE] [--force]
 motes analyse <model> --method <morris|sobol> --objective METRIC --param-range NAME=RANGE ... [options]
 motes check FILE... [--case NAME ...] [--param NAME=VALUE ...] [--seed N] [--replicates N] [--perturb SHARE] [--jobs J]
 motes link <model> [--param NAME=VALUE ...] [--seed N] [--tick N] [--base-url URL]
 motes digest <model> [--param NAME=VALUE ...] [--seed N] [--ticks N]
 ```
 
-`motes <command> --help` prints the flags and examples of one command, and the [Reference](#reference) lists every flag. Standard output carries the result; errors are one line on standard error, and one about a value names its flag, as in `--param size=9999: life.size: 9999 is outside [8, 256]`. A command that writes over an existing file (`--out`, `--snapshot`, `--csv`) does so and says `motes: replaced FILE` on standard error. The exit status is 0 on success, 1 when the work failed (a file cannot be read, a log is incomplete, the library refused a run) and 2 when the command line is wrong (an unknown model, a malformed or out-of-range value, a bad shard such as `0/3`).
+`motes <command> --help` prints the flags and examples of one command, and the [Reference](#reference) lists every flag. Standard output carries the result; errors go to standard error and start with `motes: `, and one about a value names its flag, as in `--param size=9999: life.size: 9999 is outside [8, 256]`. A command refuses to write over a file that exists (`--out`, `--snapshot`, `--csv`), before it runs anything; `--force` replaces the file and says `motes: replaced FILE` on standard error. The exit status is 0 on success, 1 when the work failed (a file cannot be read, a log is incomplete, the library refused a run) and 2 when the command line is wrong (an unknown model, a malformed or out-of-range value, a bad shard such as `0/3`, a file to write that exists).
 
 ## Models
 
@@ -319,6 +319,7 @@ Takes the model's id as a positional argument and prints the final metrics as on
 | `--seed`          | `N`          | `1`                  | The seed of the world.                                                              |
 | `--ticks`         | `N`          | the model's baseline | How many ticks to run. With `--resume` these are further ticks.                     |
 | `--snapshot`      | `FILE`       | none                 | Saves the final world to this file.                                                 |
+| `--force`         | none         | off                  | Replaces the files the command writes when they exist.                              |
 | `--metrics-every` | `K`          | none                 | Also prints the metrics at every multiple of `K` ticks.                             |
 | `--resume`        | `FILE`       | none                 | Continues the world saved by an earlier run of the same model, parameters and seed. |
 | `--tier`          | `N`          | none                 | Simulation tier to inspect in the output (`0` is coarsest).                         |
@@ -346,6 +347,7 @@ Takes the model's id as a positional argument and writes one JSON line per model
 | `--out`                 | `FILE`                         | standard output         | Writes the log here.                                                                                                          |
 | `--resume`              | `FILE`                         | none                    | Continues from the log of an earlier run with the same flags. Only the runs it lacks are evaluated.                           |
 | `--csv`                 | `FILE`                         | none                    | Also writes the log as CSV.                                                                                                   |
+| `--force`               | none                           | off                     | Replaces the files the command writes when they exist.                                                                        |
 | `--batch-size`          | `B`                            | `8`                     | How many candidates the searcher proposes at once. Use the same value to resume or to shard.                                  |
 | `--jobs`                | `J`                            | `1`                     | Worker threads. The log is the same whatever the number.                                                                      |
 | `--levels`              | `L`                            | derived from the budget | Grid levels per parameter. `grid` only.                                                                                       |
@@ -359,10 +361,11 @@ Takes the model's id as a positional argument and writes one JSON line per model
 
 Takes the shard logs as positional arguments. It reads them, checks that together they hold every record of one search exactly once, and writes them in index order.
 
-| Flag       | Value  | Default         | What it does                                         |
-| ---------- | ------ | --------------- | ---------------------------------------------------- |
-| `--out`    | `FILE` | standard output | Writes the merged log here.                          |
-| `--expect` | `N`    | none            | Fails unless the merged log has exactly `N` records. |
+| Flag       | Value  | Default         | What it does                                           |
+| ---------- | ------ | --------------- | ------------------------------------------------------ |
+| `--out`    | `FILE` | standard output | Writes the merged log here.                            |
+| `--force`  | none   | off             | Replaces the files the command writes when they exist. |
+| `--expect` | `N`    | none            | Fails unless the merged log has exactly `N` records.   |
 
 ### `motes analyse`
 
@@ -382,6 +385,7 @@ Takes the model's id as a positional argument and prints one JSON object.
 | `--param-range` | `NAME=MIN:MAX` or `NAME=A,B,C` | none, repeat                    | Analyses a parameter. At least one is required.                                                                               |
 | `--shard`       | `i/n`                          | `1/1`                           | Runs only the model runs of shard `i` of `n` and writes them as a log for `motes analyse merge`.                              |
 | `--out`         | `FILE`                         | standard output                 | Writes the result, or the shard log, here.                                                                                    |
+| `--force`       | none                           | off                             | Replaces the files the command writes when they exist.                                                                        |
 | `--base-url`    | `URL`                          | none                            | Puts this address before the share link of every run in a shard log.                                                          |
 | `--jobs`        | `J`                            | `1`                             | Worker threads. The result is the same whatever the number.                                                                   |
 
@@ -389,9 +393,10 @@ Takes the model's id as a positional argument and prints one JSON object.
 
 Takes the shard logs of one analysis as positional arguments. It reads them, checks that they are of the same analysis and together hold every run of its design exactly once, and prints the object `motes analyse` prints for the whole analysis.
 
-| Flag    | Value  | Default         | What it does             |
-| ------- | ------ | --------------- | ------------------------ |
-| `--out` | `FILE` | standard output | Writes the indices here. |
+| Flag      | Value  | Default         | What it does                                           |
+| --------- | ------ | --------------- | ------------------------------------------------------ |
+| `--out`   | `FILE` | standard output | Writes the indices here.                               |
+| `--force` | none   | off             | Replaces the files the command writes when they exist. |
 
 ### `motes check`
 

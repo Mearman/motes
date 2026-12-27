@@ -1,8 +1,8 @@
 //! `motes search`: a parameter search over a model, and the merge of shard logs.
 
 use crate::args::{
-    DEFAULT_FINAL_TEMPERATURE, DEFAULT_INITIAL_TEMPERATURE, DEFAULT_STEP_SIZE, SearchArgs,
-    SearcherKind,
+    DEFAULT_FINAL_TEMPERATURE, DEFAULT_INITIAL_TEMPERATURE, DEFAULT_STEP_SIZE, MergeArgs,
+    SearchArgs, SearcherKind,
 };
 use crate::error::{CliError, Result};
 use crate::log::{self, Row};
@@ -274,6 +274,7 @@ pub fn search(args: &SearchArgs) -> Result<()> {
     let fixed = chosen_values(&model, &args.model.param)?;
     let space = search_space(&model, &fixed, &args.param_range)?;
     check_counts(args)?;
+    output::check(&[("--out", args.out.as_ref()), ("--csv", args.csv.as_ref())], args.force)?;
     let ticks = args.ticks.unwrap_or(model.baseline_ticks);
     check_observation(args.observe, ticks)?;
     let objectives = bounded(&args.objective, &args.bound)?;
@@ -353,23 +354,26 @@ pub fn search(args: &SearchArgs) -> Result<()> {
         .map(|row| serde_json::to_string(row).map(|line| format!("{line}\n")))
         .collect::<core::result::Result<_, _>>()?;
     if let Some(path) = &args.csv {
-        output::file(path, log::csv(&rows)?.as_bytes())?;
+        output::file(path, log::csv(&rows)?.as_bytes(), args.force)?;
     }
     args.out
         .as_ref()
-        .map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes()))
+        .map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes(), args.force))
 }
 
 /// Merges shard logs into the unsharded log.
 ///
 /// # Errors
 ///
-/// [`CliError::Failure`] when a log cannot be read, the logs do not together hold every record exactly once, or the output cannot be written.
-pub fn merge(inputs: &[PathBuf], out: Option<&PathBuf>, expect: Option<u64>) -> Result<()> {
+/// [`CliError::Usage`] when the output exists and may not be replaced; [`CliError::Failure`] when a log cannot be read, the logs do not together hold every record exactly once, or the output cannot be written.
+pub fn merge(args: &MergeArgs) -> Result<()> {
+    output::check(&[("--out", args.out.as_ref())], args.force)?;
     let mut lines = Vec::new();
-    for input in inputs {
+    for input in &args.inputs {
         lines.extend(log::read(input)?);
     }
-    let text = log::merge(lines, expect)?;
-    out.map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes()))
+    let text = log::merge(lines, args.expect)?;
+    args.out
+        .as_ref()
+        .map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes(), args.force))
 }

@@ -2,7 +2,7 @@
 //!
 //! The runs of an analysis are those of its design: every point `replicates` times, numbered from zero by `index = point * replicates + replicate` (the point is the run's candidate, as in a search log). Shard `i/n` runs the runs whose index leaves remainder `i - 1` on division by `n` and writes them as a log: a header naming the analysis, then the rows of a search log, one per run, each with the share link that opens it. Merging all `n` logs reads the replicate means back in design order and prints the object the unsharded analysis prints, byte for byte.
 
-use crate::args::{AnalyseArgs, Method};
+use crate::args::{AnalyseArgs, AnalyseMergeArgs, Method};
 use crate::error::{CliError, Result};
 use crate::log::Row;
 use crate::output;
@@ -191,6 +191,7 @@ pub fn analyse(args: &AnalyseArgs) -> Result<()> {
     check_observation(args.observe, ticks)?;
     require_metric(&metric_names(&model, &fixed, args.observe)?, &model.id, &args.objective)?;
     check_design(args)?;
+    output::check(&[("--out", args.out.as_ref())], args.force)?;
     validate_space(&space)?;
     let evaluate: Arc<Model> = {
         let model = model.clone();
@@ -250,7 +251,7 @@ pub fn analyse(args: &AnalyseArgs) -> Result<()> {
     };
     args.out
         .as_ref()
-        .map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes()))
+        .map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes(), args.force))
 }
 
 /// The log of one shard: the plan, then a row for each of its runs.
@@ -288,11 +289,12 @@ fn read_shard(path: &Path) -> Result<(Plan, Vec<Row>)> {
 ///
 /// # Errors
 ///
-/// [`CliError::Failure`] when a log cannot be read, the logs are of different analyses, together they do not hold every run of the design exactly once, or the output cannot be written.
-pub fn merge(inputs: &[PathBuf], out: Option<&PathBuf>) -> Result<()> {
+/// [`CliError::Usage`] when the output exists and may not be replaced; [`CliError::Failure`] when a log cannot be read, the logs are of different analyses, together they do not hold every run of the design exactly once, or the output cannot be written.
+pub fn merge(args: &AnalyseMergeArgs) -> Result<()> {
+    output::check(&[("--out", args.out.as_ref())], args.force)?;
     let mut plan: Option<(Plan, &PathBuf)> = None;
     let mut runs: Vec<Row> = Vec::new();
-    for input in inputs {
+    for input in &args.inputs {
         let (own, found) = read_shard(input)?;
         match &plan {
             Some((first, first_input)) if *first != own => {
@@ -351,7 +353,9 @@ pub fn merge(inputs: &[PathBuf], out: Option<&PathBuf>) -> Result<()> {
         )));
     }
     let text = plan.finish(&records)?;
-    out.map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes()))
+    args.out
+        .as_ref()
+        .map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes(), args.force))
 }
 
 /// Refuses the design sizes the analyses cannot use, as usage errors.
