@@ -744,6 +744,30 @@ export function createRunner(
   }
 
   /**
+   * Computes ticks. When one fails, stops the run, draws the last tick computed whole, which the run is left at and which the page may not have been shown, and then answers with the error, so what is drawn, the tick read out and the words of the failure agree.
+   * @param compute - Computes them.
+   * @returns Whether every tick was computed.
+   */
+  function computed(compute: (run: TimeTravel) => void): boolean {
+    const { run, source } = running();
+    try {
+      compute(run);
+
+      return true;
+    } catch (error) {
+      stop();
+      try {
+        frame();
+      } finally {
+        // Said even when the last whole tick cannot be drawn, whose own error is answered after it.
+        emit({ ...failureOf(error, source), tick: run.tick });
+      }
+
+      return false;
+    }
+  }
+
+  /**
    * Computes one tick of the playing run, and draws a frame once a frame's ticks are computed. Each tick is a task of its own, so a request that arrives while a tick computes, a pause above all, is answered as soon as that tick ends, however long it takes and however many ticks a frame draws. The tick runs in a timer, outside the handler of any request, so a tick that fails is answered here.
    */
   function tickLoop(): void {
@@ -756,7 +780,12 @@ export function createRunner(
         1,
         Math.round((ticksPerSecond * frameMs) / MILLISECONDS_PER_SECOND),
       );
-      running().run.run(1);
+      const ticked = computed((run) => {
+        run.run(1);
+      });
+      if (!ticked) {
+        return;
+      }
       undrawn += 1;
       if (undrawn >= ticksPerFrame) {
         undrawn = 0;
@@ -765,6 +794,17 @@ export function createRunner(
       timer = setTimeout(tickLoop, frameMs / ticksPerFrame);
     } catch (error) {
       fail(error, { tick: current?.run.tick });
+    }
+  }
+
+  /**
+   * Moves the run to another tick and draws it there, or at the last whole tick on the way when one fails.
+   * @param to - Moves it.
+   */
+  function move(to: (run: TimeTravel) => void): void {
+    stop();
+    if (computed(to)) {
+      frame();
     }
   }
 
@@ -838,14 +878,9 @@ export function createRunner(
       spaces: describedSpaces(state),
       type: "ready",
     });
-    try {
+    move(() => {
       run.seek(request.tick);
-    } catch (error) {
-      fail(error, { source: request.source, tick: run.tick });
-
-      return;
-    }
-    frame();
+    });
   }
 
   return (request, answered) => {
@@ -864,19 +899,19 @@ export function createRunner(
           frame();
           break;
         case "step":
-          stop();
-          running().run.step();
-          frame();
+          move((run) => {
+            run.step();
+          });
           break;
         case "back":
-          stop();
-          running().run.seek(Math.max(0, running().run.tick - 1));
-          frame();
+          move((run) => {
+            run.seek(Math.max(0, run.tick - 1));
+          });
           break;
         case "seek":
-          stop();
-          running().run.seek(request.tick);
-          frame();
+          move((run) => {
+            run.seek(request.tick);
+          });
           break;
         case "view":
           view = current === undefined ? request.view : fittedTo(current, request.view);
