@@ -6,7 +6,7 @@ export const COORDINATE = { many: "coordinates", one: "coordinate" } as const;
 export const CELL = { many: "cells", one: "cell" } as const;
 
 /**
- * What to say of an index that names nothing: how many there are, and the indexes that name one.
+ * What to say of an index that names nothing: how many there are, whether the index is a whole number at all, and the indexes that name one.
  * @param holder - What was asked, such as `itemAt: the list`.
  * @param counted - What the index counts.
  * @param count - How many the holder has.
@@ -19,7 +19,9 @@ export function noSuch(
   count: number,
   index: number,
 ): string {
-  const absent = `so there is no ${counted.one} ${String(index)}`;
+  const absent = Number.isInteger(index)
+    ? `so there is no ${counted.one} ${String(index)}`
+    : `and ${String(index)} is not a whole number`;
   if (count === 0) {
     return `${holder} is empty, ${absent}`;
   }

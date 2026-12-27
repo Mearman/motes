@@ -31,7 +31,22 @@ const REFUSED: readonly (readonly [string, () => unknown, string])[] = [
   [
     "an item between two",
     () => api.itemAt(PAIR, HALF),
-    "itemAt: the list has 2 items, so there is no item 0.5 (use 0 to 1)",
+    "itemAt: the list has 2 items, and 0.5 is not a whole number (use 0 to 1)",
+  ],
+  [
+    "a part of the only item",
+    () => api.itemAt(ALONE, HALF),
+    "itemAt: the list has 1 item, and 0.5 is not a whole number (use 0)",
+  ],
+  [
+    "a part of an item of an empty list",
+    () => api.itemAt(NOBODY, HALF),
+    "itemAt: the list is empty, and 0.5 is not a whole number",
+  ],
+  [
+    "an item by no number",
+    () => api.itemAt(PAIR, NaN),
+    "itemAt: the list has 2 items, and NaN is not a whole number (use 0 to 1)",
   ],
   [
     "an item to replace in an empty list",
