@@ -10,8 +10,9 @@ import type { Position } from "./plan.ts";
  * Runs one step of drawing with nothing recorded for undo, measuring text through Blockly's cache, which must not outlive the step.
  * @param workspace - The workspace drawn in.
  * @param draw - What the step draws.
+ * @returns What it gives.
  */
-function unrecorded(workspace: Blockly.Workspace, draw: () => void): void {
+function unrecorded<Drawn>(workspace: Blockly.Workspace, draw: () => Drawn): Drawn {
   const recording = Blockly.Events.getRecordUndo();
   Blockly.Events.setRecordUndo(false);
   const svg = workspace instanceof Blockly.WorkspaceSvg;
@@ -19,7 +20,7 @@ function unrecorded(workspace: Blockly.Workspace, draw: () => void): void {
     Blockly.utils.dom.startTextWidthCache();
   }
   try {
-    draw();
+    return draw();
   } finally {
     if (svg) {
       Blockly.utils.dom.stopTextWidthCache();
@@ -29,29 +30,26 @@ function unrecorded(workspace: Blockly.Workspace, draw: () => void): void {
 }
 
 /**
- * The steps that draw a document in a workspace, replacing what it showed: the first clears the workspace and each later one draws one hat, so a view can pause between them and a large document does not hold the page for the whole drawing. Nothing a step draws is recorded for undo; the caller clears the history once the last step has run, as {@link loadDocument} does.
+ * Takes every block out of a workspace, with nothing recorded for undo, before a document is drawn in it with {@link drawHat}.
  * @param workspace - The workspace.
- * @param document - A document the schema accepts, whether or not the validator does.
- * @returns The steps, in the order they must run.
  */
-export function loadSteps(
-  workspace: Blockly.Workspace,
-  document: MotesDocument,
-): readonly (() => void)[] {
+export function clearBlocks(workspace: Blockly.Workspace): void {
   registerDocumentBlocks();
+  unrecorded(workspace, () => {
+    workspace.clear();
+  });
+}
 
-  return [
-    () => {
-      unrecorded(workspace, () => {
-        workspace.clear();
-      });
-    },
-    ...documentToState(document).blocks.blocks.map((hat) => () => {
-      unrecorded(workspace, () => {
-        Blockly.serialization.blocks.append(hat, workspace, { recordUndo: false });
-      });
-    }),
-  ];
+/**
+ * Draws one hat of a document in a workspace {@link clearBlocks} has cleared. Nothing drawn is recorded for undo; the caller clears the history once the last hat is drawn, as {@link loadDocument} does.
+ * @param workspace - The workspace.
+ * @param hat - The hat, where it is to sit.
+ * @returns The hat's block.
+ */
+export function drawHat(workspace: Blockly.Workspace, hat: BlockState): Blockly.Block {
+  return unrecorded(workspace, () =>
+    Blockly.serialization.blocks.append(hat, workspace, { recordUndo: false }),
+  );
 }
 
 /**
@@ -60,8 +58,9 @@ export function loadSteps(
  * @param document - A document the schema accepts, whether or not the validator does.
  */
 export function loadDocument(workspace: Blockly.Workspace, document: MotesDocument): void {
-  for (const step of loadSteps(workspace, document)) {
-    step();
+  clearBlocks(workspace);
+  for (const hat of documentToState(document).blocks.blocks) {
+    drawHat(workspace, hat);
   }
   workspace.clearUndo();
 }

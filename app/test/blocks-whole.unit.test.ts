@@ -36,6 +36,8 @@ describe("the verdict on whether the blocks are whole enough to photograph", () 
 
   it("waits while the stepped draw is in progress, whatever else the workspace holds", () => {
     expect(blocksVerdict(snapshot([{ ...WHOLE, drawing: "true" }])).whole).toBe(false);
+    // The first screen is shown and takes input, and the hats below it are still to come.
+    expect(blocksVerdict(snapshot([{ ...WHOLE, drawing: "rest" }])).whole).toBe(false);
   });
 
   it("waits for a workspace that has not yet said it is drawn or being drawn", () => {

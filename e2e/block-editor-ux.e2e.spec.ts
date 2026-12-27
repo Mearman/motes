@@ -199,6 +199,23 @@ async function centreOffset(page: Page): Promise<number> {
   );
 }
 
+/**
+ * How many of the program's blocks show in the workspace.
+ * @param page - A page with the blocks drawn.
+ * @returns The count of blocks at least partly inside the workspace.
+ */
+async function blocksInView(page: Page): Promise<number> {
+  return Number(
+    await page.evaluate(`(() => {
+      const area = document.querySelector('section[aria-label="Blocks"] .blocklySvg').getBoundingClientRect();
+      return [...document.querySelectorAll('section[aria-label="Blocks"] .blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyDraggable > .blocklyPath')].filter((block) => {
+        const box = block.getBoundingClientRect();
+        return box.right > area.left && box.left < area.right && box.bottom > area.top && box.top < area.bottom;
+      }).length;
+    })()`),
+  );
+}
+
 test("the zoom buttons scale the blocks both ways and the centre button keeps them in view", async ({
   page,
 }) => {
@@ -228,7 +245,8 @@ test("the zoom buttons scale the blocks both ways and the centre button keeps th
   expect(away).toBeGreaterThan(CENTRED_WITHIN_PX);
   await blocks.getByRole("button", { name: "Centre the blocks" }).click();
   await expect.poll(async () => centreOffset(page)).toBeLessThanOrEqual(CENTRED_WITHIN_PX);
-  await expect(blocks.locator(".blocklyDraggable").first()).toBeInViewport();
+  // The column of hats is taller than the workspace, so centring it shows those of its middle.
+  await expect.poll(async () => blocksInView(page)).toBeGreaterThan(0);
 });
 
 test("a block dragged from the toolbox lands in the workspace and undo takes it away", async ({

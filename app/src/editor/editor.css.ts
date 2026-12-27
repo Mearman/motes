@@ -55,7 +55,24 @@ globalStyle(`${workspaceFrame} .blocklyScrollbarHandle`, {
   "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
 });
 
-/** The notice over the workspace while its blocks are drawn, centred on the panel's colour: the workspace under it is hidden until whole. */
+/** The notice at the foot of the workspace while the blocks below the first screen are drawn, clear of the blocks a reader starts at and of the pointer. */
+export const drawingRest = style({
+  alignItems: "center",
+  backgroundColor: workbench.panel,
+  border: `${rem(1)} solid ${workbench.divider}`,
+  borderRadius: vars.radius.sm,
+  bottom: vars.spacing.lg,
+  display: "flex",
+  gap: vars.spacing.sm,
+  left: "50%",
+  padding: `${rem(2)} ${vars.spacing.xs}`,
+  pointerEvents: "none",
+  position: "absolute",
+  transform: "translateX(-50%)",
+  whiteSpace: "nowrap",
+});
+
+/** The notice over the workspace while the blocks of the first screen are drawn, centred on the panel's colour: the workspace under it is hidden until they are. */
 export const drawing = style({
   alignItems: "center",
   backgroundColor: workbench.panel,

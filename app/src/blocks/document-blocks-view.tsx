@@ -19,17 +19,18 @@ import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
 import {
   blocksView,
   drawing as drawingClass,
+  drawingRest,
   moreToRight,
   tools,
   workspace as workspaceClass,
   workspaceFrame,
 } from "../editor/editor.css.ts";
-import { FIRST_FRAME, frameFirstScreen } from "../editor/framing.ts";
+import { FIRST_FRAME, firstScreenBottom, frameFirstScreen } from "../editor/framing.ts";
 import type { BlockTarget } from "../document-editor/reveal.ts";
 import { NARROW_QUERY } from "../workbench/layout.tsx";
 import { hatKey } from "./convert.ts";
 import { EditGate } from "./edit-gate.ts";
-import { HAT_ORDER } from "./hat-order.ts";
+import { HAT_ORDER, LAYOUT_GAP } from "./hat-order.ts";
 import { holdInView } from "./hold-in-view.ts";
 import { markedBlock } from "./marks.ts";
 import { correctMenuItems } from "./menu-roles.ts";
@@ -38,7 +39,8 @@ import type { Position } from "./plan.ts";
 import { registerRenderer, RENDERER_NAME } from "./renderer.ts";
 import { documentToolbox } from "./toolbox.ts";
 import { registerToolboxInflater } from "./toolbox-inflater.ts";
-import { loadSteps, readWorkspace, updateDocument } from "./workspace.ts";
+import { SteppedDrawing } from "./stepped-drawing.ts";
+import { readWorkspace, updateDocument } from "./workspace.ts";
 
 /** An edit made in the blocks: what the workspace now holds, the path of each block in it, and what checking it found. */
 export interface BlocksEdit {
@@ -88,8 +90,6 @@ const EDIT_SETTLE_MS = 120;
 const SCALE_RANGE = { max: 2, min: 0.4 } as const;
 /** How much one press of a zoom button scales the workspace, as Blockly's own zoom controls do. */
 const ZOOM_STEP = 1;
-/** The space around and between the hats when the view lays them out, in workspace units. */
-const LAYOUT_GAP = 32;
 const ICON = 16;
 /** How far the blocks may pass the view's right edge before the view cues that there is more to scroll to, in pixels. */
 const CUE_TOLERANCE_PX = 1;
@@ -123,7 +123,10 @@ function layOut(workspace: Blockly.WorkspaceSvg): void {
       const key = keyOf(block);
       if (key !== undefined && given[key] === undefined) {
         const { x, y } = block.getRelativeToSurfaceXY();
-        block.moveBy(LAYOUT_GAP - x, top - y);
+        // A hat drawn in its place stays there: moving it nowhere would sort every connection of the workspace.
+        if (x !== LAYOUT_GAP || y !== top) {
+          block.moveBy(LAYOUT_GAP - x, top - y);
+        }
         // Blockly saves a position in whole units, so the layout keeps to them and a hat left where it was put reads back as not moved.
         top += Math.ceil(block.getHeightWidth().height) + LAYOUT_GAP;
       }
@@ -185,11 +188,13 @@ const TOOLS: readonly {
 /** What each tool does to a drawn workspace. */
 const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => void>> = {
   centre: (session) => {
+    session.complete();
     session.hold(() => {
       session.workspace.scrollCenter();
     });
   },
   find: (session) => {
+    session.complete();
     session.search.open();
   },
   redo: (session) => {
@@ -210,9 +215,13 @@ const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => vo
 const BAR_WIDTH_PX = 160;
 const PERCENT = 100;
 
-/** How far a document drawn in steps has got: the hats drawn of all its hats. */
+/** What a reader does first to work on the blocks, wherever in the workspace: a press, a key or bringing the focus there. Scrolling and zooming by wheel only look. */
+const FIRST_ACTS = ["focusin", "keydown", "pointerdown"] as const;
+
+/** How far a document drawn in steps has got: the hats drawn of all its hats, and whether those of the first screen are shown while the rest are drawn. */
 interface DrawProgress {
   readonly done: number;
+  readonly shown: boolean;
   readonly total: number;
 }
 
@@ -255,8 +264,12 @@ function afterPaint(next: () => void): () => void {
 class DocumentSession {
   public readonly workspace: Blockly.WorkspaceSvg;
 
-  /** The element the workspace is drawn in, which is hidden and takes no input while a document is drawn in steps, and says when one is whole: `data-drawing` is "true" for exactly as long as it is hidden and "false" once the workspace is whole and shown, so a check that reads the blocks waits for "false" and does not take the page's load for the blocks being drawn. */
+  /** The element the workspace is drawn in, which says how far a document drawn in steps has got: `data-drawing` is "true" for exactly as long as it is hidden and takes no input, until the hats of the first screen are drawn; "rest" while the hats below them are drawn; and "false" once the workspace is whole, so a check that reads the blocks waits for "false" and does not take the page's load for the blocks being drawn. */
   private readonly host: HTMLElement;
+
+  /** The document being drawn in steps, and what is drawn of it; undefined once it is whole. */
+  private pending:
+    { readonly document: MotesDocument; readonly drawing: SteppedDrawing } | undefined;
 
   /** Cancels the next step of a document being drawn in steps, if one is waiting. */
   private cancelStep: (() => void) | undefined;
@@ -347,10 +360,13 @@ class DocumentSession {
   }
 
   /**
-   * Draws a document, laying out its hats. The first document, or one that arrives while another is drawn in steps, is drawn a hat at a time with a pause between, so a large one does not hold the page; a later one changes only the hats that differ, at once.
+   * Draws a document, laying out its hats. The first document, or one that arrives before the first screen of another is shown, is drawn a hat at a time with a pause between, so a large one does not hold the page; a later one changes only the hats that differ, at once.
    * @param document - The document.
    */
   public draw(document: MotesDocument): void {
+    if (!this.hidden) {
+      this.complete();
+    }
     if (this.shown === undefined) {
       this.drawInSteps(document);
 
@@ -371,51 +387,60 @@ class DocumentSession {
   public stop(): void {
     this.cancelStep?.();
     this.cancelStep = undefined;
+    this.pending = undefined;
     this.onProgress?.(undefined);
   }
 
   /**
-   * Draws a document a hat at a time, hidden and taking no input until it is whole and laid out, so no hat is seen to move; a drawing in progress is dropped for it.
+   * Draws the hats still to be drawn at once, before the reader works on the blocks or asks for something of all of them: an edit read back from part of a document would drop the rest from it, and a list of its names, the order of its rules and a search are of every hat.
+   */
+  public complete(): void {
+    const { pending } = this;
+    if (pending === undefined) {
+      return;
+    }
+    this.cancelStep?.();
+    while (!pending.drawing.whole) {
+      pending.drawing.step();
+    }
+    this.completed(pending.document);
+  }
+
+  /** @returns Whether the workspace is hidden, until the hats of the first screen are drawn. */
+  private get hidden(): boolean {
+    return this.host.dataset.drawing === "true";
+  }
+
+  /**
+   * Draws a document a hat at a time, hidden and taking no input until the hats of the first screen are drawn, so no hat is seen to come or move there; those below follow while the reader reads. A drawing in progress is dropped for it.
    * @param document - The document.
    */
   private drawInSteps(document: MotesDocument): void {
     this.stop();
     this.loading = true;
+    this.framed = false;
     this.host.inert = true;
     this.host.style.visibility = "hidden";
     this.host.dataset.drawing = "true";
-    const all = loadSteps(this.workspace, document);
-    // The first step clears the workspace; each of the others draws a hat.
-    const total = all.length - 1;
-    const steps = all.entries();
-    this.onProgress?.({ done: 0, total });
+    const drawing = new SteppedDrawing(this.workspace, document);
+    this.pending = { document, drawing };
+    const progress = (): void => {
+      this.onProgress?.({ done: drawing.done, shown: !this.hidden, total: drawing.total });
+    };
+    progress();
     const run = (): void => {
-      const step = steps.next();
-      if (step.done === true) {
-        this.cancelStep = undefined;
-        this.onProgress?.(undefined);
-        this.workspace.clearUndo();
-        this.finish();
-        this.loading = false;
-        this.host.inert = false;
-        this.host.style.visibility = "";
-        this.host.dataset.drawing = "false";
-        this.shown = document;
-        this.gate.drew(document);
-        this.mark(this.diagnostics);
-        this.framed = frameFirstScreen(this.workspace);
-        this.link(this.linked);
-        this.revealWaiting();
-        // Names the document the workspace has drawn, so a check that opens another model waits for this one's blocks and not the previous model's, which stay on the page until the route changes.
-        this.host.dataset.document = document.name;
-        this.host.dataset.ready = "true";
+      const started = performance.now();
+      drawing.step();
+      if (drawing.whole) {
+        this.completed(document);
 
         return;
       }
-      const [index, draw] = step.value;
-      const started = performance.now();
-      draw();
-      this.onProgress?.({ done: index, total });
+      if (this.hidden && this.firstScreenDrawn(drawing)) {
+        this.show();
+        this.host.dataset.drawing = "rest";
+      }
+      progress();
       this.cancelStep =
         performance.now() - started > PAINT_AFTER_STEP_MS
           ? afterPaint(run)
@@ -429,6 +454,62 @@ class DocumentSession {
     };
     // The first step waits too: the progress is on screen before the first hat, which can take seconds, blocks the page.
     this.cancelStep = afterPaint(run);
+  }
+
+  /**
+   * Whether what the reader opens on is drawn: the first screen, unless a block elsewhere waits to be brought into view, whose place is known once every hat is drawn.
+   * @param drawing - The drawing in progress.
+   * @returns False too while the workspace has no size, as nothing shows there.
+   */
+  private firstScreenDrawn(drawing: SteppedDrawing): boolean {
+    const bottom = firstScreenBottom(this.workspace);
+
+    return (
+      this.revealing === undefined &&
+      !this.linkWaits &&
+      bottom !== undefined &&
+      drawing.reaches(bottom)
+    );
+  }
+
+  /** Shows the workspace, framed, and lets it take input. */
+  private show(): void {
+    this.host.inert = false;
+    this.host.style.visibility = "";
+    this.framed = frameFirstScreen(this.workspace);
+  }
+
+  /** Frames the blocks if they are shown and have not been: a view drawn in a box with no size is framed once it has one. */
+  public frame(): void {
+    if (!this.framed && !this.hidden) {
+      this.framed = frameFirstScreen(this.workspace);
+    }
+  }
+
+  /**
+   * Takes a document drawn in steps as drawn, once its last hat is.
+   * @param document - The document.
+   */
+  private completed(document: MotesDocument): void {
+    this.cancelStep = undefined;
+    this.pending = undefined;
+    this.onProgress?.(undefined);
+    this.workspace.clearUndo();
+    this.finish();
+    this.loading = false;
+    this.shown = document;
+    this.gate.drew(document);
+    this.mark(this.diagnostics);
+    if (this.hidden) {
+      this.show();
+    }
+    this.host.dataset.drawing = "false";
+    this.frame();
+    this.link(this.linked);
+    this.revealWaiting();
+    // Names the document the workspace has drawn, so a check that opens another model waits for this one's blocks and not the previous model's, which stay on the page until the route changes.
+    this.host.dataset.document = document.name;
+    this.host.dataset.ready = "true";
   }
 
   /** Lays out the hats of a drawn document and reads the path of each block, none of which is an edit to undo. */
@@ -631,15 +712,23 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     cue();
     const resize = new ResizeObserver(() => {
       Blockly.svgResize(workspace);
-      if (!current.framed) {
-        current.framed = frameFirstScreen(workspace);
-      }
+      current.frame();
       current.revealWaiting();
       cue();
     });
     resize.observe(parent);
+    const complete = (): void => {
+      current.complete();
+    };
+    // Heard on the way down, so the blocks are whole before Blockly acts on what the reader did.
+    for (const act of FIRST_ACTS) {
+      parent.addEventListener(act, complete, { capture: true });
+    }
 
     return () => {
+      for (const act of FIRST_ACTS) {
+        parent.removeEventListener(act, complete, { capture: true });
+      }
       delete parent.dataset.document;
       delete parent.dataset.ready;
       delete parent.dataset.drawing;
@@ -730,7 +819,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
         {/* Named apart from the pane that frames it, which is the region "Blocks": two landmarks of one role and name cannot be told apart. */}
         <div aria-label="Block workspace" className={workspaceClass} ref={host} role="region" />
         {progress === undefined ? undefined : (
-          <div className={drawingClass} role="status">
+          <div className={progress.shown ? drawingRest : drawingClass} role="status">
             <Progress
               aria-hidden
               size="sm"
