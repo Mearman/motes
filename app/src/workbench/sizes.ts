@@ -3,6 +3,8 @@ export const HEADER_HEIGHT = 44;
 export const STATUS_HEIGHT = 28;
 /** The side of an icon in the status bar, in pixels. */
 export const STATUS_ICON_PX = 14;
+/** The least side of a control a pointer presses, in pixels: WCAG 2.2's least target size (SC 2.5.8). */
+export const TARGET_MIN_PX = 24;
 /** The least side of a control pressed with a finger, in pixels: WCAG 2.2's enhanced target size (2.5.5) and Apple's guidance. */
 export const TOUCH_TARGET_PX = 44;
 /** The status bar's height on a phone, in pixels: its buttons are pressed with a finger there, so it holds a touch target. */

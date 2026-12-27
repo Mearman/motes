@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  CloseButton,
   createTheme,
   darken,
   localStorageColorSchemeManager,
@@ -10,6 +9,7 @@ import type { CSSVariablesResolver, MantineColorScheme, MantineTheme } from "@ma
 import type { MouseEvent } from "react";
 import { themeToVars } from "@mantine/vanilla-extract";
 import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
+import { closeTarget, selectedSegment } from "./controls.css.ts";
 import { menuItem, option, sliderLabel, tooltip } from "./floating.css.ts";
 import {
   forcedBar,
@@ -19,15 +19,22 @@ import {
   forcedThumb,
   forcedTrack,
 } from "./forced-colors.css.ts";
-import { ACCENT_TINT, charcoal, MARK_COLOURS, moss, PURE_WHITE, WARNING_TEXT } from "./palette.ts";
+import {
+  ACCENT_TINT,
+  charcoal,
+  DARK_CODE_MARK,
+  MARK_COLOURS,
+  moss,
+  PURE_WHITE,
+  WARNING_TEXT,
+} from "./palette.ts";
+import { TARGET_MIN_PX } from "../workbench/sizes.ts";
 import { touchHeight, touchRow, touchSlider } from "./touch-targets.css.ts";
 
 /** The shade of the primary colour used for fills in each scheme: white text on it passes AA, and it stands out from the white and the charcoal bodies alike. */
 const PRIMARY_SHADE = { dark: 7, light: 7 } as const;
 /** The diameter of a slider's thumb, in pixels: the WCAG 2.2 least target size, so a thumb is easy to take by touch and never too close to a neighbouring control. */
 const SLIDER_THUMB_PX = 24;
-/** The least side of an icon button, in pixels: the WCAG 2.2 least target size (SC 2.5.8), which Mantine's two smallest sizes fall under. */
-export const TARGET_MIN_PX = 24;
 /** The height a select's list of options scrolls beyond, in pixels: Mantine's own. */
 const OPTIONS_MAX_PX = 220;
 /** The icon button sizes Mantine draws under the least target size. */
@@ -73,11 +80,7 @@ export const theme = createTheme({
     // A link inside text is told apart by more than its colour, which axe's link-in-text-block rule requires.
     Anchor: { defaultProps: { underline: "always" } },
     Button: { classNames: { root: `${forcedPressed} ${touchHeight}` } },
-    CloseButton: CloseButton.extend({
-      vars: (_theme, props) => ({
-        root: UNDERSIZED.has(props.size) ? { "--cb-size": rem(TARGET_MIN_PX) } : {},
-      }),
-    }),
+    CloseButton: { classNames: { root: closeTarget } },
     Drawer: { defaultProps: { closeButtonProps: { "aria-label": "Close" } } },
     // Mantine draws a dialog's header as a `header` element. Its `section` has the role of a dialog, so it does not scope the header, which is then a banner landmark: a second one beside the workbench's.
     DrawerHeader: { defaultProps: { component: "div" } },
@@ -92,7 +95,9 @@ export const theme = createTheme({
     },
     MenuItem: { defaultProps: { onMouseEnter: takeFocus } },
     NavLink: { classNames: { root: touchHeight } },
-    SegmentedControl: { classNames: { indicator: forcedIndicator, label: touchRow } },
+    SegmentedControl: {
+      classNames: { indicator: `${forcedIndicator} ${selectedSegment}`, label: touchRow },
+    },
     // Mantine scrolls a long list inside an area that takes the keyboard's focus and stands between the list and its options, which a listbox may hold nothing but; the list scrolls on its own instead, at the height Mantine gives that area.
     Select: {
       classNames: { option },
@@ -147,6 +152,8 @@ const WORKBENCH = {
   borderSubtle: "--motes-border-subtle",
   /** The activity bar and the status bar: the frame around everything. */
   chrome: "--motes-chrome",
+  /** The fill behind a passage of code a search found or a problem is about. */
+  codeMark: "--motes-code-mark",
   /** Semantic danger colour for errors and failed states. */
   danger: "--motes-danger",
   /** Dividers between panes. */
@@ -171,6 +178,8 @@ const WORKBENCH = {
   surface: "--motes-surface",
   /** Recessed interior surface for readouts, pills, and dropzones. */
   surfaceSubtle: "--motes-surface-subtle",
+  /** The line round the selected item of a segmented switch or toggle row, which meets the non-text contrast (3:1) against the track and the item's own fill. */
+  switchEdge: "--motes-switch-edge",
   /** The raised fill of the selected item of a segmented switch or toggle row. */
   switchRaised: "--motes-switch-raised",
   /** The word of an unselected item. */
@@ -194,6 +203,7 @@ export const workbench = {
   accentTint: `var(${WORKBENCH.accentTint})`,
   borderSubtle: `var(${WORKBENCH.borderSubtle})`,
   chrome: `var(${WORKBENCH.chrome})`,
+  codeMark: `var(${WORKBENCH.codeMark})`,
   danger: `var(${WORKBENCH.danger})`,
   divider: `var(${WORKBENCH.divider})`,
   markEdge: `var(${WORKBENCH.markEdge})`,
@@ -206,6 +216,7 @@ export const workbench = {
   stage: `var(${WORKBENCH.stage})`,
   surface: `var(${WORKBENCH.surface})`,
   surfaceSubtle: `var(${WORKBENCH.surfaceSubtle})`,
+  switchEdge: `var(${WORKBENCH.switchEdge})`,
   switchRaised: `var(${WORKBENCH.switchRaised})`,
   switchText: `var(${WORKBENCH.switchText})`,
   switchTextOn: `var(${WORKBENCH.switchTextOn})`,
@@ -216,6 +227,8 @@ export const workbench = {
 const DARKEST_RED = 9;
 /** How much a filled red button darkens under the pointer, as a share of its colour. */
 const RED_HOVER_DARKEN = 0.1;
+/** How much darker than that red the words on a light tint of it are, as a share of the colour: the least step at which they meet AA contrast on the deeper tint under the pointer too. */
+const RED_WORDS_DARKEN = 0.15;
 
 /**
  * The fills of a red button, which Mantine sets in each scheme's own variables.
@@ -230,7 +243,7 @@ function redFills(whole: MantineTheme): Readonly<Record<string, string>> {
 }
 
 /**
- * Sets the workbench's semantic colours for each scheme, darkens Mantine's light dimmed text and the text of its light yellow notices, which are below AA contrast on white and on their tint, and the hints in its empty fields, which are in both schemes, and gives its error text the workbench's danger colour and its filled red buttons a red white words are read on, since both are below AA contrast as Mantine sets them.
+ * Sets the workbench's semantic colours for each scheme, darkens Mantine's light dimmed text and the text of its light yellow notices and red buttons, which are below AA contrast on white and on their tints, and the hints in its empty fields, which are in both schemes, and gives its error text the workbench's danger colour and its filled red buttons a red white words are read on, since both are below AA contrast as Mantine sets them.
  * @param whole - The theme.
  * @returns The variables, shared and per scheme.
  */
@@ -242,6 +255,7 @@ export const resolver: CSSVariablesResolver = (whole) => ({
     [WORKBENCH.accentTint]: ACCENT_TINT.dark,
     [WORKBENCH.borderSubtle]: "var(--mantine-color-dark-6)",
     [WORKBENCH.chrome]: "var(--mantine-color-dark-9)",
+    [WORKBENCH.codeMark]: DARK_CODE_MARK,
     [WORKBENCH.danger]: "var(--mantine-color-red-5)",
     [WORKBENCH.divider]: "var(--mantine-color-dark-5)",
     [WORKBENCH.markEdge]: "var(--mantine-color-dark-3)",
@@ -254,6 +268,7 @@ export const resolver: CSSVariablesResolver = (whole) => ({
     [WORKBENCH.stage]: "var(--mantine-color-dark-9)",
     [WORKBENCH.surface]: "var(--mantine-color-dark-7)",
     [WORKBENCH.surfaceSubtle]: "var(--mantine-color-dark-6)",
+    [WORKBENCH.switchEdge]: "var(--mantine-color-moss-4)",
     [WORKBENCH.switchRaised]: "var(--mantine-color-dark-5)",
     [WORKBENCH.switchText]: "var(--mantine-color-dark-1)",
     [WORKBENCH.switchTextOn]: "var(--mantine-color-white)",
@@ -263,11 +278,13 @@ export const resolver: CSSVariablesResolver = (whole) => ({
     "--mantine-color-dimmed": "var(--mantine-color-gray-7)",
     "--mantine-color-error": `var(${WORKBENCH.danger})`,
     "--mantine-color-placeholder": `var(${WORKBENCH.quiet})`,
+    "--mantine-color-red-light-color": darken(whole.colors.red[DARKEST_RED], RED_WORDS_DARKEN),
     "--mantine-color-yellow-light-color": WARNING_TEXT,
     ...redFills(whole),
     [WORKBENCH.accentTint]: ACCENT_TINT.light,
     [WORKBENCH.borderSubtle]: "var(--mantine-color-gray-2)",
     [WORKBENCH.chrome]: "var(--mantine-color-gray-1)",
+    [WORKBENCH.codeMark]: "var(--mantine-color-yellow-1)",
     [WORKBENCH.danger]: "var(--mantine-color-red-9)",
     [WORKBENCH.divider]: "var(--mantine-color-gray-3)",
     [WORKBENCH.markEdge]: "var(--mantine-color-gray-6)",
@@ -280,6 +297,7 @@ export const resolver: CSSVariablesResolver = (whole) => ({
     [WORKBENCH.stage]: "var(--mantine-color-gray-2)",
     [WORKBENCH.surface]: PURE_WHITE,
     [WORKBENCH.surfaceSubtle]: "var(--mantine-color-gray-1)",
+    [WORKBENCH.switchEdge]: "var(--mantine-color-moss-7)",
     [WORKBENCH.switchRaised]: "var(--mantine-color-white)",
     [WORKBENCH.switchText]: "var(--mantine-color-gray-7)",
     [WORKBENCH.switchTextOn]: "var(--mantine-color-black)",
