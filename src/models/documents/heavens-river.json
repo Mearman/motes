@@ -4782,10 +4782,18 @@
                     },
                     "b": {
                       "a": {
-                        "k": "local",
-                        "name": "crackdown"
+                        "a": {
+                          "k": "local",
+                          "name": "crackdown"
+                        },
+                        "b": 0.5,
+                        "k": "arith",
+                        "op": "*"
                       },
-                      "b": 0.5,
+                      "b": {
+                        "k": "local",
+                        "name": "resistance"
+                      },
                       "k": "arith",
                       "op": "*"
                     },
