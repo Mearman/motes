@@ -1039,16 +1039,40 @@
         "a": {
           "a": {
             "a": {
-              "k": "local",
-              "name": "column"
+              "a": {
+                "k": "local",
+                "name": "column"
+              },
+              "b": {
+                "args": [],
+                "k": "call",
+                "name": "dam_column"
+              },
+              "k": "cmp",
+              "op": "<"
             },
             "b": {
-              "args": [],
-              "k": "call",
-              "name": "dam_column"
+              "a": {
+                "k": "local",
+                "name": "row"
+              },
+              "b": {
+                "fn": "floor",
+                "k": "math",
+                "x": {
+                  "a": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "b": 4,
+                  "k": "arith",
+                  "op": "/"
+                }
+              },
+              "k": "cmp",
+              "op": ">="
             },
-            "k": "cmp",
-            "op": "<"
+            "k": "and"
           },
           "b": {
             "a": {
@@ -1056,51 +1080,39 @@
               "name": "row"
             },
             "b": {
-              "fn": "floor",
-              "k": "math",
-              "x": {
-                "a": {
-                  "k": "param",
-                  "name": "size"
-                },
-                "b": 4,
-                "k": "arith",
-                "op": "/"
-              }
+              "a": {
+                "k": "param",
+                "name": "size"
+              },
+              "b": {
+                "fn": "floor",
+                "k": "math",
+                "x": {
+                  "a": {
+                    "k": "param",
+                    "name": "size"
+                  },
+                  "b": 4,
+                  "k": "arith",
+                  "op": "/"
+                }
+              },
+              "k": "arith",
+              "op": "-"
             },
             "k": "cmp",
-            "op": ">="
+            "op": "<"
           },
           "k": "and"
         },
         "b": {
           "a": {
             "k": "local",
-            "name": "row"
+            "name": "column"
           },
-          "b": {
-            "a": {
-              "k": "param",
-              "name": "size"
-            },
-            "b": {
-              "fn": "floor",
-              "k": "math",
-              "x": {
-                "a": {
-                  "k": "param",
-                  "name": "size"
-                },
-                "b": 4,
-                "k": "arith",
-                "op": "/"
-              }
-            },
-            "k": "arith",
-            "op": "-"
-          },
+          "b": 0,
           "k": "cmp",
-          "op": "<"
+          "op": ">"
         },
         "k": "and"
       },
@@ -1115,7 +1127,7 @@
       "t": "reporter",
       "trivia": {
         "c": [
-          "The land the storm rains on: the columns above the dam, without a quarter of the rows at each side."
+          "The land the storm rains on: the columns between the head wall and the dam, without a quarter of the rows at each side."
         ]
       }
     },
@@ -1354,54 +1366,75 @@
           "value": {
             "k": "cond",
             "otherwise": {
-              "k": "local",
-              "name": "natural"
-            },
-            "then": {
-              "fn": "max",
-              "k": "math",
-              "x": {
+              "k": "cond",
+              "otherwise": {
                 "k": "local",
                 "name": "natural"
               },
-              "y": {
-                "k": "local",
-                "name": "crest"
-              }
-            },
-            "when": {
-              "a": {
-                "a": {
+              "then": {
+                "fn": "max",
+                "k": "math",
+                "x": {
                   "k": "local",
-                  "name": "column"
+                  "name": "natural"
                 },
-                "b": {
-                  "args": [],
-                  "k": "call",
-                  "name": "dam_column"
-                },
-                "k": "cmp",
-                "op": ">="
+                "y": {
+                  "k": "local",
+                  "name": "crest"
+                }
               },
-              "b": {
+              "when": {
                 "a": {
-                  "k": "local",
-                  "name": "column"
-                },
-                "b": {
                   "a": {
+                    "k": "local",
+                    "name": "column"
+                  },
+                  "b": {
                     "args": [],
                     "k": "call",
                     "name": "dam_column"
                   },
-                  "b": 2,
-                  "k": "arith",
-                  "op": "+"
+                  "k": "cmp",
+                  "op": ">="
                 },
-                "k": "cmp",
-                "op": "<"
+                "b": {
+                  "a": {
+                    "k": "local",
+                    "name": "column"
+                  },
+                  "b": {
+                    "a": {
+                      "args": [],
+                      "k": "call",
+                      "name": "dam_column"
+                    },
+                    "b": 2,
+                    "k": "arith",
+                    "op": "+"
+                  },
+                  "k": "cmp",
+                  "op": "<"
+                },
+                "k": "and"
+              }
+            },
+            "then": {
+              "a": {
+                "k": "local",
+                "name": "natural"
               },
-              "k": "and"
+              "b": 12,
+              "k": "arith",
+              "op": "+"
+            },
+            "when": {
+              "a": {
+                "k": "local",
+                "name": "column"
+              },
+              "b": 0,
+              "k": "cmp",
+              "op": "=="
             }
           }
         }
@@ -1457,7 +1490,7 @@
       "t": "reporter",
       "trivia": {
         "c": [
-          "The valley: a floor that falls along it, walls that rise to each side, a ripple of noise and a dam across it, rounded to a 256th. The ring is 0."
+          "The valley: a floor that falls along it, walls that rise to each side and across its head, a ripple of noise and a dam across it, rounded to a 256th. The ring is 0."
         ]
       }
     }

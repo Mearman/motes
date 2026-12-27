@@ -1,6 +1,6 @@
 //! A valley with a dam: how high to build it so a storm floods the least land downstream.
 //!
-//! The valley runs along the land, its floor falling towards the far edge between walls that rise to either side, with a little ripple from the seed. A dam of an adjustable height stands across it two thirds of the way down. A storm rains on the catchment above the dam for a fixed spell and then stops; water runs down to the dam and pools behind it, and once the lake reaches the crest the rest spills over and runs on down the valley, flooding the cells it passes. The dam holds back more of the storm the higher it is, until the lake can hold the whole of it.
+//! The valley runs along the land, its floor falling towards the far edge between walls that rise to either side and a wall that closes it at its head, with a little ripple from the seed. The lake can therefore leave the valley over the dam alone. A dam of an adjustable height stands across it two thirds of the way down. A storm rains on the catchment above the dam for a fixed spell and then stops; water runs down to the dam and pools behind it, and once the lake reaches the crest the rest spills over and runs on down the valley, flooding the cells it passes. The dam holds back more of the storm the higher it is, until the lake can hold the whole of it.
 //!
 //! Every cell that has ever been flooded downstream is marked, so the flooded area is the extent of the flood, not what is wet when the model is read. Water is only moved, so the reservoir, the lake, the valley below and the drain add up to what the reservoir started with, exactly.
 
@@ -36,7 +36,7 @@ const BASELINE_TICKS: u64 = 400;
 const STORM_TICKS: u64 = 120;
 /// How far the valley floor falls over the length of the land.
 const FLOOR_FALL: f64 = 4.0;
-/// How high the walls stand above the floor at the sides of the land.
+/// How high the walls stand above the floor at the sides and the head of the land: above the crest of the highest dam, so a lake never reaches them.
 const WALL_HEIGHT: f64 = 12.0;
 /// The height of the ripple the seed adds to the floor.
 const RIPPLE: f64 = 0.3;
@@ -65,16 +65,16 @@ fn position_of(cell: CellId, size: usize) -> Result<(u64, u64)> {
     Ok(((cell % width).saturating_sub(1), (cell / width).saturating_sub(1)))
 }
 
-/// Whether the storm rains on a land cell: the middle of the valley above the dam, so that none of it falls on the side walls beside the ring, where it would drain without ever reaching the dam.
+/// Whether the storm rains on a land cell: the middle of the valley between the head wall and the dam, so that none of it falls on the walls beside the ring, where it would drain without ever reaching the dam.
 fn in_catchment(cell: CellId, size: usize) -> Result<bool> {
     let (column, row) = position_of(cell, size)?;
     let size_u64 = js::usize_to_cell(size)?;
     let dam = js::usize_to_cell(dam_column(size))?;
     let margin = size_u64 / CATCHMENT_MARGIN_DIVISOR;
-    Ok(column < dam && row >= margin && row < size_u64 - margin)
+    Ok(column > 0 && column < dam && row >= margin && row < size_u64 - margin)
 }
 
-/// The height of the valley at a land cell with a dam of `dam` height: floor plus wall plus ripple, raised to the crest across the dam.
+/// The height of the valley at a land cell with a dam of `dam` height: floor plus wall plus ripple, raised by the head wall in the first column and to the crest across the dam.
 fn valley_height(cell: CellId, size: usize, dam: f64, seed: u32, x: f64, y: f64) -> Result<f64> {
     let length = js::usize_to_f64(size);
     let centre = (length - 1.0) / 2.0;
@@ -84,6 +84,9 @@ fn valley_height(cell: CellId, size: usize, dam: f64, seed: u32, x: f64, y: f64)
     let ripple = RIPPLE * value_noise(seed, &[x / RIPPLE_WAVELENGTH, y / RIPPLE_WAVELENGTH]);
     let natural = floor + wall + ripple;
     let (column, _) = position_of(cell, size)?;
+    if column == 0 {
+        return Ok(quantise_height(natural + WALL_HEIGHT));
+    }
     let dam_start = js::usize_to_cell(dam_column(size))?;
     let dam_end = js::usize_to_cell(dam_column(size) + DAM_THICKNESS)?;
     if column >= dam_start && column < dam_end {
