@@ -6,15 +6,16 @@ import {
   fieldCall,
   parameterCall,
   projectionMembers,
-  renderValue,
   writeConstant,
   writeContinuous,
   writeEdge,
   writeHex,
   writeNetwork,
+  writeRange,
   writeSphere,
   writeSize,
   writeTopopolis,
+  writeValue,
 } from "./print-declarations.ts";
 import {
   isContinuous,
@@ -29,18 +30,17 @@ import { ANYWHERE } from "./print-precedence.ts";
 import { suite } from "./print-python-suite.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { DeclarationTable, Printer } from "./print-context.ts";
-import type { Options, Value } from "./print-declarations.ts";
+import type { Options } from "./print-declarations.ts";
 import type { Field, RoutineParameter, RoutineResult } from "./schema.ts";
 
 const RANGE = ["(", ")"] as const;
 
-const value = (p: Printer, entry: Value): string => renderValue(p, entry, RANGE);
-
-/** Keyword arguments: `, initial=1, maximum=2`, empty when there are none. */
-function keywords(p: Printer, entries: Options): string {
-  return entries
-    .map(([key, entry]) => `, ${optionName(key, "python")}=${value(p, entry)}`)
-    .join("");
+/** Writes keyword arguments: `, initial=1, maximum=2`, nothing when there are none. */
+function writeKeywords(p: Printer, entries: Options): void {
+  for (const [key, entry] of entries) {
+    p.writer.write(`, ${optionName(key, "python")}=`);
+    writeValue(p, entry, RANGE);
+  }
 }
 
 /** Writes a field's keyword argument: a generated field's value is the lambda of the patch it computes in. */
@@ -94,10 +94,12 @@ export const pythonDeclarations: DeclarationTable = {
       }
     }
   },
-  agentLayer: (node, p) => {
+  agentLayer: (node, p, path) => {
     p.writer.write(
-      `${p.modelVariable}.${p.member("agentLayer")}(${p.name(node.kind)}, ${p.string(node.label)}${keywords(p, agentLayerOptions(node))})`,
+      `${p.modelVariable}.${p.member("agentLayer")}(${p.name(node.kind)}, ${p.string(node.label)}`,
     );
+    writeKeywords(p, agentLayerOptions(node, path));
+    p.writer.write(")");
   },
   constant: (node, p, path) => {
     p.writer.write(`${p.name(node.id)} = `);
@@ -143,11 +145,8 @@ export const pythonDeclarations: DeclarationTable = {
       `${p.modelVariable}.layer(${p.fieldRef(node.kind, node.field)}, ${p.string(node.label)}, ${p.string(node.palette)}`,
     );
     if (node.range !== "auto") {
-      w.write(", (");
-      writeSize(p, node.range[0], [...path, "range", 0], "lambda: ");
       w.write(", ");
-      writeSize(p, node.range[1], [...path, "range", 1], "lambda: ");
-      w.write(")");
+      writeRange(p, node.range, [...path, "range"], RANGE);
     }
     w.write(")");
   },
@@ -180,9 +179,9 @@ export const pythonDeclarations: DeclarationTable = {
   },
   parameter: (node, p) => {
     const { method, options } = parameterCall(node);
-    p.writer.write(
-      `${p.name(node.id)} = ${p.modelVariable}.${method}(${p.string(node.id)}${keywords(p, options)})`,
-    );
+    p.writer.write(`${p.name(node.id)} = ${p.modelVariable}.${method}(${p.string(node.id)}`);
+    writeKeywords(p, options);
+    p.writer.write(")");
   },
   projection: (node, p) => {
     const members = projectionMembers(p, node, RANGE).map(([key, text]) => `${key}=${text}`);

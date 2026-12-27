@@ -165,20 +165,11 @@ function checkLayer(layer: Layer, path: DocumentPath, c: Context): void {
   if (kind !== undefined) {
     fieldNamed(kind, layer.field, [...path, "field"], c);
   }
-  if (layer.range === "auto") {
-    return;
-  }
-  const [first, second] = layer.range;
-  checkBound(first, [...path, "range", 0], c);
-  checkBound(second, [...path, "range", 1], c);
-  const [low, high] = [standsFor(first, c), standsFor(second, c)];
-  if (typeof low === "number" && typeof high === "number") {
-    checkRange([low, high], [...path, "range"], c);
-  }
+  checkRange(layer.range, [...path, "range"], c);
 }
 
 /**
- * Checks one end of a cell layer's range: a number, a numeric parameter, a constant, or arithmetic and maths over them, which the model API evaluates when a world is built.
+ * Checks one end of a layer's range: a number, a numeric parameter, a constant, or arithmetic and maths over them, which the model API evaluates when a world is built.
  * @param given - The end.
  * @param path - Its path.
  * @param c - The context.
@@ -206,16 +197,25 @@ function checkBound(given: Expression, path: DocumentPath, c: Context): void {
   }
 }
 
-function checkRange(
-  range: readonly [number, number] | "auto",
-  path: DocumentPath,
-  c: Context,
-): void {
-  if (range !== "auto" && !(range[0] < range[1])) {
+/**
+ * Checks the range of a layer, or of an agent layer's colour or size: each end, and that the low one is below the high one where both stand for numbers. A world whose parameters put them otherwise is refused when it is built.
+ * @param range - The range.
+ * @param path - Its path.
+ * @param c - The context.
+ */
+function checkRange(range: Layer["range"], path: DocumentPath, c: Context): void {
+  if (range === "auto") {
+    return;
+  }
+  range.forEach((end, index) => {
+    checkBound(end, [...path, index], c);
+  });
+  const [low, high] = [standsFor(range[0], c), standsFor(range[1], c)];
+  if (typeof low === "number" && typeof high === "number" && !(low < high)) {
     c.report(
       path,
       "layer-range",
-      `The range ${String(range[0])} to ${String(range[1])} has its low end at or above its high end.`,
+      `The range ${String(low)} to ${String(high)} has its low end at or above its high end.`,
     );
   }
 }

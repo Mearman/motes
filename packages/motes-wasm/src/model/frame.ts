@@ -189,14 +189,27 @@ export interface Declaration {
   projection: ProjectionDeclaration | undefined;
   readonly metrics: Map<string, () => number>;
   readonly layers: DeclaredLayer[];
-  readonly agentLayers: AgentLayerSpec[];
+  readonly agentLayers: DeclaredAgentLayer[];
   /** The handle class of each kind, made on first use. */
   readonly handles: Map<string, HandleClass>;
 }
 
-/** A layer as declared: its range's ends are not yet evaluated, since they may read parameters. */
-export type DeclaredLayer = Omit<LayerSpec, "range"> & {
-  readonly range: "auto" | readonly [LayerBound, LayerBound];
+/** A range as declared: its ends are not yet evaluated, since they may read parameters. */
+export type DeclaredRange = "auto" | readonly [LayerBound, LayerBound];
+
+/** A layer as declared, its range not yet evaluated. */
+export type DeclaredLayer = Omit<LayerSpec, "range"> & { readonly range: DeclaredRange };
+
+type AgentColour = AgentLayerSpec["colour"];
+
+/** An agent layer as declared, the ranges of its colour and its size not yet evaluated. */
+export type DeclaredAgentLayer = Omit<AgentLayerSpec, "colour" | "size"> & {
+  readonly colour:
+    | Extract<AgentColour, { readonly by: "class" }>
+    | (Omit<Extract<AgentColour, { readonly by: "field" }>, "range"> & {
+        readonly range: DeclaredRange;
+      });
+  readonly size?: { readonly field: string; readonly range: DeclaredRange };
 };
 
 /** A change to a mote's pen, as a rule or the setup asks for it. */

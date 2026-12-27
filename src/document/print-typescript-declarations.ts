@@ -6,15 +6,16 @@ import {
   fieldCall,
   parameterCall,
   projectionMembers,
-  renderValue,
   writeConstant,
   writeContinuous,
   writeEdge,
   writeHex,
   writeNetwork,
+  writeRange,
   writeSphere,
   writeSize,
   writeTopopolis,
+  writeValue,
 } from "./print-declarations.ts";
 import {
   isContinuous,
@@ -28,20 +29,25 @@ import { declarationNumber, hexSalt } from "./print-literals.ts";
 import { ANYWHERE } from "./print-precedence.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { DeclarationTable, Printer } from "./print-context.ts";
-import type { Options, Value } from "./print-declarations.ts";
+import type { Options } from "./print-declarations.ts";
 import type { Field, RoutineParameter, RoutineResult } from "./schema.ts";
 
 const RANGE = ["[", "]"] as const;
 
-const value = (p: Printer, entry: Value): string => renderValue(p, entry, RANGE);
-
-/** An options object: `{ initial: 1, max: 2 }`, or `{}` when there are none. */
-function options(p: Printer, entries: Options): string {
+/** Writes an options object: `{ initial: 1, max: 2 }`, or `{}` when there are none. */
+function writeOptions(p: Printer, entries: Options): void {
+  const w = p.writer;
   if (entries.length === 0) {
-    return "{}";
-  }
+    w.write("{}");
 
-  return `{ ${entries.map(([key, entry]) => `${optionName(key, "typescript")}: ${value(p, entry)}`).join(", ")} }`;
+    return;
+  }
+  w.write("{ ");
+  entries.forEach(([key, entry], index) => {
+    w.write(`${index > 0 ? ", " : ""}${optionName(key, "typescript")}: `);
+    writeValue(p, entry, RANGE);
+  });
+  w.write(" }");
 }
 
 /** Writes a field's constructor with its name: a generated field's value is the arrow function of the patch it computes in. */
@@ -95,10 +101,12 @@ export const typescriptDeclarations: DeclarationTable = {
       }
     }
   },
-  agentLayer: (node, p) => {
+  agentLayer: (node, p, path) => {
     p.writer.write(
-      `${p.modelVariable}.${p.member("agentLayer")}(${p.name(node.kind)}, ${p.string(node.label)}, ${options(p, agentLayerOptions(node))});`,
+      `${p.modelVariable}.${p.member("agentLayer")}(${p.name(node.kind)}, ${p.string(node.label)}, `,
     );
+    writeOptions(p, agentLayerOptions(node, path));
+    p.writer.write(");");
   },
   constant: (node, p, path) => {
     p.writer.write(`const ${p.name(node.id)} = `);
@@ -146,11 +154,8 @@ export const typescriptDeclarations: DeclarationTable = {
       `${p.modelVariable}.layer(${p.fieldRef(node.kind, node.field)}, ${p.string(node.label)}, ${p.string(node.palette)}`,
     );
     if (node.range !== "auto") {
-      w.write(", [");
-      writeSize(p, node.range[0], [...path, "range", 0], "() => ");
       w.write(", ");
-      writeSize(p, node.range[1], [...path, "range", 1], "() => ");
-      w.write("]");
+      writeRange(p, node.range, [...path, "range"], RANGE);
     }
     w.write(");");
   },
@@ -183,10 +188,12 @@ export const typescriptDeclarations: DeclarationTable = {
     p.writer.write(`const ${p.modelVariable} = ${p.api("model")}(${p.string(node.name)});`);
   },
   parameter: (node, p) => {
-    const { method, options: entries } = parameterCall(node);
+    const { method, options } = parameterCall(node);
     p.writer.write(
-      `const ${p.name(node.id)} = ${p.modelVariable}.${method}(${p.string(node.id)}, ${options(p, entries)});`,
+      `const ${p.name(node.id)} = ${p.modelVariable}.${method}(${p.string(node.id)}, `,
     );
+    writeOptions(p, options);
+    p.writer.write(");");
   },
   projection: (node, p) => {
     const members = projectionMembers(p, node, RANGE).map(([key, text]) => `${key}: ${text}`);

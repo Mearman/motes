@@ -9,6 +9,7 @@ import type {
   Field,
   HexSpace,
   Lattice,
+  Layer,
   Parameter,
   Projection,
   RingSystemSpace,
@@ -18,10 +19,13 @@ import type {
 } from "./schema.ts";
 import type { Expression } from "./schema-nodes.ts";
 
+/** The two ends of a range, each written as a size is. */
+type Bounds = Exclude<Layer["range"], "auto">;
+
 /** A value in a declaration, which each language writes in its own syntax. */
 export type Value =
   | { readonly items: readonly Value[]; readonly t: "list" }
-  | { readonly lower: number; readonly t: "range"; readonly upper: number }
+  | { readonly bounds: Bounds; readonly path: DocumentPath; readonly t: "range" }
   | { readonly name: string; readonly t: "name" }
   | { readonly t: "number"; readonly value: number }
   | { readonly t: "text"; readonly value: string };
@@ -31,8 +35,8 @@ export type Options = readonly (readonly [string, Value])[];
 
 const number = (value: number): Value => ({ t: "number", value });
 const text = (value: string): Value => ({ t: "text", value });
-const range = (bounds: readonly [number, number] | "auto"): Value | undefined =>
-  bounds === "auto" ? undefined : { lower: bounds[0], t: "range", upper: bounds[1] };
+const range = (bounds: Layer["range"], path: DocumentPath): Value | undefined =>
+  bounds === "auto" ? undefined : { bounds, path, t: "range" };
 const choiceValue = (value: number | string): Value =>
   typeof value === "number" ? number(value) : text(value);
 
@@ -97,9 +101,10 @@ export function fieldCall(field: Exclude<Field, { readonly t: "generated" }>): {
 /**
  * The options of an agent layer.
  * @param layer - The layer.
+ * @param path - Its path.
  * @returns The options in the order they print.
  */
-export function agentLayerOptions(layer: AgentLayer): Options {
+export function agentLayerOptions(layer: AgentLayer, path: DocumentPath): Options {
   const { colour } = layer;
   const colouring: Options =
     colour.by === "class"
@@ -107,14 +112,17 @@ export function agentLayerOptions(layer: AgentLayer): Options {
       : present([
           ["colourBy", text(colour.field)],
           ["palette", text(colour.palette)],
-          ["colourRange", range(colour.range)],
+          ["colourRange", range(colour.range, [...path, "colour", "range"])],
         ]);
 
   return [
     ...colouring,
     ...present([
       ["sizeBy", layer.size === undefined ? undefined : text(layer.size.field)],
-      ["sizeRange", layer.size === undefined ? undefined : range(layer.size.range)],
+      [
+        "sizeRange",
+        layer.size === undefined ? undefined : range(layer.size.range, [...path, "size", "range"]),
+      ],
       [
         "heading",
         layer.heading === undefined ? undefined : { items: layer.heading.map(text), t: "list" },
@@ -163,27 +171,50 @@ export function projectionMembers(
 }
 
 /**
- * A value as the text both languages share where they agree.
+ * Writes a value as the text both languages share where they agree.
  * @param p - The printer.
  * @param value - The value.
  * @param brackets - How a range prints: `[a, b]` in TypeScript, `(a, b)` in Python.
- * @returns The text.
  */
-export function renderValue(p: Printer, value: Value, brackets: readonly [string, string]): string {
+export function writeValue(p: Printer, value: Value, brackets: readonly [string, string]): void {
+  const w = p.writer;
   if (value.t === "list") {
-    return `[${value.items.map((item) => renderValue(p, item, brackets)).join(", ")}]`;
+    w.write("[");
+    value.items.forEach((item, index) => {
+      if (index > 0) {
+        w.write(", ");
+      }
+      writeValue(p, item, brackets);
+    });
+    w.write("]");
+  } else if (value.t === "range") {
+    writeRange(p, value.bounds, value.path, brackets);
+  } else if (value.t === "name") {
+    w.write(p.name(value.name));
+  } else {
+    w.write(value.t === "number" ? declarationNumber(value.value) : p.string(value.value));
   }
-  if (value.t === "name") {
-    return p.name(value.name);
-  }
-  if (value.t === "number") {
-    return declarationNumber(value.value);
-  }
-  if (value.t === "range") {
-    return `${brackets[0]}${declarationNumber(value.lower)}, ${declarationNumber(value.upper)}${brackets[1]}`;
-  }
+}
 
-  return p.string(value.value);
+/**
+ * Writes the range of a layer in brackets, each end as a size is written.
+ * @param p - The printer.
+ * @param bounds - The two ends.
+ * @param path - The range's path.
+ * @param brackets - The language's brackets: `[a, b]` in TypeScript, `(a, b)` in Python.
+ */
+export function writeRange(
+  p: Printer,
+  bounds: Bounds,
+  path: DocumentPath,
+  brackets: readonly [string, string],
+): void {
+  const head = p.language === "python" ? "lambda: " : "() => ";
+  p.writer.write(brackets[0]);
+  writeSize(p, bounds[0], [...path, 0], head);
+  p.writer.write(", ");
+  writeSize(p, bounds[1], [...path, 1], head);
+  p.writer.write(brackets[1]);
 }
 
 /**

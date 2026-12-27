@@ -161,15 +161,6 @@ export function sequence(context: ParseContext, node: Expr, what: string): reado
   return node.items;
 }
 
-function rangeOf(context: ParseContext, node: Expr, what: string): [number, number] {
-  const [low, high, ...rest] = sequence(context, node, what);
-  if (low === undefined || high === undefined || rest.length > 0) {
-    return context.reject(node, `${what} of this form`, `${what} has a low end and a high end`);
-  }
-
-  return [literalNumber(context, low), literalNumber(context, high)];
-}
-
 function choiceValue(context: ParseContext, node: Expr): number | string {
   return node.t === "string" ? node.value : literalNumber(context, node);
 }
@@ -522,17 +513,27 @@ export function kind(request: Request): Reading {
   };
 }
 
+/**
+ * Reads the range of a layer, or of an agent layer's colour or size.
+ * @param context - The parse.
+ * @param node - The range.
+ * @param at - Its path in the document.
+ * @param what - What it is, for a refusal.
+ * @returns The two ends.
+ * @throws Rejection when it is not two ends in brackets.
+ */
 function layerBounds(
   context: ParseContext,
   node: Expr,
-  at: readonly (number | string)[],
+  at: DocumentPath,
+  what: string,
 ): [Expression, Expression] {
-  const [low, high, ...rest] = sequence(context, node, "a layer's range");
+  const [low, high, ...rest] = sequence(context, node, what);
   if (low === undefined || high === undefined || rest.length > 0) {
     return context.reject(
       node,
-      "a layer's range of this form",
-      "a layer's range has a low end and a high end, each a number, a parameter or a function of the parameters",
+      `${what} of this form`,
+      `${what} has a low end and a high end, each a number, a parameter, a constant or a function of the parameters`,
     );
   }
 
@@ -578,7 +579,10 @@ export function layer(request: Request): Reading {
 
       return found;
     })(),
-    range: bounds === undefined ? "auto" : layerBounds(context, bounds, [...path, "range"]),
+    range:
+      bounds === undefined
+        ? "auto"
+        : layerBounds(context, bounds, [...path, "range"], "a layer's range"),
   };
 
   return {
@@ -591,7 +595,7 @@ export function layer(request: Request): Reading {
 }
 
 export function agentLayer(request: Request): Reading {
-  const { context, program, site } = request;
+  const { context, path, program, site } = request;
   modelCall(context, site, "an agent layer");
   unbound(context, site);
   const [kindNode, label] = positional(context, site, 2, "an agent layer");
@@ -650,7 +654,12 @@ export function agentLayer(request: Request): Reading {
           range:
             colourRange === undefined
               ? "auto"
-              : rangeOf(context, colourRange.value, "the colour range"),
+              : layerBounds(
+                  context,
+                  colourRange.value,
+                  [...path, "colour", "range"],
+                  "the colour range",
+                ),
         };
   const node: AgentLayer = {
     colour,
@@ -671,7 +680,12 @@ export function agentLayer(request: Request): Reading {
             range:
               sizeRange === undefined
                 ? "auto"
-                : rangeOf(context, sizeRange.value, "the size range"),
+                : layerBounds(
+                    context,
+                    sizeRange.value,
+                    [...path, "size", "range"],
+                    "the size range",
+                  ),
           },
         }),
   };

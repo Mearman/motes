@@ -2,6 +2,7 @@ import { BLOCK_KINDS } from "@mearman/motes/document";
 import type { BlockForm, BlockKind, DocumentPath } from "@mearman/motes/document";
 import {
   ABSENT,
+  agentRangeKey,
   bodyNames,
   choiceValueNames,
   clauseNames,
@@ -158,6 +159,13 @@ function sameValue(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+/** What a block is made of while its members are written: how many items each list has, its fields and its inputs. */
+interface Parts {
+  readonly counts: Record<string, number>;
+  readonly fields: Record<string, number | string>;
+  readonly inputs: Record<string, InputState>;
+}
+
 /** Writes nodes as blocks, each with the id of its path. */
 export class StateWriter {
   /**
@@ -277,12 +285,18 @@ export class StateWriter {
     };
   }
 
+  /** Writes a range: its mode, and each of its ends in a socket. An automatic range shows the ends a fixed one starts from, 0 to 1, which it does not read back. */
+  private range(into: Parts, key: string, value: unknown, path: DocumentPath): void {
+    const { fields, inputs } = into;
+    const names = rangeNames(key);
+    const [min = 0, max = 1] = listOf(value);
+    fields[names.mode] = Array.isArray(value) ? "fixed" : "auto";
+    inputs[names.min] = this.socket(min, "number", [...path, 0]);
+    inputs[names.max] = this.socket(max, "number", [...path, 1]);
+  }
+
   private member(
-    into: {
-      readonly counts: Record<string, number>;
-      readonly fields: Record<string, number | string>;
-      readonly inputs: Record<string, InputState>;
-    },
+    into: Parts,
     at: {
       readonly key: string;
       readonly member: Member;
@@ -431,6 +445,7 @@ export class StateWriter {
         for (const [name, field] of Object.entries(agentColourFields(key, value))) {
           fields[name] = field;
         }
+        this.range(into, agentRangeKey(key), memberOf(value, "range"), [...here, "range"]);
         break;
       }
       case "agentHeading": {
@@ -445,6 +460,7 @@ export class StateWriter {
         for (const [name, field] of Object.entries(agentSizeFields(key, value))) {
           fields[name] = field;
         }
+        this.range(into, agentRangeKey(key), memberOf(value, "range"), [...here, "range"]);
         break;
       }
       case "choiceValue": {
@@ -483,12 +499,7 @@ export class StateWriter {
         break;
       }
       case "range": {
-        const names = rangeNames(key);
-        // An automatic range shows the ends a fixed one starts from, 0 to 1, which it does not read back.
-        const [min = 0, max = 1] = Array.isArray(value) ? listOf(value) : [];
-        fields[names.mode] = Array.isArray(value) ? "fixed" : "auto";
-        inputs[names.min] = this.socket(min, "number", [...here, 0]);
-        inputs[names.max] = this.socket(max, "number", [...here, 1]);
+        this.range(into, key, value, here);
         break;
       }
       case "const": {
@@ -600,6 +611,25 @@ export class StateReader {
     }
 
     return nodes;
+  }
+
+  /** Reads a range back: its two ends, or `"auto"`. */
+  private range(
+    from: {
+      readonly fields: Readonly<Record<string, unknown>>;
+      readonly inputs: Readonly<Record<string, unknown>>;
+    },
+    key: string,
+    path: DocumentPath,
+  ): unknown {
+    const names = rangeNames(key);
+
+    return from.fields[names.mode] === "auto"
+      ? "auto"
+      : [
+          this.input(from.inputs[names.min], [...path, 0]),
+          this.input(from.inputs[names.max], [...path, 1]),
+        ];
   }
 
   private member(
@@ -723,7 +753,11 @@ export class StateReader {
         return field === FLAG.true ? true : undefined;
       }
       case "agentColour": {
-        return readAgentColour(fields, key);
+        return readAgentColour(
+          fields,
+          key,
+          this.range(from, agentRangeKey(key), [...here, "range"]),
+        );
       }
       case "agentHeading": {
         const names = Array.from(
@@ -735,7 +769,7 @@ export class StateReader {
         return names.length === 0 ? undefined : names;
       }
       case "agentSize": {
-        return readAgentSize(fields, key);
+        return readAgentSize(fields, key, this.range(from, agentRangeKey(key), [...here, "range"]));
       }
       case "choiceValue": {
         return readChoice(fields, key);
@@ -763,14 +797,7 @@ export class StateReader {
         return hasKind(type) ? { kind: fields[names.kind], t: type } : type;
       }
       case "range": {
-        const names = rangeNames(key);
-
-        return fields[names.mode] === "auto"
-          ? "auto"
-          : [
-              this.input(inputs[names.min], [...here, 0]),
-              this.input(inputs[names.max], [...here, 1]),
-            ];
+        return this.range(from, key, here);
       }
       case "const": {
         return member.value;

@@ -1,9 +1,76 @@
 import { expect } from "vitest";
 import * as api from "@mearman/motes-wasm/model";
-import { FIVE, HALF, SEED, SEVEN, SIDE, SIX, declare } from "./model-probe.ts";
+import { FIVE, FOUR, HALF, SEED, SEVEN, SIDE, SIX, declare } from "./model-probe.ts";
 
-/** The hand-written cases of the layer member, keyed by `scope.typescript`. */
+/** The hand-written cases of the layer members and of the constants their ranges read, keyed by `scope.typescript`. */
 export const LAYER_CASES: Readonly<Record<string, () => void>> = {
+  "model.agentLayer": () => {
+    const probe = declare();
+    probe.m.agentLayer(probe.walker, "Walkers", { class: 1, sizeBy: "energy" });
+    probe.m.agentLayer(probe.walker, "Energy", {
+      colourBy: "energy",
+      colourRange: [0, FOUR],
+      heading: ["energy"],
+      palette: "diverging",
+    });
+    expect(probe.m.definition().agentLayers).toStrictEqual([
+      {
+        colour: { by: "class", class: 1 },
+        kind: "walker",
+        label: "Walkers",
+        size: { field: "energy", range: "auto" },
+      },
+      {
+        colour: { by: "field", field: "energy", palette: "diverging", range: [0, FOUR] },
+        heading: ["energy"],
+        kind: "walker",
+        label: "Energy",
+      },
+    ]);
+    expect(() => {
+      probe.m.agentLayer(probe.walker, "None", {});
+    }).toThrow(RangeError);
+    expect(() => {
+      probe.m.agentLayer(probe.walker, "Both", { class: 1, colourBy: "energy" });
+    }).toThrow(RangeError);
+    expect(() => {
+      probe.m.agentLayer(probe.walker, "Missing", { class: 1, sizeBy: "mass" });
+    }).toThrow(RangeError);
+    const scaled = declare();
+    scaled.m.agentLayer(scaled.walker, "Scaled", {
+      colourBy: "energy",
+      colourRange: [0, scaled.size],
+      sizeBy: "energy",
+      sizeRange: [scaled.rate, () => scaled.size.value + 1],
+    });
+    const ranges = (values: Readonly<Record<string, number>>): unknown =>
+      scaled.m
+        .build(SEED, values)
+        .agentLayers.map(({ colour, size }) => [
+          colour.by === "field" ? colour.range : undefined,
+          size?.range,
+        ]);
+    expect(ranges({})).toStrictEqual([
+      [
+        [0, SIDE],
+        [HALF, SIDE + 1],
+      ],
+    ]);
+    expect(ranges({ rate: 0, size: SIDE + 1 })).toStrictEqual([
+      [
+        [0, SIDE + 1],
+        [0, SIDE + 2],
+      ],
+    ]);
+    expect(scaled.m.definition().agentLayers[0]?.size?.range).toStrictEqual([HALF, SIDE + 1]);
+    const inverted = declare();
+    inverted.m.agentLayer(inverted.walker, "Inverted", {
+      class: 1,
+      sizeBy: "energy",
+      sizeRange: [inverted.size, inverted.rate],
+    });
+    expect(() => inverted.m.build(SEED)).toThrow(RangeError);
+  },
   "model.constant": () => {
     const probe = declare();
     const half = probe.m.constant("half", HALF);

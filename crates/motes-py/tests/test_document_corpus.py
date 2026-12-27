@@ -220,6 +220,10 @@ def test_the_printed_python_lays_out_the_registered_model_at_its_values(
         json.loads(json.dumps(world.layers)),
         json.loads(json.dumps(registered.layers)),
     )
+    expect.equal(
+        json.loads(json.dumps(world.agent_layers)),
+        json.loads(json.dumps(registered.agent_layers)),
+    )
 
 
 def test_the_corpus_has_a_program_for_every_case() -> None:
