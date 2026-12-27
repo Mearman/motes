@@ -3349,6 +3349,16 @@
     "firefox": 12.7,
     "webkit": 12.2
   },
+  "python-download.e2e.spec.ts › a model whose Python cannot be downloaded says so and leaves no error uncaught": {
+    "chromium": 6.5,
+    "firefox": 10.2,
+    "webkit": 8.1
+  },
+  "python-download.e2e.spec.ts › an experiment whose Python cannot be downloaded says so, leaves no error uncaught, and opens at another try once it can": {
+    "chromium": 14.1,
+    "firefox": 27.8,
+    "webkit": 35.3
+  },
   "python.e2e.spec.ts › opens the flocking model's Python, switches it with the blocks without a change, and runs it in Pyodide to the registered model's world": {
     "chromium": 11.6,
     "firefox": 15,
