@@ -5,6 +5,12 @@ import { test } from "./support/stall-diagnostics.ts";
 const WINDOW = { height: 1080, width: 1920 };
 /** The least width across its line, in CSS pixels, of the strip a pointer takes a separator in, whatever the line's drawn width. */
 const GRIP_MIN_PX = 8;
+/** The least width of the strip at the middle of the line, in CSS pixels: WCAG 2.2's least target size (SC 2.5.8). */
+const HANDLE_MIN_PX = 24;
+/** The share of a separator's length at which its strip is read away from its middle. */
+const AWAY = 0.25;
+/** The share at its middle. */
+const MIDDLE = 0.5;
 /** The step the strip across each separator is read at, in CSS pixels. */
 const PROBE_STEP_PX = 0.5;
 /** How far either side of the line the strip is read, in CSS pixels: well past the least width. */
@@ -20,23 +26,26 @@ const SEPARATORS = [
 ] as const;
 
 /**
- * Run in the page: for each separator, the width of the strip across its line, at the middle of its length, in which the point a pointer presses lands on the separator. The strip belongs to the element with the separator role. Page script, as text: the checks are compiled without the DOM's types.
+ * Run in the page: for each separator, the width of the strip across its line, at the middle of its length and away from it, in which the point a pointer presses lands on the separator. The strip belongs to the element with the separator role. Page script, as text: the checks are compiled without the DOM's types.
  */
 const GRIPS = `(() => {
   const names = ${JSON.stringify(SEPARATORS)};
   return names.map((name) => {
     const element = document.querySelector('[role="separator"][aria-label="' + name + '"]');
-    if (element === null) return { grip: -1, name };
+    if (element === null) return { grip: -1, middle: -1, name };
     const box = element.getBoundingClientRect();
     const vertical = element.getAttribute("aria-orientation") === "vertical";
-    let grip = 0;
-    for (let offset = -${String(PROBE_REACH_PX)}; offset <= ${String(PROBE_REACH_PX)}; offset += ${String(PROBE_STEP_PX)}) {
-      const x = vertical ? box.left + box.width / 2 + offset : box.left + box.width / 2;
-      const y = vertical ? box.top + box.height / 2 : box.top + box.height / 2 + offset;
-      const hit = document.elementFromPoint(x, y);
-      if (hit !== null && element.contains(hit)) grip += ${String(PROBE_STEP_PX)};
-    }
-    return { grip, name };
+    const gripAt = (share) => {
+      let grip = 0;
+      for (let offset = -${String(PROBE_REACH_PX)}; offset <= ${String(PROBE_REACH_PX)}; offset += ${String(PROBE_STEP_PX)}) {
+        const x = vertical ? box.left + box.width / 2 + offset : box.left + box.width * share;
+        const y = vertical ? box.top + box.height * share : box.top + box.height / 2 + offset;
+        const hit = document.elementFromPoint(x, y);
+        if (hit !== null && element.contains(hit)) grip += ${String(PROBE_STEP_PX)};
+      }
+      return grip;
+    };
+    return { grip: gripAt(${String(AWAY)}), middle: gripAt(${String(MIDDLE)}), name };
   });
 })()`;
 
@@ -55,10 +64,14 @@ test("every separator of a model's page takes the pointer across a strip at leas
     ),
   );
   const grips =
-    await page.evaluate<readonly { readonly grip: number; readonly name: string }[]>(GRIPS);
+    await page.evaluate<
+      readonly { readonly grip: number; readonly middle: number; readonly name: string }[]
+    >(GRIPS);
   expect(
     grips
-      .filter((separator) => separator.grip < GRIP_MIN_PX)
-      .map((separator) => `${separator.name}: ${String(separator.grip)} px`),
+      .filter(({ grip, middle }) => grip < GRIP_MIN_PX || middle < HANDLE_MIN_PX)
+      .map(
+        ({ grip, middle, name }) => `${name}: ${String(grip)} px, ${String(middle)} at its middle`,
+      ),
   ).toEqual([]);
 });

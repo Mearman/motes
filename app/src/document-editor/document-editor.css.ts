@@ -1,5 +1,6 @@
 import { rem } from "@mantine/core";
 import { style } from "@vanilla-extract/css";
+import { SELECTED_EDGE } from "../theme/controls.css.ts";
 import { vars, workbench } from "../theme/theme.ts";
 
 /** The editor fills its box: the bar of view toggles above the views, measured by its own width. */
@@ -31,7 +32,7 @@ export const viewToggles = style({
   padding: rem(TRACK_PADDING_PX),
 });
 
-/** One view's toggle: flat on the track while off, and raised (the segmented control's selected fill, with its text) while on. */
+/** One view's toggle: flat on the track while off, and raised (the segmented control's selected fill and edge, with its text) while on. */
 export const viewToggle = style({
   backgroundColor: "transparent",
   color: workbench.switchText,
@@ -39,6 +40,7 @@ export const viewToggle = style({
   selectors: {
     '&[aria-pressed="true"]': {
       backgroundColor: workbench.switchRaised,
+      boxShadow: SELECTED_EDGE,
       color: workbench.switchTextOn,
     },
     '&[aria-pressed="false"]:hover': {

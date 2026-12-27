@@ -5,12 +5,15 @@ import {
   mergeMantineTheme,
 } from "@mantine/core";
 import { describe, expect, it } from "vitest";
+import { CODE_FILLS, codeColours } from "../src/theme/code-theme.ts";
 import { PURE_WHITE } from "../src/theme/palette.ts";
 import { resolver, theme } from "../src/theme/theme.ts";
 
 const SCHEMES = ["light", "dark"] as const;
 /** The least contrast of text: WCAG 2.2 SC 1.4.3 (AA). */
 const TEXT_MIN = 4.5;
+/** The least contrast of what tells a control's state: WCAG 2.2 SC 1.4.11. */
+const SHAPE_MIN = 3;
 /** What WCAG adds to each luminance before their ratio, for the light a screen reflects. */
 const FLARE = 0.05;
 /** A value that is a reference to another variable. */
@@ -55,6 +58,17 @@ function colourOf(variables: Readonly<Record<string, string>>, name: string): st
   if (value === undefined) {
     throw new Error(`there is no variable ${name}`);
   }
+
+  return resolved(variables, value);
+}
+
+/**
+ * The colour a value comes to.
+ * @param variables - Every variable.
+ * @param value - A colour, or a reference to a variable.
+ * @returns The colour, with every reference followed.
+ */
+function resolved(variables: Readonly<Record<string, string>>, value: string): string {
   const next = REFERENCE.exec(value)?.[1];
 
   return next === undefined ? value : colourOf(variables, next);
@@ -92,12 +106,41 @@ describe.each(SCHEMES)("the theme's reds in the %s scheme", (scheme) => {
 describe.each(SCHEMES)("the theme's notices in the %s scheme", (scheme) => {
   const variables = variablesOf(scheme);
 
-  it.each(NOTICES)("the title of a %s notice can be read on its tint", (colour) => {
-    expect(
-      contrast(
-        colourOf(variables, `--mantine-color-${colour}-light-color`),
-        colourOf(variables, `--mantine-color-${colour}-light`),
-      ),
-    ).toBeGreaterThanOrEqual(TEXT_MIN);
+  it.each(NOTICES.flatMap((colour) => ["light", "light-hover"].map((tint) => [colour, tint])))(
+    "%s words can be read on its %s tint",
+    (colour, tint) => {
+      expect(
+        contrast(
+          colourOf(variables, `--mantine-color-${colour}-light-color`),
+          colourOf(variables, `--mantine-color-${colour}-${tint}`),
+        ),
+      ).toBeGreaterThanOrEqual(TEXT_MIN);
+    },
+  );
+});
+
+describe.each(SCHEMES)("the theme's switches in the %s scheme", (scheme) => {
+  const variables = variablesOf(scheme);
+
+  it.each(["--motes-switch-track", "--motes-switch-raised"])(
+    "the edge of the selected item stands out from %s",
+    (fill) => {
+      expect(
+        contrast(colourOf(variables, "--motes-switch-edge"), colourOf(variables, fill)),
+      ).toBeGreaterThanOrEqual(SHAPE_MIN);
+    },
+  );
+});
+
+describe.each(SCHEMES)("code in the %s scheme", (scheme) => {
+  const variables = variablesOf(scheme);
+  const fills = Object.entries({ ...CODE_FILLS, background: "var(--motes-surface)" });
+
+  it.each(
+    Object.entries(codeColours(scheme)).flatMap(([hue, colour]) =>
+      fills.map(([fill, value]) => [hue, fill, colour, value] as const),
+    ),
+  )("in %s can be read on the fill of %s", (_hue, _fill, colour, value) => {
+    expect(contrast(colour, resolved(variables, value))).toBeGreaterThanOrEqual(TEXT_MIN);
   });
 });

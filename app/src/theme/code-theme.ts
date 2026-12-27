@@ -1,50 +1,88 @@
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { rem } from "@mantine/core";
-import type { MantineColorShade } from "@mantine/core";
+import { darken, DEFAULT_THEME, rem } from "@mantine/core";
+import type { MantineColorsTuple } from "@mantine/core";
 import { tags } from "@lezer/highlight";
 import { CURRENT_ITEM } from "./floating.css.ts";
-import { TARGET_MIN_PX, vars, workbench } from "./theme.ts";
+import { moss } from "./palette.ts";
+import { TARGET_MIN_PX } from "../workbench/sizes.ts";
+import { vars, workbench } from "./theme.ts";
 
 /** A colour scheme the code view is drawn in. */
 export type CodeScheme = "dark" | "light";
 
-/** The shade of each hue that code is coloured in, per scheme: dark enough on the light body and light enough on the dark one for AA contrast. */
-const SHADE: Readonly<
-  Record<CodeScheme, { readonly ink: MantineColorShade; readonly quiet: MantineColorShade }>
-> = {
-  dark: { ink: 3, quiet: 5 },
-  light: { ink: 9, quiet: 7 },
-};
+/** The hues code is coloured in, by what they colour. */
+type CodeHue =
+  "blue" | "cyan" | "grape" | "gray" | "indigo" | "pink" | "primary" | "red" | "teal" | "violet";
+
+/** How much darker than a hue's darkest shade code is drawn in the light scheme, as a share of the colour: the darkest shade of the lighter hues, teal above all, is below AA contrast on the fill of selected text. */
+const LIGHT_DEEPEN = 0.2;
+/** The shades code is coloured in: light enough on the dark body for AA contrast, and the darkest, deepened, on the light one. */
+const INK = { dark: 3, light: 9 } as const;
+/** The shades of grey comments and punctuation are drawn in. */
+const QUIET = { dark: 5, light: 7 } as const;
 
 /**
- * The highlighting of code in a scheme: Mantine's hues at the scheme's shade, so code reads in the app's own colours and every token keeps AA contrast with the editor's background.
+ * The colours code is drawn in, in a scheme. Each keeps AA contrast on the editor's background and on every fill of {@link CODE_FILLS}.
+ * @param scheme - The colour scheme.
+ * @returns The colour of each hue.
+ */
+export function codeColours(scheme: CodeScheme): Readonly<Record<CodeHue, string>> {
+  const { colors } = DEFAULT_THEME;
+  const ink = (shades: MantineColorsTuple): string =>
+    scheme === "light" ? darken(shades[INK.light], LIGHT_DEEPEN) : shades[INK.dark];
+
+  return {
+    blue: ink(colors.blue),
+    cyan: ink(colors.cyan),
+    grape: ink(colors.grape),
+    gray: colors.gray[QUIET[scheme]],
+    indigo: ink(colors.indigo),
+    pink: ink(colors.pink),
+    primary: ink(moss),
+    red: ink(colors.red),
+    teal: ink(colors.teal),
+    violet: ink(colors.violet),
+  };
+}
+
+/** The fills the editor draws behind code, over its background. */
+export const CODE_FILLS = {
+  activeLine: vars.colors.defaultHover,
+  /** The passage the chosen problem of the problems panel is about. */
+  chosenProblem: workbench.codeMark,
+  found: workbench.codeMark,
+  linked: vars.colors.primaryColors.light,
+  selection: vars.colors.primaryColors.lightHover,
+} as const;
+
+/**
+ * The highlighting of code in a scheme, so code reads in the app's own hues.
  * @param scheme - The colour scheme.
  * @returns The highlight style.
  */
 function highlightOf(scheme: CodeScheme): HighlightStyle {
-  const { ink, quiet } = SHADE[scheme];
-  const { colors } = vars;
+  const colours = codeColours(scheme);
 
   return HighlightStyle.define([
-    { color: colors.grape[ink], tag: [tags.keyword, tags.modifier, tags.controlKeyword] },
-    { color: colors.violet[ink], tag: [tags.definitionKeyword, tags.moduleKeyword] },
+    { color: colours.grape, tag: [tags.keyword, tags.modifier, tags.controlKeyword] },
+    { color: colours.violet, tag: [tags.definitionKeyword, tags.moduleKeyword] },
     {
-      color: colors.primaryColors[ink],
+      color: colours.primary,
       tag: [tags.string, tags.special(tags.string), tags.regexp],
     },
-    { color: colors.pink[ink], tag: [tags.number, tags.bool, tags.null, tags.atom] },
+    { color: colours.pink, tag: [tags.number, tags.bool, tags.null, tags.atom] },
     {
-      color: colors.blue[ink],
+      color: colours.blue,
       tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
     },
-    { color: colors.teal[ink], tag: [tags.typeName, tags.className, tags.namespace] },
-    { color: colors.indigo[ink], tag: [tags.propertyName, tags.attributeName] },
-    { color: colors.cyan[ink], tag: [tags.definition(tags.variableName)] },
-    { color: colors.gray[quiet], fontStyle: "italic", tag: [tags.comment, tags.docComment] },
-    { color: colors.gray[quiet], tag: [tags.punctuation, tags.bracket, tags.operator] },
-    { color: colors.red[ink], tag: tags.invalid },
+    { color: colours.teal, tag: [tags.typeName, tags.className, tags.namespace] },
+    { color: colours.indigo, tag: [tags.propertyName, tags.attributeName] },
+    { color: colours.cyan, tag: [tags.definition(tags.variableName)] },
+    { color: colours.gray, fontStyle: "italic", tag: [tags.comment, tags.docComment] },
+    { color: colours.gray, tag: [tags.punctuation, tags.bracket, tags.operator] },
+    { color: colours.red, tag: tags.invalid },
     { fontWeight: "700", tag: tags.strong },
     { fontStyle: "italic", tag: tags.emphasis },
   ]);
@@ -60,14 +98,16 @@ const HIGHLIGHT: Readonly<Record<CodeScheme, HighlightStyle>> = {
 const LINE_PAD_PX = 6;
 /** The width of the rule down a marked line's edge, in pixels. */
 const LINKED_RULE_PX = 3;
+/** The width of the line round the match a search is at, in pixels. */
+const CURRENT_MATCH_LINE_PX = 2;
+
+const TOOLTIP_PAD_Y_PX = 4;
 
 /**
  * The code view's chrome, from the theme's tokens: the body, panel and divider colours of the workbench, the primary colour for the cursor and the selection, and the monospace face, all as CSS variables, so the same rules follow either scheme.
  * @param scheme - The colour scheme, which CodeMirror's own dark defaults key on.
  * @returns The editor theme.
  */
-const TOOLTIP_PAD_Y_PX = 4;
-
 function chromeOf(scheme: CodeScheme): Extension {
   const border = `${rem(1)} solid ${workbench.divider}`;
 
@@ -84,9 +124,9 @@ function chromeOf(scheme: CodeScheme): Extension {
         outlineOffset: `calc(-1 * ${rem(2)})`,
       },
       "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": {
-        backgroundColor: vars.colors.primaryColors.lightHover,
+        backgroundColor: CODE_FILLS.selection,
       },
-      ".cm-activeLine": { backgroundColor: vars.colors.defaultHover },
+      ".cm-activeLine": { backgroundColor: CODE_FILLS.activeLine },
       ".cm-activeLineGutter": {
         backgroundColor: vars.colors.defaultHover,
         color: vars.colors.text,
@@ -126,12 +166,15 @@ function chromeOf(scheme: CodeScheme): Extension {
       },
       // The lines of what is selected in another view: a rule down their edge as well as the tint, so they are not told by colour alone and stay marked in forced colours.
       ".cm-linkedLine": {
-        backgroundColor: vars.colors.primaryColors.light,
+        backgroundColor: CODE_FILLS.linked,
         borderInlineStart: `${rem(LINKED_RULE_PX)} solid ${vars.colors.primaryColors.filled}`,
         paddingInlineStart: rem(LINE_PAD_PX - LINKED_RULE_PX),
       },
+      ".cm-lintRange-active, &.cm-editor .cm-lintRange-active": {
+        backgroundColor: CODE_FILLS.chosenProblem,
+      },
       ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": {
-        backgroundColor: vars.colors.primaryColors.light,
+        backgroundColor: CODE_FILLS.linked,
         outline: `${rem(1)} solid ${vars.colors.primaryColors.filled}`,
       },
       ".cm-panel [name=close]": { minHeight: rem(TARGET_MIN_PX), minWidth: rem(TARGET_MIN_PX) },
@@ -147,11 +190,15 @@ function chromeOf(scheme: CodeScheme): Extension {
         scrollbarWidth: "thin",
       },
       ".cm-searchMatch": {
-        backgroundColor: vars.colors.yellow.light,
+        backgroundColor: CODE_FILLS.found,
         outline: `${rem(1)} solid ${vars.colors.yellow.filled}`,
       },
-      ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: vars.colors.yellow.lightHover },
-      ".cm-selectionMatch": { backgroundColor: vars.colors.primaryColors.light },
+      // The match the search is at: a thicker line round it, which leaves its words as readable as every other match's.
+      ".cm-searchMatch.cm-searchMatch-selected": {
+        backgroundColor: CODE_FILLS.found,
+        outlineWidth: rem(CURRENT_MATCH_LINE_PX),
+      },
+      ".cm-selectionMatch": { backgroundColor: CODE_FILLS.linked },
       ".cm-textfield": {
         backgroundColor: workbench.surface,
         border: `${rem(1)} solid ${vars.colors.defaultBorder}`,
