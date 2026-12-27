@@ -1,0 +1,488 @@
+{
+  "agentLayers": [],
+  "kinds": [
+    {
+      "fields": [
+        {
+          "id": "grass",
+          "init": 0,
+          "t": "f64"
+        },
+        {
+          "id": "trodden",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "cell",
+      "patch": true
+    },
+    {
+      "fields": [
+        {
+          "id": "energy",
+          "init": 0,
+          "t": "f64"
+        }
+      ],
+      "id": "ant",
+      "patch": false
+    }
+  ],
+  "layers": [],
+  "metrics": [
+    {
+      "body": [],
+      "e": {
+        "field": "grass",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "grass"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "trodden",
+        "k": "total",
+        "kind": "cell"
+      },
+      "id": "trodden"
+    },
+    {
+      "body": [],
+      "e": {
+        "field": "energy",
+        "k": "total",
+        "kind": "ant"
+      },
+      "id": "energy"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "sum",
+          "value": 0
+        },
+        {
+          "body": [
+            {
+              "k": "bump",
+              "name": "sum",
+              "value": {
+                "k": "local",
+                "name": "v"
+              }
+            }
+          ],
+          "k": "each",
+          "list": {
+            "args": [
+              5
+            ],
+            "k": "call",
+            "name": "squares"
+          },
+          "var": "v"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "sum"
+      },
+      "id": "squares"
+    }
+  ],
+  "name": "mote-reporters",
+  "params": [],
+  "routines": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "ring",
+          "value": {
+            "args": [
+              {
+                "k": "local",
+                "name": "centre"
+              },
+              {
+                "k": "local",
+                "name": "steps"
+              }
+            ],
+            "k": "call",
+            "name": "ring_of"
+          }
+        }
+      ],
+      "e": {
+        "k": "pick",
+        "list": {
+          "field": "grass",
+          "k": "best",
+          "kind": "cell",
+          "list": {
+            "k": "local",
+            "name": "ring"
+          }
+        }
+      },
+      "gives": {
+        "kind": "cell",
+        "t": "mote"
+      },
+      "id": "richest",
+      "params": [
+        {
+          "kind": "cell",
+          "name": "centre",
+          "t": "mote"
+        },
+        {
+          "name": "steps",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "minus",
+        "list": {
+          "k": "within",
+          "of": {
+            "k": "local",
+            "name": "centre"
+          },
+          "radius": {
+            "k": "local",
+            "name": "steps"
+          }
+        },
+        "removed": {
+          "k": "within",
+          "of": {
+            "k": "local",
+            "name": "centre"
+          },
+          "radius": {
+            "a": {
+              "k": "local",
+              "name": "steps"
+            },
+            "b": 1,
+            "k": "arith",
+            "op": "-"
+          }
+        }
+      },
+      "gives": {
+        "kind": "cell",
+        "t": "motes"
+      },
+      "id": "ring_of",
+      "params": [
+        {
+          "kind": "cell",
+          "name": "centre",
+          "t": "mote"
+        },
+        {
+          "name": "steps",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [],
+      "e": {
+        "k": "pick",
+        "list": {
+          "k": "local",
+          "name": "plots"
+        }
+      },
+      "gives": {
+        "kind": "cell",
+        "t": "mote"
+      },
+      "id": "any_of",
+      "params": [
+        {
+          "kind": "cell",
+          "name": "plots",
+          "t": "motes"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "found",
+          "value": {
+            "items": [],
+            "k": "numbers"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "append",
+              "name": "found",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "i"
+                },
+                "b": {
+                  "k": "local",
+                  "name": "i"
+                },
+                "k": "arith",
+                "op": "*"
+              }
+            }
+          ],
+          "count": {
+            "k": "local",
+            "name": "n"
+          },
+          "k": "repeat",
+          "var": "i"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "found"
+      },
+      "gives": "numbers",
+      "id": "squares",
+      "params": [
+        {
+          "name": "n",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    }
+  ],
+  "rules": [
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "goal",
+          "value": {
+            "args": [
+              {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              2
+            ],
+            "k": "call",
+            "name": "richest"
+          }
+        },
+        {
+          "k": "let",
+          "name": "seen",
+          "value": {
+            "args": [
+              {
+                "k": "cell",
+                "mote": {
+                  "k": "me"
+                }
+              },
+              1
+            ],
+            "k": "call",
+            "name": "ring_of"
+          }
+        },
+        {
+          "k": "move",
+          "to": {
+            "k": "local",
+            "name": "goal"
+          }
+        },
+        {
+          "field": "grass",
+          "k": "change",
+          "mote": {
+            "k": "local",
+            "name": "goal"
+          },
+          "value": -1
+        },
+        {
+          "index": 0,
+          "k": "setItem",
+          "name": "seen",
+          "value": {
+            "k": "local",
+            "name": "goal"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "trodden",
+                  "k": "change",
+                  "mote": {
+                    "index": 0,
+                    "k": "item",
+                    "list": {
+                      "k": "local",
+                      "name": "seen"
+                    }
+                  },
+                  "value": 1
+                }
+              ],
+              "when": {
+                "k": "contains",
+                "list": {
+                  "k": "local",
+                  "name": "seen"
+                },
+                "value": {
+                  "k": "local",
+                  "name": "goal"
+                }
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "field": "energy",
+                  "k": "change",
+                  "mote": {
+                    "k": "me"
+                  },
+                  "value": 1
+                }
+              ],
+              "when": {
+                "k": "contains",
+                "list": {
+                  "k": "local",
+                  "name": "seen"
+                },
+                "value": {
+                  "k": "cell",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": []
+        },
+        {
+          "field": "grass",
+          "k": "change",
+          "mote": {
+            "args": [
+              {
+                "k": "neighbours",
+                "of": {
+                  "k": "cell",
+                  "mote": {
+                    "k": "me"
+                  }
+                }
+              }
+            ],
+            "k": "call",
+            "name": "any_of"
+          },
+          "value": 2
+        }
+      ],
+      "mode": "seq",
+      "name": "walk",
+      "on": "ant"
+    }
+  ],
+  "setup": {
+    "body": [
+      {
+        "body": [
+          {
+            "field": "grass",
+            "k": "set",
+            "mote": {
+              "k": "local",
+              "name": "plot"
+            },
+            "value": {
+              "k": "below",
+              "n": 6
+            }
+          },
+          {
+            "clauses": [
+              {
+                "body": [
+                  {
+                    "at": {
+                      "k": "local",
+                      "name": "plot"
+                    },
+                    "fields": [],
+                    "k": "spawn",
+                    "kind": "ant"
+                  }
+                ],
+                "when": {
+                  "k": "chance",
+                  "p": 0.25
+                }
+              }
+            ],
+            "k": "if",
+            "otherwise": []
+          }
+        ],
+        "k": "each",
+        "list": {
+          "k": "all",
+          "kind": "cell"
+        },
+        "var": "plot"
+      }
+    ],
+    "salt": 23
+  },
+  "space": {
+    "edge": "torus",
+    "nbr": "moore",
+    "sizes": [
+      9,
+      7
+    ]
+  },
+  "v": 2
+}

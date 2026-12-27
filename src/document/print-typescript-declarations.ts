@@ -1,3 +1,4 @@
+import { SCALARS } from "./routine-annotations.ts";
 import { optionName } from "./print-api.ts";
 import {
   agentLayerOptions,
@@ -27,7 +28,7 @@ import { ANYWHERE } from "./print-precedence.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { DeclarationTable, Printer } from "./print-context.ts";
 import type { Options, Value } from "./print-declarations.ts";
-import type { Field, RoutineParameter } from "./schema.ts";
+import type { Field, RoutineParameter, RoutineResult } from "./schema.ts";
 
 const RANGE = ["[", "]"] as const;
 
@@ -59,13 +60,13 @@ function writeField(p: Printer, field: Field, kind: string, path: DocumentPath):
   p.writer.write(`${field.id}: ${p.api(fn)}(${args.map(declarationNumber).join(", ")})`);
 }
 
-/** A routine parameter's type as TypeScript writes it: a mote is what its kind's `at` gives, since the kind is a value and not a type. */
-function typeText(p: Printer, param: RoutineParameter): string {
-  if (param.t === "mote") {
-    return `ReturnType<typeof ${p.name(param.kind)}.at>`;
+/** The type of a routine's parameter or of what a reporter gives as TypeScript writes it: a mote is what its kind's `at` gives and a list of motes what its `all` does, since the kind is a value and not a type. */
+function typeText(p: Printer, declared: RoutineParameter | RoutineResult): string {
+  if (typeof declared === "object" && "kind" in declared) {
+    return `ReturnType<typeof ${p.name(declared.kind)}.${declared.t === "mote" ? "at" : "all"}>`;
   }
 
-  return param.t === "number" ? "number" : "number[]";
+  return SCALARS.typescript[typeof declared === "string" ? declared : declared.t];
 }
 
 /** The declarations of the document as TypeScript. */
@@ -188,13 +189,13 @@ export const typescriptDeclarations: DeclarationTable = {
   routine: (node, p, path) => {
     const w = p.writer;
     const params = node.params.map((param) => `${p.name(param.name)}: ${typeText(p, param)}`);
-    const result = node.t === "procedure" ? "void" : node.gives === "number" ? "number" : "boolean";
+    const result = node.t === "procedure" ? SCALARS.typescript.procedure : typeText(p, node.gives);
     w.write(`function ${p.name(node.id)}(${params.join(", ")}): ${result} {`);
     w.newline();
     w.indent();
     p.scoped(() => {
       for (const param of node.params) {
-        p.bind(param.name, param.t === "mote" ? param.kind : undefined);
+        p.bind(param.name, "kind" in param ? param.kind : undefined);
       }
       p.statements(node.body, [...path, "body"]);
       if (node.t === "reporter") {

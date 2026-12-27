@@ -6,7 +6,6 @@ import {
   NAME,
   NUMBER,
   optionalName,
-  options,
   PALETTE,
   single,
   TIER,
@@ -201,7 +200,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
       members: {
         body: BODY,
         e: NUMBER,
-        gives: { m: "option", options: options(["number", "condition"]) },
+        gives: { m: "routineResult" },
         id: NAME,
         params: { m: "routineParams" },
         t: { m: "const", value: "reporter" },

@@ -292,6 +292,7 @@ function resizable(key: string, member: Member): Resize | undefined {
     case "number":
     case "option":
     case "range":
+    case "routineResult":
     case "setting":
     case "stack":
     case "text":

@@ -1,5 +1,5 @@
 import type { DocumentPath, RuleId } from "./diagnostics.ts";
-import type { Field, Kind, Parameter, Routine } from "./schema.ts";
+import type { Field, Kind, Parameter, Routine, RoutineParameter, RoutineResult } from "./schema.ts";
 import type { Expression } from "./schema-nodes.ts";
 
 /** What a value is: a number, a list of numbers, a condition (never stored), a position, a mote of a kind or a list of motes of a kind. */
@@ -175,6 +175,22 @@ export function tierOf(c: Context): TierModel {
   }
 
   return tier;
+}
+
+/**
+ * The type of what a routine's parameter holds or a reporter gives.
+ * @param declared - The parameter, or the result.
+ * @returns The type.
+ */
+export function declaredTy(declared: RoutineParameter | RoutineResult): Ty {
+  if (typeof declared === "string") {
+    return { t: declared };
+  }
+  if (declared.t === "mote") {
+    return { kind: declared.kind, t: "mote" };
+  }
+
+  return declared.t === "motes" ? { kind: declared.kind, t: "list" } : { t: declared.t };
 }
 
 export function describe(type: Ty): string {

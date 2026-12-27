@@ -7,6 +7,8 @@ export interface Facts {
   readonly kinds: ReadonlyMap<string, Kind>;
   /** The patches kind, when the document has one. */
   readonly patch: Kind | undefined;
+  /** The kind of the mote or the list of motes a reporter gives, by the reporter's id: `undefined` for one that gives neither. */
+  readonly resultKind: (reporter: string) => string | undefined;
 }
 
 /** The kind of mote or list each local holds, in the blocks around the one being printed or parsed. */
@@ -150,6 +152,9 @@ export class MoteKinds {
     }
     if (node.k === "cell") {
       return this.patch?.id;
+    }
+    if (node.k === "call") {
+      return this.#facts.resultKind(node.name);
     }
 
     return node.k === "cond" ? this.moteKind(node.then) : undefined;

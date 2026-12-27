@@ -898,6 +898,22 @@
       "id": "synchronous-procedures-inlined",
       "seed": 5,
       "ticks": 20
+    },
+    {
+      "document": "corpus/mote-reporters.json",
+      "equals": "mote-reporters-inlined",
+      "id": "mote-reporters",
+      "seed": 5,
+      "ticks": 20
+    },
+    {
+      "document": "corpus/mote-reporters-inlined.json",
+      "expect": {
+        "squares": 30
+      },
+      "id": "mote-reporters-inlined",
+      "seed": 5,
+      "ticks": 20
     }
   ]
 }

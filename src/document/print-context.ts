@@ -106,24 +106,24 @@ export interface ProgramNames {
   readonly model: string;
 }
 
-/** The tags of the expressions that draw from the random stream. */
-const DRAWING: ReadonlySet<string> = new Set(["below", "chance", "pick", "random"]);
+/** The tags of the expressions that draw from the random stream, or call a reporter, which may. */
+const DRAWING: ReadonlySet<string> = new Set(["below", "call", "chance", "pick", "random"]);
 
 /**
- * Whether an expression (or any part of a document) draws from the random stream, so that printing it twice would draw twice.
+ * Whether an expression (or any part of a document) may draw from the random stream, so that a program that wrote it twice could draw twice. A call may, whatever its reporter does, so that a parser can tell from the call alone.
  * @param value - The expression.
- * @returns True when a draw is anywhere inside it.
+ * @returns True when a draw or a call is anywhere inside it.
  */
-export function draws(value: unknown): boolean {
+export function mayDraw(value: unknown): boolean {
   if (Array.isArray(value)) {
-    return value.some(draws);
+    return value.some(mayDraw);
   }
   if (typeof value === "object" && value !== null) {
     const tag: unknown = Reflect.get(value, "k");
 
     return (
       (typeof tag === "string" && DRAWING.has(tag)) ||
-      Reflect.ownKeys(value).some((key) => draws(Reflect.get(value, key)))
+      Reflect.ownKeys(value).some((key) => mayDraw(Reflect.get(value, key)))
     );
   }
 

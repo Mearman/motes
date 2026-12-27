@@ -2892,7 +2892,7 @@
       "language": "typescript",
       "line": 11,
       "origin": "dialect",
-      "reason": "a routine's parameter is annotated number for a number, number[] for a list of numbers, or ReturnType<typeof kind.at> for a mote of a kind"
+      "reason": "a routine's parameter is annotated number for a number, number[] for a list of numbers, ReturnType<typeof kind.at> for a mote of a kind, or ReturnType<typeof kind.all> for a list of them"
     },
     {
       "base": "life",
@@ -2908,7 +2908,7 @@
       "language": "python",
       "line": 11,
       "origin": "dialect",
-      "reason": "a routine's parameter is annotated float for a number, list[float] for a list of numbers, or the kind's variable for a mote of a kind"
+      "reason": "a routine's parameter is annotated float for a number, list[float] for a list of numbers, the kind's variable for a mote of a kind, or list[kind] for a list of them"
     },
     {
       "base": "life",
@@ -2924,7 +2924,7 @@
       "language": "typescript",
       "line": 11,
       "origin": "dialect",
-      "reason": "a routine's result is annotated number for a reporter of a number, boolean for a reporter of a condition, or void for a procedure"
+      "reason": "a routine's result is annotated void for a procedure and, for a reporter, number for a number, boolean for a condition, number[] for a list of numbers, ReturnType<typeof kind.at> for a mote of a kind, or ReturnType<typeof kind.all> for a list of them"
     },
     {
       "base": "life",
@@ -2940,7 +2940,7 @@
       "language": "python",
       "line": 11,
       "origin": "dialect",
-      "reason": "a routine's result is annotated float for a reporter of a number, bool for a reporter of a condition, or None for a procedure"
+      "reason": "a routine's result is annotated None for a procedure and, for a reporter, float for a number, bool for a condition, list[float] for a list of numbers, the kind's variable for a mote of a kind, or list[kind] for a list of them"
     },
     {
       "base": "life",
@@ -5105,6 +5105,70 @@
       "line": 69,
       "origin": "dialect",
       "reason": "what a field is elsewhere is a pair of the field and the reporter that gives it"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the result type ReturnType<typeof ghost.all> of the routine f",
+      "edits": [
+        [
+          "life.setup(0x2a2a, () => {",
+          "function f(): ReturnType<typeof ghost.all> {\n  return cell.all();\n}\nlife.setup(0x2a2a, () => {"
+        ]
+      ],
+      "id": "routine-with-a-result-of-no-kind (typescript)",
+      "language": "typescript",
+      "line": 11,
+      "origin": "dialect",
+      "reason": "a routine's result is annotated void for a procedure and, for a reporter, number for a number, boolean for a condition, number[] for a list of numbers, ReturnType<typeof kind.at> for a mote of a kind, or ReturnType<typeof kind.all> for a list of them"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the type boolean of the parameter x",
+      "edits": [
+        [
+          "life.setup(0x2a2a, () => {",
+          "function f(x: boolean): void {\n}\nlife.setup(0x2a2a, () => {"
+        ]
+      ],
+      "id": "routine-with-a-condition-for-a-parameter (typescript)",
+      "language": "typescript",
+      "line": 11,
+      "origin": "dialect",
+      "reason": "a routine's parameter is annotated number for a number, number[] for a list of numbers, ReturnType<typeof kind.at> for a mote of a kind, or ReturnType<typeof kind.all> for a list of them"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the result type list[ghost] of the routine f",
+      "edits": [
+        [
+          "@life.setup(0x2a2a)",
+          "def f() -> list[ghost]:\n    return cell.all()\n@life.setup(0x2a2a)"
+        ]
+      ],
+      "id": "routine-with-a-result-of-no-kind (python)",
+      "language": "python",
+      "line": 11,
+      "origin": "dialect",
+      "reason": "a routine's result is annotated None for a procedure and, for a reporter, float for a number, bool for a condition, list[float] for a list of numbers, the kind's variable for a mote of a kind, or list[kind] for a list of them"
+    },
+    {
+      "base": "life",
+      "column": 1,
+      "construct": "the type bool of the parameter x",
+      "edits": [
+        [
+          "@life.setup(0x2a2a)",
+          "def f(x: bool) -> None:\n    pass\n@life.setup(0x2a2a)"
+        ]
+      ],
+      "id": "routine-with-a-condition-for-a-parameter (python)",
+      "language": "python",
+      "line": 11,
+      "origin": "dialect",
+      "reason": "a routine's parameter is annotated float for a number, list[float] for a list of numbers, the kind's variable for a mote of a kind, or list[kind] for a list of them"
     }
   ],
   "variations": [

@@ -12065,6 +12065,66 @@
             }
           ],
           "t": "procedure"
+        },
+        {
+          "body": [],
+          "e": {
+            "k": "neighbours",
+            "of": {
+              "k": "local",
+              "name": "t"
+            }
+          },
+          "gives": {
+            "kind": "cell",
+            "t": "motes"
+          },
+          "id": "around",
+          "params": [
+            {
+              "kind": "cell",
+              "name": "t",
+              "t": "mote"
+            }
+          ],
+          "t": "reporter"
+        },
+        {
+          "body": [],
+          "e": {
+            "k": "pick",
+            "list": {
+              "k": "local",
+              "name": "plots"
+            }
+          },
+          "gives": {
+            "kind": "cell",
+            "t": "mote"
+          },
+          "id": "one_of",
+          "params": [
+            {
+              "kind": "cell",
+              "name": "plots",
+              "t": "motes"
+            }
+          ],
+          "t": "reporter"
+        },
+        {
+          "body": [],
+          "e": {
+            "items": [
+              1,
+              2
+            ],
+            "k": "numbers"
+          },
+          "gives": "numbers",
+          "id": "pair",
+          "params": [],
+          "t": "reporter"
         }
       ],
       "rules": [
@@ -12109,13 +12169,21 @@
       "def echo(x: float) -> float:",
       "return x",
       "def clear(t: cell) -> None:",
-      "t.set(cell.alive, 0.0)"
+      "t.set(cell.alive, 0.0)",
+      "def around(t: cell) -> list[cell]:",
+      "return t.neighbours()",
+      "def one_of(plots: list[cell]) -> cell:",
+      "def pair() -> list[float]:"
     ],
     "typescript": [
       "function echo(x: number): number {",
       "return x;",
       "function clear(t: ReturnType<typeof cell.at>): void {",
-      "t.set(cell.alive, 0);"
+      "t.set(cell.alive, 0);",
+      "function around(t: ReturnType<typeof cell.at>): ReturnType<typeof cell.all> {",
+      "return t.neighbours();",
+      "function one_of(plots: ReturnType<typeof cell.all>): ReturnType<typeof cell.at> {",
+      "function pair(): number[] {"
     ]
   },
   "rule": {

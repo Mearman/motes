@@ -1,5 +1,5 @@
 import { declarationNumber } from "./print-literals.ts";
-import { EMPTY_LIST_TYPE, draws, isEmptyList } from "./print-context.ts";
+import { EMPTY_LIST_TYPE, mayDraw, isEmptyList } from "./print-context.ts";
 import { argument, callApi, expressionTable, separated } from "./print-expressions.ts";
 import { ANYWHERE, LEVELS, PRECEDENCE, rightOperand } from "./print-precedence.ts";
 import { suite } from "./print-python-suite.ts";
@@ -74,7 +74,7 @@ const STATEMENTS: StatementTable = {
     const value = (): void => {
       p.expression(node.value, [...path, "value"], rightOperand(LEVELS.additive));
     };
-    if (draws(node.mote)) {
+    if (mayDraw(node.mote)) {
       const target = p.temporary("target");
       w.write(`${target} = `);
       p.expression(node.mote, [...path, "mote"], ANYWHERE);

@@ -76,6 +76,7 @@ export type {
   Projection,
   Routine,
   RoutineParameter,
+  RoutineResult,
   Rule,
   Setup,
   SmallWorldSpace,
