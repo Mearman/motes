@@ -19,10 +19,10 @@ Each kind of space has its own view:
 
 [`viewer.md`](viewer.md) describes the modes and how they are drawn. A legend switches the patches and each agent layer on and off in every view. Clicking a cell or an agent reads out its coordinates and values in the `inspector` tab.
 
-The world is a picker of cells from the keyboard too. Tab moves the focus to it, and then:
+The world is a picker of cells from the keyboard too. Tab moves the focus to it, its keys are shown over its lower edge, and then:
 
 - **In a slice:** the arrow keys move a cursor from cell to cell, ten at a time with Shift, and Enter reads out the cell under it.
-- **In a view that turns** (a box, a globe, the orbital view or the topopolis): the arrow keys turn the view, Shift with an arrow key moves a crosshair, and Enter reads out the cell or the body the crosshair is on. On the ring of the orbital view, Enter opens the segment under the crosshair, as a click does.
+- **In a view that turns** (a box, a globe, the orbital view or the topopolis): the arrow keys turn the view, Shift with an arrow key moves a crosshair, and Enter reads out the cell or the body the crosshair is on. On the ring of the orbital view, Enter opens the segment under the crosshair, as a click does, and a message says which one.
 
 A library model opens from the short address `#/model/<id>`. As soon as its world is drawn, the address holds the whole reproducible state, and follows it: model, parameters, seed, tick, what is drawn and from where. A link such as `#/run/3.<payload>` therefore shares a running model as it was shown.
 
@@ -89,7 +89,7 @@ The Source panel is a panel like the others, so it docks in any of the four plac
 
 ### Resizing and small screens
 
-The docks resize by pointer or keyboard, and they collapse. Their sizes, tabs and the panels' places are kept in local storage on the device.
+The docks resize by pointer or keyboard, and they collapse. A source panel too narrow for the toolbox and the blocks opens with the toolbox put away, and "Toolbox" brings it back. Their sizes, tabs and the panels' places are kept in local storage on the device.
 
 Below Mantine's `sm` breakpoint the layout changes:
 
@@ -159,16 +159,17 @@ The command palette opens with Ctrl+K, or Cmd+K on a Mac. It reaches every model
 
 Press `?` to list the keyboard shortcuts:
 
-| Shortcut        | Action                                                     |
-| --------------- | ---------------------------------------------------------- |
-| Ctrl+B          | Toggle the side panel                                      |
-| Ctrl+J          | Toggle the bottom panel                                    |
-| Ctrl+Shift+E    | Toggle the source                                          |
-| Ctrl+Shift+L    | Switch the colour scheme                                   |
-| Space           | Play or pause, on a model page                             |
-| Arrow keys      | Step the model, on a model page                            |
-| Enter           | Read out the cell under the cursor, with the world focused |
-| Alt+Shift+Arrow | Move the focused panel's tab to another dock               |
+| Shortcut        | Action                                                                          |
+| --------------- | ------------------------------------------------------------------------------- |
+| Ctrl+B          | Toggle the side panel                                                           |
+| Ctrl+J          | Toggle the bottom panel                                                         |
+| Ctrl+Shift+E    | Toggle the source                                                               |
+| Ctrl+Shift+L    | Switch the colour scheme                                                        |
+| Space           | Play or pause, on a model page                                                  |
+| Arrow keys      | Step the model, on a model page                                                 |
+| Shift+Arrow     | Move ten cells, or the crosshair, with the world focused                        |
+| Enter           | Read out or open what the cursor or the crosshair is on, with the world focused |
+| Alt+Shift+Arrow | Move the focused panel's tab to another dock                                    |
 
 A `slider`, a field, a separator or the world keeps the arrow keys for itself while it has focus. Tab reaches every control in order.
 
