@@ -8,8 +8,10 @@ import {
 } from "@mearman/motes/web";
 import type { ByteCodec } from "@mearman/motes/web";
 import type {
+  Aggregate,
   MethodSpec,
   ObjectiveSpec,
+  Observation,
   ParameterValue,
   RangeSpec,
   ReproductionSpec,
@@ -298,6 +300,24 @@ function parseSensitivity(value: unknown): SensitivitySpec {
     : fail("the sensitivity analysis must name a metric");
 }
 
+function parseAggregate(value: unknown): Aggregate | undefined {
+  return value === undefined || value === "mean" || value === "worst"
+    ? value
+    : fail("the replicates must count by their mean or their worst");
+}
+
+function parseObservation(value: unknown): Observation | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const observe = record(value, "the observation");
+
+  return {
+    every: count(observe.every, "the ticks between samples"),
+    from: count(observe.from, "the first tick sampled"),
+  };
+}
+
 function parseShard(value: unknown): ShardSpec {
   const shard = record(value, "the shard");
 
@@ -350,6 +370,8 @@ export function parseExperiment(value: unknown): Experiment {
   }
 
   return {
+    ...optional("aggregate", parseAggregate(experiment.aggregate)),
+    ...optional("observe", parseObservation(experiment.observe)),
     batchSize: count(experiment.batchSize, "the batch size"),
     budget: count(experiment.budget, "the budget"),
     model,

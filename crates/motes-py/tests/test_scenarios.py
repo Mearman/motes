@@ -429,6 +429,41 @@ def test_a_logs_summary_gives_the_objectives_the_search_told() -> None:
     expect.equal((len(partial["candidates"]), partial["pending"]), (1, 1))
 
 
+def test_an_observed_runs_statistics_are_those_of_the_samples_a_caller_read() -> None:
+    """The engine's observed runs and `observed` over a caller's samples give the same metrics."""
+    options = {
+        "model": "life",
+        "values": {"size": 8},
+        "ranges": {"density": {"min": 0, "max": 1}},
+        "ticks": 4,
+        "observe": {"from": 0, "every": 2},
+        "aggregate": "worst",
+        "objectives": [{"name": "alive.min", "direction": "max"}],
+        "searcher": {"name": "random"},
+        "budget": 2,
+        "replicates": 2,
+        "seed": 3,
+    }
+    outcome = motes.search.outcome(options)
+    least = []
+    for record in outcome["log"]:
+        world = motes.models.create(
+            "life",
+            {"size": 8, **record["candidate"]["values"]},
+            seed=record["seed"],
+        )
+        samples = [world.metrics()]
+        for _ in range(2):
+            world.run(2)
+            samples.append(world.metrics())
+        observed = motes.search.observed(samples, world.metrics())
+        expect.equal(record["metrics"], observed)
+        least.append(observed["alive.min"])
+    expect.equal(outcome["evaluations"][0]["objectives"], [-min(least)])
+    with pytest.raises(motes.MotesError):
+        motes.search.observed([], {"alive": 1.0})
+
+
 def test_records_keep_every_bit_and_batches_are_reported() -> None:
     """A metric of -0.0 crosses both ways, and on_batch sees every record once."""
     seen: list[EvaluationRecord] = []

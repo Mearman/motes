@@ -6,8 +6,9 @@ use crate::cell::{opt_cell_to_js, parse_cell_id, parse_safe_u64, u64_to_js};
 use crate::host::to_js;
 use crate::pass::pack_strokes;
 use motes::model::AgentData;
+use motes::search::observe::{observed_metrics, observed_names};
 use motes::search::parameter::Values;
-use motes::search::run::EvaluationRecord;
+use motes::search::run::{EvaluationRecord, Metrics};
 use motes::{Error, js};
 use motes_host::analysis::{
     AnalysisRequest, merge_analysis_logs, run_model_analysis, run_model_analysis_shard,
@@ -655,6 +656,29 @@ pub fn summarise(request: &str, records: &str) -> Result<JsValue, JsValue> {
     let request: SearchRequest = engine(parse(request))?;
     let records: Vec<EvaluationRecord> = engine(parse(records))?;
     data(summarise_log(&request, &records))
+}
+
+/// The metrics of an observed run a host performed itself: those read at its end (JSON text) with each one's statistics over the samples (JSON text of an array).
+///
+/// # Errors
+///
+/// A `RangeError` when there are no samples or one lacks a metric.
+#[wasm_bindgen(js_name = observedMetrics)]
+pub fn observed(samples: &str, last: &str) -> Result<JsValue, JsValue> {
+    let samples: Vec<Metrics> = engine(parse(samples))?;
+    let last: Metrics = engine(parse(last))?;
+    data(observed_metrics(&samples, &last))
+}
+
+/// The names an observed run reports for the metrics named (JSON text of an array).
+///
+/// # Errors
+///
+/// A `RangeError` when the text is not an array of names.
+#[wasm_bindgen(js_name = observedNames)]
+pub fn observed_run_names(metrics: &str) -> Result<Vec<String>, JsValue> {
+    let metrics: Vec<String> = engine(parse(metrics))?;
+    Ok(observed_names(metrics.iter().map(String::as_str)))
 }
 
 /// The runs of an analysis's design.

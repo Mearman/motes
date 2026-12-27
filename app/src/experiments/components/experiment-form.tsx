@@ -267,9 +267,11 @@ function ObjectiveRow(props: {
   readonly objective: ObjectiveSpec;
   readonly metrics: readonly string[];
   readonly position: number;
+  /** How the replicates count, as the hint of a bound says it: "mean" or "worst replicate". */
+  readonly judged: string;
   readonly onChange: (objective: ObjectiveSpec | undefined) => void;
 }): ReactElement {
-  const { metrics, objective, onChange, position } = props;
+  const { judged, metrics, objective, onChange, position } = props;
   const options = metrics.includes(objective.name) ? metrics : [objective.name, ...metrics];
 
   return (
@@ -305,11 +307,7 @@ function ObjectiveRow(props: {
         </NativeSelect>
       </SimpleGrid>
       <NumberField
-        hint={
-          objective.direction === "minimise"
-            ? "Optional: a candidate whose mean is above this is infeasible."
-            : "Optional: a candidate whose mean is below this is infeasible."
-        }
+        hint={`Optional: a candidate whose ${judged} is ${objective.direction === "minimise" ? "above" : "below"} this is infeasible.`}
         label="Bound"
         onChange={(bound) => {
           const rest = { direction: objective.direction, name: objective.name };
@@ -330,6 +328,60 @@ function ObjectiveRow(props: {
         Remove objective {position + 1}
       </Button>
     </Fieldset>
+  );
+}
+
+/** The samples a new observation takes of a run. */
+const NEW_SAMPLES = 20;
+
+/** Whether the runs are also sampled on their way, and when. */
+function ObservationFields(props: {
+  readonly experiment: Experiment;
+  readonly onChange: (experiment: Experiment) => void;
+}): ReactElement {
+  const { experiment, onChange } = props;
+  const { observe, ...rest } = experiment;
+
+  return (
+    <Stack gap={4}>
+      <Checkbox
+        checked={observe !== undefined}
+        label="Observe each run on its way"
+        onChange={(event) => {
+          const every = Math.max(1, Math.floor(experiment.ticks / NEW_SAMPLES));
+          onChange(event.currentTarget.checked ? { ...rest, observe: { every, from: 0 } } : rest);
+        }}
+        size="xs"
+      />
+      <Text c="dimmed" size="xs">
+        Gives every metric its min, max, mean, sd, start, drift and crossings over the samples.
+      </Text>
+      {observe === undefined ? undefined : (
+        <SimpleGrid className={pairGrid} cols={2} spacing="sm">
+          <NumberField
+            label="From tick"
+            max={experiment.ticks}
+            min={0}
+            onChange={(from) => {
+              if (from !== undefined) {
+                onChange({ ...rest, observe: { ...observe, from } });
+              }
+            }}
+            value={observe.from}
+          />
+          <NumberField
+            label="Every ticks"
+            min={1}
+            onChange={(every) => {
+              if (every !== undefined) {
+                onChange({ ...rest, observe: { ...observe, every } });
+              }
+            }}
+            value={observe.every}
+          />
+        </SimpleGrid>
+      )}
+    </Stack>
   );
 }
 
@@ -380,6 +432,7 @@ function setting(searcher: SearcherSpec, key: string): number | undefined {
  */
 export function ExperimentForm(props: ExperimentFormProps): ReactElement {
   const { experiment, locked, metrics, model, onChange } = props;
+  const { aggregate = "mean", ...unjudged } = experiment;
   const searcherId = useId();
   const multi = !singleObjective(experiment.searcher);
   const set = (change: Partial<Experiment>): void => {
@@ -443,6 +496,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
         </Group>
         {experiment.objectives.map((objective, position) => (
           <ObjectiveRow
+            judged={aggregate === "worst" ? "worst replicate" : "mean"}
             key={objective.name}
             metrics={metrics}
             objective={objective}
@@ -545,9 +599,23 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
             />
           </SimpleGrid>
           <Text c="dimmed" size="xs">
-            Budget: max runs to spend. Replicates: averaged runs per candidate with shared seeds.
+            Budget: max runs to spend. Replicates: runs per candidate with shared seeds.
           </Text>
         </Stack>
+        <NativeSelect
+          description="The worst replicate makes a bound hold at every seed."
+          label="Judge a candidate by"
+          onChange={(event) => {
+            onChange(
+              event.target.value === "worst" ? { ...unjudged, aggregate: "worst" } : unjudged,
+            );
+          }}
+          size="xs"
+          value={aggregate}
+        >
+          <option value="mean">The mean of its replicates</option>
+          <option value="worst">Its worst replicate</option>
+        </NativeSelect>
         <Stack gap={4}>
           <SimpleGrid className={pairGrid} cols={2} spacing="sm">
             <NumberField
@@ -586,6 +654,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
           }}
           value={experiment.ticks}
         />
+        <ObservationFields experiment={experiment} onChange={onChange} />
         <Stack gap={4}>
           <SimpleGrid className={pairGrid} cols={2} spacing="sm">
             <NumberField

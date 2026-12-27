@@ -19,7 +19,7 @@ import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import IconUpload from "@tabler/icons-react/icons/IconUpload";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import type { DragEvent, ReactElement } from "react";
-import { mergeLogs } from "@mearman/motes-wasm";
+import { mergeLogs, observedNames } from "@mearman/motes-wasm";
 import type { EvaluationRecord } from "@mearman/motes-wasm";
 import { DocumentSkeleton, ProblemState } from "../../components/states.tsx";
 import { documentPage } from "../../components/pages.css.ts";
@@ -287,7 +287,12 @@ function Workbench(props: {
   const resetAnalysisFiles = useRef<() => void>(null);
   const run = useExperimentRun(kept?.search, target);
   const sensitivity = useSensitivity(kept?.analysis, target);
-  const metrics = useMemo(() => target.metrics(experiment.values), [experiment.values, target]);
+  const observed = experiment.observe !== undefined;
+  const metrics = useMemo(() => {
+    const reported = target.metrics(experiment.values);
+
+    return observed ? observedNames(reported) : reported;
+  }, [experiment.values, observed, target]);
   const address = useExperimentAddress(experiment);
   useKeptRuns(address, run.view, sensitivity.view);
   // Leaving the page stopped its workers, so a search or analysis it left running starts again: the search from the runs it had told, which reproduces the uninterrupted search, and a paused search pauses again.

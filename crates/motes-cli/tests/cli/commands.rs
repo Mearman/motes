@@ -1177,3 +1177,168 @@ fn option_help<'a>(help: &'a str, option: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("the help has no {option}: {help}"))?;
     Ok(from.find("\n      --").map_or(from, |end| from.split_at(end).0))
 }
+
+const CHECK: &str = r#"{"model":"life","behaviour":"Some cells live on.","cases":[{"name":"lives","values":{"size":16},"ticks":40,"observe":{"from":10,"every":10},"criteria":[{"metric":"alive.max","atLeast":1}],"seed":1,"replicates":2},{"name":"empty","values":{"size":16,"density":0},"ticks":5,"criteria":[{"metric":"alive","atMost":0}],"seed":1,"replicates":1}]}"#;
+
+#[test]
+fn check_reports_every_point_and_fails_when_one_misses_a_criterion() -> TestResult {
+    let directory = scratch("check")?;
+    write(&directory, "life.json", CHECK)?;
+    let whole = motes_ok_in(&directory, &["check", "life.json"])?;
+    let lines = rows(&whole)?;
+    assert_eq!(lines.len(), 2);
+    for (line, name) in lines.iter().zip(["lives", "empty"]) {
+        assert_eq!(at(line, "/model"), "life");
+        assert_eq!(at(line, "/case"), name);
+        assert_eq!(at(line, "/passed"), true);
+        assert_eq!(at(line, "/moved"), serde_json::json!({}));
+    }
+    assert_eq!(at(lines.first().ok_or("no line")?, "/criteria/0/held"), 2);
+    let stepped = motes_ok_in(
+        &directory,
+        &["check", "life.json", "--case", "lives", "--perturb", "0.1", "--jobs", "3"],
+    )?;
+    assert_eq!(rows(&stepped)?.len(), 5, "the values and two steps along each parameter");
+    let failed = motes_in(&directory, &["check", "life.json", "--param", "density=0"])?;
+    assert_eq!(failed.status, Some(1));
+    assert_eq!(failed.stderr, "motes: 1 of 2 points failed their criteria\n");
+    assert_eq!(rows(&failed.stdout)?.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn check_errors_name_the_file_the_case_or_the_flag() -> TestResult {
+    let directory = scratch("check-errors")?;
+    write(&directory, "life.json", CHECK)?;
+    write(&directory, "metric.json", &CHECK.replace("alive.max", "alive.most"))?;
+    write(&directory, "late.json", &CHECK.replace("\"from\":10", "\"from\":41"))?;
+    write(&directory, "broken.json", "{")?;
+    for (arguments, status, said) in [
+        (&["check", "life.json", "--case", "none"][..], 2, "no case has that name"),
+        (&["check", "metric.json"][..], 2, "life reports no metric alive.most"),
+        (&["check", "late.json"][..], 1, "late.json: lives: "),
+        (&["check", "broken.json"][..], 1, "broken.json: "),
+        (&["check", "absent.json"][..], 1, "absent.json: "),
+        (&["check", "life.json", "--param", "speed=1"][..], 2, "life has no parameter speed"),
+    ] {
+        let run = motes_in(&directory, arguments)?;
+        assert_eq!(run.status, Some(status), "{arguments:?}: {}", run.stderr);
+        assert!(run.stderr.contains(said), "{arguments:?}: {}", run.stderr);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_search_observes_its_runs_and_bounds_their_worst() -> TestResult {
+    let base = [
+        "search",
+        "life",
+        "--searcher",
+        "grid",
+        "--objective",
+        "alive.min:max",
+        "--param-range",
+        "density=0:0.4",
+        "--param",
+        "size=16",
+        "--ticks",
+        "20",
+        "--budget",
+        "6",
+        "--replicates",
+        "2",
+    ];
+    let log =
+        rows(&motes(&[&base[..], &["--observe", "10:5", "--bound", "alive.min=1"]].concat())?)?;
+    assert_eq!(log.len(), 6);
+    for row in &log {
+        let read = |name: &str| at(row, &format!("/metrics/{name}")).as_f64();
+        assert!(read("alive.min") <= read("alive.mean") && read("alive.mean") <= read("alive.max"));
+        assert!(read("alive").is_some());
+    }
+    assert_eq!(at(log.first().ok_or("no row")?, "/metrics/alive.max"), 0.0);
+    for (more, said) in [
+        (&[][..], "life reports no metric alive.min"),
+        (&["--observe", "21:5"][..], "--observe: a run of 20 ticks"),
+        (&["--observe", "5"][..], "is not FROM:EVERY"),
+        (&["--observe", "5:0"][..], "is not FROM:EVERY"),
+        (&["--observe", "10:5", "--bound", "alive=1"][..], "no --objective names alive"),
+        (&["--observe", "10:5", "--bound", "alive.min"][..], "is not METRIC=VALUE"),
+        (
+            &["--observe", "10:5", "--bound", "alive.min=1", "--bound", "alive.min=2"][..],
+            "--bound alive.min is given twice",
+        ),
+    ] {
+        let refused = motes_fails(&[&base[..], more].concat(), 2)?;
+        assert!(refused.contains(said), "{more:?}: {refused}");
+    }
+    Ok(())
+}
+
+#[test]
+fn an_adaptive_search_follows_the_worst_replicate_when_told_to() -> TestResult {
+    let search = |aggregate: &str| {
+        motes(&[
+            "search",
+            "life",
+            "--searcher",
+            "genetic",
+            "--objective",
+            "alive:max",
+            "--param-range",
+            "density=0.05:0.9",
+            "--param",
+            "size=8",
+            "--ticks",
+            "10",
+            "--budget",
+            "48",
+            "--population",
+            "4",
+            "--replicates",
+            "3",
+            "--aggregate",
+            aggregate,
+        ])
+    };
+    assert_ne!(search("mean")?, search("worst")?);
+    Ok(())
+}
+
+#[test]
+fn an_analysis_takes_a_statistic_of_an_observed_run_and_its_shards_keep_the_window() -> TestResult {
+    let directory = scratch("analyse-observe")?;
+    let base = [
+        "analyse",
+        "life",
+        "--method",
+        "morris",
+        "--objective",
+        "alive.mean",
+        "--param-range",
+        "density=0.1:0.6",
+        "--param",
+        "size=8",
+        "--samples",
+        "3",
+        "--ticks",
+        "10",
+    ];
+    let whole = motes_ok_in(&directory, &[&base[..], &["--observe", "2:2"]].concat())?;
+    assert_eq!(at(&json(&whole)?, "/observe"), serde_json::json!({"from": 2, "every": 2}));
+    let shard = |index: &str, every: &str| {
+        motes_ok_in(
+            &directory,
+            &[&base[..], &["--observe", every, "--shard", &format!("{index}/2"), "--out", index]]
+                .concat(),
+        )
+    };
+    shard("1", "2:2")?;
+    shard("2", "2:2")?;
+    assert_eq!(motes_ok_in(&directory, &["analyse", "merge", "1", "2"])?, whole);
+    shard("2", "2:4")?;
+    let mixed = motes_in(&directory, &["analyse", "merge", "1", "2"])?;
+    assert_eq!(mixed.status, Some(1));
+    assert!(mixed.stderr.contains("not the analysis of"), "{}", mixed.stderr);
+    Ok(())
+}
