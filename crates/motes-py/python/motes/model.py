@@ -1540,7 +1540,7 @@ def _index(holder: str, counted: tuple[str, str], count: int, index: float) -> i
     if whole and 0 <= index < count:
         return int(index)
     one, many = counted
-    absent = f"so there is no {one} {int(index) if whole else index}"
+    absent = f"so there is no {one} {int(index)}" if whole else f"and {index} is not a whole number"
     if count == 0:
         message = f"{holder} is empty, {absent}"
     elif count == 1:
