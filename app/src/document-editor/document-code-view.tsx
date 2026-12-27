@@ -11,6 +11,7 @@ import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { codeView } from "../editor/editor.css.ts";
+import { codeProblems } from "./code-problems.ts";
 import type { CodeMark } from "./stage-findings.ts";
 import { codeTheme } from "../theme/code-theme.ts";
 import type { CodeLanguage } from "./controller.ts";
@@ -165,30 +166,11 @@ export function DocumentCodeView(props: DocumentCodeViewProps): ReactElement {
     if (editor === null) {
       return;
     }
-    const length = editor.state.doc.length;
     editor.dispatch(
-      setDiagnostics(editor.state, [
-        ...diagnostics.map((diagnostic) => ({
-          from: Math.min(diagnostic.from, length),
-          message: diagnostic.reason,
-          severity: "error" as const,
-          to: Math.min(Math.max(diagnostic.to, diagnostic.from), length),
-        })),
-        ...failures.map(({ from, message, source, to }) => ({
-          from: Math.min(from, length),
-          message,
-          severity: "error" as const,
-          source,
-          to: Math.min(to, length),
-        })),
-        ...typeProblems.map((problem) => ({
-          from: Math.min(problem.start, length),
-          message: problem.message,
-          severity: problem.severity === "suggestion" ? ("info" as const) : problem.severity,
-          source: "TypeScript",
-          to: Math.min(problem.start + problem.length, length),
-        })),
-      ]),
+      setDiagnostics(
+        editor.state,
+        codeProblems(editor.state.doc.toString(), { diagnostics, failures, types: typeProblems }),
+      ),
     );
   }, [diagnostics, failures, text, typeProblems]);
 
