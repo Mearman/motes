@@ -2,15 +2,32 @@
 const NOT_DOWNLOADED =
   /failed to fetch|networkerror|load failed|dynamically imported module|importing a module script failed/iu;
 
+/** What stopped Python when a file of it did not arrive. */
+export const PYTHON_NOT_DOWNLOADED = "Python could not be downloaded";
+
+function isDownloadFailure(error: unknown): boolean {
+  return NOT_DOWNLOADED.test(error instanceof Error ? error.message : String(error));
+}
+
 /**
  * What a worker that runs Python says when Python did not start: that it could not be downloaded, which the reader can act on, or else the error as it is.
  * @param error - What stopped the start.
  * @returns The sentence.
  */
 export function pythonStartFailure(error: unknown): string {
-  const reason = error instanceof Error ? error.message : String(error);
+  return isDownloadFailure(error)
+    ? `${PYTHON_NOT_DOWNLOADED}. Check the connection and run again.`
+    : `Python did not start: ${error instanceof Error ? error.message : String(error)}`;
+}
 
-  return NOT_DOWNLOADED.test(reason)
-    ? "Python could not be downloaded. Check the connection and run again."
-    : `Python did not start: ${reason}`;
+/**
+ * Keeps a worker's failed downloads out of the browser's list of uncaught errors. Pyodide fetches its files side by side and waits for them in turn, so once one has failed nothing waits for the others; the start already fails with the first, and says so on the page. Any other rejection stays uncaught.
+ * @param worker - The worker's global scope.
+ */
+export function expectFailedDownloads(worker: EventTarget): void {
+  worker.addEventListener("unhandledrejection", (event) => {
+    if ("reason" in event && isDownloadFailure(event.reason)) {
+      event.preventDefault();
+    }
+  });
 }

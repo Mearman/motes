@@ -7,6 +7,7 @@ import type {
 } from "./python.ts";
 import { isPythonResponse } from "./python-protocol.ts";
 import type { PythonRequest, PythonResponse } from "./python-protocol.ts";
+import { workerErrorDetail } from "./worker-error.ts";
 
 /** Runs Python models in a worker of its own. */
 export interface PythonClient {
@@ -61,8 +62,7 @@ export function createPythonClient(): PythonClient {
       });
       // A worker whose script or one of its imports does not load, as after the site is updated under an open page, reports only an error event and never answers: every run waiting on it fails, and the next run starts a new worker.
       created.addEventListener("error", (event) => {
-        const message =
-          event instanceof ErrorEvent && event.message !== "" ? `: ${event.message}` : "";
+        const message = workerErrorDetail(event);
         created.terminate();
         worker = undefined;
         const waiting = [...pending.values()];

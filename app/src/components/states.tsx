@@ -108,11 +108,13 @@ interface ProblemStateProps {
   readonly message: string;
   /** Where the way back leads, and what it is called. */
   readonly back?: WayBack | undefined;
+  /** Opens the page again, for a problem another try may mend. */
+  readonly onRetry?: (() => void) | undefined;
 }
 
 /**
- * A page that cannot be shown: what went wrong, as an alert with a heading, and a way back.
- * @param props - The title, the message and the way back.
+ * A page that cannot be shown: what went wrong, as an alert with a heading, another try where one may help, and a way back.
+ * @param props - The title, the message, the way back and what tries again.
  * @returns The state.
  */
 export function ProblemState(props: ProblemStateProps): ReactElement {
@@ -134,16 +136,22 @@ export function ProblemState(props: ProblemStateProps): ReactElement {
         w="100%"
       >
         <Text size="sm">{props.message}</Text>
-        <Button
-          component="a"
-          href={back.href}
-          leftSection={<IconArrowLeft aria-hidden size={ICON} />}
-          mt="md"
-          size="xs"
-          variant="default"
-        >
-          {back.label}
-        </Button>
+        <Group gap="xs" mt="md">
+          {props.onRetry === undefined ? undefined : (
+            <Button onClick={props.onRetry} size="xs">
+              Try again
+            </Button>
+          )}
+          <Button
+            component="a"
+            href={back.href}
+            leftSection={<IconArrowLeft aria-hidden size={ICON} />}
+            size="xs"
+            variant="default"
+          >
+            {back.label}
+          </Button>
+        </Group>
       </Alert>
     </div>
   );

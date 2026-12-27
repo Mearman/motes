@@ -1,5 +1,6 @@
 import { isDescribeResponse } from "./describe-protocol.ts";
 import type { DescribeResult } from "./describe-protocol.ts";
+import { workerErrorDetail } from "./worker-error.ts";
 
 /**
  * Describes a model written as TypeScript in a worker of its own, which is ended once it answers: the code runs off the page, and each description loads the code afresh.
@@ -24,8 +25,7 @@ export async function describeInWorker(source: string): Promise<DescribeResult> 
     });
     // A worker whose script or one of its imports does not load, as after the site is updated under an open page, reports only an error event and never answers.
     worker.addEventListener("error", (event) => {
-      const detail =
-        event instanceof ErrorEvent && event.message !== "" ? `: ${event.message}` : "";
+      const detail = workerErrorDetail(event);
       finish({
         message: `The code did not load${detail}. Reloading the page fetches it again.`,
         type: "failed",

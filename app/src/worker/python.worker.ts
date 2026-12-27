@@ -2,9 +2,11 @@ import { loadPyodide } from "pyodide";
 import { contain } from "../runtime/contain.ts";
 import type { PythonRuntime } from "../runtime/python.ts";
 import { pythonIndexUrl, pythonWheelUrl } from "../runtime/python-files.ts";
-import { pythonStartFailure } from "../runtime/python-start.ts";
+import { expectFailedDownloads, pythonStartFailure } from "../runtime/python-start.ts";
 import { isPythonRequest } from "../runtime/python-protocol.ts";
 import type { PythonRequest, PythonResponse } from "../runtime/python-protocol.ts";
+
+expectFailedDownloads(self);
 
 let runtime: Promise<PythonRuntime> | undefined;
 

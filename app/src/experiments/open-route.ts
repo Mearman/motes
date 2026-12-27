@@ -1,9 +1,11 @@
 import { decodeState, deflateCodec } from "@mearman/motes/web";
 import { findModel } from "../catalogue.ts";
 import type { Route } from "../route.ts";
+import { PYTHON_NOT_DOWNLOADED } from "../runtime/python-start.ts";
 import { isApproved } from "../runtime/run-approval.ts";
 import { templates } from "../templates.ts";
 import { decodeExperiment } from "./codec.ts";
+import { ModelWorkerError } from "./program-client.ts";
 import { defaultExperiment } from "./experiment.ts";
 import type { Experiment, ExperimentModel } from "./experiment.ts";
 import { modelLink } from "./log-files.ts";
@@ -32,7 +34,13 @@ export type Opened =
       readonly kind: "ask";
       readonly source: string;
     }
-  | { readonly kind: "problem"; readonly title: string; readonly message: string };
+  | {
+      readonly kind: "problem";
+      readonly title: string;
+      readonly message: string;
+      /** Whether opening the route again may succeed, as after a download that failed. */
+      readonly passing: boolean;
+    };
 
 /** What a route names: an experiment, or a model to begin one on. */
 interface Named {
@@ -51,8 +59,29 @@ function problemOf(title: string, error: unknown): Extract<Opened, { kind: "prob
   return {
     kind: "problem",
     message: error instanceof Error ? error.message : String(error),
+    passing: false,
     title,
   };
+}
+
+/**
+ * What a page says of a model that did not open: that it could not be fetched, which another try may mend and which says nothing against the model, or that it does not run.
+ * @param error - What went wrong.
+ * @returns The problem.
+ */
+function modelProblem(error: unknown): Extract<Opened, { kind: "problem" }> {
+  if (error instanceof Error && error.message.startsWith(PYTHON_NOT_DOWNLOADED)) {
+    return {
+      kind: "problem",
+      message: "The model needs Python to run. Check the connection and try again.",
+      passing: true,
+      title: PYTHON_NOT_DOWNLOADED,
+    };
+  }
+
+  return error instanceof ModelWorkerError
+    ? { ...problemOf("This model could not be loaded", error), passing: true }
+    : problemOf("This model does not run", error);
 }
 
 /**
@@ -132,11 +161,8 @@ export async function openExperiment(route: ExperimentRoute): Promise<Opened> {
   } catch (error) {
     target?.close();
 
-    return problemOf(
-      typeof model === "string" && findModel(model) === undefined
-        ? "No such model"
-        : "This model does not run",
-      error,
-    );
+    return typeof model === "string" && findModel(model) === undefined
+      ? problemOf("No such model", error)
+      : modelProblem(error);
   }
 }

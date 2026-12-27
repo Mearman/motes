@@ -1,5 +1,6 @@
 import type { ModelDefinition, Values } from "@mearman/motes-wasm";
 import type { CodeLanguage } from "../document-editor/controller.ts";
+import { workerErrorDetail } from "../runtime/worker-error.ts";
 import type { Opening, ProgramAnswer, ProgramRequest } from "./program-runs.ts";
 import type { StartedMessage } from "./protocol.ts";
 
@@ -19,6 +20,9 @@ export function startProgramWorker(language: CodeLanguage): Worker {
     ? new Worker(new URL("evaluate-python.worker.ts", import.meta.url), { type: "module" })
     : new Worker(new URL("evaluate-typescript.worker.ts", import.meta.url), { type: "module" });
 }
+
+/** A worker that stopped, or whose script did not load, before it answered: another worker may answer. */
+export class ModelWorkerError extends Error {}
 
 /** Reads a program's worlds in a worker of its own, off the page: what an experiment page asks of a model besides its runs. */
 export interface ProgramReader {
@@ -63,12 +67,14 @@ export function createProgramReader(program: Program): ProgramReader {
         }
       });
       created.addEventListener("error", (event) => {
+        // A script that does not load reports an event without a message.
+        const detail = workerErrorDetail(event);
         const refused = [...waiting.values()];
         close();
         for (const { reject } of refused) {
           reject(
-            new Error(
-              `The model's worker failed: ${event.message}. Reloading the page fetches it again.`,
+            new ModelWorkerError(
+              `The model's worker failed${detail}. Reloading the page fetches it again.`,
             ),
           );
         }
