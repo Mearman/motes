@@ -27,7 +27,7 @@ import { awaitedHeading } from "../../page-heading.ts";
 import { experimentHash, experimentsHash } from "../../route.ts";
 import { codeLanguageOf } from "../../runtime/code-language.ts";
 import { approveCode } from "../../runtime/run-approval.ts";
-import { announce } from "../../workbench/output-log.ts";
+import { copyText } from "../../workbench/copy-text.ts";
 import { encodeExperiment } from "../codec.ts";
 import { keepExperiment, keptExperiment } from "../kept-experiments.ts";
 import { commandLine, problems, searchedSpace, WHOLE } from "../experiment.ts";
@@ -69,18 +69,6 @@ const ICON = 16;
 const SMALL_ICON = 14;
 /** The scale of a progress bar. */
 const PERCENT = 100;
-
-async function copyText(text: string, label: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    announce("success", `${label} copied to the clipboard.`);
-  } catch (error) {
-    announce(
-      "problem",
-      `${label} could not be copied: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-}
 
 /**
  * Keeps the address bar on the experiment as it is edited, replacing the history entry rather than adding one per keystroke, so the address is always a link that reruns it.
@@ -409,7 +397,7 @@ function Workbench(props: {
           <Button
             leftSection={<IconLink aria-hidden size={SMALL_ICON} />}
             onClick={() => {
-              void copyText(window.location.href, "Experiment link");
+              void copyText("experiment link", window.location.href);
             }}
             size="compact-sm"
             variant="default"
@@ -596,7 +584,7 @@ function Workbench(props: {
                     <CommandPanel
                       command={command}
                       onCopy={() => {
-                        void copyText(command.command, "Command");
+                        void copyText("command", command.command);
                       }}
                     />
                   </Accordion.Panel>

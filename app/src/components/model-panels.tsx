@@ -31,7 +31,7 @@ import type {
 } from "@mearman/motes/web";
 import { agentLayerState, agentSummary } from "../agent-summary.ts";
 import { download } from "../download.ts";
-import { announce } from "../workbench/output-log.ts";
+import { copyText } from "../workbench/copy-text.ts";
 import { IdentifierText } from "./identifier-words.tsx";
 import { LayerPanel } from "./layer-panel.tsx";
 import { MetricsPlot } from "./metrics-plot.tsx";
@@ -60,18 +60,6 @@ const ICON = 16;
 const SMALL_ICON = 14;
 /** The most sampled ticks the run table lists, newest first: enough to read a run's course, few enough to draw at once. */
 export const RUN_TABLE_ROWS = 200;
-
-async function copyDigest(digest: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(digest);
-    announce("success", "Digest copied to the clipboard.");
-  } catch (error) {
-    announce(
-      "problem",
-      `The digest could not be copied: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-}
 
 /** The properties of {@link ParametersPanel}. */
 interface ParametersPanelProps {
@@ -324,7 +312,7 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
               aria-label="Copy digest from the inspector"
               color="gray"
               onClick={() => {
-                void copyDigest(frame.digest);
+                void copyText("digest", frame.digest);
               }}
               size="sm"
               variant="subtle"

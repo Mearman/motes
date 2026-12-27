@@ -33,7 +33,7 @@ import { overlayLabel } from "../agent-summary.ts";
 import { hexShape, squareShape } from "../model/picture-shape.ts";
 import { SEED_LIMITS } from "../number-entry.ts";
 import { useLayout } from "../workbench/layout.tsx";
-import { announce } from "../workbench/output-log.ts";
+import { copyText } from "../workbench/copy-text.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
 import { askForFailure, useFailureMarked } from "../workbench/trace-store.ts";
 import { touchTarget } from "../workbench/workbench.css.ts";
@@ -119,18 +119,6 @@ export function formatMetric(value: number): string {
 /** The viewer plays and steps on the space bar and the arrow keys anywhere on its page; a key meant for a control stops at the control. */
 function keepKey(event: KeyboardEvent): void {
   event.stopPropagation();
-}
-
-async function copyDigest(value: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(value);
-    announce("success", "Digest copied to the clipboard.");
-  } catch (error) {
-    announce(
-      "problem",
-      `The digest could not be copied: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
 }
 
 /** What the stage shows: the model, its latest frame and what it is drawn with. */
@@ -656,7 +644,7 @@ export function Stage(props: StageProps): ReactElement {
                     color="gray"
                     onClick={() => {
                       if (frame !== undefined) {
-                        void copyDigest(frame.digest);
+                        void copyText("digest", frame.digest);
                       }
                     }}
                     size="sm"
