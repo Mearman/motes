@@ -278,8 +278,9 @@ fn step_thermal_and_society(
     let prev_erosion = mote.get(EROSION)?;
     let erode_gain = params.river_flow * 0.005;
     let surv_drag = params.surveillance * 0.2;
-    let maint = 0.004 * (1.0 - surv_drag);
-    let next_erosion = js::min(1.0, js::max(0.0, prev_erosion + erode_gain - maint));
+    let maint = 0.01 * (1.0 - surv_drag);
+    let mended = maint * prev_erosion;
+    let next_erosion = js::min(1.0, js::max(0.0, prev_erosion + erode_gain - mended));
     mote.set(EROSION, next_erosion)?;
     let elev = mote.get(ELEVATION)?;
     let sculpted = interior_baseline_elevation(coord);

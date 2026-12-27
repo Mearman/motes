@@ -4570,7 +4570,7 @@
               "k": "let",
               "name": "maintenance",
               "value": {
-                "a": 0.012,
+                "a": 0.024,
                 "b": {
                   "a": 1,
                   "b": {
@@ -4642,8 +4642,19 @@
                       "op": "+"
                     },
                     "b": {
-                      "k": "local",
-                      "name": "maintenance"
+                      "a": {
+                        "k": "local",
+                        "name": "maintenance"
+                      },
+                      "b": {
+                        "field": "erosion",
+                        "k": "of",
+                        "mote": {
+                          "k": "me"
+                        }
+                      },
+                      "k": "arith",
+                      "op": "*"
                     },
                     "k": "arith",
                     "op": "-"
@@ -4859,10 +4870,21 @@
                   },
                   "b": {
                     "a": {
-                      "k": "local",
-                      "name": "erosion"
+                      "a": {
+                        "k": "local",
+                        "name": "erosion"
+                      },
+                      "b": 0.005,
+                      "k": "arith",
+                      "op": "*"
                     },
-                    "b": 0.004,
+                    "b": {
+                      "field": "population",
+                      "k": "of",
+                      "mote": {
+                        "k": "me"
+                      }
+                    },
                     "k": "arith",
                     "op": "*"
                   },
@@ -6312,10 +6334,21 @@
                       "name": "gain"
                     },
                     "b": {
-                      "a": 0.004,
+                      "a": {
+                        "a": 0.01,
+                        "b": {
+                          "k": "local",
+                          "name": "relief"
+                        },
+                        "k": "arith",
+                        "op": "*"
+                      },
                       "b": {
-                        "k": "local",
-                        "name": "relief"
+                        "field": "erosion",
+                        "k": "of",
+                        "mote": {
+                          "k": "me"
+                        }
                       },
                       "k": "arith",
                       "op": "*"
