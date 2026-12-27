@@ -353,7 +353,7 @@ describe("the last whole tick of a run that fails", () => {
     const whole = await failingRunner(FAILS_AFTER);
     const expected = frames(whole.received).at(-1);
     const shown = frames(received).at(-1);
-    expect(received.at(-2)).toBe(shown);
+    expect(received.slice(0, -1).at(-1)).toBe(shown);
     expect(shown).toMatchObject({
       digest: expected?.digest,
       metrics: expected?.metrics,
