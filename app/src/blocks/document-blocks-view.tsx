@@ -310,7 +310,7 @@ class DocumentSession {
   /** The block outlined for it. */
   private outlined: SVGGElement | undefined;
 
-  /** The outline of a block that was selected and that the keyboard's focus has left for a control elsewhere on the page. */
+  /** The outline of the block looked at while Blockly does not select it. */
   private putDown: SVGGElement | undefined;
 
   /** The id of the block the reader last selected or was last taken to, which zooming keeps in view. */
@@ -353,7 +353,7 @@ class DocumentSession {
   }
 
   /**
-   * Notes the block selected. One put down stays the block looked at, and outlined as it was, while the keyboard goes elsewhere on the page, as pressing a zoom button takes it, until the reader selects another or presses the empty workspace.
+   * Notes the block selected. One that Blockly no longer selects stays the block looked at, and outlined as it was, until the reader selects another or puts it down ({@link putDownBlock}): Blockly lets go of it as soon as the keyboard goes elsewhere on the page or a finger of a pinch lands beside it.
    * @param id - The block selected, or undefined when one is put down.
    */
   public selected(id: string | undefined): void {
@@ -361,14 +361,18 @@ class DocumentSession {
     this.putDown = undefined;
     if (id !== undefined) {
       this.attended = id;
-    } else if (Blockly.getFocusManager().getFocusedNode() === this.workspace) {
-      this.attended = undefined;
     } else if (this.attended !== undefined) {
       this.putDown = this.workspace.getBlockById(this.attended)?.getSvgRoot();
       if (this.putDown !== undefined) {
         this.putDown.dataset.putDown = "true";
       }
     }
+  }
+
+  /** Puts down the block looked at, as the reader does by pressing the empty workspace. */
+  public putDownBlock(): void {
+    this.attended = undefined;
+    this.selected(undefined);
   }
 
   /**
@@ -715,6 +719,11 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
         const id = event.newElementId;
         current.selected(id);
         select.current?.(id === undefined ? undefined : current.paths.get(id));
+      } else if (
+        event instanceof Blockly.Events.Click &&
+        event.targetType === Blockly.Events.ClickTarget.WORKSPACE
+      ) {
+        current.putDownBlock();
       }
     };
     workspace.addChangeListener(chosen);
