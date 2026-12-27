@@ -33,11 +33,24 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Serves the bundled entry, the package's WebAssembly module and an empty page from a local origin, so the module is fetched over HTTP as a bundler's output would be.
+ * The module a worker runs: the entry, and then a message with what the entry published in the worker. The body of a module runs only once its imports have finished, so the message carries the finished result.
+ * @param name - The global the entry publishes.
+ * @returns The module's text.
+ */
+function workerModule(name: string): string {
+  return `import "/entry.js";\npostMessage(globalThis.${name});\n`;
+}
+
+/**
+ * Serves the bundled entry, the worker that runs it, the package's WebAssembly module and an empty page from a local origin, so the module is fetched over HTTP as a bundler's output would be.
  * @param bundle - The bundled entry.
+ * @param name - The global the entry publishes.
  * @returns The origin and a function that stops the server.
  */
-async function serve(bundle: string): Promise<{ origin: string; close: () => Promise<void> }> {
+async function serve(
+  bundle: string,
+  name: string,
+): Promise<{ origin: string; close: () => Promise<void> }> {
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
     const respond = (body: string | Buffer, file: string): void => {
@@ -50,6 +63,8 @@ async function serve(bundle: string): Promise<{ origin: string; close: () => Pro
       respond("<!doctype html><title>motes-wasm</title>", "index.html");
     } else if (path === "/entry.js") {
       respond(bundle, path);
+    } else if (path === "/worker.js") {
+      respond(workerModule(name), path);
     } else if (path === "/wasm/motes_wasm_bg.wasm") {
       readFile(join(BUILT, path)).then(
         (bytes) => {
@@ -86,29 +101,27 @@ async function serve(bundle: string): Promise<{ origin: string; close: () => Pro
   };
 }
 
-/** The one method a page and a worker share that the test needs: evaluating an expression. */
-interface Scope {
-  evaluate: (expression: string) => Promise<unknown>;
-}
+/** The page's global that holds what the worker's message carried. */
+const FROM_WORKER = "motesFromWorker";
 
 /**
- * Waits for the entry to publish its result in a page or worker, failing at once with the worker's or the page's own failure: a worker that fails to load or throws, or a renderer that crashes, never publishes, and a read of a worker in a crashed page is never answered, so the poll alone would wait out its limit and say only that the result never came.
- * @param scope - The page or worker.
- * @param name - The global the entry publishes.
+ * Waits for a result to be published on the page, by the entry it ran or by its worker's message, failing at once with the worker's or the page's own failure: a worker that fails to load or throws, or a renderer that crashes, never publishes, so the poll alone would wait out its limit and say only that the result never came.
+ * @param page - The page.
+ * @param name - The global that holds the result.
  * @param wire - The page's wire.
  * @returns What it computed.
  */
-async function published(scope: Readonly<Scope>, name: string, wire: Tripwire): Promise<unknown> {
+async function published(page: Page, name: string, wire: Tripwire): Promise<unknown> {
   await wire.during(
     expect
-      .poll(async () => scope.evaluate(`globalThis.${name} !== undefined`), {
+      .poll(async () => page.evaluate<boolean>(`globalThis.${name} !== undefined`), {
         intervals: [POLL_MS],
         timeout: COMPUTE_MS,
       })
       .toBe(true),
   );
 
-  return wire.during(scope.evaluate(`globalThis.${name}`));
+  return wire.during(page.evaluate<unknown>(`globalThis.${name}`));
 }
 
 /**
@@ -136,7 +149,7 @@ async function bundled(entry: string): Promise<string> {
 }
 
 /**
- * Runs a bundled entry in a module worker and then on the page, and returns what each published.
+ * Runs a bundled entry in a module worker and then on the page, and returns what each published. The worker computes in one long task, and Playwright's Firefox crashes the page when a script is evaluated in a worker busy in one, so the worker sends its result to the page and only the page is read.
  * @param page - The page.
  * @param entry - The entry's file name.
  * @param name - The global it publishes.
@@ -147,24 +160,16 @@ async function computeInWorkerAndPage(
   entry: string,
   name: string,
 ): Promise<readonly [unknown, unknown]> {
-  const server = await serve(await bundled(entry));
+  const server = await serve(await bundled(entry), name);
   try {
     const wire = await watchWorkers(page);
     await page.goto(`${server.origin}/`);
-    const workerStarted = page.waitForEvent("worker");
-    await page.evaluate('new Worker("/entry.js", { type: "module" })');
-    const worker = await wire.during(workerStarted);
-    const inWorker = await published(
-      { evaluate: async (expression) => worker.evaluate<unknown>(expression) },
-      name,
-      wire,
+    await page.evaluate(
+      `new Worker("/worker.js", { type: "module" }).onmessage = (event) => { globalThis.${FROM_WORKER} = event.data; }`,
     );
+    const inWorker = await published(page, FROM_WORKER, wire);
     await wire.during(page.addScriptTag({ type: "module", url: "/entry.js" }));
-    const onPage = await published(
-      { evaluate: async (expression) => page.evaluate<unknown>(expression) },
-      name,
-      wire,
-    );
+    const onPage = await published(page, name, wire);
 
     return [inWorker, onPage];
   } finally {
