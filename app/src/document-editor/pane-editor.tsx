@@ -56,11 +56,14 @@ import type { ViewsOutcome } from "./pane-choice.ts";
 
 /** The size of the icons of the bar's buttons, in pixels. */
 const BUTTON_ICON = 14;
-/** What the button that shows the blocks beside the code does, and why it cannot where no change to the page gives the editor room for both. */
+/** What a press of the button that shows the blocks beside the code does: splits the editor, takes a split it made back, or leaves one view of an editor split otherwise. Where no change to the page gives the editor room for both it says why, and what would: a wider window, and closing panels only where that alone gives the room. */
 const SPLIT = {
   does: "Show the blocks and the code side by side",
-  narrow:
-    "There is no room here for the blocks and the code side by side. Make the window wider, or close other panels.",
+  narrow: "There is no room here for the blocks and the code side by side. Make the window wider.",
+  narrowWithPanels:
+    "There is no room here for the blocks and the code side by side. Make the window wider, or close the other panels.",
+  one: "Show one view again",
+  undoes: "Show one view again, with the page laid out as it was before the split",
 } as const;
 /** The widest the choice asked when a view turned on does not fit is drawn, in pixels, so its sentence wraps rather than running across the window. */
 const CHOICE_WIDTH_PX = 320;
@@ -90,6 +93,14 @@ function weightsOf(stored: string): Readonly<Record<Pane, number>> {
   };
 
   return { blocks: weight("blocks"), python: weight("python"), typescript: weight("typescript") };
+}
+
+/** What a press of Split changed, to take back at the next one. */
+interface SplitMade {
+  /** The views chosen before it. */
+  readonly chosen: readonly Pane[];
+  /** Takes back what it changed of the page around the editor; undefined where the editor's place is of a fixed width. */
+  readonly undo: (() => void) | undefined;
 }
 
 /** The props of the pane editor. */
@@ -136,6 +147,8 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
   const [asking, setAsking] = useState<Pane>();
   // The width the editor was widened to for a view turned on, from the width it had: until it is measured at another width the views are fitted to the new one, so the views shown do not make way for the one turned on for a frame and come back.
   const [grown, setGrown] = useState<{ readonly from: number; readonly to: number }>();
+  // What the press of Split that the editor is split by changed.
+  const [split, setSplit] = useState<SplitMade>();
   // Once it is, the widening is over: a place made as narrow as it was before is fitted as narrow. An editor moved to another part of the page has no width while it is there and not yet drawn.
   if (grown !== undefined && width > 0 && width !== grown.from) {
     setGrown(undefined);
@@ -242,6 +255,8 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
   }, [width, grow?.measured]);
   const toggle = (pane: Pane): void => {
     if (shown.includes(pane)) {
+      // The split is changed by hand, so there is no press of Split left to take back.
+      setSplit(undefined);
       choose(toggleShownPane(chosen, shown, pane));
 
       return;
@@ -375,26 +390,40 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
   const splitFits = splitRoom.kind !== "narrow";
   // What a press does to the rest of the page, or why there is nothing to press for.
   let splitNote: string | undefined;
-  if (splitRoom.kind === "narrow") {
-    splitNote = SPLIT.narrow;
+  if (isSplit) {
+    splitNote = split === undefined ? SPLIT.one : SPLIT.undoes;
+  } else if (splitRoom.kind === "narrow") {
+    const needed = splitViews.reduce((sum, pane) => sum + PANE_MIN_PX[pane], 0);
+    splitNote = (grow?.widest ?? 0) >= needed ? SPLIT.narrowWithPanels : SPLIT.narrow;
   } else if (splitRoom.kind === "make") {
     splitNote = `${SPLIT.does}, ${splitRoom.change.effect}`;
   }
-  const split = phone ? undefined : (
+  const pressSplit = (): void => {
+    if (isSplit) {
+      setSplit(undefined);
+      setGrown(undefined);
+      split?.undo?.();
+      // Back to the views before the split, or, in an editor split otherwise, to one: of those shown, the one chosen most recently.
+      choose(split?.chosen ?? chosen.filter((pane) => shown.includes(pane)).slice(-1));
+    } else if (splitFits) {
+      const change = (): void => {
+        showViews(splitViews);
+      };
+      const undo = grow?.undoable(change);
+      if (undo === undefined) {
+        change();
+      }
+      setSplit({ chosen, undo });
+    }
+  };
+  const splitControl = phone ? undefined : (
     <Tooltip label={splitNote ?? SPLIT.does}>
       <Button
         aria-disabled={!splitFits}
         aria-pressed={isSplit}
         className={splitButton}
         leftSection={<IconLayoutColumns aria-hidden size={BUTTON_ICON} />}
-        onClick={() => {
-          if (isSplit) {
-            // Back to one view: of those shown, the one chosen most recently.
-            choose(chosen.filter((pane) => shown.includes(pane)).slice(-1));
-          } else if (splitFits) {
-            showViews(splitViews);
-          }
-        }}
+        onClick={pressSplit}
         size="compact-sm"
         {...(splitNote === undefined ? {} : { "aria-describedby": `${ids}-split-note` })}
         {...(splitFits ? {} : { "data-disabled": true })}
@@ -420,8 +449,8 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
   const bar = (
     <>
       {control}
-      {split}
-      {split === undefined || splitNote === undefined ? undefined : (
+      {splitControl}
+      {splitControl === undefined || splitNote === undefined ? undefined : (
         <VisuallyHidden id={`${ids}-split-note`}>{splitNote}</VisuallyHidden>
       )}
       {enlarge}

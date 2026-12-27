@@ -24,10 +24,19 @@ describe("the views a command that lays the source out asks for", () => {
   });
 });
 
+/** A place whose changes cannot be taken back, which the checks here do not ask of it. */
+function undoable(change: () => void): () => void {
+  change();
+
+  return () => undefined;
+}
+
 /** A place whose width is fixed. */
 const FIXED: Grow = {
   changes: [],
   measured: true,
+  undoable,
+  widest: undefined,
   room: 0,
   widen: () => {
     throw new Error("the place cannot be widened");

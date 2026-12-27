@@ -207,15 +207,21 @@ const FIXED_PLACE = {
  */
 function sourceGrow(layout: Layout & LayoutActions, sizes: PanesSize): Grow {
   const sideOpen = layout.side !== undefined;
+  const place = {
+    undoable: layout.undoable,
+    widest:
+      sizes.panesWidth === 0 ? undefined : sizes.panesWidth + (sideOpen ? layout.sideWidth : 0),
+  } as const;
   const dock = layout.placement.source;
   // A source at the side of the page has the area beside it to move into, which has no width to report until it is measured; below the stage or in the main area there is nothing to measure.
   if (dock === "left" || dock === "right") {
     if (sizes.panesWidth === 0) {
-      return { ...FIXED_PLACE, changes: [], measured: false };
+      return { ...FIXED_PLACE, ...place, changes: [], measured: false };
     }
     if (dock === "left") {
       return {
         ...FIXED_PLACE,
+        ...place,
         changes: movesToMain(layout, sizes, layout.sideWidth),
         measured: true,
       };
@@ -237,6 +243,7 @@ function sourceGrow(layout: Layout & LayoutActions, sizes: PanesSize): Grow {
     };
 
     return {
+      ...place,
       changes: [...(sideOpen ? [hide] : []), ...movesToMain(layout, sizes, sizes.rightWidth)],
       measured: true,
       room: Math.max(0, sizes.rightMax - sizes.rightWidth),
@@ -247,6 +254,7 @@ function sourceGrow(layout: Layout & LayoutActions, sizes: PanesSize): Grow {
   // Below the stage or in the main area the source is as wide as the main area, which only hiding the side panel widens.
   return {
     ...FIXED_PLACE,
+    ...place,
     changes: sideOpen
       ? [{ ...MAKING_ROOM.hide, make: layout.toggleSidePanel, room: layout.sideWidth }]
       : [],
