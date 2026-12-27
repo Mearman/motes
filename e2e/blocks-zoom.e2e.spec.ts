@@ -224,6 +224,21 @@ async function putDown(page: Page, id: string): Promise<void> {
   await expect(block).not.toHaveClass(/\bblocklySelected\b/u);
 }
 
+/**
+ * The heaviest line drawn round a block, which marks the selected one.
+ * @param page - The page, with the blocks drawn.
+ * @param id - The block.
+ * @returns Its width and colour.
+ */
+async function outlineOf(page: Page, id: string): Promise<string> {
+  return page.evaluate<string>(`(() => {
+    const paths = [...document.querySelectorAll('section[aria-label="Blocks"] [data-id="${id}"] > .blocklyPath')];
+    const lines = paths.map((path) => getComputedStyle(path)).map(({ stroke, strokeWidth }) => ({ stroke, width: Number.parseFloat(strokeWidth) }));
+    const { stroke, width } = lines.reduce((widest, line) => (line.width > widest.width ? line : widest));
+    return width + " px of " + stroke;
+  })()`);
+}
+
 /** A way to zoom the blocks and the scale it ends at. */
 interface Zoom {
   readonly ends: number;
@@ -408,6 +423,14 @@ for (const window of WINDOWS) {
     const block = viewFrame(page, "Blocks").locator(`[data-id="${PICKED_BLOCK}"]`);
     await pressBlock(page, block);
     await expect(block).toHaveClass(/\bblocklySelected\b/u);
+    const outline = await outlineOf(page, PICKED_BLOCK);
     await expectKeptByAll(page, PICKED_BLOCK);
+    expect(await outlineOf(page, PICKED_BLOCK)).toBe(outline);
+    // From the keyboard the focus has to leave the block for the button.
+    await page
+      .getByRole("toolbar", { name: "Block tools" })
+      .getByRole("button", { exact: true, name: "Zoom in" })
+      .press("Enter");
+    expect(await outlineOf(page, PICKED_BLOCK)).toBe(outline);
   });
 }

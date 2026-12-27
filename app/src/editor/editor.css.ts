@@ -8,8 +8,8 @@ import { TOUCH_TARGET_PX } from "../workbench/sizes.ts";
 
 /** The width of the outline of the selected block, and of the block that shows what is selected in another view, in pixels at the workspace's full scale. */
 const BLOCK_OUTLINE_PX = 4;
-/** The least side of a button of the block search, in pixels: the WCAG 2.2 least target size. */
-const SEARCH_TARGET_PX = 24;
+/** The least side of the buttons Blockly draws, in the block search and on a toast, in pixels: the WCAG 2.2 least target size. */
+const BUTTON_TARGET_PX = 24;
 /** The tick of a dropdown's chosen item, in pixels: the thickness of its lines, its sides before it is turned, and how far it stands into the item's left padding. */
 const TICK_LINE_PX = 2;
 const TICK_WIDTH_PX = 6;
@@ -123,6 +123,12 @@ globalStyle(`${workspace} .injectionDiv svg .blocklySelected > .blocklyPath.bloc
   strokeWidth: rem(BLOCK_OUTLINE_PX),
 });
 
+// The selected block while the keyboard is on a control elsewhere on the page: Blockly takes its own outline away, so the block's path carries it.
+globalStyle(`${workspace} [data-put-down] > .blocklyPath`, {
+  stroke: workbench.selection,
+  strokeWidth: rem(BLOCK_OUTLINE_PX),
+});
+
 // The block of what is selected in another view: a heavy outline in the text's colour, which stands apart from every block colour and from the selected block's outline, and is told by its weight as well.
 globalStyle(`${workspace} [data-linked] > .blocklyPath`, {
   stroke: vars.colors.text,
@@ -195,8 +201,8 @@ globalStyle(`${page} .blockly-ws-search-input input::placeholder`, {
 // The block search's own buttons are as large as their icons.
 globalStyle(`${page} .blockly-ws-search button`, {
   backgroundPosition: "center",
-  minHeight: rem(SEARCH_TARGET_PX),
-  minWidth: rem(SEARCH_TARGET_PX),
+  minHeight: rem(BUTTON_TARGET_PX),
+  minWidth: rem(BUTTON_TARGET_PX),
   "@media": { [PHONE_QUERY]: { minHeight: rem(TOUCH_TARGET_PX), minWidth: rem(TOUCH_TARGET_PX) } },
 });
 
@@ -205,6 +211,21 @@ globalStyle(`${page} .blocklyTooltipDiv`, {
   border: `${rem(1)} solid ${workbench.divider}`,
   boxShadow: vars.shadows.sm,
   color: vars.colors.text,
+});
+
+// What Blockly says of a key pressed in the workspace, such as that a block was copied: black words on white otherwise, whatever the scheme.
+globalStyle(`${page} .blocklyToast`, {
+  backgroundColor: vars.colors.body,
+  border: `${rem(1)} solid ${workbench.divider}`,
+  borderRadius: vars.radius.md,
+  boxShadow: vars.shadows.md,
+  color: vars.colors.text,
+});
+
+globalStyle(`${page} .blocklyToast .blocklyToastCloseButton`, {
+  color: "inherit",
+  minHeight: rem(BUTTON_TARGET_PX),
+  minWidth: rem(BUTTON_TARGET_PX),
 });
 
 // Blockly draws a bubble in its block's colour behind a light that washes it out, under grey words, so how the two contrast differs from block to block and is below AA on some: a bubble of words is on the scheme's own surface instead, as a tooltip is.

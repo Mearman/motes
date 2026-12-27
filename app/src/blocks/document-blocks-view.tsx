@@ -309,6 +309,9 @@ class DocumentSession {
   private outlined: SVGGElement | undefined;
 
   /** The id of the block the reader last selected or was last taken to, which zooming keeps in view. */
+  /** The outline of a block that was selected and that the keyboard's focus has left for a control elsewhere on the page. */
+  private putDown: SVGGElement | undefined;
+
   private attended: string | undefined;
 
   public constructor(
@@ -348,15 +351,22 @@ class DocumentSession {
   }
 
   /**
-   * Notes the block selected. One put down stays the block looked at while the keyboard goes elsewhere on the page, as pressing a zoom button takes it, until the reader presses the empty workspace.
+   * Notes the block selected. One put down stays the block looked at, and outlined as it was, while the keyboard goes elsewhere on the page, as pressing a zoom button takes it, until the reader selects another or presses the empty workspace.
    * @param id - The block selected, or undefined when one is put down.
    */
   public selected(id: string | undefined): void {
     if (id !== undefined) {
+    delete this.putDown?.dataset.putDown;
+    this.putDown = undefined;
       this.attended = id;
     } else if (Blockly.getFocusManager().getFocusedNode() === this.workspace) {
       this.attended = undefined;
     }
+    } else if (this.attended !== undefined) {
+      this.putDown = this.workspace.getBlockById(this.attended)?.getSvgRoot();
+      if (this.putDown !== undefined) {
+        this.putDown.dataset.putDown = "true";
+      }
   }
 
   /**
@@ -784,7 +794,15 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
 
   return (
     <div className={blocksView}>
-      <div aria-label="Block tools" className={tools} role="toolbar">
+      <div
+        aria-label="Block tools"
+        className={tools}
+        // The pointer leaves the keyboard's focus on the block being worked on, which Blockly keeps selected only while it has it.
+        onMouseDown={(event) => {
+          event.preventDefault();
+        }}
+        role="toolbar"
+      >
         <Tooltip label="Block categories">
           <Button
             aria-pressed={categories}
