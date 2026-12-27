@@ -80,6 +80,14 @@ export class WrappingTextField extends Blockly.FieldTextInput {
   }
 
   /**
+   * Updates how the field is read out once it is drawn. Blockly tries before then too, at each value the field is given and each time its block is, and finds out by catching the error its own lookup throws, whose stack trace costs more than the label.
+   * @returns Whether the field is read out.
+   */
+  public override recomputeAriaContext(): boolean {
+    return this.getSvgRoot() !== null && super.recomputeAriaContext();
+  }
+
+  /**
    * Makes the input the text is typed in.
    * @returns The input, named.
    */

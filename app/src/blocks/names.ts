@@ -39,9 +39,13 @@ export class NameField extends NamedDropdown {
 
   /**
    * The declared names, sorted, with the value the field holds among them.
+   * @param useCache - Whether Blockly asks only for the option of the value the field was just given, as it does at every new value. That option is known without reading the workspace, whose every block declares or not, so drawing a document costs no walk of the workspace for each name in it.
    * @returns The options, each a name shown as itself.
    */
-  public override getOptions(): Blockly.MenuOption[] {
+  public override getOptions(useCache = false): Blockly.MenuOption[] {
+    if (useCache) {
+      return [this.optionOf(this.current())];
+    }
     const block = this.getSourceBlock();
     const workspace = block?.workspace;
     // A block in the toolbox's flyout offers the names of the workspace the flyout serves.
@@ -56,17 +60,40 @@ export class NameField extends NamedDropdown {
 
       return typeof name === "string" && name !== "" ? [name] : [];
     });
-    const value: unknown = this.getValue();
-    // While the field is being made it holds no value yet, and a dropdown must offer at least one option.
-    const current = typeof value === "string" ? value : "";
     const names = [
-      ...new Set([...(this.optional ? [NOTHING] : []), ...declared, current]),
+      ...new Set([...(this.optional ? [NOTHING] : []), ...declared, this.current()]),
     ].toSorted();
 
-    return names.map((name): Blockly.MenuOption => [
-      this.optional && name === NOTHING ? "nothing" : name,
-      name,
-    ]);
+    return names.map((name) => this.optionOf(name));
+  }
+
+  /**
+   * The name the field holds as it is read out, without the list of the others, which only a field that holds no name is described by.
+   * @returns The name's label.
+   */
+  public override getAriaValue(): string {
+    const [label] = this.optionOf(this.current());
+
+    return label === "" ? super.getAriaValue() : label;
+  }
+
+  /**
+   * The name the field holds.
+   * @returns The name, empty while the field is being made and holds no value yet, since a dropdown must offer at least one option.
+   */
+  private current(): string {
+    const value: unknown = this.getValue();
+
+    return typeof value === "string" ? value : "";
+  }
+
+  /**
+   * The option that stands for a name.
+   * @param name - The name.
+   * @returns The option, shown as the name itself, or as nothing where the field may name nothing.
+   */
+  private optionOf(name: string): [string, string] {
+    return [this.optional && name === NOTHING ? "nothing" : name, name];
   }
 
   /**
