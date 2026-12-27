@@ -24,7 +24,7 @@ export function pythonStartFailure(error: unknown): string {
  * Keeps a worker's failed downloads out of the browser's list of uncaught errors. Pyodide fetches its files side by side and waits for them in turn, so once one has failed nothing waits for the others; the start already fails with the first, and says so on the page. Any other rejection stays uncaught.
  * @param worker - The worker's global scope.
  */
-export function expectFailedDownloads(worker: EventTarget): void {
+export function expectFailedDownloads(worker: Readonly<EventTarget>): void {
   worker.addEventListener("unhandledrejection", (event) => {
     if ("reason" in event && isDownloadFailure(event.reason)) {
       event.preventDefault();
