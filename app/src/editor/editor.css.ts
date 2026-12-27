@@ -123,7 +123,7 @@ globalStyle(`${workspace} .injectionDiv svg .blocklySelected > .blocklyPath.bloc
   strokeWidth: rem(BLOCK_OUTLINE_PX),
 });
 
-// The selected block while the keyboard is on a control elsewhere on the page: Blockly takes its own outline away, so the block's path carries it.
+// The block last selected, which Blockly lets go of while the keyboard is on a control elsewhere on the page or during a pinch: Blockly takes its own outline away, so the block's path carries it.
 globalStyle(`${workspace} [data-put-down] > .blocklyPath`, {
   stroke: workbench.selection,
   strokeWidth: rem(BLOCK_OUTLINE_PX),
