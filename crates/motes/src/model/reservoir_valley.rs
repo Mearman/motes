@@ -354,6 +354,30 @@ mod tests {
     }
 
     #[test]
+    fn a_dam_above_the_whole_storm_keeps_every_drop_behind_it() -> TestResult {
+        // Water leaves the lake over the dam alone, so a dam no storm overtops keeps the lake for good, whatever the size of the land.
+        for size in [SIZE_MIN, js::usize_to_f64(SIDE), SIZE_DEFAULT] {
+            for seed in seeds(SEEDS) {
+                let values = Values::new()
+                    .with("damHeight", DAM_MAX)
+                    .with("rain", LIGHT_RAIN)
+                    .with("size", size);
+                let metrics =
+                    evaluate_model(&reservoir_valley()?, &values, seed, BASELINE_TICKS * 4)?;
+                let (overflow, stored, rained) = (
+                    metric(&metrics, "overflow")?,
+                    metric(&metrics, "storedVolume")?,
+                    metric(&metrics, "rained")?,
+                );
+                assert!(rained > 0.0, "size {size} seed {seed}");
+                assert!(js::equal(overflow, 0.0), "size {size} seed {seed}: {overflow} got past");
+                assert!(js::equal(stored, rained), "size {size} seed {seed}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn floods_nothing_without_rain() -> TestResult {
         let metrics = run(DAM_STEPS_F64 / 2.0, 0.0, 1)?;
         assert!(js::equal(metric(&metrics, "floodedArea")?, 0.0));
