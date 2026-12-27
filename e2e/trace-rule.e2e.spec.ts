@@ -40,7 +40,7 @@ const RULE = "b/rules/1/body/0";
 const STEPS: readonly Step[] = [
   {
     block: RULE,
-    option: `if (${SHOWN_CONDITION}) else`,
+    option: `if (${SHOWN_CONDITION})`,
     python: `if ${CONDITION}.0:`,
     typescript: `if (${CONDITION}) {`,
   },
