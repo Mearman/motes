@@ -191,7 +191,8 @@ fn macro_segment_system(topo: Arc<TopopolisSpace>, params: HeavensRiverParameter
         mote.set(ALERT, next_alert)?;
 
         let res_gain = 0.008 * excess_tech;
-        let res_loss = crackdown * 0.5;
+        // A crackdown takes a share of the cells there are, so it holds the resistance down without ever wiping it out.
+        let res_loss = crackdown * 0.5 * resistance;
         let next_resistance = js::min(1.0, js::max(0.0, resistance + res_gain - res_loss));
         mote.set(RESISTANCE, next_resistance)?;
 
