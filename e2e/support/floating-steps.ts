@@ -272,8 +272,8 @@ export const OPEN: Readonly<Record<OpenedName, (page: Page) => Promise<void>>> =
   "a toast of the blocks": async (page) => {
     await openModel(page, "#/model/life");
     await openSourceView(page, "Blocks");
-    // The hat its setup hangs from, which shows a part of its own; the block of the whole model is under its fields.
-    const block = viewFrame(page, "Blocks").locator('[data-id="b/setup"]');
+    // The first statement of its setup, which every window shows: a hat a model has one of cannot be copied.
+    const block = viewFrame(page, "Blocks").locator('[data-id="b/setup/body/0"]');
     await pressBlock(page, block);
     await expect(block).toHaveClass(/\bblocklySelected\b/u);
     // The blocks say how to paste a block once one is copied.

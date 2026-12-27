@@ -121,14 +121,15 @@ async function expectHintOnPhone(
   await headed(page, "My model");
   const hint = page.getByRole("alert").filter({ hasText: "Start with a rule" });
   await expect(hint).toBeInViewport({ ratio: 1 });
-  const rule = viewFrame(page, "Blocks").locator(".blocklyDraggable").first();
-  await expect(rule).toBeVisible({ timeout: OPEN_MS });
+  // The topmost block, which is not the first in the page's order.
+  const block = viewFrame(page, "Blocks").locator('[data-id="b/setup"]');
+  await expect(block).toBeVisible({ timeout: OPEN_MS });
   // What the hint says to press, and a block to see, are there without scrolling.
   const toolbox = viewFrame(page, "Blocks").getByRole("button", { name: "Toolbox" });
   await expect(toolbox).toHaveText("Toolbox");
   await expect(toolbox).toBeInViewport({ ratio: 1 });
-  await expect(rule).toBeInViewport();
-  const [over, under] = [await hint.boundingBox(), await rule.boundingBox()];
+  await expect(block).toBeInViewport();
+  const [over, under] = [await hint.boundingBox(), await block.boundingBox()];
   if (over === null || under === null) {
     throw new Error("the hint or the first block is not laid out");
   }

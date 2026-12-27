@@ -99,7 +99,7 @@ test("Split says that it moves the source to the main area where it has no room 
   // The button moved with the source from under the pointer, which WebKit does not tell it, so its tooltip is read once the pointer has gone elsewhere.
   await page.mouse.move(AWAY.x, AWAY.y);
   await expect(page.getByRole("tooltip")).toHaveCount(0);
-  const show = page.getByRole("radiogroup", { name: "Show" });
+  const show = page.getByRole("radiogroup", { exact: true, name: "Show" });
   await expect(show.getByRole("radio", { name: "Source" })).toBeChecked();
   // The side panel had not to give way, so it stays, and the world is one press away.
   await expect(page.getByRole("button", { name: /^Hide the side panel/u })).toBeVisible();
