@@ -38,11 +38,12 @@ test("an experiment whose Python cannot be downloaded says so, leaves no error u
   await expect(page.getByRole("alert")).toContainText("Python could not be downloaded", {
     timeout: OPEN_MS,
   });
-  expect(uncaught).toEqual([]);
 
   await page.unroute(PYTHON_FILES);
   await page.getByRole("button", { name: "Try again" }).click();
   await pageReady(page, "Experiment: Game of Life", PYTHON_START_MS);
+  // Read last: a rejection nobody handles is reported after the page has said what went wrong.
+  expect(uncaught).toEqual([]);
 });
 
 test("a model whose Python cannot be downloaded says so and leaves no error uncaught", async ({
@@ -54,5 +55,7 @@ test("a model whose Python cannot be downloaded says so and leaves no error unca
   await expect(page.getByText("Python could not be downloaded").first()).toBeVisible({
     timeout: OPEN_MS,
   });
+  await page.goto("/#/");
+  await pageReady(page, "Models", OPEN_MS);
   expect(uncaught).toEqual([]);
 });
