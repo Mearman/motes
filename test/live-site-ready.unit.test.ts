@@ -24,6 +24,10 @@ const RUNTIME = [
   { name: "pyodide.asm.wasm" },
   { name: "motes-0.1.0-pyemscripten_2025_0_wasm32.whl" },
 ];
+/** The script the page starts with, which the service worker precaches and nothing else of the wait names. */
+const ENTRY_SCRIPT = "assets/index-AAAA1111.js";
+const WORKER_SOURCE = `self.__precacheAndRoute([{url:"${ENTRY_SCRIPT}",revision:"${"d".repeat(COMMIT_DIGITS)}"},{url:"icon.svg",revision:null}]);`;
+const FILES = liveSiteFiles(SITE, WORKER_SOURCE, RUNTIME);
 const WHEEL_URL = `${SITE}pyodide/motes-0.1.0-pyemscripten_2025_0_wasm32.whl`;
 
 /** What the fake host answers a path with in a round (counted from 1), as a status and, for the version file, the build it names. */
@@ -37,25 +41,28 @@ type Answer = (url: string, round: number) => { readonly status: number; readonl
 async function poll(
   answer: Answer,
 ): Promise<{ outcome: Outcome; requests: readonly string[]; sleeps: readonly number[] }> {
-  const files = liveSiteFiles(RUNTIME);
   const requests: string[] = [];
   const sleeps: number[] = [];
   const outcome = await awaitLiveSite({
     expectedBuild: BUILD,
     fetchFile: async (url): Promise<Fetched> => {
       requests.push(url);
-      const round = Math.floor((requests.length - 1) / files.length) + 1;
+      const round = Math.floor((requests.length - 1) / FILES.length) + 1;
       const { build, status } = answer(url, round);
 
       await Promise.resolve();
 
       return { build, status };
     },
-    files,
     isLater: async (build) => {
       await Promise.resolve();
 
       return build === LATER_BUILD;
+    },
+    listFiles: async () => {
+      await Promise.resolve();
+
+      return FILES;
     },
     site: SITE,
     sleep: async (ms) => {
@@ -71,14 +78,20 @@ const served: Answer = (url) =>
   url.endsWith("version.json") ? { build: BUILD, status: 200 } : { status: 200 };
 
 describe("the files a live site must serve", () => {
-  it("are the document, the version file, the service worker and every file of the Python runtime", () => {
-    expect(liveSiteFiles(RUNTIME)).toEqual([
+  it("are the document, the version file, the service worker, every file it precaches and every file of the Python runtime", () => {
+    expect(FILES).toEqual([
       "",
       "version.json",
       "sw.js",
+      ENTRY_SCRIPT,
+      "icon.svg",
       "pyodide/pyodide.asm.wasm",
       "pyodide/motes-0.1.0-pyemscripten_2025_0_wasm32.whl",
     ]);
+  });
+
+  it("are refused when the service worker lists none, so nothing passes for want of files", () => {
+    expect(() => liveSiteFiles(SITE, "self.skipWaiting();", RUNTIME)).toThrow("lists no files");
   });
 });
 
@@ -95,13 +108,23 @@ describe("waiting for the live site", () => {
   it("passes after the required consecutive rounds when every file answers 200 with the expected build", async () => {
     const { outcome, requests, sleeps } = await poll(served);
     expect(outcome.ok).toBe(true);
-    expect(requests).toHaveLength(CONSECUTIVE_ROUNDS * liveSiteFiles(RUNTIME).length);
+    expect(requests).toHaveLength(CONSECUTIVE_ROUNDS * FILES.length);
     expect(sleeps).toEqual(Array.from({ length: CONSECUTIVE_ROUNDS - 1 }, () => INTERVAL_MS));
   });
 
   it("waits through a 503 and passes once the files answer 200 for the consecutive rounds", async () => {
     const { outcome, sleeps } = await poll((url, round) =>
       round <= SETTLING_ROUNDS && url === WHEEL_URL ? { status: 503 } : served(url, round),
+    );
+    expect(outcome.ok).toBe(true);
+    expect(sleeps).toHaveLength(SETTLING_ROUNDS + CONSECUTIVE_ROUNDS - 1);
+  });
+
+  it("waits through a 503 for a script the page starts with, without which a first visit draws nothing", async () => {
+    const { outcome, sleeps } = await poll((url, round) =>
+      round <= SETTLING_ROUNDS && url === `${SITE}${ENTRY_SCRIPT}`
+        ? { status: 503 }
+        : served(url, round),
     );
     expect(outcome.ok).toBe(true);
     expect(sleeps).toHaveLength(SETTLING_ROUNDS + CONSECUTIVE_ROUNDS - 1);
@@ -125,7 +148,7 @@ describe("waiting for the live site", () => {
       expect(outcome.reason).toContain("503");
       expect(outcome.reason).toContain(String(MAX_ROUNDS));
     }
-    expect(requests).toHaveLength(MAX_ROUNDS * liveSiteFiles(RUNTIME).length);
+    expect(requests).toHaveLength(MAX_ROUNDS * FILES.length);
     expect(sleeps).toHaveLength(MAX_ROUNDS - 1);
   });
 
@@ -183,11 +206,15 @@ describe("waiting for the live site", () => {
         await Promise.resolve();
         throw new Error("connect ECONNREFUSED");
       },
-      files: liveSiteFiles(RUNTIME),
       isLater: async () => {
         await Promise.resolve();
 
         return false;
+      },
+      listFiles: async () => {
+        await Promise.resolve();
+
+        return FILES;
       },
       site: SITE,
       sleep: async () => {
@@ -198,6 +225,41 @@ describe("waiting for the live site", () => {
     if (!outcome.ok) {
       expect(outcome.reason).toContain("ECONNREFUSED");
     }
+  });
+});
+
+describe("listing the files of the live site", () => {
+  it("counts a round in which they cannot be listed as a failing one, and lists them again in the next", async () => {
+    let listings = 0;
+    const outcome = await awaitLiveSite({
+      expectedBuild: BUILD,
+      fetchFile: async (url) => {
+        await Promise.resolve();
+        const { build, status } = served(url, 1);
+
+        return { build, status };
+      },
+      isLater: async () => {
+        await Promise.resolve();
+
+        return false;
+      },
+      listFiles: async () => {
+        await Promise.resolve();
+        listings += 1;
+        if (listings === 1) {
+          throw new Error("sw.js: answered 503");
+        }
+
+        return FILES;
+      },
+      site: SITE,
+      sleep: async () => {
+        await Promise.resolve();
+      },
+    });
+    expect(outcome).toEqual({ build: BUILD, ok: true, rounds: 1 + CONSECUTIVE_ROUNDS });
+    expect(listings).toBe(1 + CONSECUTIVE_ROUNDS);
   });
 });
 
