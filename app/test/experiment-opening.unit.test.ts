@@ -24,6 +24,7 @@ class ProgramWorker extends EventTarget {
   /**
    * Takes a request and refuses it.
    * @param request - The request.
+   * @param request.id - Its number, which the answer carries.
    */
   postMessage(request: { readonly id: number }): void {
     const { answer } = this;
@@ -41,6 +42,17 @@ class ProgramWorker extends EventTarget {
   /** Stops the worker, which holds nothing. */
   terminate(): void {
     this.dispatchEvent(new Event("terminated"));
+  }
+}
+
+/** What a browser tells a worker of a rejection nothing handled, which jsdom has no event for. */
+class Unhandled extends Event {
+  /**
+   * Makes the event.
+   * @param reason - What the promise was rejected with.
+   */
+  constructor(readonly reason: unknown) {
+    super("unhandledrejection", { cancelable: true });
   }
 }
 
@@ -100,10 +112,7 @@ describe("a worker that starts Python", () => {
   it("leaves no uncaught error of a download the start already reports, and every other one", () => {
     const worker = new EventTarget();
     expectFailedDownloads(worker);
-    const uncaught = (reason: unknown): boolean =>
-      worker.dispatchEvent(
-        Object.assign(new Event("unhandledrejection", { cancelable: true }), { reason }),
-      );
+    const uncaught = (reason: unknown): boolean => worker.dispatchEvent(new Unhandled(reason));
     expect(uncaught(new TypeError("Failed to fetch"))).toBe(false);
     expect(uncaught(new TypeError("x is not a function"))).toBe(true);
   });
