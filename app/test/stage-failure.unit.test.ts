@@ -9,6 +9,7 @@ import type { FailingPlace } from "../../test/support/failing-models.ts";
 import { registerDocumentBlocks } from "../src/blocks/definitions.ts";
 import { markedBlock } from "../src/blocks/marks.ts";
 import { loadDocument, readWorkspace } from "../src/blocks/workspace.ts";
+import { codeProblems } from "../src/document-editor/code-problems.ts";
 import { editorState } from "../src/document-editor/controller.ts";
 import { marksOf, stageFindings } from "../src/document-editor/stage-findings.ts";
 import { createRunner } from "../src/runner.ts";
@@ -142,6 +143,21 @@ describe("a model that fails on the stage", () => {
       "motes_let",
     ]);
   });
+
+  it.each(["python", "typescript"] as const)(
+    "tells the rule that failed from the step in the problems of the %s code",
+    async (language) => {
+      const { document, source } = failing("rule");
+      const error = errorOf(await staged(source, FAILS_AFTER + 1));
+      const code = editorState(document).code[language];
+      const failures = marksOf(code, stageFindings(document, { ...error, source }));
+      const rows = codeProblems(code.text, { diagnostics: [], failures, types: [] });
+      expect(rows.map(({ message }) => message.replace(/^Line \d+: /u, ""))).toEqual([
+        `The part that failed. ${error.message}`,
+        `The step that failed. ${error.message}`,
+      ]);
+    },
+  );
 
   it("marks nothing on a document other than the one that ran", async () => {
     const { document, source } = failing("rule");
