@@ -199,6 +199,11 @@
     "firefox": 5.2,
     "webkit": 10.2
   },
+  "blocks-height.e2e.spec.ts › a source docked on the left of a small laptop's window gives its blocks the whole of its width until the toolbox is asked for": {
+    "chromium": 3.4,
+    "firefox": 5.2,
+    "webkit": 10.2
+  },
   "blocks-loading.e2e.spec.ts › a status naming the blocks shows within a second of the blocks view opening, counts the hats and goes when the blocks are whole": {
     "chromium": 7.7,
     "firefox": 13.4,
@@ -1289,6 +1294,26 @@
     "firefox": 8.2,
     "webkit": 4.4
   },
+  "floating-fit.e2e.spec.ts › a toast of the blocks is whole in a window 1440 wide in the dark scheme, with every control in reach": {
+    "chromium": 5.8,
+    "firefox": 6.8,
+    "webkit": 6.8
+  },
+  "floating-fit.e2e.spec.ts › a toast of the blocks is whole in a window 1440 wide in the light scheme, with every control in reach": {
+    "chromium": 4.8,
+    "firefox": 7.5,
+    "webkit": 14.4
+  },
+  "floating-fit.e2e.spec.ts › a toast of the blocks is whole in a window 375 wide in the dark scheme, with every control in reach": {
+    "chromium": 4.3,
+    "firefox": 6.9,
+    "webkit": 4
+  },
+  "floating-fit.e2e.spec.ts › a toast of the blocks is whole in a window 375 wide in the light scheme, with every control in reach": {
+    "chromium": 2.8,
+    "firefox": 8.2,
+    "webkit": 4.4
+  },
   "floating-fit.e2e.spec.ts › an axis's options is whole in a window 1440 wide in the dark scheme, with every control in reach": {
     "chromium": 6.7,
     "firefox": 7.2,
@@ -1358,11 +1383,6 @@
     "chromium": 3.7,
     "firefox": 5,
     "webkit": 6
-  },
-  "floating-fit.e2e.spec.ts › every tooltip of a seed refused is whole in a window 375 wide and does not widen the page": {
-    "chromium": 2.6,
-    "firefox": 3,
-    "webkit": 3.1
   },
   "floating-fit.e2e.spec.ts › every tooltip of a short choice changed is whole in a window 375 wide and does not widen the page": {
     "chromium": 3.4,
@@ -1524,6 +1544,16 @@
     "firefox": 4.6,
     "webkit": 4.5
   },
+  "floating-fit.e2e.spec.ts › the first model's hint is whole in a window 1280 wide in the dark scheme, with every control in reach": {
+    "chromium": 8.3,
+    "firefox": 6.5,
+    "webkit": 7.4
+  },
+  "floating-fit.e2e.spec.ts › the first model's hint is whole in a window 1280 wide in the light scheme, with every control in reach": {
+    "chromium": 5.3,
+    "firefox": 6.1,
+    "webkit": 11.2
+  },
   "floating-fit.e2e.spec.ts › the first model's hint is whole in a window 1440 wide in the dark scheme, with every control in reach": {
     "chromium": 8.3,
     "firefox": 6.5,
@@ -1533,6 +1563,46 @@
     "chromium": 5.3,
     "firefox": 6.1,
     "webkit": 11.2
+  },
+  "floating-fit.e2e.spec.ts › the keys of a box is whole in a window 1440 wide in the dark scheme, with every control in reach": {
+    "chromium": 6,
+    "firefox": 11.3,
+    "webkit": 9.3
+  },
+  "floating-fit.e2e.spec.ts › the keys of a box is whole in a window 1440 wide in the light scheme, with every control in reach": {
+    "chromium": 5.8,
+    "firefox": 8.5,
+    "webkit": 13.9
+  },
+  "floating-fit.e2e.spec.ts › the keys of a box is whole in a window 375 wide in the dark scheme, with every control in reach": {
+    "chromium": 3.6,
+    "firefox": 5.3,
+    "webkit": 4.1
+  },
+  "floating-fit.e2e.spec.ts › the keys of a box is whole in a window 375 wide in the light scheme, with every control in reach": {
+    "chromium": 3.3,
+    "firefox": 5.5,
+    "webkit": 7.9
+  },
+  "floating-fit.e2e.spec.ts › the keys of a slice is whole in a window 1440 wide in the dark scheme, with every control in reach": {
+    "chromium": 6,
+    "firefox": 11.3,
+    "webkit": 9.3
+  },
+  "floating-fit.e2e.spec.ts › the keys of a slice is whole in a window 1440 wide in the light scheme, with every control in reach": {
+    "chromium": 5.8,
+    "firefox": 8.5,
+    "webkit": 13.9
+  },
+  "floating-fit.e2e.spec.ts › the keys of a slice is whole in a window 375 wide in the dark scheme, with every control in reach": {
+    "chromium": 3.6,
+    "firefox": 5.3,
+    "webkit": 4.1
+  },
+  "floating-fit.e2e.spec.ts › the keys of a slice is whole in a window 375 wide in the light scheme, with every control in reach": {
+    "chromium": 3.3,
+    "firefox": 5.5,
+    "webkit": 7.9
   },
   "floating-fit.e2e.spec.ts › the readout of a cell is whole in a window 1440 wide in the dark scheme, with every control in reach": {
     "chromium": 6,
@@ -1613,6 +1683,16 @@
     "chromium": 5.3,
     "firefox": 5,
     "webkit": 5.2
+  },
+  "floating-fit.e2e.spec.ts › the words over every slider of a model are whole at both ends of its track in a window 1280 wide": {
+    "chromium": 3.7,
+    "firefox": 5.3,
+    "webkit": 3.9
+  },
+  "floating-fit.e2e.spec.ts › the words over every slider of a model are whole at both ends of its track in a window 375 wide": {
+    "chromium": 3.7,
+    "firefox": 5.3,
+    "webkit": 3.9
   },
   "gallery-thumbnail-ratio.e2e.spec.ts › every gallery card's thumbnail frame keeps its declared shape and clips nothing at 1440 wide": {
     "chromium": 2.5,
@@ -2364,6 +2444,11 @@
     "firefox": 6.7,
     "webkit": 8.1
   },
+  "my-models.e2e.spec.ts › a first visit to a new block model on a short phone shows its blocks, and the toolbox its hint speaks of, under the hint": {
+    "chromium": 3.7,
+    "firefox": 4.8,
+    "webkit": 7
+  },
   "my-models.e2e.spec.ts › a library model opens as a credited copy at the state shown": {
     "chromium": 5.6,
     "firefox": 6.9,
@@ -2469,6 +2554,11 @@
     "firefox": 5.2,
     "webkit": 5.4
   },
+  "number-entry.e2e.spec.ts › what a refused seed says on a phone covers no control and is whole in the window": {
+    "chromium": 3.7,
+    "firefox": 5.2,
+    "webkit": 7.3
+  },
   "offline-retry.e2e.spec.ts › a Python runtime file the server refuses once is fetched again and the app still becomes ready for offline use": {
     "chromium": 7.1,
     "firefox": 9,
@@ -2498,6 +2588,11 @@
     "chromium": 6.6,
     "firefox": 9.2,
     "webkit": 26
+  },
+  "orbital-views.e2e.spec.ts › opening a segment of Heaven's River from the keyboard says which one is open": {
+    "chromium": 10.8,
+    "firefox": 14,
+    "webkit": 26.3
   },
   "orbital-views.e2e.spec.ts › the orbital view of Heaven's River draws the patrols among the bodies, and their switch takes them away": {
     "chromium": 10.8,

@@ -3,15 +3,19 @@ import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
 import IconBulb from "@tabler/icons-react/icons/IconBulb";
 import type { ReactElement } from "react";
 import { NARROW_QUERY, useLayout } from "../workbench/layout.tsx";
+import { STAGE_MIN_PX } from "../workbench/sizes.ts";
 import { phoneHint } from "./first-model-hint.css.ts";
 
 const ICON = 16;
-const HINT_WIDTH_PX = 440;
+/** The space between the hint and the source it stands beside, in pixels: Mantine's offset of a popover, and as much again on its other side. */
+const HINT_GAPS_PX = 16;
+/** The width of the hint beside the source, in pixels: within the least width the stage keeps there, so it reaches no panel past the stage. */
+const HINT_WIDTH_PX = STAGE_MIN_PX - HINT_GAPS_PX;
 /** Where the browser keeps that the hint was closed, so it is shown until then and not again. */
 const HINT_KEY = "motes-first-model-hint";
 
 /**
- * How to begin a blank block model, until the user closes it. It floats over the stage beside the source, whose world is blank, since the panel below the stage has no height to spare for it above the blocks. A phone shows the source without the stage, so there it takes a place of its own above the blocks, which it speaks of and must not cover, and starts with their toolbox put away.
+ * How to begin a blank block model, until the user closes it. It floats over the stage beside the source, whose world is blank, since the panel below the stage has no height to spare for it above the blocks. A phone shows the source without the stage, so there it takes a place of its own above the blocks, which it speaks of and must not cover, starts with their toolbox put away, and says less, to leave them room.
  * @returns The hint, or nothing once it was closed.
  */
 export function FirstModelHint(): ReactElement | undefined {
@@ -38,9 +42,9 @@ export function FirstModelHint(): ReactElement | undefined {
       withCloseButton
     >
       <Text size="xs">
-        {narrow ? "Press Toolbox, then drag" : "Drag"} blocks from the toolbox into the rule “step”:
-        what it holds runs for every cell, once a tick. “set”, under Motes, writes a cell’s field
-        “on”, which is the colour the world shows. Setup runs once, before the first tick.
+        {narrow
+          ? "Press Toolbox, then drag “set”, under Motes, into the rule “step”, which runs for every cell, once a tick."
+          : "Drag blocks from the toolbox into the rule “step”: what it holds runs for every cell, once a tick. “set”, under Motes, writes a cell’s field “on”, which is the colour the world shows. Setup runs once, before the first tick."}
       </Text>
     </Alert>
   );

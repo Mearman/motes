@@ -22,7 +22,7 @@ import {
   useShownStep,
 } from "../workbench/trace-store.ts";
 import { PythonRunForm } from "./python-run-form.tsx";
-import { sourceHeader, sourcePanel } from "./model-source.css.ts";
+import { sourceHeader, sourcePanel, sourcePanelForBlocks } from "./model-source.css.ts";
 import { LoadingLabel } from "./states.tsx";
 
 const ICON = 14;
@@ -156,11 +156,10 @@ export function DocumentSource(props: DocumentSourceProps): ReactElement {
     <Stack
       aria-label="Model source"
       data-source-ready={true}
-      className={sourcePanel}
+      className={props.opensForBlocks === true ? sourcePanelForBlocks : sourcePanel}
       component="section"
       flex={1}
       gap="xs"
-      mih={0}
       p="xs"
     >
       <DocumentEditor
@@ -236,7 +235,6 @@ export function ModelSource(props: ModelSourceProps): ReactElement {
         component="section"
         flex={1}
         gap="xs"
-        mih={0}
         p="xs"
       >
         <SourceHeader />
