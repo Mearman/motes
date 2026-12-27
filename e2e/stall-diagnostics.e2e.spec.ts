@@ -3,7 +3,6 @@ import { watchWorkers } from "./support/worker-failures.ts";
 import { expect } from "@playwright/test";
 import {
   DIAGNOSTICS_ATTACHMENT,
-  READ_HANG_GUARD_MS,
   attachIfFailed,
   diagnosedIn,
   observe,
@@ -27,6 +26,20 @@ function stallsOf(diagnostics: Readonly<Diagnostics>): NonNullable<PageReport["s
   }
 
   return page.stalls;
+}
+
+/**
+ * The messages of each worker of a page that answered.
+ * @param diagnostics - What was collected.
+ * @returns The workers, in the order they started.
+ */
+function workersOf(diagnostics: Readonly<Diagnostics>): PageReport["workers"] {
+  const { page } = diagnostics;
+  if ("unreadable" in page) {
+    throw new Error(`the page gave no account of its workers: ${page.unreadable}`);
+  }
+
+  return page.workers;
 }
 
 test("a page's diagnostics name a stalled main thread, a request that never answered and the service worker", async ({
@@ -144,23 +157,27 @@ test("a worker held in one task is reported as not answering and an idle one as 
   context,
 }) => {
   const watched = await context.newPage();
-  // The collector's own hang guard is the time each worker is given: the held one never answers however long it is, so it only bounds how long the idle one may take on a loaded machine.
   const collector = await observe(watched);
   await watched.route(`${ORIGIN}/**`, async (route) => {
     await route.fulfill({ body: "<!doctype html><title>stall</title>", contentType: "text/html" });
   });
   const wire = await watchWorkers(watched);
   await watched.goto(`${ORIGIN}/`);
-  // Two workers of one origin, one idle and one held in a task until the page ends it, told apart in the report only by whether they answer. The held one never leaves its task by itself, so however long the runner takes between starting it and reading it, it cannot have finished and answered.
+  // Two workers of one origin, one idle, which answers each message, and one held in a task until the page ends it, told apart in the report only by whether they answer. Both are sent a message once both are up. The held one never leaves its task by itself, so however long the runner takes between starting it and reading it, it cannot have answered.
   const up = await wire.during(
     watched.evaluate(`(() => {
     const start = (body) => new Worker(URL.createObjectURL(new Blob([body], { type: "text/javascript" })));
-    const workers = [start("postMessage('up')"), start("postMessage('up'); for (;;);")];
+    const workers = [start("onmessage = () => { postMessage('answer'); }; postMessage('up');"), start("postMessage('up'); for (;;);")];
     globalThis.held = workers[1];
-    return Promise.all(workers.map((worker) => new Promise((resolve) => { worker.onmessage = () => { resolve(true); }; })));
+    const heard = (worker) => new Promise((resolve) => { worker.onmessage = (event) => { resolve(event.data); }; });
+    return Promise.all(workers.map(heard)).then(async (up) => {
+      const answer = heard(workers[0]);
+      for (const worker of workers) worker.postMessage("asked");
+      return [...up, await answer];
+    });
   })()`),
   );
-  expect(up).toEqual([true, true]);
+  expect(up).toEqual(["up", "up", "answer"]);
   // Once both workers are up, since the wire fails a wait at the page's first uncaught error.
   const thrown = watched.waitForEvent("pageerror");
   await watched.evaluate(`(() => {
@@ -172,11 +189,17 @@ test("a worker held in one task is reported as not answering and an idle one as 
   try {
     const collected = await collector.collect();
 
-    expect(collected.workers.filter((worker) => worker.answered)).toHaveLength(1);
-    expect(collected.workers.filter((worker) => !worker.answered)).toHaveLength(1);
-    expect(collected.workers.find((worker) => !worker.answered)?.detail).toBe(
-      `did not answer within ${String(READ_HANG_GUARD_MS)} ms`,
-    );
+    // Reading a page beside a worker held in a task leaves the page alive and answering.
+    expect(collected.crashedAfterMs).toBeNull();
+    const [idle, held, ...others] = workersOf(collected);
+    // The page's clock at the read, against which a worker's last message says how long it has been silent.
+    expect(collected.page).toMatchObject({ readMs: expect.any(Number) });
+    expect(idle).toMatchObject({ posted: 1, postedSinceReceived: 0, received: 2 });
+    expect(held).toMatchObject({ posted: 1, postedSinceReceived: 1, received: 1 });
+    expect(others).toEqual([]);
+    // The test's side names the same two workers, which it still can when the page answers nothing.
+    expect(collected.workers).toHaveLength(2);
+    expect(new Set(collected.workers)).toEqual(new Set([idle?.url, held?.url]));
     expect(collected.console).toContainEqual({ text: "the check's own message", type: "warning" });
     expect(collected.pageErrors).toContain("the check's own error");
   } finally {
