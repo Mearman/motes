@@ -17,7 +17,7 @@ import { shownModel, valuesFor } from "../runtime/printed.ts";
 import type { PrintedModel, ViewedModel } from "../runtime/printed.ts";
 import { copyLink, provideLink } from "../workbench/commands.tsx";
 import type { LinkReadiness } from "../workbench/commands.tsx";
-import { log } from "../workbench/output-log.ts";
+import { announce, log } from "../workbench/output-log.ts";
 import { isStuck } from "../workbench/status-store.ts";
 import { NARROW_QUERY } from "../workbench/layout.tsx";
 import { InSlot } from "../workbench/slots.tsx";
@@ -280,6 +280,8 @@ export function Viewer(props: ViewerProps): ReactElement {
           mode: "topopolis",
         },
       });
+      // The world changes from the star system to the ring's surface, with nothing read out: this says what was chosen.
+      announce("info", `Segment ${segment.toLocaleString("en-GB")} of the ring is open.`);
     },
     [ringLayer, updateView],
   );

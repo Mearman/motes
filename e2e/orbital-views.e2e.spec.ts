@@ -19,6 +19,8 @@ const NON_TEXT_MIN = 3;
 const FRAME_MS = 60_000;
 /** A click on the page while it draws the 3D view, which it takes only between two frames: a software renderer holds the page for each, so the click may wait for the frame being drawn and the one after it. */
 const CLICK_MS = 2 * FRAME_MS;
+/** How long the page is given to say what a press opened, before the crosshair is moved on. */
+const SAID_MS = 500;
 /** The least number of CSS pixels each patrol's mark changes, on average, where it is drawn over the bodies: a little over half of the filled disc of a mark seven pixels across, since the marks at neighbouring docks overlap. */
 const MARK_PIXELS = 20;
 /** The least sum of the differences of a pixel's red, green and blue that counts as a change: above what the edge of a mark differs by between two drawings of the same frame. */
@@ -119,6 +121,24 @@ async function open(
   }
   await settleColours(page);
 }
+
+test("opening a segment of Heaven's River from the keyboard says which one is open", async ({
+  page,
+}) => {
+  await open(page, "light", WINDOWS[1], "Orbital");
+  const canvas = page.getByTestId("world-canvas");
+  await canvas.focus();
+  const said = page
+    .getByRole("alert")
+    .filter({ hasText: /^Segment [\d,]+ of the ring is open\.$/u });
+  // The ring goes round the star at the middle, so a crosshair taken outwards from there comes to it.
+  await expect(async () => {
+    await canvas.press("Shift+ArrowRight");
+    await canvas.press("Enter");
+    await expect(said).toBeVisible({ timeout: SAID_MS });
+  }).toPass({ timeout: FRAME_MS });
+  await expect(canvas).toHaveAccessibleName(/^Topopolis view/u);
+});
 
 test("the orbital view of Heaven's River draws the patrols among the bodies, and their switch takes them away", async ({
   page,
