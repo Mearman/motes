@@ -11,11 +11,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createRunner } from "../src/runner.ts";
 import type { LoadBuild } from "../src/runner.ts";
 import { describeProgram } from "../src/runtime/describe.ts";
+import { runsOnStage } from "../src/runtime/code-language.ts";
 import { loadPrintedModel } from "../src/runtime/printed-model.ts";
 import { createPythonPrograms } from "../src/runtime/python-program.ts";
 import { createPythonRuntime } from "../src/runtime/python.ts";
 import type { PythonRuntime } from "../src/runtime/python.ts";
 import { defaultState } from "../src/viewer-state.ts";
+import { documentedPrograms } from "../../test/support/documented-programs.ts";
 import { templateOf } from "../../test/support/documents.ts";
 import { msPerTick } from "../../test/support/model-costs.ts";
 import { pyodideWheel } from "../../test/support/pyodide-wheel.ts";
@@ -289,6 +291,15 @@ def build(seed: int) -> object:
     using world = load(source).build(SEED);
     expect(world.metrics()).toHaveProperty("alive");
   });
+
+  it.each(documentedPrograms("python").filter(({ code }) => runsOnStage(code)))(
+    "runs as the documentation shows it, once pasted: $at",
+    ({ code }) => {
+      using world = load(code).build(SEED);
+      world.step(1);
+      expect(world.tick).toBe(1);
+    },
+  );
 
   it("says what it raised and on which line", () => {
     expect(
