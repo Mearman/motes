@@ -90,7 +90,7 @@ export function codeNote(
  */
 export function blocksNote(
   state: EditorState,
-  findings: readonly StageFinding[],
+  findings: readonly Pick<StageFinding, "message">[],
 ): PaneNote | undefined {
   if (!editable(state, "blocks")) {
     return lockedBy(state);

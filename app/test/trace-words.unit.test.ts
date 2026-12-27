@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkDocument, parseTypeScript } from "@mearman/motes/document";
-import type { MotesDocument } from "@mearman/motes/document";
+import type { DocumentPath, MotesDocument } from "@mearman/motes/document";
 import { describe, expect, it } from "vitest";
 import { failingModel } from "../../test/support/failing-models.ts";
 import { blockWords } from "../src/blocks/step-words.ts";
@@ -97,7 +97,29 @@ describe("the rules offered to trace at a cell", () => {
   });
 });
 
+/** The path of every `if` statement under a node of a document. */
+function branching(node: unknown, path: DocumentPath = []): readonly DocumentPath[] {
+  if (typeof node !== "object" || node === null) {
+    return [];
+  }
+  const inside = Object.entries(node).flatMap(([key, value]) =>
+    branching(value, [...path, Array.isArray(node) ? Number(key) : key]),
+  );
+
+  return "clauses" in node ? [path, ...inside] : inside;
+}
+
 describe("the words of a traced step while the blocks are shown", () => {
+  it("name no branch besides the one its own condition opens, on every step of the library with an else", () => {
+    const river = template("heavens-river");
+    const paths = branching(river);
+    expect(paths).not.toEqual([]);
+    for (const words of blockWords(river, paths)) {
+      expect(words).toMatch(/^if\b/u);
+      expect(words).not.toMatch(/\belse\b/u);
+    }
+  });
+
   it("are those drawn on its block", () => {
     const words = blockWords(GRAZING, [
       ["rules", 1, "body", 0],
@@ -136,7 +158,7 @@ describe("what a view says under itself", () => {
     ).toEqual({ kind: "problem", text: `Line ${String(line)}: ${FAILURE}` });
     expect(codeNote(state, "typescript", { failures: [] })).toBeUndefined();
     expect(blocksNote(state, [])).toBeUndefined();
-    expect(blocksNote(state, [{ message: FAILURE, path: ["rules", 1] }])).toEqual({
+    expect(blocksNote(state, [{ message: FAILURE }])).toEqual({
       kind: "problem",
       text: FAILURE,
     });

@@ -12,12 +12,25 @@ function takesValue(input: Blockly.Input): boolean {
 }
 
 /**
- * What a block reads as, in the words drawn on it: its labels and fields in order, with what each value it takes reads as in place, in brackets where that value takes others. The statements inside it are steps of their own and are left out.
+ * What a block says before the statements it holds: every input it has, for a block that holds none. The words after the first statements belong to another branch, such as an `else`, which the step may not have taken.
+ * @param block - The block.
+ * @returns The inputs.
+ */
+function headOf(block: Blockly.Block): readonly Blockly.Input[] {
+  const body = block.inputList.findIndex(
+    ({ type }) => type === Blockly.inputs.inputTypes.STATEMENT,
+  );
+
+  return body === -1 ? block.inputList : block.inputList.slice(0, body);
+}
+
+/**
+ * What a block reads as, in the words drawn on it before the statements it holds, which are steps of their own: its labels and fields in order, with what each value it takes reads as in place, in brackets where that value takes others.
  * @param block - The block.
  * @returns The words.
  */
 function wordsOf(block: Blockly.Block): string {
-  return block.inputList
+  return headOf(block)
     .flatMap((input) => {
       const labels = input.fieldRow.map((field) => field.getText());
       if (!takesValue(input)) {

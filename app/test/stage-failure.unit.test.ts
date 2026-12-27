@@ -75,7 +75,7 @@ function printedAt(document: MotesDocument, path: DocumentPath | undefined): str
     return undefined;
   }
   const code = editorState(document).code.typescript;
-  const [mark] = marksOf(code, [{ message: "", path }]);
+  const [mark] = marksOf(code, [{ message: "", part: "step", path }]);
 
   return mark === undefined ? undefined : code.text.slice(mark.from, mark.to);
 }

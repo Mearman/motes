@@ -5,8 +5,13 @@ import type { StageFailure } from "../workbench/status-store.ts";
 import type { CodeText } from "./controller.ts";
 import { spansOfPath } from "./selection.ts";
 
-/** What stopped the stage, at a place of the document: the rule or other declaration that failed, or the step it failed at. */
-export type StageFinding = Pick<Diagnostic, "message" | "path">;
+/** Which part of the document a failure is marked on: the rule or other declaration that failed, or the step it failed at. */
+export type FailedPart = "declaration" | "step";
+
+/** What stopped the stage, at a place of the document. */
+export interface StageFinding extends Pick<Diagnostic, "message" | "path"> {
+  readonly part: FailedPart;
+}
 
 /** The members of a node that hold a list of statements, so the member and an index after it name a statement. */
 const STATEMENT_LISTS: ReadonlySet<number | string | undefined> = new Set([
@@ -106,13 +111,20 @@ export function stageFindings(
   const node = offset === undefined ? undefined : pathAt(printed, offset);
   const step = node === undefined ? undefined : stepAt(node);
 
-  return [declaration, step].flatMap((path) => (path === undefined ? [] : [{ message, path }]));
+  return [
+    ...(declaration === undefined
+      ? []
+      : [{ message, part: "declaration" as const, path: declaration }]),
+    ...(step === undefined ? [] : [{ message, part: "step" as const, path: step }]),
+  ];
 }
 
 /** A range of a code view's text to mark, and why. */
 export interface CodeMark {
   readonly from: number;
   readonly message: string;
+  /** Which part of a document it is, for a failure marked on more than one. */
+  readonly part?: FailedPart;
   /** What ran the model and failed. */
   readonly source: "Python" | "Stage";
   readonly to: number;
@@ -125,7 +137,7 @@ export interface CodeMark {
  * @returns The ranges; none in text that is refused.
  */
 export function marksOf(code: CodeText, findings: readonly StageFinding[]): readonly CodeMark[] {
-  return findings.flatMap(({ message, path }) => {
+  return findings.flatMap(({ message, part, path }) => {
     const [span] = spansOfPath(code, path);
     if (span === undefined) {
       return [];
@@ -136,6 +148,7 @@ export function marksOf(code: CodeText, findings: readonly StageFinding[]): read
       {
         from: span.start,
         message,
+        part,
         source: "Stage",
         to: newline === -1 ? span.end : Math.min(newline, span.end),
       },
