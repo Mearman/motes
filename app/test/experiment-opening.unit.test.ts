@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { encodeExperiment } from "../src/experiments/codec.ts";
 import { ExperimentPage } from "../src/experiments/components/experiment-page.tsx";
 import { PRESETS } from "../src/experiments/presets.ts";
+import type { ProgramRequest } from "../src/experiments/program-runs.ts";
 import { expectFailedDownloads, pythonStartFailure } from "../src/runtime/python-start.ts";
 import { approveCode } from "../src/runtime/run-approval.ts";
 import { control, mount, press } from "./support/mount.ts";
@@ -24,9 +25,8 @@ class ProgramWorker extends EventTarget {
   /**
    * Takes a request and refuses it.
    * @param request - The request.
-   * @param request.id - Its number, which the answer carries.
    */
-  postMessage(request: { readonly id: number }): void {
+  postMessage(request: Readonly<Pick<ProgramRequest, "id">>): void {
     const { answer } = this;
     queueMicrotask(() => {
       this.dispatchEvent(
