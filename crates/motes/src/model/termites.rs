@@ -1,4 +1,4 @@
-//! Termites wander over a torus, pick up a wood chip when they meet one with empty hands and put theirs down beside the next chip they meet.
+//! Termites wander over a torus, pick up a wood chip when they meet one with empty hands and put theirs down beside the next chip they meet, walking away for a while after each.
 //!
 //! Nobody plans piles, yet the chips gather into fewer and larger piles.
 
@@ -26,8 +26,10 @@ const TERMITES_DEFAULT: f64 = 40.0;
 const DENSITY_MAX: f64 = 0.5;
 const DENSITY_DEFAULT: f64 = 0.2;
 const BASELINE_TICKS: u64 = 200;
-/// The value of a termite's last action tick before it has acted: no tick equals it.
-const NEVER: f64 = -1.0;
+/// How many ticks a termite walks on after it takes a chip or puts one down before it minds another, so it carries chips from pile to pile: one that turned back at once would pick at the edge of a single pile and pull it apart as fast as it built it.
+const WALK_AWAY: f64 = 20.0;
+/// The value of a termite's last action tick before it has acted: long enough before the first tick that it has walked away already.
+const NEVER: f64 = -WALK_AWAY - 1.0;
 const NO_ACTION: f64 = 0.0;
 const PICKED_UP: f64 = 1.0;
 const PUT_DOWN: f64 = 2.0;
@@ -87,7 +89,7 @@ fn chips_after_actions(pass: &Pass<'_>, cell: CellId) -> Result<f64> {
 
 /// The world of the termites, with no termites and no chips yet.
 ///
-/// Termites wander over a torus of cells that each hold a wood chip or not. A termite with empty hands that stands on a chip picks it up; one carrying a chip that stands on another puts its own down on a free neighbouring cell. Termites only write themselves, so each records its action and the chip cells settle the books in a second pass; a termite reads the actions already taken this tick, so no chip is taken twice and none is lost.
+/// Termites wander over a torus of cells that each hold a wood chip or not. A termite with empty hands that stands on a chip picks it up; one carrying a chip that stands on another puts its own down on a free neighbouring cell. After either it walks on for a while before it minds another chip. Termites only write themselves, so each records its action and the chip cells settle the books in a second pass; a termite reads the actions already taken this tick, so no chip is taken twice and none is lost.
 ///
 /// # Errors
 ///
@@ -104,10 +106,13 @@ pub fn termites_world_spec(values: &Values, seed: u32) -> Result<WorldSpec> {
         let here = at(&around, step, "neighbours")?;
         let centre = mote.space().centre_of(here)?;
         mote.move_to(&centre)?;
+        let tick = js::u64_to_f64(mote.tick());
+        if tick - mote.get(ACTION_TICK)? <= WALK_AWAY {
+            return Ok(());
+        }
         if js::equal(chips_after_actions(mote, here)?, 0.0) {
             return Ok(());
         }
-        let tick = js::u64_to_f64(mote.tick());
         if js::equal(mote.get(CARRYING)?, 0.0) {
             mote.set(CARRYING, 1.0)?;
             mote.set(ACTION, PICKED_UP)?;
