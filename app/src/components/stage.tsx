@@ -37,6 +37,7 @@ import { copyText } from "../workbench/copy-text.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
 import { askForFailure, useFailureMarked } from "../workbench/trace-store.ts";
 import { touchTarget } from "../workbench/workbench.css.ts";
+import { labelBefore } from "../theme/floating.css.ts";
 import { AgentCanvas } from "./agent-canvas.tsx";
 import { CellPicker } from "./cell-picker.tsx";
 import { MetricsPlot } from "./metrics-plot.tsx";
@@ -117,6 +118,15 @@ export function formatMetric(value: number): string {
 }
 
 /** The viewer plays and steps on the space bar and the arrow keys anywhere on its page; a key meant for a control stops at the control. */
+/**
+ * The speed in words.
+ * @param speed - How many ticks a second.
+ * @returns For example "20 ticks per second".
+ */
+function ticksPerSecond(speed: number): string {
+  return `${String(speed)} ${speed === 1 ? "tick" : "ticks"} per second`;
+}
+
 function keepKey(event: KeyboardEvent): void {
   event.stopPropagation();
 }
@@ -332,14 +342,15 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
         </Text>
         <Slider
           className={speedSlider}
-          label={(value) => `${String(value)} ticks per second`}
+          classNames={{ label: labelBefore }}
+          label={ticksPerSecond}
           max={SPEED.max}
           min={SPEED.min}
           onChange={actions.setSpeed}
           onKeyDown={keepKey}
           size="sm"
           thumbLabel="Speed"
-          thumbValueText={() => `${String(state.speed)} ticks per second`}
+          thumbValueText={() => ticksPerSecond(state.speed)}
           value={state.speed}
         />
       </Group>

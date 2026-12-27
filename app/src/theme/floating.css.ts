@@ -38,3 +38,9 @@ export const sliderLabel = style({
   // Mantine gives the thumb its place along the track as a percentage, which `translate` takes of the words' own width.
   translate: "calc(50% - var(--slider-thumb-offset)) 0",
 });
+
+/** The words over the thumb of a slider with a track shorter than its words and with nothing but the window's edge past its end: they end at the thumb's middle wherever it is, so they reach over what stands before the slider and never past it. */
+export const labelBefore = style({
+  // The doubled class outranks the shift every slider's words are given.
+  selectors: { "&&": { translate: "-50% 0" } },
+});
