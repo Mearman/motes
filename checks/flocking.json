@@ -1,0 +1,50 @@
+{
+  "behaviour": "The boids turn to fly together, near each other and apart by about the distance they keep, and go on doing so; without alignment they never do.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.85,
+          "metric": "polarisation.mean"
+        },
+        {
+          "atLeast": 0.8,
+          "metric": "meanNearestNeighbour.min"
+        },
+        {
+          "atMost": 2,
+          "metric": "flocks.mean"
+        }
+      ],
+      "name": "the boids fly as a flock",
+      "observe": {
+        "every": 20,
+        "from": 400
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 2000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0.5,
+          "metric": "polarisation.mean"
+        }
+      ],
+      "name": "without alignment they fly their own ways",
+      "observe": {
+        "every": 20,
+        "from": 400
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 4000,
+      "values": {
+        "alignment": 0
+      }
+    }
+  ],
+  "model": "flocking"
+}

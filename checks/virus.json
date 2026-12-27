@@ -1,0 +1,58 @@
+{
+  "behaviour": "An outbreak sweeps through most of the network and ends when too few can catch it; below the transmission threshold it dies out at once.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.6,
+          "metric": "attack_rate"
+        },
+        {
+          "atLeast": 50,
+          "metric": "infected.max"
+        },
+        {
+          "atMost": 0,
+          "metric": "infected"
+        },
+        {
+          "atMost": 0,
+          "metric": "population.sd"
+        }
+      ],
+      "name": "an outbreak sweeps the network and ends",
+      "observe": {
+        "every": 2,
+        "from": 0
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 1000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0.15,
+          "metric": "attack_rate"
+        },
+        {
+          "atMost": 0,
+          "metric": "infected"
+        }
+      ],
+      "name": "a weak virus dies out",
+      "observe": {
+        "every": 2,
+        "from": 0
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 1000,
+      "values": {
+        "transmission": 0.02
+      }
+    }
+  ],
+  "model": "virus"
+}

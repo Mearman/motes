@@ -1,0 +1,59 @@
+{
+  "behaviour": "The weak starve early and the population then lasts, its wealth growing and unequal, on sugar that keeps growing back.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 40,
+          "metric": "population.min"
+        },
+        {
+          "atLeast": 0.2,
+          "metric": "gini.min"
+        },
+        {
+          "atMost": 0.6,
+          "metric": "gini.max"
+        },
+        {
+          "atLeast": 50,
+          "metric": "mean_wealth.drift"
+        },
+        {
+          "atLeast": 400,
+          "metric": "sugar.min"
+        }
+      ],
+      "name": "a population lasts and its wealth is unequal",
+      "observe": {
+        "every": 20,
+        "from": 300
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 3000
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 150,
+          "metric": "population.start"
+        },
+        {
+          "atMost": 140,
+          "metric": "population"
+        }
+      ],
+      "name": "the weak starve",
+      "observe": {
+        "every": 20,
+        "from": 0
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 300
+    }
+  ],
+  "model": "sugarscape"
+}

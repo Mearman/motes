@@ -1,0 +1,107 @@
+[
+  {
+    "command": "motes search droplets --searcher grid --objective deepest.max:min --objective lowlandShare.min:max --budget 640 --replicates 8 --ticks 2000 --observe 100:20 --aggregate worst --param-range capacity=2,2.5,3,3.5,4 --param-range rain=0.01,0.02,0.04,0.06 --param-range relief=4,6,9,12 --seed 11 --batch-size 64 --jobs 4",
+    "model": "droplets",
+    "question": "Which capacities keep every pool within its rim, over how much rain and relief?"
+  },
+  {
+    "command": "motes search fire-succession --searcher grid --objective forest.max:max --objective forest.min:min --budget 672 --replicates 6 --ticks 3000 --observe 200:10 --aggregate worst --param-range lightning=0.000002,0.000005,0.00001,0.00002,0.00005,0.0001,0.0002,0.0005 --param-range spread=0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65,0.7,0.75,0.8 --param neighbourhood=von-neumann --seed 1 --batch-size 64 --jobs 4",
+    "model": "fire-succession",
+    "question": "Which lightning and spread let forests burn and grow back with the von-neumann neighbourhood?"
+  },
+  {
+    "command": "motes search fire-succession --searcher grid --objective forest.max:max --objective forest.min:min --budget 672 --replicates 6 --ticks 3000 --observe 200:10 --aggregate worst --param-range lightning=0.000002,0.000005,0.00001,0.00002,0.00005,0.0001,0.0002,0.0005 --param-range spread=0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65,0.7,0.75,0.8 --param neighbourhood=moore --seed 1 --batch-size 64 --jobs 4",
+    "model": "fire-succession",
+    "question": "Which lightning and spread let forests burn and grow back with the moore neighbourhood?"
+  },
+  {
+    "command": "motes search flocking --searcher lhs --objective polarisation.min:max --objective meanNearestNeighbour.min:max --budget 800 --replicates 8 --ticks 4000 --observe 400:20 --aggregate worst --param-range alignment=0.2:1 --param-range cohesion=0.02:0.4 --param-range separation=0.2:1 --param-range count=50:110 --seed 11 --batch-size 64 --jobs 4",
+    "model": "flocking",
+    "question": "Which strengths of steering keep the boids flying as one from soon after the start?"
+  },
+  {
+    "command": "motes search heavens-river --searcher grid --objective interior_mean_tech.min:max --objective focus_resistance.min:max --budget 21 --replicates 3 --ticks 3000 --observe 1500:50 --aggregate worst --param-range surveillance=0.48,0.49,0.5,0.51,0.52,0.53,0.54 --param segments=360 --param focusSegment=180 --seed 1 --batch-size 64 --jobs 4",
+    "model": "heavens-river",
+    "question": "Which surveillance leaves its contest with the technology and the resistance undecided?"
+  },
+  {
+    "command": "motes search life --searcher grid --objective alive.sd:max --objective alive.min:max --budget 192 --replicates 16 --ticks 3000 --observe 60:60 --aggregate worst --param-range size=32,48,64,96 --param-range density=0.2,0.3,0.4 --seed 1 --batch-size 64 --jobs 4",
+    "model": "life",
+    "question": "For how long does the pattern go on changing, by the size of the torus and the starting density?"
+  },
+  {
+    "command": "motes search life-cubic --searcher grid --objective alive.sd:max --objective density.max:min --budget 1440 --replicates 3 --ticks 200 --observe 50:1 --aggregate worst --param-range survive_min=2,3,4,5,6 --param-range survive_max=5,6,7,8,9,10 --param-range birth_min=4,5,6,7 --param-range birth_max=5,6,7,8 --param density=0.2 --seed 1 --batch-size 64 --jobs 4",
+    "model": "life-cubic",
+    "question": "Which rules keep births and deaths going, and do the rules a count away do so too?"
+  },
+  {
+    "command": "motes search life-hypercubic --searcher random --objective alive.sd:max --objective density.max:min --budget 1500 --replicates 3 --ticks 100 --observe 40:1 --aggregate worst --param-range survive_min=11:17 --param-range survive_max=18:26 --param-range birth_min=6:9 --param-range birth_max=7:12 --param density=0.2 --seed 1 --batch-size 64 --jobs 4",
+    "model": "life-hypercubic",
+    "question": "Which rules keep births and deaths going in four dimensions?"
+  },
+  {
+    "command": "motes search life-hypercubic --searcher grid --objective density.min:max --objective alive.crossings:max --budget 700 --replicates 4 --ticks 400 --observe 50:1 --aggregate worst --param-range survive_max=22,23,24,25,26 --param-range birth_min=6,7,8,9,10 --param-range birth_max=7,8,9,10,11,12,13 --param survive_min=14 --param size=7 --seed 11 --batch-size 64 --jobs 4",
+    "model": "life-hypercubic",
+    "question": "Which of the rules under which a cell survives from 14 neighbours keep going, and do so with every bound moved by one in turn?"
+  },
+  {
+    "command": "motes search life-hypercubic --searcher grid --objective density.min:max --objective alive.crossings:max --budget 700 --replicates 4 --ticks 400 --observe 50:1 --aggregate worst --param-range survive_max=22,23,24,25,26 --param-range birth_min=6,7,8,9,10 --param-range birth_max=7,8,9,10,11,12,13 --param survive_min=15 --param size=7 --seed 11 --batch-size 64 --jobs 4",
+    "model": "life-hypercubic",
+    "question": "Which of the rules under which a cell survives from 15 neighbours keep going, and do so with every bound moved by one in turn?"
+  },
+  {
+    "command": "motes search life-hypercubic --searcher grid --objective density.min:max --objective alive.crossings:max --budget 288 --replicates 4 --ticks 400 --observe 50:1 --aggregate worst --param-range size=6,7,8 --param-range survive_min=12,13,14,15 --param-range survive_max=23,24,25 --param-range birth_max=8,9 --param birth_min=7 --seed 11 --batch-size 64 --jobs 4",
+    "model": "life-hypercubic",
+    "question": "Do the rules that keep going do so on smaller and larger tori?"
+  },
+  {
+    "command": "motes search percolation --searcher grid --objective spans:max --objective clusters:max --budget 3200 --replicates 200 --ticks 0 --observe 0:1 --aggregate worst --param-range occupation=0.55:0.7 --seed 1 --batch-size 64 --jobs 4",
+    "model": "percolation",
+    "question": "At which occupation does one cluster always span the lattice while others remain?"
+  },
+  {
+    "command": "motes search planet --searcher grid --objective organisms.min:max --objective relief.drift:min --budget 512 --replicates 16 --ticks 6000 --observe 100:100 --aggregate worst --param-range evaporation=5,6,7,8 --param-range soil=13,15 --param-range mutation=0.2,0.3 --param-range size=8,10 --param harshness=2 --param uplift=1 --seed 31 --batch-size 64 --jobs 4",
+    "model": "planet",
+    "question": "Which climates and soils keep life going for six thousand ticks?"
+  },
+  {
+    "command": "motes search predator-prey --searcher lhs --objective sheep.min:max --objective wolves.min:max --budget 720 --replicates 6 --ticks 10000 --observe 200:10 --aggregate worst --param-range sheep_gain=4:8 --param-range wolf_gain=10:20 --param-range sheep_reproduction=0.08:0.16 --param-range wolf_reproduction=0.03:0.1 --param-range regrowth_time=18:34 --seed 11 --batch-size 64 --jobs 4",
+    "model": "predator-prey",
+    "question": "Which rates keep both populations well clear of dying out for ten thousand ticks?"
+  },
+  {
+    "command": "motes search rain-flow --searcher grid --objective wetShare.mean:min --objective lowlandShare.min:max --budget 288 --replicates 8 --ticks 3000 --observe 1000:100 --aggregate worst --param-range rain=0.0002,0.0005,0.001,0.002,0.003,0.005,0.007,0.01,0.02 --param-range relief=4,6,9,12 --seed 1 --batch-size 64 --jobs 4",
+    "model": "rain-flow",
+    "question": "How much rain leaves dry land between the pools and rivers?"
+  },
+  {
+    "command": "motes search reaction-diffusion --searcher grid --objective varianceV.min:max --objective meanV.max:min --budget 63 --replicates 1 --ticks 6000 --observe 300:300 --aggregate worst --param-range feed=0.034,0.036,0.038,0.04,0.042,0.044,0.046,0.048,0.05 --param-range kill=0.059,0.06,0.061,0.062,0.063,0.064,0.0645 --seed 11 --batch-size 64 --jobs 4",
+    "model": "reaction-diffusion",
+    "question": "Where between fading out and filling the field evenly does a pattern spread and last?"
+  },
+  {
+    "command": "motes search reservoir-valley --searcher grid --objective floodedArea:min --objective storedVolume.min:max --budget 270 --replicates 6 --ticks 4000 --observe 400:100 --aggregate worst --param-range damHeight=0:8 --param-range rain=0.005,0.0075,0.01,0.015,0.02 --seed 1 --batch-size 64 --jobs 4",
+    "model": "reservoir-valley",
+    "question": "Which dams store part of a storm and flood part of the land, by how hard it rains?"
+  },
+  {
+    "command": "motes search seed-dispersal --searcher grid --objective population.min:max --objective clumping.mean:max --budget 420 --replicates 5 --ticks 2000 --observe 300:50 --aggregate worst --param-range dispersal=1,1.5,2,3,5,8,12 --param-range fecundity=0.1,0.15,0.2,0.25 --param-range mortality=0.03,0.04,0.05 --seed 11 --batch-size 64 --jobs 4",
+    "model": "seed-dispersal",
+    "question": "Which rates of seeding and dying leave the plants room, so the distance seeds fly shows in how they lie?"
+  },
+  {
+    "command": "motes search termites --searcher grid --objective clusters.mean:min --objective meanPileSize.min:max --budget 250 --replicates 5 --ticks 6000 --observe 1000:100 --aggregate worst --param-range termites=5,10,15,20,30,40,60,80,120,160 --param-range density=0.05,0.1,0.15,0.2,0.25 --seed 11 --batch-size 64 --jobs 4",
+    "model": "termites",
+    "question": "How few and how large do the piles become, by the number of termites and chips?"
+  },
+  {
+    "command": "motes search traffic --searcher grid --objective jams.min:max --objective flow.mean:max --budget 168 --replicates 8 --ticks 3000 --observe 200:1 --aggregate worst --param-range density=0.2,0.25,0.3,0.325,0.35,0.375,0.4 --param-range slowdown=0.2,0.3,0.4 --seed 11 --batch-size 64 --jobs 4",
+    "model": "traffic",
+    "question": "From which density are there always jams, and does the traffic still flow?"
+  },
+  {
+    "command": "motes search watershed --searcher grid --objective stored.mean:min --objective unsettled.max:min --budget 64 --replicates 8 --ticks 2000 --observe 500:100 --aggregate worst --param-range rain=0.0002,0.0005,0.001,0.002,0.003,0.005,0.007,0.01 --seed 1 --batch-size 64 --jobs 4",
+    "model": "watershed",
+    "question": "How much rain pools in the basins without covering the divides?"
+  }
+]

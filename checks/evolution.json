@@ -1,0 +1,81 @@
+{
+  "behaviour": "The mean trait climbs to the optimum from either side and stays there, with its variance held low, while the population lasts. With flat fitness it only drifts and the variance stays wide.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.4,
+          "metric": "mean_trait.min"
+        },
+        {
+          "atMost": 0.6,
+          "metric": "mean_trait.max"
+        },
+        {
+          "atMost": 0.004,
+          "metric": "variance.max"
+        },
+        {
+          "atLeast": 150,
+          "metric": "population.min"
+        }
+      ],
+      "name": "the trait climbs to the optimum and stays",
+      "observe": {
+        "every": 25,
+        "from": 300
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 3000
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 0.45,
+          "metric": "mean_trait.min"
+        },
+        {
+          "atMost": 0.55,
+          "metric": "mean_trait.max"
+        },
+        {
+          "atLeast": 200,
+          "metric": "population.min"
+        }
+      ],
+      "name": "it falls to the optimum from above",
+      "observe": {
+        "every": 25,
+        "from": 300
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000,
+      "values": {
+        "initial_trait": 0.8
+      }
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 0.005,
+          "metric": "variance.mean"
+        }
+      ],
+      "name": "flat fitness leaves the variance wide",
+      "observe": {
+        "every": 25,
+        "from": 300
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000,
+      "values": {
+        "selection": 0
+      }
+    }
+  ],
+  "model": "evolution"
+}

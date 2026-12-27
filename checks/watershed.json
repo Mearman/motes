@@ -1,0 +1,40 @@
+{
+  "behaviour": "Every cell takes the label of the basin it drains to and keeps it, while rain pools in the basins without moving a divide.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "unsettled.max"
+        },
+        {
+          "atMost": 0,
+          "metric": "basins.sd"
+        },
+        {
+          "atMost": 1e-9,
+          "metric": "divideShare.sd"
+        },
+        {
+          "atLeast": 10,
+          "metric": "basins"
+        },
+        {
+          "atLeast": 20,
+          "atMost": 600,
+          "metric": "stored"
+        }
+      ],
+      "name": "the basins settle and stay",
+      "observe": {
+        "every": 50,
+        "from": 100
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000
+    }
+  ],
+  "model": "watershed"
+}

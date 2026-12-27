@@ -1,0 +1,113 @@
+{
+  "behaviour": "The heat evens out from a hot spot or random hot cells, with wrapped or insulated edges, and its total never changes.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "total.sd"
+        },
+        {
+          "atLeast": 50,
+          "metric": "spread.start"
+        },
+        {
+          "atMost": 2,
+          "metric": "spread"
+        }
+      ],
+      "name": "spot heat evens out with periodic edges",
+      "observe": {
+        "every": 50,
+        "from": 0
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 3000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "total.sd"
+        },
+        {
+          "atLeast": 50,
+          "metric": "spread.start"
+        },
+        {
+          "atMost": 2,
+          "metric": "spread"
+        }
+      ],
+      "name": "random heat evens out with periodic edges",
+      "observe": {
+        "every": 50,
+        "from": 0
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 3000,
+      "values": {
+        "start": "random"
+      }
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "total.sd"
+        },
+        {
+          "atLeast": 50,
+          "metric": "spread.start"
+        },
+        {
+          "atMost": 2,
+          "metric": "spread"
+        }
+      ],
+      "name": "spot heat evens out with insulating edges",
+      "observe": {
+        "every": 50,
+        "from": 0
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 3000,
+      "values": {
+        "boundary": "insulating"
+      }
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "total.sd"
+        },
+        {
+          "atLeast": 50,
+          "metric": "spread.start"
+        },
+        {
+          "atMost": 2,
+          "metric": "spread"
+        }
+      ],
+      "name": "random heat evens out with insulating edges",
+      "observe": {
+        "every": 50,
+        "from": 0
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 3000,
+      "values": {
+        "boundary": "insulating",
+        "start": "random"
+      }
+    }
+  ],
+  "model": "heat-diffusion"
+}

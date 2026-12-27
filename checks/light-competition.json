@@ -1,0 +1,58 @@
+{
+  "behaviour": "The plants that start taller shade the others and pull ahead: a hierarchy of sizes emerges and lasts, and without shade it does not.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.28,
+          "metric": "inequality.min"
+        },
+        {
+          "atMost": 0.6,
+          "metric": "inequality.max"
+        },
+        {
+          "atMost": 0,
+          "metric": "plants.sd"
+        },
+        {
+          "atLeast": 90,
+          "metric": "plants"
+        },
+        {
+          "atLeast": 80,
+          "metric": "soil.min"
+        }
+      ],
+      "name": "a hierarchy emerges and lasts",
+      "observe": {
+        "every": 100,
+        "from": 500
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 6000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0.22,
+          "metric": "inequality.max"
+        }
+      ],
+      "name": "without shade the plants stay alike",
+      "observe": {
+        "every": 100,
+        "from": 500
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 6000,
+      "values": {
+        "shade": 0
+      }
+    }
+  ],
+  "model": "light-competition"
+}

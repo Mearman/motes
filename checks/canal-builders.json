@@ -1,0 +1,62 @@
+{
+  "behaviour": "In canal mode the diggers cut beds that bring the rain to the target basin of every terrain and then hold it full; without them the water finds most basins by chance and some never. In dam mode they raise the land and hold water back.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 4,
+          "metric": "delivered.min"
+        }
+      ],
+      "name": "canals fill the basin and keep it full",
+      "observe": {
+        "every": 100,
+        "from": 1000
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 4000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 1,
+          "metric": "delivered.max",
+          "share": 0.1
+        }
+      ],
+      "name": "without diggers some basins stay dry",
+      "observe": {
+        "every": 100,
+        "from": 1000
+      },
+      "replicates": 16,
+      "seed": 1,
+      "ticks": 4000,
+      "values": {
+        "diggers": 0
+      }
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 0.2,
+          "metric": "meanHeight.drift"
+        }
+      ],
+      "name": "dams raise the land",
+      "observe": {
+        "every": 100,
+        "from": 1000
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 4000,
+      "values": {
+        "mode": "dam"
+      }
+    }
+  ],
+  "model": "canal-builders"
+}

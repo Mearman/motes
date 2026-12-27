@@ -1,0 +1,36 @@
+{
+  "behaviour": "The rabbits settle at the number the grass can carry and neither die out nor eat it bare.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 40,
+          "metric": "rabbits.min"
+        },
+        {
+          "atMost": 250,
+          "metric": "rabbits.max"
+        },
+        {
+          "atLeast": -25,
+          "atMost": 25,
+          "metric": "rabbits.drift"
+        },
+        {
+          "atLeast": 150,
+          "metric": "grass.min"
+        }
+      ],
+      "name": "the population settles at a carrying capacity",
+      "observe": {
+        "every": 10,
+        "from": 300
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 4000
+    }
+  ],
+  "model": "rabbits-grass"
+}

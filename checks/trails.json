@@ -1,0 +1,35 @@
+{
+  "behaviour": "The walkers explore the whole torus, and each goes on drawing its path until the path is as long as a trail and starts again.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 800,
+          "metric": "explored"
+        },
+        {
+          "atLeast": 700,
+          "metric": "trail.max"
+        },
+        {
+          "atMost": 100,
+          "metric": "trail.min"
+        },
+        {
+          "atLeast": 20,
+          "metric": "trail.crossings"
+        }
+      ],
+      "name": "every walker draws, clears and draws again",
+      "observe": {
+        "every": 7,
+        "from": 300
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000
+    }
+  ],
+  "model": "trails"
+}

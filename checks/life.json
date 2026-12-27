@@ -1,0 +1,31 @@
+{
+  "behaviour": "The pattern goes on changing long after its start, thins out to a few percent of the cells and never dies out.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 15,
+          "metric": "alive.min"
+        },
+        {
+          "atLeast": 3,
+          "metric": "alive.sd"
+        },
+        {
+          "atMost": 0.25,
+          "metric": "density.max"
+        }
+      ],
+      "name": "the pattern lives on",
+      "observe": {
+        "every": 20,
+        "from": 60
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000
+    }
+  ],
+  "model": "life"
+}

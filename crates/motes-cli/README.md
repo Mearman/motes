@@ -271,6 +271,8 @@ $ motes analyse merge a1.jsonl a2.jsonl --out merged.json
 
 Every point prints one line of JSON: the model, the case, the parameter `moved`, whether it `passed`, and for each criterion the number of seeds that `held` and the `lowest`, `mean` and `highest` value. The exit status is 1 when a point fails.
 
+The repository keeps such a file for every shipped model in [`checks`](https://github.com/Mearman/motes/tree/main/checks), and CI runs them all.
+
 ## Reference
 
 Every command, flag and default, in the order `motes <command> --help` lists them. A flag marked "repeat" may appear more than once. A default of "none" means the flag is optional and absent unless given.

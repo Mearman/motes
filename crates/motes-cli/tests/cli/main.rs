@@ -7,3 +7,4 @@ mod link;
 mod parameter_shape;
 mod pen;
 mod readme;
+mod searches;

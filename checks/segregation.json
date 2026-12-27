@@ -1,0 +1,50 @@
+{
+  "behaviour": "The agents' mild preference sorts the lattice into clusters, where every one is content; agents that accept any neighbours stay mixed.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.65,
+          "metric": "segregation.min"
+        },
+        {
+          "atMost": 0,
+          "metric": "unhappy.max"
+        },
+        {
+          "atMost": 0,
+          "metric": "agents.sd"
+        }
+      ],
+      "name": "the agents sort themselves and settle",
+      "observe": {
+        "every": 50,
+        "from": 100
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 1000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0.56,
+          "metric": "segregation.max"
+        }
+      ],
+      "name": "agents that accept anyone stay mixed",
+      "observe": {
+        "every": 50,
+        "from": 100
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 1000,
+      "values": {
+        "tolerance": 0
+      }
+    }
+  ],
+  "model": "segregation"
+}

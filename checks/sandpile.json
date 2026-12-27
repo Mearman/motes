@@ -1,0 +1,83 @@
+{
+  "behaviour": "The pile grows until it is critical and stays there: grains go on falling, most topple nothing and some set off avalanches, small and large, wherever the grains fall.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 1100,
+          "metric": "grains.min"
+        },
+        {
+          "atMost": 1290,
+          "metric": "grains.max"
+        },
+        {
+          "atLeast": -20,
+          "atMost": 20,
+          "metric": "grains.drift"
+        },
+        {
+          "atMost": 0,
+          "metric": "avalanche.min"
+        },
+        {
+          "atLeast": 12,
+          "metric": "avalanche.max"
+        },
+        {
+          "atLeast": 500,
+          "metric": "avalanche.crossings"
+        }
+      ],
+      "name": "a pile fed at random stays critical",
+      "observe": {
+        "every": 1,
+        "from": 4000
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 20000
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 1100,
+          "metric": "grains.min"
+        },
+        {
+          "atMost": 1290,
+          "metric": "grains.max"
+        },
+        {
+          "atLeast": -20,
+          "atMost": 20,
+          "metric": "grains.drift"
+        },
+        {
+          "atMost": 0,
+          "metric": "avalanche.min"
+        },
+        {
+          "atLeast": 12,
+          "metric": "avalanche.max"
+        },
+        {
+          "atLeast": 500,
+          "metric": "avalanche.crossings"
+        }
+      ],
+      "name": "a pile fed at its centre stays critical",
+      "observe": {
+        "every": 1,
+        "from": 4000
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 20000,
+      "values": {
+        "drive": "centre"
+      }
+    }
+  ],
+  "model": "sandpile"
+}

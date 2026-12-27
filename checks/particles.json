@@ -1,0 +1,116 @@
+{
+  "behaviour": "The spheres push apart where they overlap and share their energy, so it evens out while its total never changes, in every number of dimensions.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "energy.sd"
+        },
+        {
+          "atMost": 4,
+          "metric": "spread.mean"
+        },
+        {
+          "atLeast": 10,
+          "metric": "contacts.min"
+        }
+      ],
+      "name": "energy evens out on a plane",
+      "observe": {
+        "every": 20,
+        "from": 200
+      },
+      "perturb": 0.1,
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 2000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "energy.sd"
+        },
+        {
+          "atMost": 1,
+          "metric": "spread.max"
+        },
+        {
+          "atLeast": 300,
+          "metric": "contacts.min"
+        }
+      ],
+      "name": "it evens out on a line",
+      "observe": {
+        "every": 20,
+        "from": 200
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 2000,
+      "values": {
+        "dimensions": 1
+      }
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "energy.sd"
+        },
+        {
+          "atMost": 2,
+          "metric": "spread"
+        },
+        {
+          "atLeast": 2,
+          "metric": "contacts.max"
+        }
+      ],
+      "name": "it evens out in a volume",
+      "observe": {
+        "every": 20,
+        "from": 200
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 2000,
+      "values": {
+        "dimensions": 3
+      }
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0,
+          "metric": "energy.sd"
+        },
+        {
+          "atLeast": 4,
+          "metric": "spread.start"
+        },
+        {
+          "atMost": 4,
+          "metric": "spread"
+        },
+        {
+          "atLeast": 2,
+          "metric": "contacts.max"
+        }
+      ],
+      "name": "it evens out in four dimensions",
+      "observe": {
+        "every": 20,
+        "from": 0
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 4000,
+      "values": {
+        "dimensions": 4
+      }
+    }
+  ],
+  "model": "particles"
+}

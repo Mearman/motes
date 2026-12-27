@@ -1,0 +1,53 @@
+{
+  "behaviour": "Domains of agreement coarsen until one opinion remains under the voter rule. Under the majority rule they coarsen until every cell agrees with its neighbours' majority, which leaves smooth domains in place.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.4,
+          "metric": "interface.start"
+        },
+        {
+          "atLeast": 1,
+          "metric": "consensus"
+        },
+        {
+          "atMost": 1,
+          "metric": "consensus.crossings"
+        }
+      ],
+      "name": "one opinion remains",
+      "observe": {
+        "every": 100,
+        "from": 0
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 20000
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 0.4,
+          "metric": "interface.start"
+        },
+        {
+          "atMost": 0.2,
+          "metric": "interface"
+        }
+      ],
+      "name": "majorities leave smooth domains",
+      "observe": {
+        "every": 20,
+        "from": 0
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 2000,
+      "values": {
+        "rule": "majority"
+      }
+    }
+  ],
+  "model": "voting"
+}

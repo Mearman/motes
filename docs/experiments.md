@@ -46,7 +46,7 @@ The rest of the form sets how much work the search does:
 
 Under "The same search on the command line", the page shows the `motes search` command for the experiment. A model that is not the library's has no such command, since the command line searches models by name. The page also names any setting the command line has no flag for, because with one of those the command runs a different search. Those settings are the searcher's other than `--levels`, `--population`, `--initial-temperature`, `--final-temperature` and `--step-size`.
 
-The command line also has `motes check`, which says whether given values meet criteria at every seed, and at small steps around them.
+The command line also has `motes check`, which says whether given values meet criteria at every seed, and at small steps around them. The shipped models' defaults were chosen by searches kept in the repository and are held to such criteria in CI: see [`checks`](../checks/README.md).
 
 ## Links
 

@@ -1,0 +1,105 @@
+{
+  "behaviour": "Fires clear the forest to grass, which grows back through shrub to forest until it burns again: neither an unbroken forest nor grass that burns for ever, whichever neighbours the fire spreads to. Without lightning the landscape turns to forest.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atMost": 0.5,
+          "metric": "forest.min"
+        },
+        {
+          "atLeast": 0.6,
+          "metric": "forest.max"
+        },
+        {
+          "atLeast": 0.2,
+          "metric": "forest.mean"
+        },
+        {
+          "atLeast": 6,
+          "metric": "forest.crossings"
+        },
+        {
+          "atLeast": 0.2,
+          "metric": "grass.max"
+        },
+        {
+          "atLeast": 2304,
+          "metric": "burnt"
+        }
+      ],
+      "name": "forests burn and grow back",
+      "observe": {
+        "every": 10,
+        "from": 200
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 6000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 0.5,
+          "metric": "forest.min"
+        },
+        {
+          "atLeast": 0.6,
+          "metric": "forest.max"
+        },
+        {
+          "atLeast": 0.2,
+          "metric": "forest.mean"
+        },
+        {
+          "atLeast": 6,
+          "metric": "forest.crossings"
+        },
+        {
+          "atLeast": 0.2,
+          "metric": "grass.max"
+        },
+        {
+          "atLeast": 2304,
+          "metric": "burnt"
+        }
+      ],
+      "name": "they do with fire spreading to eight neighbours",
+      "observe": {
+        "every": 10,
+        "from": 200
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 6000,
+      "values": {
+        "neighbourhood": "moore"
+      }
+    },
+    {
+      "criteria": [
+        {
+          "atLeast": 1,
+          "metric": "forest.min"
+        },
+        {
+          "atMost": 0,
+          "metric": "burnt"
+        }
+      ],
+      "name": "without lightning the forest stands",
+      "observe": {
+        "every": 50,
+        "from": 200
+      },
+      "replicates": 8,
+      "seed": 1,
+      "ticks": 3000,
+      "values": {
+        "lightning": 0
+      }
+    }
+  ],
+  "model": "fire-succession"
+}

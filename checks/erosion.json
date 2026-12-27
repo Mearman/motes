@@ -1,0 +1,62 @@
+{
+  "behaviour": "Rain cuts the steep cells and lays the sediment down where the flow slows, so the terrain smooths and in the end lies flat, with the ground and the sediment adding up to what there was.",
+  "cases": [
+    {
+      "criteria": [
+        {
+          "atLeast": 0.1,
+          "metric": "roughness.start"
+        },
+        {
+          "atMost": 0.05,
+          "metric": "roughness"
+        },
+        {
+          "atLeast": 50,
+          "metric": "exported"
+        },
+        {
+          "atLeast": 2,
+          "metric": "suspended.max"
+        },
+        {
+          "atMost": 0,
+          "metric": "solid.sd"
+        }
+      ],
+      "name": "the terrain smooths and nothing is lost",
+      "observe": {
+        "every": 100,
+        "from": 0
+      },
+      "perturb": 0.1,
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 6000
+    },
+    {
+      "criteria": [
+        {
+          "atMost": 1e-9,
+          "metric": "roughness.sd"
+        },
+        {
+          "atMost": 0,
+          "metric": "exported"
+        }
+      ],
+      "name": "without erosion it stands",
+      "observe": {
+        "every": 100,
+        "from": 0
+      },
+      "replicates": 4,
+      "seed": 1,
+      "ticks": 3000,
+      "values": {
+        "erodibility": 0
+      }
+    }
+  ],
+  "model": "erosion"
+}
