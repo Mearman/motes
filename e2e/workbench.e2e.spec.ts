@@ -262,7 +262,9 @@ test("the command palette opens with Ctrl+K and runs a command", async ({ page }
   await page.keyboard.press("Control+K");
   const search = page.getByRole("textbox", { name: "Search commands and models" });
   await expect(search).toBeFocused();
+  // Playwright's Firefox gives the text as an input method commits it, so this also checks that a composition's text stays in the search.
   await search.fill("Game of Life");
+  await expect(search).toHaveValue("Game of Life");
   await page.keyboard.press("Enter");
   await pageReady(page, "Game of Life", PAGE_OPEN_MS);
   expect(new URL(page.url()).hash).toMatch(/^#\/(?:model\/life|run\/)/u);

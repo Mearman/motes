@@ -114,6 +114,10 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
       searchProps={{
         "aria-label": "Search commands and models",
         leftSection: <IconSearch aria-hidden size={18} stroke={1.5} />,
+        // Spotlight draws its search again as an input method's composition ends. Text committed in one step has its input event only after that in Firefox, so without the text taken here the draw would put the old search back over it.
+        onCompositionEndCapture: (event) => {
+          setQuery(event.currentTarget.value);
+        },
         placeholder: "Search commands and models",
       }}
       shortcut={HOTKEYS.palette}
