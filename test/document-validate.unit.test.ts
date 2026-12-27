@@ -651,22 +651,94 @@ describe("what the rules allow of metrics, lists and routines", () => {
     expect(plain).toEqual([]);
   });
 
-  it("lets a sequential rule call a procedure that writes, and refuses a synchronous one", () => {
-    const clear = {
-      body: [{ field: "alive", k: "set", mote: { k: "local", name: "t" }, value: 0 }],
-      id: "clear",
-      params: [{ kind: "cell", name: "t", t: "mote" }],
+  describe("a procedure that writes, called from a rule", () => {
+    const CELL_PARAMETER = { kind: "cell", name: "plot", t: "mote" };
+    const PLOT = { k: "local", name: "plot" };
+    const NEIGHBOUR = { k: "pick", list: { k: "neighbours", of: ME } };
+    const procedure = (id: string, body: readonly unknown[]): unknown => ({
+      body,
+      id,
+      params: [CELL_PARAMETER],
       t: "procedure",
-    };
-    const invoke = { path: [...RULE_BODY, 2], value: { args: [ME], k: "invoke", name: "clear" } };
-    const sync = findings([{ path: FIRST_ROUTINE, value: clear }, invoke]);
-    expect(sync.map((found) => found.rule)).toEqual(["sequential-only"]);
-    const sequential = findings([
-      { path: FIRST_ROUTINE, value: clear },
-      invoke,
-      { path: ["rules", 0, "mode"], value: "seq" },
-    ]);
-    expect(sequential).toEqual([]);
+    });
+    const clear = procedure("clear", [{ field: "alive", k: "set", mote: PLOT, value: 0 }]);
+    const call = (name: string, mote: unknown): unknown => ({ args: [mote], k: "invoke", name });
+    const found = (
+      mode: "seq" | "sync",
+      routines: readonly unknown[],
+      step: unknown,
+    ): readonly string[] =>
+      findings([
+        { path: ["routines"], value: routines },
+        { path: [...RULE_BODY, 2], value: step },
+        { path: ["rules", 0, "mode"], value: mode },
+      ]).map(({ rule }) => rule);
+
+    it("writes the visited mote in either mode", () => {
+      expect(found("sync", [clear], call("clear", ME))).toEqual([]);
+      expect(found("seq", [clear], call("clear", ME))).toEqual([]);
+    });
+
+    it("writes the visited mote through a procedure that hands it on", () => {
+      const outer = procedure("outer", [call("clear", PLOT)]);
+      expect(found("sync", [clear, outer], call("outer", ME))).toEqual([]);
+      expect(found("sync", [outer, clear], call("outer", ME))).toEqual([]);
+    });
+
+    it("writes another mote only in a sequential rule", () => {
+      const outer = procedure("outer", [call("clear", PLOT)]);
+      expect(found("sync", [clear], call("clear", NEIGHBOUR))).toEqual(["sequential-only"]);
+      expect(found("sync", [clear, outer], call("outer", NEIGHBOUR))).toEqual(["sequential-only"]);
+      expect(found("seq", [clear], call("clear", NEIGHBOUR))).toEqual([]);
+    });
+
+    it("writes a mote it finds itself only in a sequential rule", () => {
+      const spread = procedure("spread", [
+        {
+          field: "alive",
+          k: "set",
+          mote: { k: "pick", list: { k: "neighbours", of: PLOT } },
+          value: 1,
+        },
+      ]);
+      expect(found("sync", [spread], call("spread", ME))).toEqual(["sequential-only"]);
+      expect(found("seq", [spread], call("spread", ME))).toEqual([]);
+    });
+
+    it("no longer writes the visited mote once it gives its parameter another", () => {
+      const moved = procedure("moved", [
+        {
+          k: "assign",
+          name: "plot",
+          value: { k: "pick", list: { k: "neighbours", of: PLOT } },
+        },
+        { field: "alive", k: "set", mote: PLOT, value: 1 },
+      ]);
+      expect(found("sync", [moved], call("moved", ME))).toEqual(["sequential-only"]);
+    });
+
+    it("removes the visited agent in either mode, and another only in a sequential rule", () => {
+      const agent = { fields: [{ id: "energy", init: 0, t: "f64" }], id: "ant", patch: false };
+      const end = {
+        body: [{ k: "die", mote: { k: "local", name: "beast" } }],
+        id: "end",
+        params: [{ kind: "ant", name: "beast", t: "mote" }],
+        t: "procedure",
+      };
+      const dying = (mode: "seq" | "sync", mote: unknown): readonly string[] =>
+        findings([
+          { path: KINDS_END, value: agent },
+          { path: ["routines"], value: [end] },
+          {
+            path: ["rules", 1],
+            value: { body: [call("end", mote)], mode, name: "age", on: "ant" },
+          },
+        ]).map(({ rule }) => rule);
+      const other = { k: "moteAt", kind: "ant", slot: 0 };
+      expect(dying("sync", ME)).toEqual([]);
+      expect(dying("sync", other)).toEqual(["sequential-only"]);
+      expect(dying("seq", other)).toEqual([]);
+    });
   });
 
   it("holds a list of numbers in a local, and refuses one in a condition or where a number goes", () => {

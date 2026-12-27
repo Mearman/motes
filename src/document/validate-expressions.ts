@@ -793,13 +793,6 @@ export function checkCall(
       `A generated field may not call ${node.name}, which reads the world, draws or writes.`,
     );
   }
-  if (c.mode === "sync" && info.writes) {
-    c.report(
-      path,
-      "sequential-only",
-      `${node.name} writes, and a rule that runs all motes at once cannot call it; use a sequential rule.`,
-    );
-  }
   checkUses(callUses(c.model.usesOf(node.name), routine, node.args), path, c, node.name);
 
   return routine.t === "reporter" ? (routine.gives === "number" ? NUMBER : CONDITION) : undefined;

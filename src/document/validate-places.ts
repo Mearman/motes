@@ -17,12 +17,14 @@ const DOES: Readonly<Record<Exclude<Use["does"], "space">, string>> = {
   occupants: "finds the agents in a cell",
   pen: "changes a pen",
   position: "reads the position of an agent",
+  remove: "removes an agent",
   spawn: "spawns an agent",
   total: "totals a field over a kind",
   transfer: "transfers a conserved field",
+  write: "writes a field",
 };
 
-/** What the engine refuses wherever it is used in each place, with the rule that says so, as `ruleAccess`, `worldAccess` and `couplingAccess` of the model API refuse it. A rule's pens and transfers depend on the mote and the kind, and are checked apart. */
+/** What the engine refuses wherever it is used in each place, with the rule that says so, as `ruleAccess`, `worldAccess` and `couplingAccess` of the model API refuse it. A rule's pens, writes, removals and transfers depend on the mote or the kind, and are checked apart. */
 const REFUSED: Readonly<Record<Place, Partial<Record<Exclude<Use["does"], "space">, RuleId>>>> = {
   coupling: {
     count: "read-place",
@@ -80,6 +82,11 @@ interface Refusal {
   readonly rule: RuleId;
 }
 
+/** Whether the mote a use acts on is the one the rule visits. */
+function visits(mote: Expression | undefined): boolean {
+  return mote !== undefined && isMe(mote);
+}
+
 /**
  * Why a place refuses a use.
  * @param use - What the block does.
@@ -119,10 +126,18 @@ function refusalOf(use: Use, c: Context, through: string | undefined): Refusal |
     return undefined;
   }
   const called = through === undefined ? "" : `, and ${through} does otherwise`;
-  if (use.does === "pen" && (use.mote === undefined || !isMe(use.mote))) {
+  if (use.does === "pen" && !visits(use.mote)) {
     return {
       message: `A rule changes the pen of the mote it visits only; the setup changes any mote's${called}.`,
       rule: "pen-mote",
+    };
+  }
+  if (c.mode === "sync" && (use.does === "remove" || use.does === "write") && !visits(use.mote)) {
+    const verb = use.does === "remove" ? "remove" : "write to";
+
+    return {
+      message: `A rule that runs all motes at once ${use.does === "remove" ? "removes" : "writes"} only the visited mote${called}; use a sequential rule to ${verb} another.`,
+      rule: "sequential-only",
     };
   }
   if (use.does === "transfer" && use.kind !== c.visited?.id) {
@@ -176,10 +191,10 @@ function assigns(value: unknown, name: string): boolean {
 }
 
 /**
- * What a routine does, as a call of it sees it: a pen is of the mote a parameter was given, or of one the routine found itself.
+ * What a routine does, as a call of it sees it: a pen, a write and a removal are of the mote a parameter was given, or of one the routine found itself.
  * @param routine - The routine.
  * @param uses - What its blocks do, and those of the routines it calls.
- * @returns Each use once. The mote of a pen is a local that names a parameter the routine never assigns, or `undefined`.
+ * @returns Each use once. The mote it acts on is a local that names a parameter the routine never assigns, or `undefined`.
  */
 export function routineUses(routine: Routine, uses: readonly Use[]): readonly Use[] {
   const isParameter = (mote: Expression | undefined): boolean =>
@@ -188,7 +203,7 @@ export function routineUses(routine: Routine, uses: readonly Use[]): readonly Us
     routine.params.some((param) => param.name === mote.name) &&
     !assigns(routine.body, mote.name);
   const seen = uses.map((use): Use =>
-    use.does === "pen" ? { ...use, mote: isParameter(use.mote) ? use.mote : undefined } : use,
+    "mote" in use ? { ...use, mote: isParameter(use.mote) ? use.mote : undefined } : use,
   );
 
   return seen.filter((use, index) => seen.findIndex((other) => equal(other, use)) === index);
@@ -199,7 +214,7 @@ export function routineUses(routine: Routine, uses: readonly Use[]): readonly Us
  * @param uses - What the routine does, as `routineUses` gives it.
  * @param routine - The routine.
  * @param args - The arguments of the call.
- * @returns The uses, each pen's mote the argument its parameter was given.
+ * @returns The uses, the mote each acts on the argument its parameter was given.
  */
 export function callUses(
   uses: readonly Use[],
@@ -207,7 +222,7 @@ export function callUses(
   args: readonly Expression[],
 ): readonly Use[] {
   return uses.map((use): Use => {
-    if (use.does !== "pen" || typeof use.mote !== "object" || use.mote.k !== "local") {
+    if (!("mote" in use) || typeof use.mote !== "object" || use.mote.k !== "local") {
       return use;
     }
     const { name } = use.mote;

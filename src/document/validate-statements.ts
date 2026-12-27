@@ -18,7 +18,6 @@ import {
   equal,
   expect,
   fieldNamed,
-  isMe,
   kindNamed,
   same,
 } from "./validate-context.ts";
@@ -186,13 +185,7 @@ function writeTarget(
       );
     }
   }
-  if (c.mode === "sync" && !isMe(node.mote)) {
-    c.report(
-      [...path, "mote"],
-      "sequential-only",
-      "A rule that runs all motes at once writes only the visited mote; use a sequential rule to write to another.",
-    );
-  }
+  checkUses([{ does: "write", mote: node.mote }], [...path, "mote"], c);
   asNumber(node.value, [...path, "value"], c, "The value written");
 }
 
@@ -355,13 +348,7 @@ const statementHandlers: { readonly [K in StatementKind]: StatementHandler<K> } 
   },
   die: (node, path, c) => {
     asAgentMote(node.mote, [...path, "mote"], c, "The mote");
-    if (c.mode === "sync" && !isMe(node.mote)) {
-      c.report(
-        [...path, "mote"],
-        "sequential-only",
-        "A rule that runs all motes at once removes only the visited mote; use a sequential rule to remove another.",
-      );
-    }
+    checkUses([{ does: "remove", mote: node.mote }], [...path, "mote"], c);
     checkUses([{ does: "die" }], path, c);
   },
   emit: (node, path, c) => {

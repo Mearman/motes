@@ -76,7 +76,7 @@ export const VALIDATION_RULES = {
     "A routine never calls itself, directly or through others, so every program terminates.",
   schema: "The document has the shape its version defines.",
   "sequential-only":
-    "A rule that runs all motes at once writes only the visited mote, so a write to another mote or the death of another mote needs a sequential rule.",
+    "A rule that runs all motes at once writes and removes only the visited mote, itself or by a call, so a write to another mote or the death of another mote needs a sequential rule.",
   "signal-place":
     "The signals and links of a cell are read, and a signal is emitted, only in a rule, at the cell it visits.",
   "space-block":
