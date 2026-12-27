@@ -9,7 +9,13 @@ import {
   spaceShape,
   volumeLayout,
 } from "@mearman/motes/web";
-import type { DrawnSpace, ViewMode, ViewSelection, WorkerRequest, WorkerResponse } from "@mearman/motes/web";
+import type {
+  DrawnSpace,
+  ViewMode,
+  ViewSelection,
+  WorkerRequest,
+  WorkerResponse,
+} from "@mearman/motes/web";
 import { shapeChanges } from "../../test/support/shape-changes.ts";
 import { failingModel, FAILS_AFTER } from "../../test/support/failing-models.ts";
 import { budgetFor } from "../../test/support/test-budget.ts";
