@@ -34,3 +34,8 @@ export function precacheGlobs(runtimeDirectory: string): {
     globPatterns: ["**/*"],
   };
 }
+
+/**
+ * Matches no address, so Workbox gives every precached file a revision, a file whose name already carries a hash included, and stores each under its address with the revision in the query. Chromium reads a cached body inside the service worker's thread when the entry's address is the one the browser requested, and can drop that read before it ends, which fails the request with `net::ERR_ABORTED`. An entry under any other address is handed to the browser unread.
+ */
+export const NO_ADDRESS = /^$/u;

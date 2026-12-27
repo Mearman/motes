@@ -6,6 +6,7 @@ import { NEVER_CACHED } from "../offline-assets.ts";
 import { pythonRuntime } from "../python-runtime.ts";
 import { PYODIDE_DIRECTORY, VERSION_FILE } from "../src/offline/paths.ts";
 import { precacheEntries } from "../src/offline/precache-manifest.ts";
+import { serviceWorkerHost } from "./support/service-worker-host.ts";
 
 /** The app's build, which this check reads: `pnpm --filter motes-app build` writes it. */
 const DIST = join(import.meta.dirname, "..", "dist");
@@ -132,6 +133,19 @@ describe("the offline coverage of the app's build", () => {
       throw new Error(`the service worker serves nothing from ${runtime.cache}`);
     }
     expect(runtimePaths.filter((path) => !route.test(new URL(path, SERVED_AT).href))).toEqual([]);
+  });
+
+  it("looks up no file under the address it was requested at, which Chromium can answer with a body it then drops", async () => {
+    const ask = serviceWorkerHost(source, SERVED_AT.href);
+    const addresses = [...precached(source), ...runtimePaths].map(
+      (path) => new URL(path, SERVED_AT).href,
+    );
+    const answered = await Promise.all(
+      addresses.map(async (address) => ({ address, key: await ask(address) })),
+    );
+    expect(
+      answered.filter(({ address, key }) => !key.startsWith(`${address}?`)).map(({ key }) => key),
+    ).toEqual([]);
   });
 
   it("gives the page the cache name the service worker serves the Python runtime from", () => {

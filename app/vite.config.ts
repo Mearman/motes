@@ -9,7 +9,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import { basePathFrom } from "./base-path.ts";
 import { buildIdFrom } from "./build-id.ts";
 import { libraryAliases } from "./library-aliases.ts";
-import { precacheGlobs } from "./offline-assets.ts";
+import { NO_ADDRESS, precacheGlobs } from "./offline-assets.ts";
 import { pythonRuntime } from "./python-runtime.ts";
 import { BLOCKLY_MEDIA_DIRECTORY, PYODIDE_DIRECTORY, VERSION_FILE } from "./src/offline/paths.ts";
 import { colorSchemeScript } from "./src/theme/color-scheme.ts";
@@ -168,12 +168,23 @@ export default defineConfig({
       workbox: {
         // Every file the build writes is precached except the Python runtime, which is cached at run time, and the files `offline-assets.ts` leaves out.
         ...precacheGlobs(PYODIDE_DIRECTORY),
+        dontCacheBustURLsMatching: NO_ADDRESS,
         maximumFileSizeToCacheInBytes: PRECACHE_LIMIT_MEBIBYTES * BYTES_PER_MEBIBYTE,
         runtimeCaching: [
           {
             // Pyodide and the motes wheel are over Workbox's precache size limit and a visitor on a metered connection may not want them, so they are stored here as they are first fetched: by the page in the background once the shell is cached (see `src/offline/`), or by the Python worker. The service worker is this cache's only writer.
             handler: "CacheFirst",
-            options: { cacheName: PYTHON.cache },
+            options: {
+              cacheName: PYTHON.cache,
+              // Each file is stored under its address and looked up with a query added, which the match ignores, for the reason `NO_ADDRESS` gives. Workbox writes the function into the service worker as it is, so it uses no name from outside it.
+              matchOptions: { ignoreSearch: true },
+              plugins: [
+                {
+                  cacheKeyWillBeUsed: async ({ mode, request }) =>
+                    Promise.resolve(mode === "read" ? `${request.url}?cached` : request),
+                },
+              ],
+            },
             // A regular expression, which Workbox writes into the service worker as it is; a function would lose the names it closes over.
             urlPattern: new RegExp(
               `${BASE_PATH}${PYODIDE_DIRECTORY}`.replaceAll(/[$()*+.?[\\\]^{|}]/gu, "\\$&"),
