@@ -35,7 +35,7 @@
         },
         {
           "id": "action_tick",
-          "init": -1,
+          "init": -21,
           "t": "i32"
         },
         {
@@ -53,7 +53,7 @@
       "patch": false,
       "trivia": {
         "c": [
-          "A termite writes only itself: it records the action it took, the tick of it and the cell it put a chip down on, and the cells settle the books in a second pass. The tick of a termite that has not acted is -1, which no tick equals."
+          "A termite writes only itself: it records the action it took, the tick of it and the cell it put a chip down on, and the cells settle the books in a second pass. The tick of a termite that has not acted is -21, so long before the first tick that it has walked away already."
         ]
       }
     }
@@ -777,6 +777,43 @@
           "to": {
             "k": "local",
             "name": "here"
+          }
+        },
+        {
+          "clauses": [
+            {
+              "body": [
+                {
+                  "k": "stop"
+                }
+              ],
+              "when": {
+                "a": {
+                  "a": {
+                    "k": "tick"
+                  },
+                  "b": {
+                    "field": "action_tick",
+                    "k": "of",
+                    "mote": {
+                      "k": "me"
+                    }
+                  },
+                  "k": "arith",
+                  "op": "-"
+                },
+                "b": 20,
+                "k": "cmp",
+                "op": "<="
+              }
+            }
+          ],
+          "k": "if",
+          "otherwise": [],
+          "trivia": {
+            "c": [
+              "A termite that has just taken a chip or put one down walks away before it minds another, so it carries chips from pile to pile rather than round the edge of one."
+            ]
           }
         },
         {
