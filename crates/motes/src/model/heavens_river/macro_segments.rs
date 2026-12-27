@@ -177,10 +177,12 @@ fn macro_segment_system(topo: Arc<TopopolisSpace>, params: HeavensRiverParameter
         mote.set(TECH, next_tech)?;
 
         let alert_drag = alert * 0.25;
-        let maintenance = 0.012 * (1.0 - alert_drag);
+        // Maintenance mends a share of the wear there is, and the wear a share of the people, so each settles where its gain meets its loss.
+        let maintenance = 0.024 * (1.0 - alert_drag);
         let phase_boost = 0.2 * phase;
         let rain_erode = 0.01 * river_flow * (1.0 + phase_boost);
-        let next_erosion = js::min(1.0, js::max(0.0, erosion + rain_erode - maintenance));
+        let mended = maintenance * erosion;
+        let next_erosion = js::min(1.0, js::max(0.0, erosion + rain_erode - mended));
         mote.set(EROSION, next_erosion)?;
 
         let excess_tech = js::max(0.0, next_tech - 0.5);
@@ -200,7 +202,7 @@ fn macro_segment_system(topo: Arc<TopopolisSpace>, params: HeavensRiverParameter
         mote.set(DIAPHRAGM, next_diaphragm)?;
 
         let pop_gain = 0.005 * phase;
-        let pop_loss = next_erosion * 0.004;
+        let pop_loss = next_erosion * 0.005 * pop;
         let next_pop = js::max(0.25, pop + pop_gain - pop_loss);
         mote.set(POPULATION, next_pop)?;
 
