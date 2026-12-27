@@ -9,10 +9,10 @@ import { cellUnder, squareShape } from "../src/model/picture-shape.ts";
 import { placementOf } from "../src/model/stage-geometry.ts";
 import { DEFAULT_PLACEMENT, STORAGE_KEY, loadStored } from "../src/workbench/dock-layout.ts";
 import { LayoutProvider, useLayout } from "../src/workbench/layout.tsx";
-import { SIDE_WIDTH } from "../src/workbench/sizes.ts";
+import { SIDE_WIDTH, SOURCE_WIDTH } from "../src/workbench/sizes.ts";
 import { clearLog, useOutputLog } from "../src/workbench/output-log.ts";
 import type { OutputEntry } from "../src/workbench/output-log.ts";
-import type { Layout } from "../src/workbench/dock-layout.ts";
+import type { Dock, Layout } from "../src/workbench/dock-layout.ts";
 import type { LayoutActions } from "../src/workbench/layout.tsx";
 import { Docked, InSlot, Slot } from "../src/workbench/slots.tsx";
 import { stubMatchMedia, themed } from "./themed.ts";
@@ -242,6 +242,81 @@ describe("the workbench's layout", () => {
       current().toggle("source");
     });
     expect(current().active.main).toBe("world");
+  });
+
+  /** The arrangement itself, without the functions that change it. */
+  function arrangement(): unknown {
+    return JSON.parse(JSON.stringify({ ...current(), shown: [...current().shown] }));
+  }
+
+  /** The changes a page makes to widen the source, and the dock the source was in. */
+  const WIDENINGS: readonly {
+    readonly change: (layout: Layout & LayoutActions) => void;
+    readonly from: Dock;
+    readonly way: string;
+  }[] = (["left", "right", "bottom"] as const).flatMap((from) => [
+    {
+      change: (layout) => {
+        layout.place("source", "main");
+      },
+      from,
+      way: "moving it to the main area",
+    },
+    {
+      change: (layout) => {
+        layout.place("source", "main");
+        layout.toggleSidePanel();
+      },
+      from,
+      way: "moving it to the main area and hiding the side panel",
+    },
+    {
+      change: (layout) => {
+        layout.toggleSidePanel();
+        layout.setRightWidth(SOURCE_WIDTH.max);
+      },
+      from,
+      way: "hiding the side panel and widening the right dock",
+    },
+  ]);
+  it.each(WIDENINGS)("takes back $way from the $from dock", ({ change, from }) => {
+    act(() => {
+      current().place("source", from);
+    });
+    const before = arrangement();
+    let takeBack: (() => void) | undefined;
+    act(() => {
+      takeBack = current().undoable(() => {
+        change(current());
+      });
+    });
+    expect(arrangement()).not.toEqual(before);
+    act(() => {
+      takeBack?.();
+    });
+    expect(arrangement()).toEqual(before);
+  });
+
+  it("keeps what was changed since, in taking back a change", () => {
+    let takeBack: (() => void) | undefined;
+    act(() => {
+      takeBack = current().undoable(() => {
+        current().place("source", "main");
+        current().setRightWidth(SOURCE_WIDTH.max);
+      });
+    });
+    act(() => {
+      current().place("plots", "right");
+      current().setRightWidth(SOURCE_WIDTH.min);
+    });
+    act(() => {
+      takeBack?.();
+    });
+    expect(current()).toMatchObject({
+      active: { main: "world" },
+      placement: { plots: "right", source: "right" },
+      rightWidth: SOURCE_WIDTH.min,
+    });
   });
 
   it("keeps the layout in one validated entry that a reload reads back", () => {

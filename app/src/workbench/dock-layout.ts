@@ -135,6 +135,7 @@ export type Action =
   | { readonly type: "close"; readonly dock: Dock }
   | { readonly type: "size"; readonly dock: "bottom" | "left" | "right"; readonly size: number }
   | { readonly type: "side"; readonly side: SideView | undefined }
+  | { readonly type: "undo"; readonly before: Stored; readonly after: Stored }
   | { readonly type: "reset" };
 
 /**
@@ -181,6 +182,34 @@ function hide(state: Stored, dock: Dock): Stored {
   return { ...state, active: { ...state.active, main: WORLD_TAB } };
 }
 
+/** Whether a value is an object of the stored layout, whose keys change one by one. */
+function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * A value with a change to it taken back: what the change set goes back to what it was, at whatever depth, and what was set again since, or was never part of the change, stays as it is now.
+ * @param now - The value now.
+ * @param before - The value before the change.
+ * @param after - The value the change left.
+ * @returns The value without the change.
+ */
+function takenBack(now: unknown, before: unknown, after: unknown): unknown {
+  if (isObject(now) && isObject(after)) {
+    const was = isObject(before) ? before : {};
+
+    return Object.fromEntries(
+      [...new Set([...Object.keys(now), ...Object.keys(was)])].flatMap((key) => {
+        const value = takenBack(now[key], was[key], after[key]);
+
+        return value === undefined ? [] : [[key, value]];
+      }),
+    );
+  }
+
+  return now === after ? before : now;
+}
+
 /**
  * The one reducer of the stored layout.
  * @param state - The layout.
@@ -210,6 +239,8 @@ export function layoutReducer(state: Stored, action: Action): Stored {
       return action.side === undefined
         ? { ...state, side: COLLAPSED }
         : { ...state, lastSide: action.side, side: action.side };
+    case "undo":
+      return storedSchema.parse(takenBack(state, action.before, action.after));
     case "reset":
       return EMPTY;
     default:

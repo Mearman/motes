@@ -26,6 +26,14 @@ export interface Grow {
   readonly widen: (pixels: number) => void;
   /** The changes that widen it further, the one that disturbs the page least first; empty where there are none. */
   readonly changes: readonly MakeRoom[];
+  /** The width of the place with every other panel closed, in pixels: the widest a change to the page other than to its window could make it, and undefined until it is measured. */
+  readonly widest: number | undefined;
+  /**
+   * Makes changes to the place that can be taken back together.
+   * @param change - Makes them, with `widen` or a change's `make`.
+   * @returns Takes them back.
+   */
+  readonly undoable: (change: () => void) => () => void;
   /** Whether the place has been measured, so that `room` and `changes` are what it can give and not what it gives before it is laid out. */
   readonly measured: boolean;
 }
