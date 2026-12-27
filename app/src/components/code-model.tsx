@@ -11,7 +11,7 @@ import type { CodeLanguage } from "../document-editor/controller.ts";
 import { replaceAddress } from "../hooks/replace-address.ts";
 import { useDebounced } from "../hooks/use-debounced.ts";
 import { runHash } from "../route.ts";
-import { approveCode } from "../runtime/run-approval.ts";
+import { approveCode, WHY_ASKED } from "../runtime/run-approval.ts";
 import { LANGUAGE_NAMES, runsOnStage } from "../runtime/code-language.ts";
 import { describeInWorker } from "../runtime/describe-client.ts";
 import { templates } from "../templates.ts";
@@ -175,14 +175,13 @@ const STAND_INS = {
     panels: "Nothing to show: the stage runs models written with the model API.",
   },
   stage: {
-    message:
-      "This model's code came with the link, so it runs only when you say so. The code cannot read what this site has saved or use the network.",
+    message: `${WHY_ASKED} The code cannot read what this site has saved or use the network.`,
     panels: "Nothing to show until the code has run.",
   },
 } as const;
 
 /**
- * A model written as code outside the block dialect, opened from the link that carries it: its code alone in the source panel, editable, and run on the engine the document models run on. Code written with the model API of either language runs on the stage once the user starts it, from the stage or the source panel, never before, since the code came from the link; Python that builds a `World` with the engine alone runs from the source panel. The address carries the code as it is edited, with the seed and the tick, so it reopens the same world.
+ * A model written as code outside the block dialect, opened from the link that carries it or pasted into the site: its code alone in the source panel, editable, and run on the engine the document models run on. Code written with the model API of either language runs on the stage once the user starts it, from the stage or the source panel, never before, since the code is not the site's own; Python that builds a `World` with the engine alone runs from the source panel. The address carries the code as it is edited, with the seed and the tick, so it reopens the same world.
  * @param props - The language, the code and the link's state.
  * @returns The page.
  */
