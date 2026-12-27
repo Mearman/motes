@@ -144,6 +144,16 @@
     "firefox": 6,
     "webkit": 6
   },
+  "blocks-first-screen.e2e.spec.ts › on a desktop the largest model's blocks are shown once those of the first screen are drawn, and the rest follow without moving them": {
+    "chromium": 9.6,
+    "firefox": 13.9,
+    "webkit": 15.7
+  },
+  "blocks-first-screen.e2e.spec.ts › on a wide desktop the largest model's blocks are shown once those of the first screen are drawn, and the rest follow without moving them": {
+    "chromium": 10.6,
+    "firefox": 28.1,
+    "webkit": 17.7
+  },
   "blocks-height.e2e.spec.ts › a bottom panel dragged below the blocks' least height shows the code and a button that gives the blocks their height back": {
     "chromium": 5,
     "firefox": 8.9,
@@ -854,6 +864,16 @@
     "firefox": 6.5,
     "webkit": 7.4
   },
+  "document-blocks.e2e.spec.ts › a key while hats are still to be drawn draws them first, so an edit then changes only what it edits": {
+    "chromium": 6.9,
+    "firefox": 7.8,
+    "webkit": 8.6
+  },
+  "document-blocks.e2e.spec.ts › a press while hats are still to be drawn draws them first, so an edit then changes only what it edits": {
+    "chromium": 5.5,
+    "firefox": 4.9,
+    "webkit": 4.9
+  },
   "document-blocks.e2e.spec.ts › builds a rule with the keyboard alone: a block from the toolbox put into the rule": {
     "chromium": 14,
     "firefox": 15.7,
@@ -888,6 +908,11 @@
     "chromium": 1.5,
     "firefox": 2.2,
     "webkit": 4.1
+  },
+  "document-blocks.e2e.spec.ts › the focus while hats are still to be drawn draws them first, so an edit then changes only what it edits": {
+    "chromium": 2.2,
+    "firefox": 8,
+    "webkit": 8.9
   },
   "document-editor.e2e.spec.ts › refuses TypeScript outside the dialect in place, locks the other views until it is undone, and keeps the document": {
     "chromium": 4.6,
