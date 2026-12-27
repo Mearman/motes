@@ -72,6 +72,25 @@ fn repeats_deterministically_for_a_seed_and_varies_between_seeds() -> TestResult
     Ok(())
 }
 
+#[test]
+fn a_crackdown_holds_the_resistance_down_and_never_wipes_it_out() -> TestResult {
+    // Technology between the level that feeds the resistance and full: the contest settles inside its range from both ends, whatever the resistance starts at.
+    let model = heavens_river()?;
+    let chosen = small_ring().with("surveillance", 0.45).with("techDrift", 0.28);
+    let mut settled = Vec::new();
+    for start in [0.02, 0.98] {
+        let mut instance = instantiate(&model, &chosen, 1)?;
+        instance.tier_mut(1)?.write(SEGMENT, 180, RESISTANCE, start)?;
+        instance.run(3000)?;
+        let resistance = metric(&instance.metrics()?, "focus_resistance")?;
+        assert!(resistance > 0.05 && resistance < 0.95, "from {start} to {resistance}");
+        settled.push(resistance);
+    }
+    let [low, high] = settled.as_slice() else { return Err("two starts".into()) };
+    assert!((low - high).abs() < 0.05, "{low} and {high}");
+    Ok(())
+}
+
 /// The smallest ring, whose dock segments and focus window are woken from the start.
 fn small_ring() -> Values {
     Values::new().with("segments", 360.0).with("focusSegment", 180.0)
