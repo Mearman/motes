@@ -13,7 +13,7 @@ import {
 /**
  * Runs a check of the deployed site once the site is serving steadily, so the browsers start against a host that has settled, and runs it again when another deployment replaced the site under a run that failed.
  *
- * Usage: `node scripts/check-live-site.ts <site-url> <expected-build> <command> [argument...]`, where the site's address ends in `/` and the build is the commit the deployed `version.json` must name, or an ancestor of the one it names: a newer push can deploy while the job is queued, and its build is then the one the checks run against. `GH_TOKEN`, `GITHUB_API_URL` and `GITHUB_REPOSITORY` name the repository whose history relates the two. The files are the document, the version file, the service worker and every file of the Python runtime the build lists (`pythonRuntime()`), so the wheel the app fetches is the build's own and the motes-pyodide artifact must have been downloaded to where `pnpm build:pyodide` puts it. Exits 1 with the last fault seen when the site has not answered correctly within the bounded rounds, and when the command fails against a deployment that did not change.
+ * Usage: `node scripts/check-live-site.ts <site-url> <expected-build> <command> [argument...]`, where the site's address ends in `/` and the build is the commit the deployed `version.json` must name, or an ancestor of the one it names: a newer push can deploy while the job is queued, and its build is then the one the checks run against. `GH_TOKEN`, `GITHUB_API_URL` and `GITHUB_REPOSITORY` name the repository whose history relates the two. The files are the document, the version file, the service worker, every file it precaches and every file of the Python runtime the build lists (`pythonRuntime()`), so the wheel the app fetches is the build's own and the motes-pyodide artifact must have been downloaded to where `pnpm build:pyodide` puts it. Exits 1 with the last fault seen when the site has not answered correctly within the bounded rounds, and when the command fails against a deployment that did not change.
  */
 const HTTP_OK = 200;
 const [site, expectedBuild, command, ...commandArguments] = process.argv.slice(2);
@@ -88,22 +88,30 @@ async function fetchFile(url: string): Promise<Fetched> {
 }
 
 /**
+ * Reads the text of one file of the site.
+ * @param file - The file's path below the site's address.
+ * @returns The text.
+ * @throws When the site does not answer with the file.
+ */
+const siteText = async (file: string): Promise<string> => {
+  const response = await fetch(`${site}${file}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (response.status !== HTTP_OK) {
+    throw new Error(`${site}${file}: answered ${String(response.status)}`);
+  }
+
+  return response.text();
+};
+
+/**
  * Identifies the deployment the site serves now by the version file and the service worker's script, whose precache manifest holds the revision of every page. Both are read because the host caches each file apart, and a browser can meet the new script while the old version file is still answered.
  * @returns The bodies of the two files.
  */
 const deployment = async (): Promise<string> => {
   const bodies = await Promise.all(
-    [VERSION_FILE, SERVICE_WORKER_FILE].map(async (file) => {
-      const response = await fetch(`${site}${file}`, {
-        cache: "no-store",
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-      if (response.status !== HTTP_OK) {
-        throw new Error(`${site}${file}: answered ${String(response.status)}`);
-      }
-
-      return response.text();
-    }),
+    [VERSION_FILE, SERVICE_WORKER_FILE].map(async (file) => siteText(file)),
   );
 
   return bodies.join("\n");
@@ -114,8 +122,9 @@ const outcome = await checkLiveSite({
     const settled = await awaitLiveSite({
       expectedBuild,
       fetchFile,
-      files: liveSiteFiles(pythonRuntime().files),
       isLater,
+      listFiles: async () =>
+        liveSiteFiles(site, await siteText(SERVICE_WORKER_FILE), pythonRuntime().files),
       site,
       sleep: async (ms) => {
         await sleep(ms);

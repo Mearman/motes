@@ -1,4 +1,5 @@
 import { PYODIDE_DIRECTORY, SERVICE_WORKER_FILE, VERSION_FILE } from "../app/src/offline/paths.ts";
+import { precacheEntries } from "../app/src/offline/precache-manifest.ts";
 
 const MS_PER_SECOND = 1000;
 
@@ -44,8 +45,8 @@ export interface AwaitOptions {
   readonly expectedBuild: string;
   /** Whether a build other than the expected one was made from a descendant of its commit, so a newer push's deployment replaced it. Rejects when that cannot be told. */
   readonly isLater: (build: string) => Promise<boolean>;
-  /** The files to request, below the site's address; the empty path is the document. */
-  readonly files: readonly string[];
+  /** Lists the files to request, below the site's address; the empty path is the document. Asked in every round, since a deployment that replaces the build replaces the names of its files. Rejects when the site does not say. */
+  readonly listFiles: () => Promise<readonly string[]>;
   /** Requests a file. The version file's answer carries its build. Rejects when the host cannot be reached. */
   readonly fetchFile: (url: string) => Promise<Fetched>;
   readonly sleep: (ms: number) => Promise<void>;
@@ -55,17 +56,28 @@ export interface AwaitOptions {
 }
 
 /**
- * The files the deployed app needs a first visit to be able to cache everything and then run offline, below the site's address: the document, the file that names the build, the service worker's script and every file of the Python runtime (Pyodide's and the motes wheel), all from the lists the build and the app use.
+ * The files the deployed app needs a first visit to be able to cache everything and then run offline, below the site's address: the document, the file that names the build, the service worker's script, every file that script precaches (the page's own scripts and styles among them, without which the page draws nothing) and every file of the Python runtime (Pyodide's and the motes wheel), all from the lists the build and the app use.
+ * @param site - The address of the site, ending in `/`.
+ * @param workerSource - The source of the service worker the site serves.
  * @param runtimeFiles - The files of the Python runtime as `pythonRuntime()` of the build lists them.
  * @returns The paths, the document first.
+ * @throws When the service worker lists no files, so a wait never passes for want of anything to request.
  */
 export function liveSiteFiles(
+  site: string,
+  workerSource: string,
   runtimeFiles: readonly { readonly name: string }[],
 ): readonly string[] {
+  const precached = precacheEntries(workerSource, `${site}${SERVICE_WORKER_FILE}`);
+  if (precached.length === 0) {
+    throw new Error(`${site}${SERVICE_WORKER_FILE}: lists no files to precache`);
+  }
+
   return [
     "",
     VERSION_FILE,
     SERVICE_WORKER_FILE,
+    ...precached.map(({ url }) => url.slice(site.length)),
     ...runtimeFiles.map(({ name }) => `${PYODIDE_DIRECTORY}${name}`),
   ];
 }
@@ -85,8 +97,8 @@ interface Streak {
 const NO_STREAK: Streak = { build: undefined, rounds: 0 };
 
 /**
- * Requests every file of the site in rounds until all of them answer 200, with the version file naming the expected build or a later one, the same in each, for the required number of rounds in a row. A deployment that replaces the build part-way through starts the run of rounds again. A host still answering 503 after a deployment, or still serving an earlier build, is waited out; a site that does not settle within the bounded rounds fails with the last fault seen. The strict fault check of the browser spec stays as it is: this only keeps it from starting while a deployment is settling.
- * @param options - The site, the expected build, the files and the means of requesting and waiting.
+ * Lists and requests every file of the site in rounds until all of them answer 200, with the version file naming the expected build or a later one, the same in each, for the required number of rounds in a row. A deployment that replaces the build part-way through starts the run of rounds again. A host still answering 503 after a deployment, or still serving an earlier build, is waited out; a site that does not settle within the bounded rounds fails with the last fault seen. The strict fault check of the browser spec stays as it is: this only keeps it from starting while a deployment is settling.
+ * @param options - The site, the expected build, how its files are listed and the means of requesting and waiting.
  * @returns Ready after the rounds in a row, with the build they all named, or the last fault when the bound is exceeded.
  */
 export async function awaitLiveSite(options: AwaitOptions): Promise<Outcome> {
@@ -121,7 +133,14 @@ export async function awaitLiveSite(options: AwaitOptions): Promise<Outcome> {
   };
 
   const round = async (number: number, streak: Streak, last: string): Promise<Outcome> => {
-    const checked = await Promise.all(options.files.map(check));
+    const listed = await options.listFiles().then(
+      (files) => ({ files }),
+      (error: unknown) => ({
+        fault: `the files of the site could not be listed (${error instanceof Error ? error.message : String(error)})`,
+      }),
+    );
+    const checked: readonly Checked[] =
+      "files" in listed ? await Promise.all(listed.files.map(check)) : [listed];
     const found = checked.flatMap(({ fault }) => (fault === undefined ? [] : [fault]));
     const build = checked.find((file) => file.build !== undefined)?.build;
     const steady =
