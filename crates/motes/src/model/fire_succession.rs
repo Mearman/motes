@@ -221,6 +221,10 @@ mod tests {
 
     const SIDE: usize = 14;
     const SEEDS: u32 = 5;
+    /// Long enough for several rounds of fire and regrowth at the default lightning.
+    const RETURN_TICKS: u64 = 2000;
+    const CLEARED: f64 = 0.4;
+    const REGROWN: f64 = 0.7;
     const MATURITY: f64 = 30.0;
     const RUN_TICKS: u64 = 120;
     const PAUSE: u64 = 45;
@@ -334,6 +338,27 @@ mod tests {
         let majority = shares.len() - 1;
         assert!(mean > MEAN_FLOOR, "mean forest share {mean}");
         assert!(dominant >= majority, "forest dominated in {dominant} of {SEEDS} seeds");
+        Ok(())
+    }
+
+    #[test]
+    fn forests_come_back_between_fires_that_spread_to_eight_neighbours() -> TestResult {
+        // The default lightning and spread, whichever neighbours fire reaches: were each of eight as likely to catch it as each of four, the young grass would burn again before it could grow, and no forest would ever stand.
+        for seed in seeds(SEEDS) {
+            let values = Values::new().with("neighbourhood", MOORE);
+            let mut instance = instantiate(&fire_succession()?, &values, seed)?;
+            let (mut fewest, mut most) = (1.0, 0.0);
+            for tick in 0..RETURN_TICKS {
+                instance.step()?;
+                if tick >= WARM_UP {
+                    let forest = metric(&instance.metrics()?, "forest")?;
+                    fewest = js::min(fewest, forest);
+                    most = js::max(most, forest);
+                }
+            }
+            assert!(fewest < CLEARED, "seed {seed}: the forest never fell below {fewest}");
+            assert!(most > REGROWN, "seed {seed}: the forest never rose above {most}");
+        }
         Ok(())
     }
 
