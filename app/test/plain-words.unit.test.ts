@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findModel } from "../src/catalogue.ts";
 import { ParametersPanel, PlotsPanel, RunTable } from "../src/components/model-panels.tsx";
+import { AskToRun } from "../src/experiments/components/ask-to-run.tsx";
 import { CommandPanel } from "../src/experiments/components/command-panel.tsx";
 import { createRunner } from "../src/runner.ts";
 import { LayoutProvider } from "../src/workbench/layout.tsx";
@@ -24,6 +25,24 @@ afterEach(() => {
   page = undefined;
   vi.unstubAllGlobals();
 });
+
+/**
+ * The files of the app's source that say something.
+ * @param words - What they say.
+ * @returns Their paths within the source.
+ * @throws Error when no source is found, which would say nothing whatever the words.
+ */
+function sourcesSaying(words: Readonly<RegExp>): readonly string[] {
+  const source = join(import.meta.dirname, "..", "src");
+  const files = readdirSync(source, { encoding: "utf8", recursive: true }).filter((file) =>
+    /\.tsx?$/u.test(file),
+  );
+  if (files.length === 0) {
+    throw new Error(`there is no source in ${source}`);
+  }
+
+  return files.filter((file) => words.test(readFileSync(join(source, file), "utf8")));
+}
 
 /** The first frame of the Game of Life, with the metrics it has taken away. */
 function withoutMetrics(): FrameResponse {
@@ -116,15 +135,16 @@ describe("the workbench", () => {
   });
 });
 
+describe("the question before a model's code runs", () => {
+  it("says the code is not the site's, which holds of a link's code and of pasted code", () => {
+    page = mount(createElement(AskToRun, { onRun: vi.fn<() => void>(), source: "import motes" }));
+    expect(page.container.textContent).toContain("is not part of this site");
+    expect(sourcesSaying(/code came (?:with|from) the link/iu)).toEqual([]);
+  });
+});
+
 describe("the digest of a world", () => {
   it("is called a digest wherever the app writes it, never by what the engine takes it of", () => {
-    const source = join(import.meta.dirname, "..", "src");
-    const files = readdirSync(source, { encoding: "utf8", recursive: true }).filter((file) =>
-      /\.tsx?$/u.test(file),
-    );
-    expect(files).not.toEqual([]);
-    expect(
-      files.filter((file) => /snapshot digest/iu.test(readFileSync(join(source, file), "utf8"))),
-    ).toEqual([]);
+    expect(sourcesSaying(/snapshot digest/iu)).toEqual([]);
   });
 });

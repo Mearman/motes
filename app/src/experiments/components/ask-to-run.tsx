@@ -3,6 +3,7 @@ import IconPlayerPlay from "@tabler/icons-react/icons/IconPlayerPlay";
 import type { ReactElement } from "react";
 import { documentPage } from "../../components/pages.css.ts";
 import { scrollRegion } from "../../components/scroll-region.ts";
+import { WHY_ASKED } from "../../runtime/run-approval.ts";
 import { container } from "./experiments.css.ts";
 
 /** The size of the run button's icon, in pixels. */
@@ -15,7 +16,7 @@ interface AskToRunProps {
 }
 
 /**
- * What the page shows of an experiment on code that came with its link, before the user lets it run: the code, and the button that runs it.
+ * What the page shows of an experiment on code that is not the site's own, before the user lets it run: the code, and the button that runs it.
  * @param props - The code and what runs it.
  * @returns The question.
  */
@@ -25,9 +26,8 @@ export function AskToRun(props: AskToRunProps): ReactElement {
       <Stack align="flex-start" gap="md">
         <Title order={1}>An experiment on a model written as code</Title>
         <Text maw="44rem">
-          This model&apos;s code came with the link, so it runs only when you say so. Setting up the
-          experiment runs it on this device, where it cannot read what this site has saved or use
-          the network.
+          {WHY_ASKED} Setting up the experiment runs it on this device, where it cannot read what
+          this site has saved or use the network.
         </Text>
         <Button leftSection={<IconPlayerPlay aria-hidden size={ICON} />} onClick={props.onRun}>
           Run the code
