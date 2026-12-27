@@ -87,6 +87,20 @@ async function focusCode(page: Page): Promise<Locator> {
   return code;
 }
 
+/**
+ * Copies a block, which the block editor says in a notice, and rests the pointer on the notice so that it stays.
+ * @param page - The page.
+ */
+async function openNotice(page: Page): Promise<void> {
+  await openBlocks(page);
+  await page.locator(STATEMENT).first().click({ position: STATEMENT_EDGE });
+  // Blockly takes the key of the system the browser says it runs on, which WebKit gives as a Mac wherever it runs.
+  const command = await page.evaluate<boolean>("/Mac/u.test(navigator.userAgent)");
+  await page.keyboard.press(command ? "Meta+c" : "Control+c");
+  // A notice closes itself after a few seconds unless the pointer rests on it.
+  await page.locator(".blocklyToast").hover();
+}
+
 /** The surfaces the block editor and the code editor open that the workbench's own list of popups (`e2e/support/floating-sites.ts`) leaves out, since they belong to the program's page and not to the window. */
 const SURFACES: Readonly<Record<string, Surface>> = {
   "a comment on a block": {
@@ -103,15 +117,7 @@ const SURFACES: Readonly<Record<string, Surface>> = {
     selector: ".blocklyTextInputBubble",
   },
   "a notice of the block editor": {
-    open: async (page) => {
-      await openBlocks(page);
-      await page.locator(STATEMENT).first().click({ position: STATEMENT_EDGE });
-      // Blockly takes the key of the system the browser says it runs on, which WebKit gives as a Mac wherever it runs.
-      const command = await page.evaluate<boolean>("/Mac/u.test(navigator.userAgent)");
-      await page.keyboard.press(command ? "Meta+c" : "Control+c");
-      // A notice closes itself after a few seconds unless the pointer rests on it.
-      await page.locator(".blocklyToast").hover();
-    },
+    open: openNotice,
     opening: "hover",
     selector: ".blocklyToast",
   },
@@ -167,6 +173,19 @@ const SURFACES: Readonly<Record<string, Surface>> = {
     selector: ".blocklyTextBubble",
   },
 };
+
+for (const scheme of SCHEMES) {
+  test(`a notice of the block editor is on the page's own surface in the ${scheme} scheme`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize(WINDOW);
+    await openNotice(page);
+    const surface: unknown = await page.evaluate("getComputedStyle(document.body).backgroundColor");
+    // Black words on a white notice pass every contrast rule in the dark scheme too, so its surface is read as well.
+    await expect(page.locator(".blocklyToast")).toHaveCSS("background-color", String(surface));
+  });
+}
 
 for (const [name, surface] of Object.entries(SURFACES)) {
   for (const scheme of SCHEMES) {
