@@ -14,12 +14,20 @@ export const HANG_GUARD_FRAMES = FRAMES_PER_SECOND * MOTION_LIMIT_SECONDS;
 /** Whether a tooltip may be open once the page counts as settled: a check of a control's own colours waits for it to go, and a check of the tooltip, or of a surface under a resting pointer, does not. */
 export type TooltipsOpen = "allowed" | "gone";
 
+/** Which surfaces may be open once the page counts as settled. */
+interface OpenSurfaces {
+  readonly tooltips: TooltipsOpen;
+  /** Whether a toast that nothing keeps open may be: it closes by itself, so it can start to fade as soon as the page is read. One that holds the focus stays, so it always may. */
+  readonly toasts: "allowed" | "gone";
+}
+
 /**
- * Run in the page: resolves once no tooltip is open, unless one may be, no finite animation or transition is running and the colours of everything that transitions have held still for {@link STABLE_FRAMES} frames.
+ * Run in the page: resolves once no tooltip is open and no toast is about to close, unless one may be, no finite animation or transition is running and the colours of everything that transitions have held still for {@link STABLE_FRAMES} frames.
  * It is page script, so it is written as text, outside this file's types.
  */
 const WAIT_FOR_SETTLE = `
-(async (stableFrames, frameLimit, tooltipsAllowed) => {
+(async (stableFrames, frameLimit, tooltipsAllowed, toastsAllowed) => {
+  const closingToasts = () => [...document.querySelectorAll(".mantine-Notification-root")].filter((toast) => !toast.contains(document.activeElement)).length;
   const signature = () => {
     const parts = [];
     for (const element of document.querySelectorAll("[style*='transition'], [role='tooltip']")) {
@@ -28,6 +36,7 @@ const WAIT_FOR_SETTLE = `
     }
     parts.push(document.getAnimations().filter((animation) => animation.effect.getComputedTiming().iterations !== Infinity).length);
     parts.push(document.querySelectorAll("[role='tooltip']").length);
+    parts.push(closingToasts());
     return parts.join(";");
   };
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -44,7 +53,7 @@ const WAIT_FOR_SETTLE = `
     const current = signature();
     const hasTooltip = document.querySelector("[role='tooltip']") !== null;
     const running = document.getAnimations().some((animation) => animation.effect.getComputedTiming().iterations !== Infinity);
-    stable = current === previous && (tooltipsAllowed || !hasTooltip) && !running ? stable + 1 : 0;
+    stable = current === previous && (tooltipsAllowed || !hasTooltip) && (toastsAllowed || closingToasts() === 0) && !running ? stable + 1 : 0;
     if (previous !== undefined && current !== previous) {
       changed = previous;
     }
@@ -54,12 +63,23 @@ const WAIT_FOR_SETTLE = `
 `;
 
 /**
- * Waits for the page's colours to settle so a check that samples them, such as axe's contrast rule, reads the colours the user ends up with and not a frame of a fade. The pointer is first moved off the page's controls: one resting on a button with a tooltip opens the tooltip after its delay, which then fades in while the check samples it.
+ * Runs {@link WAIT_FOR_SETTLE} in the page.
+ * @param page - The page.
+ * @param open - What may be open once the page counts as settled.
+ */
+async function waitForSettle(page: Page, open: OpenSurfaces): Promise<void> {
+  await page.evaluate(
+    `${WAIT_FOR_SETTLE}(${String(STABLE_FRAMES)}, ${String(HANG_GUARD_FRAMES)}, ${String(open.tooltips === "allowed")}, ${String(open.toasts === "allowed")})`,
+  );
+}
+
+/**
+ * Waits for the page's colours to settle so a check that samples them, such as axe's contrast rule, reads the colours the user ends up with and not a frame of a fade. The pointer is first moved off the page's controls: one resting on a button with a tooltip opens the tooltip after its delay, which then fades in while the check samples it. With the pointer away, a toast counts down and fades, so one the focus does not hold open is waited out.
  * @param page - The page.
  */
 export async function settleColours(page: Page): Promise<void> {
   await page.mouse.move(0, 0);
-  await settleColoursInPlace(page);
+  await waitForSettle(page, { toasts: "gone", tooltips: "gone" });
 }
 
 /**
@@ -71,9 +91,7 @@ export async function settleColoursInPlace(
   page: Page,
   tooltips: TooltipsOpen = "gone",
 ): Promise<void> {
-  await page.evaluate(
-    `${WAIT_FOR_SETTLE}(${String(STABLE_FRAMES)}, ${String(HANG_GUARD_FRAMES)}, ${String(tooltips === "allowed")})`,
-  );
+  await waitForSettle(page, { toasts: "allowed", tooltips });
 }
 
 /** The page's own function, declared here because the checks are compiled without the DOM's types. */

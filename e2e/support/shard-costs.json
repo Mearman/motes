@@ -3819,6 +3819,11 @@
     "firefox": 0.6,
     "webkit": 0.3
   },
+  "settle.e2e.spec.ts › the colours guard does not wait for a toast the focus holds open": {
+    "chromium": 0.2,
+    "firefox": 0.5,
+    "webkit": 0.4
+  },
   "settle.e2e.spec.ts › the colours guard gives up on a page that never holds still once it has seen its limit of frames": {
     "chromium": 0.1,
     "firefox": 0.6,
@@ -3828,6 +3833,11 @@
     "chromium": 0.1,
     "firefox": 0.5,
     "webkit": 0.5
+  },
+  "settle.e2e.spec.ts › the colours guard waits out a toast that closes itself, which would fade as the page is read": {
+    "chromium": 0.2,
+    "firefox": 0.7,
+    "webkit": 0.4
   },
   "show-only.e2e.spec.ts › showing one view leaves one view, visit 1": {
     "chromium": 3.2,

@@ -1,12 +1,19 @@
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
-import { HANG_GUARD_FRAMES, settleBox, settleColoursInPlace } from "./support/settle.ts";
+import type { Locator, Page } from "@playwright/test";
+import {
+  HANG_GUARD_FRAMES,
+  settleBox,
+  settleColours,
+  settleColoursInPlace,
+} from "./support/settle.ts";
 import { test } from "./support/stall-diagnostics.ts";
 
 /** How long each frame takes by the page's clock in these checks: two of them are already longer than the thirty seconds a guard on time would allow, as frames are on a software renderer that is far behind. */
 const SLOW_FRAME_MS = 20_000;
 /** The frames the page keeps changing for before it holds still, in the checks of a page that settles. */
 const MOVING_FRAMES = 3;
+/** The frames a toast stays for before it closes: more than a page that holds still is watched for. */
+const TOAST_FRAMES = 10;
 
 /**
  * Gives the page one element and frames of its own, so that what a helper sees depends only on how many frames it has asked for and never on the machine: each frame moves the page's clock on by {@link SLOW_FRAME_MS}, changes the element's colour and position while the page is still moving, and runs at once.
@@ -64,3 +71,42 @@ for (const { name, settle, what } of HELPERS) {
     );
   });
 }
+
+/**
+ * Gives the page a toast that holds still and closes after {@link TOAST_FRAMES} frames, as the app's does once its countdown ends. Frames pass only as a helper asks for them, so whether the toast is still there afterwards says whether the helper waited for it.
+ * @param page - The page.
+ * @returns The toast.
+ */
+async function toastPage(page: Page): Promise<Locator> {
+  await page.setContent(
+    '<div class="mantine-Notification-root"><button>Dismiss</button></div><p>x</p>',
+  );
+  await page.evaluate(`(() => {
+    let frames = 0;
+    globalThis.requestAnimationFrame = (callback) => {
+      queueMicrotask(() => {
+        frames += 1;
+        if (frames === ${String(TOAST_FRAMES)}) document.querySelector(".mantine-Notification-root").remove();
+        callback(frames);
+      });
+      return 0;
+    };
+  })()`);
+
+  return page.locator(".mantine-Notification-root");
+}
+
+test("the colours guard waits out a toast that closes itself, which would fade as the page is read", async ({
+  page,
+}) => {
+  const toast = await toastPage(page);
+  await settleColours(page);
+  expect(await toast.count()).toBe(0);
+});
+
+test("the colours guard does not wait for a toast the focus holds open", async ({ page }) => {
+  const toast = await toastPage(page);
+  await toast.getByRole("button").focus();
+  await settleColours(page);
+  expect(await toast.count()).toBe(1);
+});
