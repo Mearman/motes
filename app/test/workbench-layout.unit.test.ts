@@ -251,29 +251,29 @@ describe("the workbench's layout", () => {
 
   /** The changes a page makes to widen the source, and the dock the source was in. */
   const WIDENINGS: readonly {
-    readonly change: (layout: Layout & LayoutActions) => void;
+    readonly change: (shown: Layout & LayoutActions) => void;
     readonly from: Dock;
     readonly way: string;
   }[] = (["left", "right", "bottom"] as const).flatMap((from) => [
     {
-      change: (layout) => {
-        layout.place("source", "main");
+      change: (shown) => {
+        shown.place("source", "main");
       },
       from,
       way: "moving it to the main area",
     },
     {
-      change: (layout) => {
-        layout.place("source", "main");
-        layout.toggleSidePanel();
+      change: (shown) => {
+        shown.place("source", "main");
+        shown.toggleSidePanel();
       },
       from,
       way: "moving it to the main area and hiding the side panel",
     },
     {
-      change: (layout) => {
-        layout.toggleSidePanel();
-        layout.setRightWidth(SOURCE_WIDTH.max);
+      change: (shown) => {
+        shown.toggleSidePanel();
+        shown.setRightWidth(SOURCE_WIDTH.max);
       },
       from,
       way: "hiding the side panel and widening the right dock",
