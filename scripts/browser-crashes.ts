@@ -13,6 +13,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
+  LINUX_DUMPS,
   crashingCommand,
   gdbArguments,
   isReportOf,
@@ -32,7 +33,7 @@ import {
  */
 
 /** Where the kernel writes a crashed process's core on Linux, and Windows Error Reporting its dump on Windows. */
-const DUMPS = join(process.platform === "linux" ? "/tmp" : tmpdir(), "browser-crash-dumps");
+const DUMPS = process.platform === "linux" ? LINUX_DUMPS : join(tmpdir(), "browser-crash-dumps");
 /** Written when the job was armed: a macOS report newer than it is of a process that crashed since. */
 const ARMED = join(tmpdir(), "browser-crashes-armed");
 /** Where macOS writes its reports: the user's processes', and the system's, which name the processes ended for want of memory. */
