@@ -61,7 +61,21 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
   { keys: PLAY_KEY, label: "Play or pause" },
   { keys: FORWARD_KEY, label: "Step forward" },
   { keys: BACK_KEY, label: "Step back" },
-  { keys: "Enter", label: "Read out the cell under the cursor, while the world has the focus" },
+  {
+    keys: "ArrowRight",
+    label:
+      "Move the cursor to the next cell of a slice, or turn a 3D world, while the world has the focus",
+  },
+  {
+    keys: "shift+ArrowRight",
+    label:
+      "Move the cursor ten cells over a slice, or the crosshair over a 3D world, while the world has the focus",
+  },
+  {
+    keys: "Enter",
+    label:
+      "Read out what the cursor or the crosshair is on, or open the ring segment it is on, while the world has the focus",
+  },
 ];
 
 /** The keys the block editor answers to while its workspace has focus, which are Blockly's and the search plugin's own. */

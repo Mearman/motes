@@ -1,5 +1,5 @@
 import { VisuallyHidden } from "@mantine/core";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from "react";
 import { movedCursor } from "../model/cell-cursor.ts";
 import { cellUnder } from "../model/picture-shape.ts";
@@ -7,6 +7,7 @@ import type { PictureShape } from "../model/picture-shape.ts";
 import { placementOf } from "../model/stage-geometry.ts";
 import type { Cell, PictureSize } from "../model/stage-geometry.ts";
 import { cellCursor, cellPicker, pictureFrame } from "./stage.css.ts";
+import { WorldKeys } from "./world-keys.tsx";
 
 /** The scale of a CSS percentage. */
 const PERCENT = 100;
@@ -49,6 +50,7 @@ export function CellPicker(props: CellPickerProps): ReactElement {
   const { cells, children, onPick, shape, slice } = props;
   const [chosen, setChosen] = useState<Cell | undefined>();
   const [focused, setFocused] = useState(false);
+  const keysId = useId();
   const cursor = movedCursor(chosen, { x: 0, y: 0 }, slice);
   const centre = shape.place({ x: cursor.x + HALF, y: cursor.y + HALF });
   const pick = (cell: Cell): void => {
@@ -97,7 +99,8 @@ export function CellPicker(props: CellPickerProps): ReactElement {
       {children}
       {/* The keyboard's way to the cells. It lets the pointer through to the picture, whose cells the pointer picks by where they lie. */}
       <button
-        aria-label="Pick a cell: the arrow keys move the cursor from cell to cell, with Shift ten at a time, and Enter reads out the cell under it"
+        aria-describedby={keysId}
+        aria-label="Pick a cell"
         className={cellPicker}
         onBlur={() => {
           setFocused(false);
@@ -129,6 +132,13 @@ export function CellPicker(props: CellPickerProps): ReactElement {
           </VisuallyHidden>
         </>
       ) : undefined}
+      <WorldKeys
+        at={centre.y / shape.height}
+        besideTools={false}
+        focused={focused}
+        id={keysId}
+        text={`The arrow keys move the cursor from cell to cell, with Shift ${String(LONG_STEP)} at a time, and Enter reads out the cell under it.`}
+      />
     </div>
   );
 }

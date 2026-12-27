@@ -8,7 +8,7 @@ import {
 import IconFocusCentered from "@tabler/icons-react/icons/IconFocusCentered";
 import IconZoomIn from "@tabler/icons-react/icons/IconZoomIn";
 import IconZoomOut from "@tabler/icons-react/icons/IconZoomOut";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactElement } from "react";
 import {
   boxPlacement,
@@ -55,6 +55,7 @@ import {
   worldSummary,
 } from "./view-model.ts";
 import type { Readout } from "./view-model.ts";
+import { WorldKeys } from "../world-keys.tsx";
 import * as classes from "./world-view.css.ts";
 
 /** The properties of the three-dimensional view. */
@@ -184,6 +185,9 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
   const [frames, setFrames] = useState(0);
   // Where the crosshair the keyboard picks with stands on the canvas, in pixels, or undefined while it is not shown.
   const [aim, setAim] = useState<{ readonly x: number; readonly y: number } | undefined>();
+  // Whether the canvas has the focus from the keyboard: a press of the pointer gives it too, and needs no keys.
+  const [keyed, setKeyed] = useState(false);
+  const keysId = useId();
   const [colours, setColours] = useState<SchemeColours | undefined>();
   const [size, setSize] = useState({ height: 0, width: 0 });
   const scheme = useComputedColorScheme("light");
@@ -548,6 +552,7 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
   }, [commit, turn]);
 
   function onKeyDown(event: KeyboardEvent<HTMLCanvasElement>): void {
+    setKeyed(true);
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
@@ -606,13 +611,9 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
           : `Box of ${layer.label}`;
 
   return (
-    <div
-      aria-label={`${subject}. Drag or use the arrow keys to turn, the wheel or plus and minus to zoom, Home to reset; click a cell to inspect it, or move the crosshair to it with Shift and the arrow keys and press Enter.`}
-      className={classes.stage}
-      ref={stageRef}
-      role="region"
-    >
+    <div aria-label={subject} className={classes.stage} ref={stageRef} role="region">
       <canvas
+        aria-describedby={keysId}
         aria-label={`${subject}, a picker of cells`}
         className={classes.canvas}
         data-agents={work?.agents}
@@ -624,6 +625,10 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
         data-testid="world-canvas"
         onBlur={() => {
           setAim(undefined);
+          setKeyed(false);
+        }}
+        onFocus={(event) => {
+          setKeyed(event.currentTarget.matches(":focus-visible"));
         }}
         onKeyDown={onKeyDown}
         onKeyUp={(event) => {
@@ -651,6 +656,13 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
           </VisuallyHidden>
         </>
       )}
+      <WorldKeys
+        at={aim === undefined ? undefined : crosshair.y / size.height}
+        besideTools
+        focused={keyed}
+        id={keysId}
+        text={`Shift and the arrow keys move a crosshair, and Enter ${isOrbital ? "reads out the body it is on, or opens the segment of the ring" : "reads out what it is on"}. The arrow keys alone turn the world, plus and minus zoom, and Home resets the view.`}
+      />
       {labels.map((label) => (
         <span
           className={classes.gizmoLabel}
