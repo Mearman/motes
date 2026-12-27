@@ -1,3 +1,4 @@
+import { workerErrorDetail } from "../runtime/worker-error.ts";
 import type { EvaluationRecord, RunRequest, SearchOptions } from "@mearman/motes-wasm";
 import type { CodeLanguage } from "../document-editor/controller.ts";
 import { searchOptions } from "./experiment.ts";
@@ -151,7 +152,7 @@ export function startWorkers(count: number, job: Job): WorkerPool {
       });
       worker?.addEventListener("error", (event) => {
         for (const pending of waiting.values()) {
-          pending.reject(new Error(`a worker failed: ${event.message}`));
+          pending.reject(new Error(`a worker failed${workerErrorDetail(event)}`));
         }
         waiting.clear();
       });

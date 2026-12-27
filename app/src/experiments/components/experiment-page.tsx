@@ -190,8 +190,8 @@ interface ExperimentPageProps {
 export function ExperimentPage(props: ExperimentPageProps): ReactElement {
   const { route } = props;
   const [opened, setOpened] = useState<Opened>();
-  // How many times the user let the page run a link's code, each of which opens the route again.
-  const [allowed, setAllowed] = useState(0);
+  // How many times the user had the route opened again: by letting the page run a link's code, or by another try after a download failed.
+  const [reopened, setReopened] = useState(0);
   // What the page waits for: the route to open or, once the user has let the code run, its language and its model.
   const [waiting, setWaiting] = useState("Opening the experiment");
   useEffect(() => {
@@ -212,7 +212,11 @@ export function ExperimentPage(props: ExperimentPageProps): ReactElement {
       current = false;
       target?.close();
     };
-  }, [allowed, route]);
+  }, [reopened, route]);
+  const openAgain = (): void => {
+    setOpened(undefined);
+    setReopened(reopened + 1);
+  };
 
   if (opened === undefined) {
     return <DocumentSkeleton heading={awaitedHeading(route)} label={waiting} />;
@@ -222,6 +226,7 @@ export function ExperimentPage(props: ExperimentPageProps): ReactElement {
       <ProblemState
         back={{ href: experimentsHash(), label: "Back to the experiments" }}
         message={opened.message}
+        onRetry={opened.passing ? openAgain : undefined}
         title={opened.title}
       />
     );
@@ -239,8 +244,7 @@ export function ExperimentPage(props: ExperimentPageProps): ReactElement {
               ? "Starting Python and reading the model"
               : "Reading the model",
           );
-          setOpened(undefined);
-          setAllowed(allowed + 1);
+          openAgain();
         }}
         source={source}
       />
