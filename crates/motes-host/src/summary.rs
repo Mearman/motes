@@ -20,9 +20,9 @@ pub struct CandidateSummary {
     pub candidate: Candidate,
     /// Each metric averaged over the replicates, in the library's order (the metrics' names sorted).
     pub metrics: Metrics,
-    /// The objectives as the searcher is told them: averaged, oriented so smaller is better, and penalised when a bound is broken.
+    /// The objectives as the searcher is told them: aggregated over the replicates as the request says, oriented so smaller is better, and penalised when a bound is broken.
     pub objectives: Vec<f64>,
-    /// Whether every objective's bound holds for the averaged metrics.
+    /// Whether every objective's bound holds for the aggregated metrics.
     pub feasible: bool,
     /// The candidate's non-dominated front among the summarised candidates, counted from zero (the Pareto front).
     pub rank: usize,
@@ -108,9 +108,14 @@ pub fn summarise_log(request: &SearchRequest, records: &[EvaluationRecord]) -> R
                 spreads.insert(name.clone(), summarise(&values)?);
             }
         }
-        let objectives = objective_values(&request.objectives, &metrics)?;
+        let mut aggregated = Metrics::new();
+        for spec in &request.objectives {
+            let value = request.aggregate().over(spec.direction, &samples(&own, &spec.name)?)?;
+            aggregated.insert(spec.name.clone(), value);
+        }
+        let objectives = objective_values(&request.objectives, &aggregated)?;
         let feasible = request.objectives.iter().all(|spec| {
-            metrics.get(&spec.name).is_some_and(|value| violation(spec, *value) <= 0.0)
+            aggregated.get(&spec.name).is_some_and(|value| violation(spec, *value) <= 0.0)
         });
         candidates.push(CandidateSummary {
             candidate: first.candidate.clone(),

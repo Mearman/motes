@@ -3,6 +3,7 @@
 use crate::error::{CliError, Result};
 use motes::model::{ModelDefinition, instantiate, model_by_id, resolve_values};
 use motes::search::objective::{Direction, ObjectiveSpec};
+use motes::search::observe::{Observation, observed_names};
 use motes::search::parameter::{
     ParameterSpace, ParameterSpec, ParameterValue, Values, validate_space,
 };
@@ -190,6 +191,72 @@ pub fn search_space(
 /// The directions an objective takes, under every spelling [`parse_objective`] reads.
 const DIRECTIONS: &str = "min, minimise, max or maximise";
 
+/// Reads a `--bound METRIC=VALUE` flag.
+///
+/// # Errors
+///
+/// A message for clap when the flag is not a metric name and a finite number.
+pub fn parse_bound(text: &str) -> core::result::Result<(String, f64), String> {
+    let malformed = || format!("{text:?} is not METRIC=VALUE with a finite number, as in alive=10");
+    let (name, value) = text.split_once('=').ok_or_else(malformed)?;
+    let bound: f64 = value.parse().map_err(|_| malformed())?;
+    if name.is_empty() || !bound.is_finite() {
+        return Err(malformed());
+    }
+    Ok((name.to_owned(), bound))
+}
+
+/// Puts each `--bound` on the objective of its metric.
+///
+/// # Errors
+///
+/// [`CliError::Usage`] when a bound names no objective, or two name the same one.
+pub fn bounded(
+    objectives: &[ObjectiveSpec],
+    bounds: &[(String, f64)],
+) -> Result<Vec<ObjectiveSpec>> {
+    let mut constrained = objectives.to_vec();
+    for (name, bound) in bounds {
+        let objective =
+            constrained.iter_mut().find(|objective| objective.name == *name).ok_or_else(|| {
+                CliError::usage(format!("--bound {name}: no --objective names {name}"))
+            })?;
+        if objective.bound.replace(*bound).is_some() {
+            return Err(CliError::usage(format!("--bound {name} is given twice")));
+        }
+    }
+    Ok(constrained)
+}
+
+/// Reads an `--observe FROM:EVERY` flag.
+///
+/// # Errors
+///
+/// A message for clap when the flag is not two whole numbers, the second at least one.
+pub fn parse_observation(text: &str) -> core::result::Result<Observation, String> {
+    let malformed =
+        || format!("{text:?} is not FROM:EVERY in ticks with EVERY at least 1, as in 100:10");
+    let (from, every) = text.split_once(':').ok_or_else(malformed)?;
+    let from: u64 = from.parse().map_err(|_| malformed())?;
+    let every: u64 = every.parse().map_err(|_| malformed())?;
+    if every < 1 {
+        return Err(malformed());
+    }
+    Ok(Observation { from, every })
+}
+
+/// Checks an observation against the length of the runs it samples.
+///
+/// # Errors
+///
+/// [`CliError::Usage`] when it starts after the last tick.
+pub fn check_observation(observe: Option<Observation>, ticks: u64) -> Result<()> {
+    match observe.map(|observe| observe.validate(ticks)) {
+        Some(Err(error)) => Err(CliError::usage(format!("--observe: {error}"))),
+        Some(Ok(_)) | None => Ok(()),
+    }
+}
+
 /// Reads an `--objective METRIC:min` or `METRIC:max` flag.
 ///
 /// # Errors
@@ -212,14 +279,23 @@ pub fn parse_objective(text: &str) -> core::result::Result<ObjectiveSpec, String
     Ok(ObjectiveSpec::new(name, direction))
 }
 
-/// The names of the metrics a model reports, read from its instance at the defaults.
+/// The names of the metrics a model reports, read from its instance at the defaults, with each one's statistics when its runs are observed.
 ///
 /// # Errors
 ///
 /// Whatever building the instance or reading its metrics returns.
-pub fn metric_names(model: &ModelDefinition, fixed: &Values) -> Result<Vec<String>> {
+pub fn metric_names(
+    model: &ModelDefinition,
+    fixed: &Values,
+    observe: Option<Observation>,
+) -> Result<Vec<String>> {
     let mut instance = instantiate(model, fixed, 1)?;
-    Ok(instance.metrics()?.into_keys().collect())
+    let metrics = instance.metrics()?;
+    Ok(if observe.is_some() {
+        observed_names(metrics.keys().map(String::as_str))
+    } else {
+        metrics.into_keys().collect()
+    })
 }
 
 /// Checks that a model reports a metric.

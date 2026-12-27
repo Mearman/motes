@@ -138,7 +138,8 @@ impl SteppedSearch {
             request.replicates(),
             request.seed,
         )
-        .with_batch_size(request.batch_size());
+        .with_batch_size(request.batch_size())
+        .with_aggregate(request.aggregate());
         let mut search = Self {
             request,
             model: subject.model,

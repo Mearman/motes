@@ -18,6 +18,7 @@
 
 pub mod ant_foraging;
 pub mod canal_builders;
+pub mod checks;
 pub mod droplets;
 pub mod erosion;
 pub mod evolution;
@@ -65,6 +66,7 @@ use crate::error::{Error, Result};
 use crate::hierarchy::Atlas;
 use crate::js;
 use crate::orbital::OrbitalBodyKind;
+use crate::search::observe::{Observation, observed_metrics};
 use crate::search::parameter::{ParameterSpace, ParameterSpec, ParameterValue, Values};
 use crate::search::run::Metrics;
 use crate::topology::{CellId, Space};
@@ -878,6 +880,47 @@ pub fn evaluate_model(
     let mut instance = instantiate(model, chosen, seed)?;
     instance.run(ticks)?;
     instance.metrics()
+}
+
+/// Runs a model for some ticks as [`evaluate_model`] does and also reads its metrics on the way, when `observation` says: the metrics at the end with the statistics of [`observed_metrics`] over the samples.
+///
+/// Reading the metrics changes nothing a rule reads and draws nothing at random, so the metrics at the end are those of the unobserved run.
+///
+/// # Errors
+///
+/// As [`evaluate_model`], and [`Error::Range`] for an observation the run cannot make.
+///
+/// ```
+/// use motes::model::{model_by_id, observe_model};
+/// use motes::search::observe::Observation;
+/// use motes::search::parameter::Values;
+///
+/// let life = model_by_id("life")?;
+/// let window = Observation { from: 10, every: 5 };
+/// let metrics = observe_model(&life, &Values::new(), 1, 30, Some(window))?;
+/// assert!(metrics["alive.min"] <= metrics["alive"]);
+/// # Ok::<(), motes::Error>(())
+/// ```
+pub fn observe_model(
+    model: &ModelDefinition,
+    chosen: &Values,
+    seed: u32,
+    ticks: u64,
+    observation: Option<Observation>,
+) -> Result<Metrics> {
+    let Some(observation) = observation else {
+        return evaluate_model(model, chosen, seed, ticks);
+    };
+    let Observation { from, every } = observation.validate(ticks)?;
+    let mut instance = instantiate(model, chosen, seed)?;
+    instance.run(from)?;
+    let mut samples = vec![instance.metrics()?];
+    while ticks - instance.tick() >= every {
+        instance.run(every)?;
+        samples.push(instance.metrics()?);
+    }
+    instance.run(ticks - instance.tick())?;
+    observed_metrics(&samples, &instance.metrics()?)
 }
 
 /// Every model of the library, in the order a gallery lists them (alphabetical by id).

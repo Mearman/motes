@@ -8,6 +8,7 @@ use motes::search::analyse::{
     AnalysisIndices, AnalysisMethod, design_jobs, design_points, indices_from_means,
     replicate_means,
 };
+use motes::search::observe::Observation;
 use motes::search::parameter::{ParameterSpace, Values, validate_space};
 use motes::search::replicates::replicate_seed;
 use motes::search::run::EvaluationRecord;
@@ -48,6 +49,8 @@ pub struct AnalysisRequest {
     pub ranges: Option<BTreeMap<String, RangeRequest>>,
     /// The ticks a model runs before its metrics are read; its baseline ticks when absent.
     pub ticks: Option<u64>,
+    /// When a run is also sampled on the way, which gives each metric its statistics over the samples; never when absent.
+    pub observe: Option<Observation>,
     /// The space, when no model is named: the caller evaluates every run.
     pub space: Option<ParameterSpace>,
     /// The metric analysed.
@@ -135,6 +138,7 @@ impl AnalysisRequest {
             values: self.values.clone(),
             ranges: self.ranges.clone(),
             ticks: self.ticks,
+            observe: self.observe,
             space: self.space.clone(),
         }
     }

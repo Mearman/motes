@@ -4,8 +4,9 @@
 //!
 //! Requests arrive as JSON text and are read straight into these types, never through a [`serde_json::Value`], whose objects sort their keys: the order of a space's parameters is part of the search.
 
-use motes::model::{ModelDefinition, evaluate_model, model_by_id, resolve_values};
-use motes::search::objective::ObjectiveSpec;
+use motes::model::{ModelDefinition, model_by_id, observe_model, resolve_values};
+use motes::search::objective::{Aggregate, ObjectiveSpec};
+use motes::search::observe::Observation;
 use motes::search::parameter::{ParameterSpace, ParameterSpec, ParameterValue, Values};
 use motes::search::run::{DEFAULT_BATCH_SIZE, Metrics, SearcherFactory};
 use motes::search::searcher::{Searcher, SearcherContext};
@@ -357,6 +358,8 @@ pub struct SubjectRequest {
     pub ranges: Option<BTreeMap<String, RangeRequest>>,
     /// The ticks a model runs before its metrics are read; its baseline ticks when absent.
     pub ticks: Option<u64>,
+    /// When a run is also sampled on the way, which gives each metric its statistics over the samples; never when absent.
+    pub observe: Option<Observation>,
     /// The space, when no model is named: the caller evaluates every run.
     pub space: Option<ParameterSpace>,
 }
@@ -370,6 +373,8 @@ pub struct ModelSubject {
     pub fixed: Values,
     /// The ticks each run lasts.
     pub ticks: u64,
+    /// When each run is sampled on the way, if it is.
+    pub observe: Option<Observation>,
 }
 
 impl ModelSubject {
@@ -383,7 +388,7 @@ impl ModelSubject {
         for (name, value) in values.iter() {
             chosen.insert(name, value.clone());
         }
-        evaluate_model(&self.model, &chosen, seed, self.ticks)
+        observe_model(&self.model, &chosen, seed, self.ticks, self.observe)
     }
 }
 
@@ -445,8 +450,14 @@ impl SubjectRequest {
     /// [`Error::Range`] when both or neither of a model and a space are given, the model is unknown, a value or range is outside what the model accepts, a range names no parameter or a fixed one, or nothing is left to search.
     pub fn resolve(&self) -> Result<Subject> {
         let Some(id) = &self.model else {
-            if self.values.is_some() || self.ranges.is_some() || self.ticks.is_some() {
-                return Err(Error::Range("values, ranges and ticks need a model".to_owned()));
+            if self.values.is_some()
+                || self.ranges.is_some()
+                || self.ticks.is_some()
+                || self.observe.is_some()
+            {
+                return Err(Error::Range(
+                    "values, ranges, ticks and observe need a model".to_owned(),
+                ));
             }
             let space = self
                 .space
@@ -484,7 +495,8 @@ impl SubjectRequest {
             return Err(Error::Range(format!("no parameter of {id} is left to search")));
         }
         let ticks = self.ticks.unwrap_or(model.baseline_ticks);
-        Ok(Subject { space, model: Some(ModelSubject { model, fixed, ticks }) })
+        let observe = self.observe.map(|observe| observe.validate(ticks)).transpose()?;
+        Ok(Subject { space, model: Some(ModelSubject { model, fixed, ticks, observe }) })
     }
 }
 
@@ -500,6 +512,8 @@ pub struct SearchRequest {
     pub ranges: Option<BTreeMap<String, RangeRequest>>,
     /// The ticks a model runs before its metrics are read; its baseline ticks when absent.
     pub ticks: Option<u64>,
+    /// When a run is also sampled on the way, which gives each metric its statistics over the samples; never when absent.
+    pub observe: Option<Observation>,
     /// The space, when no model is named: the caller evaluates every run.
     pub space: Option<ParameterSpace>,
     /// The objectives, in order.
@@ -508,8 +522,10 @@ pub struct SearchRequest {
     pub searcher: SearcherRequest,
     /// The most model runs to spend; a candidate costs `replicates` of them.
     pub budget: usize,
-    /// Model runs per candidate, averaged; one when absent.
+    /// Model runs per candidate; one when absent.
     pub replicates: Option<u32>,
+    /// How a candidate's replicates become the value of each objective: their mean when absent.
+    pub aggregate: Option<Aggregate>,
     /// The seed of the search.
     pub seed: u32,
     /// Candidates asked for at once, part of what makes the search reproducible; the library's default when absent.
@@ -527,6 +543,7 @@ impl SearchRequest {
             values: self.values.clone(),
             ranges: self.ranges.clone(),
             ticks: self.ticks,
+            observe: self.observe,
             space: self.space.clone(),
         }
     }
@@ -535,6 +552,12 @@ impl SearchRequest {
     #[must_use]
     pub fn replicates(&self) -> u32 {
         self.replicates.unwrap_or(1)
+    }
+
+    /// How a candidate's replicates become the value of each objective.
+    #[must_use]
+    pub fn aggregate(&self) -> Aggregate {
+        self.aggregate.unwrap_or(Aggregate::Mean)
     }
 
     /// The batch size.

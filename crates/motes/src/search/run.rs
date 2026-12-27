@@ -1,11 +1,11 @@
-//! The search driver: asks a searcher for candidates, runs the model on each with every replicate seed through an executor, logs every run and tells the searcher the averaged objectives.
+//! The search driver: asks a searcher for candidates, runs the model on each with every replicate seed through an executor, logs every run and tells the searcher the objectives over the replicates.
 
 use crate::error::{Error, Result};
 use crate::search::objective::Evaluation;
 pub use crate::search::objective::Metrics;
-use crate::search::objective::{ObjectiveSpec, objective_values, validate_objectives};
+use crate::search::objective::{Aggregate, ObjectiveSpec, objective_values, validate_objectives};
 use crate::search::parameter::{Candidate, ParameterSpace, Values, validate_space};
-use crate::search::replicates::{mean, replicate_seed};
+use crate::search::replicates::replicate_seed;
 use crate::search::searcher::{Searcher, SearcherContext};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -79,8 +79,10 @@ pub struct SearchOptions {
     pub evaluate: Arc<Model>,
     /// The most model runs to spend. A candidate costs `replicates` of them, so the search ends after `budget / replicates` candidates (rounded down).
     pub budget: usize,
-    /// Model runs per candidate, averaged. Replicate `r` uses the same seed for every candidate.
+    /// Model runs per candidate. Replicate `r` uses the same seed for every candidate.
     pub replicates: u32,
+    /// How the replicates of a candidate become the value of each objective; [`Aggregate::Mean`] unless changed.
+    pub aggregate: Aggregate,
     /// The seed of the search.
     pub search_seed: u32,
     /// Runs the model; [`SequentialExecutor`] unless changed.
@@ -97,6 +99,7 @@ impl core::fmt::Debug for SearchOptions {
             .field("objectives", &self.objectives)
             .field("budget", &self.budget)
             .field("replicates", &self.replicates)
+            .field("aggregate", &self.aggregate)
             .field("search_seed", &self.search_seed)
             .field("batch_size", &self.batch_size)
             .finish_non_exhaustive()
@@ -122,6 +125,7 @@ impl SearchOptions {
             evaluate,
             budget,
             replicates,
+            aggregate: Aggregate::Mean,
             search_seed,
             executor: Arc::new(SequentialExecutor),
             batch_size: DEFAULT_BATCH_SIZE,
@@ -132,6 +136,13 @@ impl SearchOptions {
     #[must_use]
     pub fn with_executor(mut self, executor: Arc<dyn Executor>) -> Self {
         self.executor = executor;
+        self
+    }
+
+    /// The search with another way of turning replicates into objectives.
+    #[must_use]
+    pub const fn with_aggregate(mut self, aggregate: Aggregate) -> Self {
+        self.aggregate = aggregate;
         self
     }
 
@@ -148,11 +159,12 @@ impl SearchOptions {
 pub struct SearchResult {
     /// Every model run, ordered by candidate id then replicate; serialisable.
     pub log: Vec<EvaluationRecord>,
-    /// One evaluation per candidate, in id order, with objectives averaged over replicates and oriented so smaller is better.
+    /// One evaluation per candidate, in id order, with objectives aggregated over replicates and oriented so smaller is better.
     pub evaluations: Vec<Evaluation>,
 }
 
-fn check_metrics(metrics: Metrics) -> Result<Metrics> {
+/// The metrics of a run, each of which must be finite.
+pub(crate) fn check_metrics(metrics: Metrics) -> Result<Metrics> {
     if let Some((name, _)) = metrics.iter().find(|(_, value)| !value.is_finite()) {
         return Err(Error::Range(format!("metric {name} is not finite")));
     }
@@ -161,7 +173,7 @@ fn check_metrics(metrics: Metrics) -> Result<Metrics> {
 
 /// Runs a search to its budget or until the searcher has no more to offer.
 ///
-/// It asks the searcher for batches of candidates, evaluates each with every replicate seed through the executor, appends the runs to the log in candidate and replicate order and tells the searcher the averaged, oriented objectives in candidate id order. The result depends only on the options, never on the order in which the executor completes the work.
+/// It asks the searcher for batches of candidates, evaluates each with every replicate seed through the executor, appends the runs to the log in candidate and replicate order and tells the searcher the aggregated, oriented objectives in candidate id order. The result depends only on the options, never on the order in which the executor completes the work.
 ///
 /// # Errors
 ///
@@ -282,7 +294,7 @@ fn run_with_log(options: &SearchOptions, prior_log: &[EvaluationRecord]) -> Resu
         for candidate in candidates {
             let own: Vec<&EvaluationRecord> =
                 records.iter().filter(|record| record.candidate.id == candidate.id).collect();
-            let mut averaged = Metrics::new();
+            let mut aggregated = Metrics::new();
             for spec in &options.objectives {
                 let samples = own
                     .iter()
@@ -292,9 +304,10 @@ fn run_with_log(options: &SearchOptions, prior_log: &[EvaluationRecord]) -> Resu
                         })
                     })
                     .collect::<Result<Vec<f64>>>()?;
-                averaged.insert(spec.name.clone(), mean(&samples)?);
+                aggregated
+                    .insert(spec.name.clone(), options.aggregate.over(spec.direction, &samples)?);
             }
-            let objectives = objective_values(&options.objectives, &averaged)?;
+            let objectives = objective_values(&options.objectives, &aggregated)?;
             told.push(Evaluation { candidate, objectives });
         }
         log.extend(records);

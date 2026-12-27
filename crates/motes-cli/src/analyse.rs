@@ -6,14 +6,17 @@ use crate::args::{AnalyseArgs, Method};
 use crate::error::{CliError, Result};
 use crate::log::Row;
 use crate::output;
-use crate::params::{chosen_values, lookup_model, metric_names, require_metric, search_space};
+use crate::params::{
+    check_observation, chosen_values, lookup_model, metric_names, require_metric, search_space,
+};
 use crate::search::{build_rows, executor};
 use crate::shard::record_index;
-use motes::model::evaluate_model;
+use motes::model::observe_model;
 use motes::search::analyse::{
     AnalysisIndices, AnalysisMethod, AnalysisOptions, design_jobs, design_points,
     indices_from_means, replicate_means, run_jobs,
 };
+use motes::search::observe::Observation;
 use motes::search::parameter::{Candidate, Values, validate_space};
 use motes::search::run::{EvaluationRecord, Model};
 use serde::{Deserialize, Serialize};
@@ -32,6 +35,9 @@ struct Plan {
     seed: u32,
     replicates: u32,
     ticks: u64,
+    /// When each run was sampled on the way; absent when it was not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    observe: Option<Observation>,
     /// Morris trajectories or Sobol sample rows.
     samples: usize,
     /// The Morris levels; absent for Sobol.
@@ -72,6 +78,7 @@ impl Plan {
             seed: self.seed,
             replicates: self.replicates,
             ticks: self.ticks,
+            observe: self.observe,
             samples: self.samples,
         };
         let text = match indices {
@@ -129,6 +136,8 @@ struct Head<'a> {
     seed: u32,
     replicates: u32,
     ticks: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    observe: Option<Observation>,
     samples: usize,
 }
 
@@ -178,19 +187,21 @@ pub fn analyse(args: &AnalyseArgs) -> Result<()> {
     let model = lookup_model(&args.model.model)?;
     let fixed = chosen_values(&model, &args.model.param)?;
     let space = search_space(&model, &fixed, &args.param_range)?;
-    require_metric(&metric_names(&model, &fixed)?, &model.id, &args.objective)?;
+    let ticks = args.ticks.unwrap_or(model.baseline_ticks);
+    check_observation(args.observe, ticks)?;
+    require_metric(&metric_names(&model, &fixed, args.observe)?, &model.id, &args.objective)?;
     check_design(args)?;
     validate_space(&space)?;
-    let ticks = args.ticks.unwrap_or(model.baseline_ticks);
     let evaluate: Arc<Model> = {
         let model = model.clone();
         let fixed = fixed.clone();
+        let observe = args.observe;
         Arc::new(move |values: &Values, seed: u32| {
             let mut chosen = fixed.clone();
             for (name, value) in values.iter() {
                 chosen.insert(name, value.clone());
             }
-            evaluate_model(&model, &chosen, seed, ticks)
+            observe_model(&model, &chosen, seed, ticks, observe)
         })
     };
     let (samples, levels) = match args.method {
@@ -207,6 +218,7 @@ pub fn analyse(args: &AnalyseArgs) -> Result<()> {
         seed: args.seed,
         replicates: args.replicates,
         ticks,
+        observe: args.observe,
         samples,
         levels,
         parameters: space.names().map(str::to_owned).collect(),
