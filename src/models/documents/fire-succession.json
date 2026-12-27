@@ -364,6 +364,36 @@
         },
         {
           "k": "let",
+          "name": "reach",
+          "trivia": {
+            "c": [
+              "Fire that reaches eight neighbours passes to each half as readily as fire that reaches four, so a burning cell sets as many alight."
+            ]
+          },
+          "value": {
+            "k": "cond",
+            "otherwise": {
+              "k": "param",
+              "name": "spread"
+            },
+            "then": {
+              "a": {
+                "k": "param",
+                "name": "spread"
+              },
+              "b": 2,
+              "k": "arith",
+              "op": "/"
+            },
+            "when": {
+              "is": "moore",
+              "k": "choice",
+              "param": "neighbourhood"
+            }
+          }
+        },
+        {
+          "k": "let",
           "name": "ignited",
           "trivia": {
             "c": [
@@ -434,8 +464,8 @@
                               },
                               "b": {
                                 "a": {
-                                  "k": "param",
-                                  "name": "spread"
+                                  "k": "local",
+                                  "name": "reach"
                                 },
                                 "b": {
                                   "k": "local",
