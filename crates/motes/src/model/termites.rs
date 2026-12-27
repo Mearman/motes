@@ -286,6 +286,11 @@ mod tests {
     /// Over seeds 1 to 40 and 400 ticks the number of piles fell to between 0.28 and 0.75 of its start and the mean pile size grew by a factor of 1.003 to 2.8; a single run can be short of larger piles at 200 ticks (a factor of 0.91 was measured), so the gathering is judged at the longer run, with the bounds just outside those extremes.
     const GATHER_TICKS: u64 = 400;
     const GATHER_SEEDS: u32 = 20;
+    /// Long after the piles have stopped growing.
+    const LASTING_TICKS: u64 = 3000;
+    const LASTING_SAMPLES: u32 = 10;
+    const A_FEW: f64 = 0.35;
+    const LARGE: f64 = 2.5;
     const FEWER: f64 = 0.85;
     const LARGER: f64 = 1.0;
 
@@ -303,6 +308,28 @@ mod tests {
                 "seed {seed}: {before:?} -> {after:?}"
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn leaves_the_chips_in_a_few_large_piles_that_last() -> TestResult {
+        // Judged over the seeds together, since the piles of one run merge and split from sample to sample.
+        let model = termites()?;
+        let (mut piles, mut larger) = (0.0, 0.0);
+        for seed in seeds(SEEDS) {
+            let mut instance = instantiate(&model, &Values::new(), seed)?;
+            let before = instance.metrics()?;
+            instance.run(LASTING_TICKS)?;
+            for _ in 0..LASTING_SAMPLES {
+                instance.run(TICKS)?;
+                let after = instance.metrics()?;
+                piles += metric(&after, "clusters")? / metric(&before, "clusters")?;
+                larger += metric(&after, "meanPileSize")? / metric(&before, "meanPileSize")?;
+            }
+        }
+        let samples = f64::from(SEEDS * LASTING_SAMPLES);
+        assert!(piles / samples < A_FEW, "{} of the piles are left", piles / samples);
+        assert!(larger / samples > LARGE, "they are {} times as large", larger / samples);
         Ok(())
     }
 
