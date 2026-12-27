@@ -14,6 +14,7 @@ import IconZoomIn from "@tabler/icons-react/icons/IconZoomIn";
 import IconZoomOut from "@tabler/icons-react/icons/IconZoomOut";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
+import { flushSync } from "react-dom";
 import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
 import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
 import {
@@ -724,9 +725,11 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     workspace.addChangeListener(cue);
     cue();
     const resize = new ResizeObserver(() => {
-      // A view that is hidden has no width to say what fits.
+      // A view that is hidden has no width to say what fits. The toolbox is shown or put away before the first frame is taken, which is fitted to the room beside it.
       if (parent.clientWidth > 0) {
-        setRoomy(parent.clientWidth >= TOOLBOX_PX + PHONE_BLOCKS_PX);
+        flushSync(() => {
+          setRoomy(parent.clientWidth >= TOOLBOX_PX + PHONE_BLOCKS_PX);
+        });
       }
       Blockly.svgResize(workspace);
       current.frame();

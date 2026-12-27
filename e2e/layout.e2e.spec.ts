@@ -511,7 +511,8 @@ async function framing(page: Page): Promise<Framing> {
     const toolbox = document.querySelector(".blocklyToolbox");
     const canvas = document.querySelector(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas");
     const scale = Number(/scale\\(([0-9.]+)\\)/u.exec(canvas.getAttribute("transform"))[1]);
-    const left = toolbox === null ? svg.left : toolbox.getBoundingClientRect().right;
+    // A toolbox that is put away has no box, and the blocks have the whole view.
+    const left = Math.max(svg.left, toolbox === null ? svg.left : toolbox.getBoundingClientRect().right);
     const all = [...canvas.querySelectorAll(".blocklyBlock")].map((block) => block.querySelector(":scope > .blocklyPath").getBoundingClientRect());
     const top = Math.min(...all.map((rect) => rect.top));
     const start = Math.min(...all.map((rect) => rect.left));
