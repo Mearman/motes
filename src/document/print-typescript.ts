@@ -1,4 +1,4 @@
-import { EMPTY_LIST_TYPE, draws, isEmptyList } from "./print-context.ts";
+import { EMPTY_LIST_TYPE, mayDraw, isEmptyList } from "./print-context.ts";
 import { declarationNumber, stringLiteral } from "./print-literals.ts";
 import { argument, callApi, expressionTable, infix, separated } from "./print-expressions.ts";
 import {
@@ -92,7 +92,7 @@ const STATEMENTS: StatementTable = {
     const value = (): void => {
       p.expression(node.value, [...path, "value"], rightOperand(LEVELS.additive));
     };
-    if (draws(node.mote)) {
+    if (mayDraw(node.mote)) {
       const target = p.temporary("target");
       w.write(`const ${target} = `);
       p.expression(node.mote, [...path, "mote"], ANYWHERE);

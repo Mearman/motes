@@ -1,30 +1,12 @@
+import { KIND_FORMS, SCALARS, annotated } from "./routine-annotations.ts";
 import { expression } from "./parse-expressions.ts";
 import { withTrivia } from "./parse-site.ts";
 import { readBody } from "./parse-statements.ts";
-import { EMPTY_LIST_TYPE } from "./print-context.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Reading, Request } from "./parse-site.ts";
 import type { Block, Range, Stmt } from "./parse-syntax.ts";
 import type { Routine, RoutineParameter } from "./schema.ts";
 import type { Expression, Statement } from "./schema-nodes.ts";
-
-const TYPESCRIPT_MOTE = /^ReturnType<typeof ([A-Za-z_][A-Za-z0-9_]*)\.at>$/u;
-
-/** What a routine's parameter or result is annotated with in each language. */
-const SCALARS = {
-  python: {
-    condition: "bool",
-    number: "float",
-    numbers: EMPTY_LIST_TYPE.python,
-    procedure: "None",
-  },
-  typescript: {
-    condition: "boolean",
-    number: "number",
-    numbers: EMPTY_LIST_TYPE.typescript,
-    procedure: "void",
-  },
-} as const;
 
 /**
  * Reads the type a parameter is annotated with.
@@ -41,27 +23,20 @@ function parameterOf(
   name: string,
   annotation: string | undefined,
 ): RoutineParameter {
-  const scalars = SCALARS[context.language];
-  if (annotation === scalars.number) {
-    return { name, t: "number" };
-  }
-  if (annotation === scalars.numbers) {
-    return { name, t: "numbers" };
-  }
-  const variable =
-    context.language === "python" ? annotation : TYPESCRIPT_MOTE.exec(annotation ?? "")?.[1];
-  const kind = variable === undefined ? undefined : context.kindVariables.get(variable);
-  if (kind === undefined) {
+  const held = annotated(context.language, annotation, context.kindVariables);
+  if (held === undefined || held === "condition") {
+    const scalars = SCALARS[context.language];
+
     return context.reject(
       at,
       annotation === undefined
         ? `the parameter ${name} with no type`
         : `the type ${annotation} of the parameter ${name}`,
-      `a routine's parameter is annotated ${scalars.number} for a number, ${scalars.numbers} for a list of numbers, or ${context.language === "python" ? "the kind's variable" : "ReturnType<typeof kind.at>"} for a mote of a kind`,
+      `a routine's parameter is annotated ${scalars.number} for a number, ${scalars.numbers} for a list of numbers, ${KIND_FORMS[context.language]}`,
     );
   }
 
-  return { kind, name, t: "mote" };
+  return typeof held === "string" ? { name, t: held } : { ...held, name };
 }
 
 /**
@@ -137,21 +112,23 @@ export function routine(request: Request): Reading {
   const params = definition.params.map((printed, index) =>
     parameterOf(context, site, context.identifier(site, printed), definition.types[index]),
   );
-  const kind = definition.returns;
-  if (kind !== scalars.number && kind !== scalars.condition && kind !== scalars.procedure) {
+  const gives = annotated(context.language, definition.returns, context.kindVariables);
+  if (gives === undefined && definition.returns !== scalars.procedure) {
     return context.reject(
       site,
-      `the routine ${id} with no result type`,
-      `a routine's result is annotated ${scalars.number} for a reporter of a number, ${scalars.condition} for a reporter of a condition, or ${scalars.procedure} for a procedure`,
+      definition.returns === undefined
+        ? `the routine ${id} with no result type`
+        : `the result type ${definition.returns} of the routine ${id}`,
+      `a routine's result is annotated ${scalars.procedure} for a procedure and, for a reporter, ${scalars.number} for a number, ${scalars.condition} for a condition, ${scalars.numbers} for a list of numbers, ${KIND_FORMS[context.language]}`,
     );
   }
   let node: Routine | undefined;
   let end = definition.to;
   context.kinds.scoped(() => {
     for (const param of params) {
-      context.kinds.bind(param.name, param.t === "mote" ? param.kind : undefined);
+      context.kinds.bind(param.name, "kind" in param ? param.kind : undefined);
     }
-    if (kind === scalars.procedure) {
+    if (gives === undefined) {
       const read = readBody(context, definition.body, [...path, "body"], request.next);
       node = { body: read.body, id, params, t: "procedure" };
       end = Math.max(read.end, definition.to);
@@ -160,7 +137,7 @@ export function routine(request: Request): Reading {
       node = {
         body: read.body,
         e: read.e,
-        gives: kind === scalars.number ? "number" : "condition",
+        gives,
         id,
         params,
         t: "reporter",

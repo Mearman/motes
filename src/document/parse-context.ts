@@ -1,3 +1,4 @@
+import { annotated } from "./routine-annotations.ts";
 import { API_MEMBER_NAMES, restoreIdentifier, spell, unspell } from "./print-api.ts";
 import { Layout } from "./parse-layout.ts";
 import { MoteKinds } from "./mote-kinds.ts";
@@ -29,8 +30,8 @@ export class ParseContext {
   /** The comments and the lines of the text. */
   public readonly layout: Layout;
 
-  /** The ids of the reporters and procedures the program defines, which a call may name. */
-  public readonly routines = new Set<string>();
+  /** The reporters and procedures the program defines, which a call may name, by id, each with the annotation of its result: all of them before any is read, since one may call another defined after it. */
+  public readonly routines = new Map<string, string | undefined>();
 
   /** The index of each tier declared, by the variable that holds it. */
   public readonly tierVariables = new Map<string, number>();
@@ -64,6 +65,11 @@ export class ParseContext {
       kinds: kindsById,
       get patch(): Kind | undefined {
         return [...kindsById.values()].find((kind) => kind.patch);
+      },
+      resultKind: (reporter) => {
+        const gives = annotated(language, this.routines.get(reporter), this.kindVariables);
+
+        return typeof gives === "object" ? gives.kind : undefined;
       },
     };
     this.kinds = new MoteKinds(facts);

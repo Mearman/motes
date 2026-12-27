@@ -7,6 +7,7 @@ import {
   NUMBERS,
   POSITION,
   axesText,
+  declaredTy,
   describe,
   expect,
   fieldNamed,
@@ -824,7 +825,7 @@ export function checkCall(
   }
   checkUses(callUses(c.model.usesOf(node.name), routine, node.args), path, c, node.name);
 
-  return routine.t === "reporter" ? (routine.gives === "number" ? NUMBER : CONDITION) : undefined;
+  return routine.t === "reporter" ? declaredTy(routine.gives) : undefined;
 }
 
 function checkArgument(
@@ -836,18 +837,19 @@ function checkArgument(
   if (type === undefined) {
     return;
   }
-  if (param.t === "mote") {
-    if (type.t !== "mote") {
-      c.report(path, "type-mismatch", `${param.name} is a mote, not a ${describe(type)}.`);
-    } else if (type.kind !== param.kind) {
-      c.report(
-        path,
-        "kind-mismatch",
-        `${param.name} is a mote of ${param.kind}, and the argument is of ${type.kind}.`,
-      );
-    }
-  } else if (type.t !== param.t) {
-    c.report(path, "type-mismatch", `${param.name} is a ${param.t}, not a ${describe(type)}.`);
+  const wanted = declaredTy(param);
+  if (type.t !== wanted.t) {
+    c.report(
+      path,
+      "type-mismatch",
+      `${param.name} is a ${describe(wanted)}, not a ${describe(type)}.`,
+    );
+  } else if (!same(type, wanted)) {
+    c.report(
+      path,
+      "kind-mismatch",
+      `${param.name} is a ${describe(wanted)}, and the argument is a ${describe(type)}.`,
+    );
   }
 }
 

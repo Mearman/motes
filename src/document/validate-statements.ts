@@ -1,6 +1,6 @@
 import { RESERVED_IDENTIFIERS } from "./identifiers.ts";
 import { MAX_LOOP_COUNT, MAX_LOOP_DEPTH, MAX_LOOP_PRODUCT } from "./loop-bounds.ts";
-import { draws } from "./print-context.ts";
+import { mayDraw } from "./print-context.ts";
 import {
   asAgentMote,
   asCondition,
@@ -144,7 +144,7 @@ function isChange(node: StatementNode<"set">): boolean {
     value.a.k === "of" &&
     value.a.field === node.field &&
     equal(value.a.mote, node.mote) &&
-    !draws(node.mote)
+    !mayDraw(node.mote)
   );
 }
 

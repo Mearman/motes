@@ -354,7 +354,7 @@ export function readProgram(
   const body = rest.slice(0, -1);
   for (const item of body) {
     if (item.t === "definition" && item.decorators.length === 0) {
-      context.routines.add(context.identifier(item, item.name));
+      context.routines.set(context.identifier(item, item.name), item.returns);
     }
   }
   let cursor = model.end;

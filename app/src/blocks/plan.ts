@@ -106,12 +106,33 @@ export const CHOICE_TYPES: Options = [
   ["text", "text"],
 ];
 
-/** The types a routine's parameter takes: a number, a list of numbers, or a mote of a kind. */
+/** The types a routine's parameter takes: a number, a list of numbers, a mote of a kind or a list of the motes of a kind. */
 export const ROUTINE_PARAM_TYPES: Options = [
   ["number", "number"],
   ["list of numbers", "numbers"],
   ["mote", "mote"],
+  ["list of motes", "motes"],
 ];
+
+/** The types a reporter gives: a condition, and those a parameter takes. */
+export const ROUTINE_RESULT_TYPES: Options = [...ROUTINE_PARAM_TYPES, ["condition", "condition"]];
+
+/** The types of a routine's parameter or result that have a kind. */
+const KINDED: ReadonlySet<unknown> = new Set(["mote", "motes"]);
+
+/**
+ * Whether what a routine takes or gives is of a kind of mote.
+ * @param type - The type, as its dropdown holds it.
+ * @returns True for a mote and a list of motes.
+ */
+export function hasKind(type: unknown): boolean {
+  return KINDED.has(type);
+}
+
+/** The names of the fields of what a reporter gives. */
+export function routineResultNames(key: string): { readonly kind: string; readonly type: string } {
+  return { kind: `${key}_kind`, type: `${key}_type` };
+}
 
 /** The names of the fields of a choice value: the dropdown of its type and the text of its value. */
 export function choiceValueNames(key: string): { readonly type: string; readonly value: string } {
@@ -513,6 +534,13 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
         planner.field({ field: "names", name: names.kind, of: "kind" });
         planner.input(endName(itemName(key, index)), "endRow");
       }
+      break;
+    }
+    case "routineResult": {
+      const names = routineResultNames(key);
+      planner.field({ field: "dropdown", name: names.type, options: ROUTINE_RESULT_TYPES });
+      planner.field({ field: "label", text: "of kind" });
+      planner.field({ field: "names", name: names.kind, of: "kind" });
       break;
     }
     case "agentColour": {

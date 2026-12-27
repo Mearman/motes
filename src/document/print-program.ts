@@ -194,6 +194,13 @@ function newPrinter(dialect: Dialect, document: MotesDocument): Printer {
         tiersOf(document).flatMap((tier) => tier.kinds.map((kind) => [kind.id, kind])),
       ),
       patch: document.kinds.find((kind) => kind.patch),
+      resultKind: (reporter) => {
+        const routine = document.routines.find(({ id }) => id === reporter);
+
+        return routine?.t === "reporter" && typeof routine.gives === "object"
+          ? routine.gives.kind
+          : undefined;
+      },
     },
     programNames(document),
   );

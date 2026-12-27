@@ -23,7 +23,8 @@ export type Options = readonly (readonly [label: string, value: string])[];
  * - `agentSize`: whether an agent layer sizes its marks by a field, and that field with its range.
  * - `choiceValue`: a value a choice parameter may take, a number or a text, typed with a dropdown of which.
  * - `choiceValues`: a list of them, one row each.
- * - `routineParams`: the parameters of a routine, each its name, its type and, for a mote, its kind.
+ * - `routineParams`: the parameters of a routine, each its name, its type and, for a mote or a list of motes, its kind.
+ * - `routineResult`: what a reporter gives: a type and, for a mote or a list of motes, its kind.
  * - `range`: a palette range, a pair of numbers or `"auto"`.
  * - `clauses`: the condition and body of each branch of an `if`.
  * - `fieldValues`: the field and starting value of each field a spawn sets.
@@ -51,6 +52,7 @@ export type Member =
   | { readonly m: "choiceValue" }
   | { readonly m: "choiceValues" }
   | { readonly m: "routineParams" }
+  | { readonly m: "routineResult" }
   | { readonly m: "mark"; readonly labels: readonly [whenAbsent: string, whenTrue: string] }
   | { readonly m: "name"; readonly of?: NameSource; readonly optional?: true }
   | { readonly m: "number"; readonly optional?: true; readonly absent?: number }

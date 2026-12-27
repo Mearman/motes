@@ -12,8 +12,10 @@ import {
   itemName,
   ledgerNames,
   OUTPUTS_TYPE,
+  hasKind,
   rangeNames,
   routineParamNames,
+  routineResultNames,
   SETTING_FIELD,
   SETTING_TYPES,
   settingOptions,
@@ -473,6 +475,13 @@ export class StateWriter {
         });
         break;
       }
+      case "routineResult": {
+        const names = routineResultNames(key);
+        const kind = memberOf(value, "kind");
+        fields[names.type] = typeof value === "string" ? value : String(memberOf(value, "t"));
+        fields[names.kind] = typeof kind === "string" ? kind : "";
+        break;
+      }
       case "range": {
         const names = rangeNames(key);
         // An automatic range shows the ends a fixed one starts from, 0 to 1, which it does not read back.
@@ -741,11 +750,17 @@ export class StateReader {
           const names = routineParamNames(key, index);
           const type = fields[names.type];
 
-          // Only a mote has a kind; the kind field of another type shows the last kind chosen, which the document does not hold.
-          return type === "mote"
+          // Only a mote and a list of motes have a kind; the kind field of another type shows the last kind chosen, which the document does not hold.
+          return hasKind(type)
             ? { kind: fields[names.kind], name: fields[names.name], t: type }
             : { name: fields[names.name], t: type };
         });
+      }
+      case "routineResult": {
+        const names = routineResultNames(key);
+        const type = fields[names.type];
+
+        return hasKind(type) ? { kind: fields[names.kind], t: type } : type;
       }
       case "range": {
         const names = rangeNames(key);

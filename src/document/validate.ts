@@ -7,7 +7,17 @@ import { body, declareLocal } from "./validate-statements.ts";
 import { routineUses } from "./validate-places.ts";
 import { recursiveRoutines, routineInfos } from "./validate-routines.ts";
 import { checkSpace, mostCells, sizeOutsiders, spaceAxes, spaceShape } from "./validate-space.ts";
-import { Scope, axesText, expect, fieldNamed, holdsAxes, kindNamed } from "./validate-context.ts";
+import {
+  Scope,
+  axesText,
+  declaredTy,
+  describe,
+  expect,
+  fieldNamed,
+  holdsAxes,
+  kindNamed,
+  same,
+} from "./validate-context.ts";
 import type { Diagnostic, DocumentPath } from "./diagnostics.ts";
 import type {
   AgentLayer,
@@ -272,22 +282,49 @@ function checkRoutine(routine: Routine, path: DocumentPath, c: Context): void {
       param.name,
       {
         mutable: true,
-        type: param.t === "mote" ? { kind: param.kind, t: "mote" } : { t: param.t },
+        type: declaredTy(param),
       },
       [...path, "params", index, "name"],
       inside,
     );
-    if (param.t === "mote") {
+    if ("kind" in param) {
       kindNamed(param.kind, [...path, "params", index, "kind"], c);
     }
   });
   body(routine.body, [...path, "body"], inside, scope);
   if (routine.t === "reporter") {
-    const type = expression(routine.e, [...path, "e"], inside);
-    expect(type, routine.gives, c, { path: [...path, "e"], what: "A reporter's result" });
+    checkResult(routine, path, inside);
     if (c.model.routines.get(routine.id)?.writes === true) {
       c.report(path, "reporter-effect", `The reporter ${routine.id} writes.`);
     }
+  }
+}
+
+/**
+ * Checks that a reporter's value is what it says it gives, a mote or a list of motes of the kind it names.
+ * @param routine - The reporter.
+ * @param path - Its path.
+ * @param c - The context of its body, whose locals its value reads.
+ */
+function checkResult(
+  routine: Extract<Routine, { readonly t: "reporter" }>,
+  path: DocumentPath,
+  c: Context,
+): void {
+  const { gives } = routine;
+  const wanted = declaredTy(gives);
+  if (typeof gives === "object") {
+    kindNamed(gives.kind, [...path, "gives", "kind"], c);
+  }
+  const at = [...path, "e"];
+  const type = expression(routine.e, at, c);
+  const matches = expect(type, wanted.t, c, { path: at, what: "A reporter's result" });
+  if (matches && type !== undefined && !same(type, wanted)) {
+    c.report(
+      at,
+      "kind-mismatch",
+      `${routine.id} gives a ${describe(wanted)}, and its result is a ${describe(type)}.`,
+    );
   }
 }
 

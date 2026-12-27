@@ -1,3 +1,4 @@
+import { SCALARS } from "./routine-annotations.ts";
 import { optionName } from "./print-api.ts";
 import {
   agentLayerOptions,
@@ -28,7 +29,7 @@ import { suite } from "./print-python-suite.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { DeclarationTable, Printer } from "./print-context.ts";
 import type { Options, Value } from "./print-declarations.ts";
-import type { Field, RoutineParameter } from "./schema.ts";
+import type { Field, RoutineParameter, RoutineResult } from "./schema.ts";
 
 const RANGE = ["(", ")"] as const;
 
@@ -58,13 +59,15 @@ function writeField(p: Printer, field: Field, kind: string, path: DocumentPath):
   p.writer.write(`${field.id}=${p.api(fn)}(${args.map(declarationNumber).join(", ")})`);
 }
 
-/** A routine parameter's type as Python writes it: a mote is annotated with its kind, the variable the program binds it to. */
-function typeText(p: Printer, param: RoutineParameter): string {
-  if (param.t === "mote") {
-    return p.name(param.kind);
+/** The type of a routine's parameter or of what a reporter gives as Python writes it: a mote is annotated with its kind, the variable the program binds it to, and a list of motes with a list of it. */
+function typeText(p: Printer, declared: RoutineParameter | RoutineResult): string {
+  if (typeof declared === "object" && "kind" in declared) {
+    const kind = p.name(declared.kind);
+
+    return declared.t === "mote" ? kind : `list[${kind}]`;
   }
 
-  return param.t === "number" ? "float" : "list[float]";
+  return SCALARS.python[typeof declared === "string" ? declared : declared.t];
 }
 
 /** The declarations of the document as Python. */
@@ -183,13 +186,13 @@ export const pythonDeclarations: DeclarationTable = {
   routine: (node, p, path) => {
     const w = p.writer;
     const params = node.params.map((param) => `${p.name(param.name)}: ${typeText(p, param)}`);
-    const result = node.t === "procedure" ? "None" : node.gives === "number" ? "float" : "bool";
+    const result = node.t === "procedure" ? SCALARS.python.procedure : typeText(p, node.gives);
     w.write(`def ${p.name(node.id)}(${params.join(", ")}) -> ${result}:`);
     w.newline();
     w.indent();
     p.scoped(() => {
       for (const param of node.params) {
-        p.bind(param.name, param.t === "mote" ? param.kind : undefined);
+        p.bind(param.name, "kind" in param ? param.kind : undefined);
       }
       if (node.body.length === 0 && node.t === "procedure") {
         w.write("pass");

@@ -72,6 +72,9 @@ function startOf(key: string, member: Member): unknown {
     case "routineParams": {
       return [];
     }
+    case "routineResult": {
+      return "number";
+    }
     case "range": {
       return "auto";
     }

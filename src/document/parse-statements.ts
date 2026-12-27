@@ -7,7 +7,7 @@ import {
 } from "./parse-expressions.ts";
 import { literalNumber } from "./parse-literals.ts";
 import { triviaOf } from "./parse-trivia.ts";
-import { EMPTY_LIST_TYPE, draws, isEmptyList } from "./print-context.ts";
+import { EMPTY_LIST_TYPE, mayDraw, isEmptyList } from "./print-context.ts";
 import { PEN_ARITY, penStatement } from "./parse-pen.ts";
 import { spell, unspell } from "./print-api.ts";
 import type { DocumentPath } from "./diagnostics.ts";
@@ -386,7 +386,7 @@ function writeThrough(
     value.operator === "+" &&
     value.left.t === "member" &&
     value.left.property === reference.field &&
-    (TEMPORARY.test(parts.subject) || !draws(mote)) &&
+    (TEMPORARY.test(parts.subject) || !mayDraw(mote)) &&
     squash(context, value.left.object) === parts.subject;
   if (adds) {
     return {

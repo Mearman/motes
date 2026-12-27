@@ -223,6 +223,32 @@ interface Kinds {
   readonly patch: Kind;
 }
 
+/**
+ * Reporters that give a mote of a kind and a list of them, each from the other.
+ * @param kind - The patches kind.
+ * @returns The reporters, `first_of` a list and those `around` a patch.
+ */
+function patchReporters(kind: Kind): MotesDocument["routines"] {
+  return [
+    {
+      body: [],
+      e: { index: 0, k: "item", list: { k: "local", name: "plots" } },
+      gives: { kind: kind.id, t: "mote" },
+      id: "first_of",
+      params: [{ kind: kind.id, name: "plots", t: "motes" }],
+      t: "reporter",
+    },
+    {
+      body: [],
+      e: { k: "neighbours", of: { k: "local", name: "plot" } },
+      gives: { kind: kind.id, t: "motes" },
+      id: "around",
+      params: [{ kind: kind.id, name: "plot", t: "mote" }],
+      t: "reporter",
+    },
+  ];
+}
+
 /** The kinds and parameters a document's blocks refer to, and the blocks drawn from them. */
 class Blocks {
   readonly #agent: Kind | undefined;
@@ -236,8 +262,12 @@ class Blocks {
   /** The text each choice parameter with text choices can be compared with: the parameter and one of its texts to draw from. */
   readonly #texts: readonly { readonly id: string; readonly texts: readonly string[] }[];
 
-  public constructor(draw: Draw, kindsOf: Kinds, params: readonly Parameter[]) {
+  /** Whether the document has the reporters of {@link patchReporters}, which a mote or a list may come from. */
+  readonly #reporters: boolean;
+
+  public constructor(draw: Draw, kindsOf: Kinds, params: readonly Parameter[], reporters: boolean) {
     this.#draw = draw;
+    this.#reporters = reporters;
     this.#texts = params.flatMap((parameter) =>
       parameter.t === "choice"
         ? [
@@ -266,6 +296,13 @@ class Blocks {
     ];
     if (depth > 0) {
       forms.push(() => ({ k: "pick", list: this.list(kind, scope, depth - 1) }));
+      if (this.#reporters && kind.patch) {
+        forms.push(() => ({
+          args: [this.list(kind, scope, depth - 1)],
+          k: "call",
+          name: "first_of",
+        }));
+      }
     }
     if (held.length > 0) {
       forms.push(() => ({ k: "local", name: this.#draw.pick(held).name }));
@@ -300,6 +337,13 @@ class Blocks {
         }),
         () => ({ k: "neighbours", of: this.mote(this.#patch, scope, depth) }),
       );
+      if (this.#reporters) {
+        forms.push(() => ({
+          args: [this.mote(this.#patch, scope, depth)],
+          k: "call",
+          name: "around",
+        }));
+      }
     } else {
       forms.push(() => ({
         at: this.mote(this.#patch, scope, depth),
@@ -711,7 +755,8 @@ export function randomDocument(seed: number): MotesDocument {
   const params = parameters(d);
   const kindsOf = kinds(d);
   const { agent, patch } = kindsOf;
-  const blocks = new Blocks(d, kindsOf, params);
+  const reporters = d.chance(ODDS.coinFlip);
+  const blocks = new Blocks(d, kindsOf, params, reporters);
   const rules = [patch, ...(agent === undefined ? [] : [agent])].map((kind, index) => {
     const rule = { kind, sequential: !kind.patch || d.chance(ODDS.coinFlip) };
     const trivia = d.trivia();
@@ -776,7 +821,7 @@ export function randomDocument(seed: number): MotesDocument {
     rules,
     setup: setupTrivia === undefined ? setupNode : { ...setupNode, trivia: setupTrivia },
     space: space(d, params),
-    routines: d.chance(ODDS.coinFlip)
+    routines: reporters
       ? [
           {
             body: [],
@@ -786,6 +831,7 @@ export function randomDocument(seed: number): MotesDocument {
             params: [{ name: "x", t: "number" }],
             t: "reporter",
           },
+          ...patchReporters(patch),
         ]
       : [],
     v: 2,

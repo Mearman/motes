@@ -206,12 +206,17 @@ const routineParameterSchema = z.discriminatedUnion("t", [
   z.strictObject({ name: identifier, t: z.literal("number") }),
   z.strictObject({ name: identifier, t: z.literal("numbers") }),
   z.strictObject({ kind: identifier, name: identifier, t: z.literal("mote") }),
+  z.strictObject({ kind: identifier, name: identifier, t: z.literal("motes") }),
+]);
+const routineResultSchema = z.union([
+  z.enum(["number", "condition", "numbers"]),
+  z.strictObject({ kind: identifier, t: z.enum(["mote", "motes"]) }),
 ]);
 const routineSchema = z.discriminatedUnion("t", [
   z.strictObject({
     body: z.array(statement),
     e: expression,
-    gives: z.enum(["number", "condition"]),
+    gives: routineResultSchema,
     id: identifier,
     params: z.array(routineParameterSchema),
     t: z.literal("reporter"),
@@ -367,6 +372,8 @@ export type Setup = z.infer<typeof setupSchema>;
 export type Routine = z.infer<typeof routineSchema>;
 /** A parameter of a reporter or a procedure. */
 export type RoutineParameter = z.infer<typeof routineParameterSchema>;
+/** What a reporter gives: a number, a condition, a list of numbers, a mote of a kind or a list of the motes of a kind. */
+export type RoutineResult = z.infer<typeof routineResultSchema>;
 /** A rule. */
 export type Rule = z.infer<typeof ruleSchema>;
 /** A metric. */
