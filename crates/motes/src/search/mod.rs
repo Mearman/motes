@@ -30,10 +30,12 @@
 //! ```
 
 pub mod analyse;
+pub mod check;
 pub mod gaussian_process;
 pub mod generation;
 pub mod linear_algebra;
 pub mod objective;
+pub mod observe;
 pub mod parameter;
 pub mod pareto;
 pub mod replicates;

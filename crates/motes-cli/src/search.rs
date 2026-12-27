@@ -7,11 +7,14 @@ use crate::args::{
 use crate::error::{CliError, Result};
 use crate::log::{self, Row};
 use crate::output;
-use crate::params::{chosen_values, lookup_model, metric_names, require_metric, search_space};
+use crate::params::{
+    bounded, check_observation, chosen_values, lookup_model, metric_names, require_metric,
+    search_space,
+};
 use crate::shard::{Shard, ShardExecutor, record_index};
 use motes::js;
 use motes::model::link::RunLinks;
-use motes::model::{ModelDefinition, evaluate_model};
+use motes::model::{ModelDefinition, observe_model};
 use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use motes::search::run::{
     EvaluationRecord, Executor, Model, SearchOptions, SearcherFactory, SequentialExecutor,
@@ -271,11 +274,13 @@ pub fn search(args: &SearchArgs) -> Result<()> {
     let fixed = chosen_values(&model, &args.model.param)?;
     let space = search_space(&model, &fixed, &args.param_range)?;
     check_counts(args)?;
-    let known = metric_names(&model, &fixed)?;
+    let ticks = args.ticks.unwrap_or(model.baseline_ticks);
+    check_observation(args.observe, ticks)?;
+    let objectives = bounded(&args.objective, &args.bound)?;
+    let known = metric_names(&model, &fixed, args.observe)?;
     for objective in &args.objective {
         require_metric(&known, &model.id, &objective.name)?;
     }
-    let ticks = args.ticks.unwrap_or(model.baseline_ticks);
     let candidates = args.budget / saturating_count(args.replicates);
     let derived_levels = grid_levels(&space, candidates);
     let levels = args.levels.unwrap_or(derived_levels);
@@ -293,12 +298,13 @@ pub fn search(args: &SearchArgs) -> Result<()> {
     let evaluate: Arc<Model> = {
         let model = model.clone();
         let fixed = fixed.clone();
+        let observe = args.observe;
         Arc::new(move |values: &Values, seed: u32| {
             let mut chosen = fixed.clone();
             for (name, value) in values.iter() {
                 chosen.insert(name, value.clone());
             }
-            evaluate_model(&model, &chosen, seed, ticks)
+            observe_model(&model, &chosen, seed, ticks, observe)
         })
     };
     let context = SearcherContext {
@@ -321,7 +327,7 @@ pub fn search(args: &SearchArgs) -> Result<()> {
     );
     let options = SearchOptions::new(
         space,
-        args.objective.clone(),
+        objectives,
         factory,
         evaluate,
         args.budget,
@@ -329,7 +335,8 @@ pub fn search(args: &SearchArgs) -> Result<()> {
         args.seed,
     )
     .with_executor(Arc::new(sharded))
-    .with_batch_size(args.batch_size);
+    .with_batch_size(args.batch_size)
+    .with_aggregate(args.aggregate.into());
     let result = resume_from(&options, &read_prior(args.resume.as_ref())?)?;
 
     let rows = build_rows(

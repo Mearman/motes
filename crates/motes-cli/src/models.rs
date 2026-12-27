@@ -117,7 +117,7 @@ fn describe_layer(layer: &LayerSpec) -> Result<String> {
 pub fn show(id: &str, json: bool) -> Result<()> {
     let model = lookup_model(id)?;
     let instance = instantiate(&model, &Values::new(), 1)?;
-    let metrics = metric_names(&model, &Values::new())?;
+    let metrics = metric_names(&model, &Values::new(), None)?;
     let tiers = instance.tier_count();
     if json {
         return output::json_line(&Detail {

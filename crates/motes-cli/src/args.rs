@@ -1,10 +1,11 @@
 //! The command line: every subcommand, flag and help text.
 
-use crate::params::parse_objective;
+use crate::params::{parse_bound, parse_objective, parse_observation};
 use crate::shard::Shard;
 use clap::builder::{PossibleValue, PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use motes::search::objective::ObjectiveSpec;
+use motes::search::objective::{Aggregate, ObjectiveSpec};
+use motes::search::observe::Observation;
 use std::path::PathBuf;
 
 const TOP_HELP: &str = "\
@@ -15,6 +16,7 @@ Examples:
   motes analyse life --method morris --objective density --param-range density=0.1:0.6 --param-range size=8:24
   motes link life --seed 7 --tick 50
   motes digest life --seed 7 --ticks 100
+  motes check life.json
 
 Every command is deterministic: the same arguments give the same bytes on every platform.
 Run `motes <command> --help` for the flags and examples of one command.";
@@ -44,6 +46,8 @@ Examples:
 const SEARCH_HELP: &str = "\
 Every model run is one line of JSON: its index in the log, candidate, replicate, seed, searched parameters, metrics and a share link. The log is a deterministic function of the flags, in the same order whatever --jobs is.
 
+--observe FROM:EVERY also samples each run on the way, at tick FROM and every EVERY ticks after it, and gives every metric statistics over the samples: alive.min, alive.max, alive.mean, alive.sd, alive.start, alive.drift (the mean of the later half less that of the earlier) and alive.crossings (the passes through the mean). An objective or a bound names them as it names a metric. --aggregate worst takes the worst replicate as a candidate's value rather than the mean, so a --bound holds at every seed.
+
 A parameter is searched by giving it a range: NAME=MIN:MAX for a real or integer parameter, or NAME=A,B,C to choose among values. Parameters without a range keep their default, or the value of --param.
 
 Sharding: the log is numbered from 0 by index = candidate * replicates + replicate. `--shard i/n` keeps the records whose index leaves remainder i-1 on division by n, so `motes search merge` of all n shards gives the unsharded log byte for byte. Grid, random, lhs and sobol shards skip the records they do not keep; the adaptive searchers (annealing, genetic, nsga2, cmaes, bayesian) run every record to reach the same candidates and only keep their slice. Every shard needs the same flags, including --batch-size.
@@ -55,8 +59,23 @@ Examples:
   motes search life --searcher grid --objective density:min --param-range density=0.1:0.6 --param-range size=8:16 --budget 16 --out all.jsonl
   motes search life --searcher genetic --objective density:max --param-range density=0.1:0.6 --budget 64 --jobs 4 --out genetic.jsonl --csv genetic.csv
   motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --budget 40 --shard 2/4 --out shard2.jsonl
+  motes search life --searcher lhs --objective alive.min:max --bound alive.min=10 --aggregate worst --observe 100:10 --ticks 600 --replicates 4 --param-range density=0.05:0.95 --budget 64
   motes search merge shard1.jsonl shard2.jsonl shard3.jsonl shard4.jsonl --out merged.jsonl
   motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --budget 80 --resume merged.jsonl --out longer.jsonl";
+
+const CHECK_HELP: &str = "\
+A check file is a JSON object naming a model, its behaviour in words and its cases. A case has a name, the values that differ from the model's defaults, the ticks of a run, when to observe it, the criteria its metrics must meet, a seed and a number of replicates:
+
+  {\"model\":\"life\",\"behaviour\":\"Some cells go on living.\",\"cases\":[{\"name\":\"defaults\",\"ticks\":600,\"observe\":{\"from\":100,\"every\":10},\"criteria\":[{\"metric\":\"alive.min\",\"atLeast\":1}],\"seed\":1,\"replicates\":4}]}
+
+A criterion has atLeast, atMost or both, and holds when every seed's run is within them, or the share of the seeds that share gives. Each point prints one line of JSON with the seeds that met each criterion and the lowest, mean and highest value. The exit status is 0 when every point passed and 1 when one failed.
+
+With a step (--perturb 0.1, or perturb in the case) the case also runs with each numeric parameter moved down and up by that share of its value, one at a time, within its range. An integer moves to the nearest whole number and is left out when that is where it is.
+
+Examples:
+  motes check life.json --jobs 4
+  motes check life.json virus.json --perturb 0.1 --seed 2 --replicates 8
+  motes check life.json --case defaults --param density=0.2";
 
 const MERGE_HELP: &str = "\
 Reads the shard logs, checks that together they hold every record of one search exactly once, and writes them in index order, each line unchanged. A gap or a duplicate is an error.
@@ -134,6 +153,9 @@ pub enum Command {
     /// Measure how sensitive a metric is to the parameters.
     #[command(after_help = ANALYSE_HELP)]
     Analyse(AnalyseArgs),
+    /// Check that models do what their check files say.
+    #[command(after_help = CHECK_HELP)]
+    Check(CheckArgs),
     /// Print the share link of a run.
     #[command(after_help = LINK_HELP)]
     Link(LinkArgs),
@@ -333,6 +355,50 @@ pub const DEFAULT_FINAL_TEMPERATURE: f64 = 0.01;
 /// The default of `--step-size`.
 pub const DEFAULT_STEP_SIZE: f64 = 0.1;
 
+/// How a candidate's replicates become the value of an objective.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum AggregateKind {
+    /// Their mean.
+    Mean,
+    /// The worst of them in the objective's direction.
+    Worst,
+}
+
+impl From<AggregateKind> for Aggregate {
+    fn from(kind: AggregateKind) -> Self {
+        match kind {
+            AggregateKind::Mean => Self::Mean,
+            AggregateKind::Worst => Self::Worst,
+        }
+    }
+}
+
+/// The flags of `motes check`.
+#[derive(Debug, Args)]
+pub struct CheckArgs {
+    /// The check files.
+    #[arg(required = true, value_name = "FILE")]
+    pub files: Vec<PathBuf>,
+    /// Run only the case of this name. Repeat for several.
+    #[arg(long, value_name = "NAME")]
+    pub case: Vec<String>,
+    /// Set a parameter over every case's own values: NAME=VALUE. Repeat for several.
+    #[arg(long = "param", value_name = "NAME=VALUE")]
+    pub param: Vec<String>,
+    /// The seed the replicates' seeds are drawn from; each case's own when absent.
+    #[arg(long)]
+    pub seed: Option<u32>,
+    /// The seeds each point runs with; each case's own when absent.
+    #[arg(long)]
+    pub replicates: Option<u32>,
+    /// Also run each case with every numeric parameter moved down and up by this share of its value; each case's own when absent.
+    #[arg(long, value_name = "SHARE")]
+    pub perturb: Option<f64>,
+    /// Worker threads. The report is the same whatever the number.
+    #[arg(long, default_value_t = 1)]
+    pub jobs: usize,
+}
+
 /// The flags of a search.
 #[derive(Debug, Args)]
 pub struct SearchArgs {
@@ -345,18 +411,27 @@ pub struct SearchArgs {
     /// What to optimise: METRIC:min (or METRIC:minimise) or METRIC:max (or METRIC:maximise). Repeat for several objectives.
     #[arg(long, value_name = "METRIC:min|max", required = true, value_parser = parse_objective)]
     pub objective: Vec<ObjectiveSpec>,
+    /// A bound on an objective: METRIC=VALUE. A candidate above it when minimising, or below it when maximising, is infeasible. Repeat for several.
+    #[arg(long, value_name = "METRIC=VALUE", value_parser = parse_bound)]
+    pub bound: Vec<(String, f64)>,
     /// The most model runs to spend. A candidate costs --replicates of them.
     #[arg(long)]
     pub budget: usize,
-    /// Model runs per candidate, averaged. Replicate r uses the same seed for every candidate.
+    /// Model runs per candidate. Replicate r uses the same seed for every candidate.
     #[arg(long, default_value_t = 1)]
     pub replicates: u32,
+    /// How the replicates of a candidate become the value of each objective.
+    #[arg(long, value_enum, default_value = "mean")]
+    pub aggregate: AggregateKind,
     /// The seed of the search.
     #[arg(long, default_value_t = 1)]
     pub seed: u32,
     /// How many ticks each run lasts; the model's baseline length when absent.
     #[arg(long)]
     pub ticks: Option<u64>,
+    /// Also sample each run at tick FROM and every EVERY ticks after it, which gives every metric its statistics (METRIC.min and the others).
+    #[arg(long, value_name = "FROM:EVERY", value_parser = parse_observation)]
+    pub observe: Option<Observation>,
     /// Search a parameter: NAME=MIN:MAX or NAME=A,B,C. Repeat for several; at least one is required.
     #[arg(long, value_name = "NAME=RANGE")]
     pub param_range: Vec<String>,
@@ -434,6 +509,9 @@ pub struct AnalyseArgs {
     /// How many ticks each run lasts; the model's baseline length when absent.
     #[arg(long)]
     pub ticks: Option<u64>,
+    /// Also sample each run at tick FROM and every EVERY ticks after it, which gives every metric its statistics (METRIC.min and the others).
+    #[arg(long, value_name = "FROM:EVERY", value_parser = parse_observation)]
+    pub observe: Option<Observation>,
     /// Analyse a parameter: NAME=MIN:MAX or NAME=A,B,C. Repeat for several; at least one is required.
     #[arg(long, value_name = "NAME=RANGE")]
     pub param_range: Vec<String>,

@@ -6,6 +6,7 @@
 
 pub mod analyse;
 pub mod args;
+pub mod check;
 pub mod error;
 pub mod log;
 pub mod models;
@@ -37,6 +38,7 @@ pub fn execute(command: &Command) -> Result<()> {
         Command::Run(args) => run::run(args),
         Command::Search(args) => search::search(args),
         Command::Analyse(args) => analyse::analyse(args),
+        Command::Check(args) => check::check(args),
         Command::Link(args) => {
             let model = params::lookup_model(&args.model.model)?;
             let chosen = params::chosen_values(&model, &args.model.param)?;

@@ -3,6 +3,7 @@
 use crate::error::{Error, Result};
 use crate::js;
 use crate::search::parameter::Candidate;
+use crate::search::replicates::mean;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -53,6 +54,45 @@ impl ObjectiveSpec {
     pub const fn bounded(mut self, bound: f64) -> Self {
         self.bound = Some(bound);
         self
+    }
+}
+
+/// How a candidate's replicates become the one value of an objective.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Aggregate {
+    /// Their mean, which a few good seeds can lift over a bound the others break.
+    #[default]
+    Mean,
+    /// The worst of them in the objective's direction: the largest when minimising, the smallest when maximising. A bound then holds at every seed.
+    Worst,
+}
+
+impl Aggregate {
+    /// The value of an objective in `direction` over a candidate's replicates.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Range`] when there are no samples.
+    ///
+    /// ```
+    /// use motes::search::objective::{Aggregate, Direction};
+    /// assert_eq!(Aggregate::Mean.over(Direction::Maximise, &[1.0, 3.0])?, 2.0);
+    /// assert_eq!(Aggregate::Worst.over(Direction::Maximise, &[1.0, 3.0])?, 1.0);
+    /// assert_eq!(Aggregate::Worst.over(Direction::Minimise, &[1.0, 3.0])?, 3.0);
+    /// # Ok::<(), motes::Error>(())
+    /// ```
+    pub fn over(self, direction: Direction, samples: &[f64]) -> Result<f64> {
+        let average = mean(samples)?;
+        Ok(match (self, direction) {
+            (Self::Mean, _) => average,
+            (Self::Worst, Direction::Minimise) => {
+                samples.iter().fold(f64::NEG_INFINITY, |worst, &sample| js::max(worst, sample))
+            }
+            (Self::Worst, Direction::Maximise) => {
+                samples.iter().fold(f64::INFINITY, |worst, &sample| js::min(worst, sample))
+            }
+        })
     }
 }
 
