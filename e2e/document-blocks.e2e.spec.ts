@@ -12,6 +12,10 @@ const ROOT = join(import.meta.dirname, "..");
 const LIFE: unknown = JSON.parse(
   readFileSync(join(ROOT, "src", "models", "documents", "life.json"), "utf8"),
 );
+/** A model whose hats run down several screens, so the blocks are shown while some are still to be drawn. */
+const PLANET: unknown = JSON.parse(
+  readFileSync(join(ROOT, "src", "models", "documents", "planet.json"), "utf8"),
+);
 const SCREENSHOTS = join(import.meta.dirname, "screenshots");
 const PAGE_SIZE = { height: 900, width: 1400 };
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -30,6 +34,8 @@ const FOCUSED_LABEL = `(() => {
   const focused = document.querySelector(".blocklyActiveFocus") ?? document.activeElement;
   return focused?.getAttribute("aria-label") ?? focused?.textContent?.trim() ?? "";
 })()`;
+/** The setup's salt an edit gives a document. */
+const NEW_SALT = 4242;
 /** How long a press is given to take effect before the next, in milliseconds. */
 const PRESS_SETTLE_MS = 250;
 /** The most presses a keyboard step may take to reach what it looks for: more than the blocks and places it passes on the way. */
@@ -159,9 +165,14 @@ const BUNDLE = bundle();
  * Opens the block view of a document on a blank page.
  * @param page - The page.
  * @param scheme - The colour scheme to draw in.
+ * @param document - The document, the Game of Life's unless told otherwise.
  * @returns The errors the page raises.
  */
-async function open(page: Page, scheme: "dark" | "light"): Promise<string[]> {
+async function open(
+  page: Page,
+  scheme: "dark" | "light",
+  document: unknown = LIFE,
+): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (error) => {
     errors.push(`${error.message} ${error.stack ?? ""}`);
@@ -173,16 +184,19 @@ async function open(page: Page, scheme: "dark" | "light"): Promise<string[]> {
     '<!doctype html><html lang="en"><head><title>Blocks</title></head><body></body></html>',
   );
   await page.evaluate(
-    ([document, colours]) => {
-      Reflect.set(globalThis, "motesDocument", document);
+    ([drawn, colours]) => {
+      Reflect.set(globalThis, "motesDocument", drawn);
       Reflect.set(globalThis, "motesScheme", colours);
     },
-    [LIFE, scheme] as const,
+    [document, scheme] as const,
   );
   const { script, styles } = await BUNDLE;
   await page.addStyleTag({ content: styles });
   await page.addScriptTag({ content: script });
-  await expect(page.locator('[data-id="model"]'), errors.join("\n")).toBeVisible();
+  await expect(
+    page.locator('[role="region"][data-drawing="false"] [data-id="model"]'),
+    errors.join("\n"),
+  ).toBeVisible();
 
   return errors;
 }
@@ -384,3 +398,64 @@ test("finds a block by its text", async ({ page }) => {
   await expect(page.locator(".blockly-ws-search-current")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+/** Run in the page before the view: does something to the workspace in the task that shows its first hats, and notes how the drawing stood just before and just after. Page script, as text. */
+const actWhenShown = (act: string): string => `
+new MutationObserver((_, observer) => {
+  const host = document.querySelector('[role="region"][aria-label="Block workspace"]');
+  if (host?.dataset.drawing === "rest") {
+    observer.disconnect();
+    const before = host.dataset.drawing;
+    const background = host.querySelector(".blocklyMainBackground");
+    ${act}
+    globalThis.drawingAround = [before, host.dataset.drawing];
+  }
+}).observe(document, { attributeFilter: ["data-drawing"], attributes: true, childList: true, subtree: true })`;
+
+/** What a reader does to start working on the blocks: a press, a key and the focus arriving. */
+const FIRST_ACTS = [
+  [
+    "a press",
+    `background.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse" }));
+    background.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse" }));`,
+  ],
+  [
+    "a key",
+    `background.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Shift", keyCode: 16 }));`,
+  ],
+  ["the focus", `background.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));`],
+] as const;
+
+for (const [name, act] of FIRST_ACTS) {
+  test(`${name} while hats are still to be drawn draws them first, so an edit then changes only what it edits`, async ({
+    page,
+  }) => {
+    await page.goto("about:blank");
+    await page.addInitScript(actWhenShown(act));
+    const errors = await open(page, "light", PLANET);
+    // The workspace was whole before the act reached it: an edit read back from part of it would drop every hat not drawn yet from the document.
+    expect(await page.evaluate("globalThis.drawingAround")).toEqual(["rest", "false"]);
+    const before = await probe(page, "document");
+    const salt = page.locator('[id^="b/setup_field"].blocklyEditableField').first();
+    const input = page.locator(".blocklyHtmlInput");
+    await expect
+      .poll(async () => {
+        await salt.click();
+
+        return input.isVisible();
+      })
+      .toBe(true);
+    await input.fill(String(NEW_SALT));
+    await input.press("Enter");
+    await expect.poll(async () => probe(page, "document.setup.salt")).toBe(String(NEW_SALT));
+    const after = await probe(page, "document");
+    if (typeof before !== "string" || typeof after !== "string") {
+      throw new Error("the page gave no document");
+    }
+    const salted = memberOf(memberOf(JSON.parse(before), "setup"), "salt");
+    expect(after.replace(`"salt":${String(NEW_SALT)}`, `"salt":${String(salted)}`)).toBe(before);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(async () => probe(page, "document")).toBe(before);
+    expect(errors).toEqual([]);
+  });
+}
