@@ -1115,9 +1115,8 @@ fn a_file_that_exists_is_replaced_only_with_force_which_says_so_on_standard_erro
 fn a_command_that_cannot_keep_its_files_is_refused_before_it_runs() -> TestResult {
     let directory = scratch("kept")?;
     std::fs::write(directory.join("log.csv"), "written by hand")?;
-    // A budget no test could spend, so the refusal can only have come first.
     let search = |files: &[&'static str]| {
-        let flags = "search life --searcher random --objective density:max --param-range density=0.1:0.6 --budget 1000000000 --jobs 1";
+        let flags = "search life --searcher random --objective density:max --param-range density=0.1:0.6 --param size=8 --ticks 2 --budget 4 --jobs 1";
         motes_in(&directory, &flags.split(' ').chain(files.iter().copied()).collect::<Vec<_>>())
     };
     for (files, message) in [
@@ -1133,6 +1132,11 @@ fn a_command_that_cannot_keep_its_files_is_refused_before_it_runs() -> TestResul
     ] {
         let refused = search(files)?;
         assert_eq!((refused.status, refused.stderr.as_str()), (Some(2), message), "{files:?}");
+        // A search writes its log once it has run, so one that had run would have left it.
+        let left = std::fs::read_dir(&directory)?
+            .map(|entry| entry.map(|entry| entry.file_name()))
+            .collect::<Result<Vec<_>, _>>()?;
+        assert_eq!(left, ["log.csv"], "{files:?}");
     }
     Ok(())
 }
