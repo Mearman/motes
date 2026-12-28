@@ -98,7 +98,7 @@ fn morris_runs_each_design_point_once_per_replicate_with_the_replicate_seeds_of_
 struct Counting(AtomicUsize);
 
 impl Executor for Counting {
-    fn map(&self, jobs: &[Job], work: &Work) -> motes::Result<Vec<EvaluationRecord>> {
+    fn map(&self, jobs: &[Job], work: &Work<'_>) -> motes::Result<Vec<EvaluationRecord>> {
         self.0.fetch_add(jobs.len(), Ordering::SeqCst);
         jobs.iter().map(work).collect()
     }

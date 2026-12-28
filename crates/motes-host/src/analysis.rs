@@ -264,11 +264,13 @@ fn perform(request: &AnalysisRequest) -> Result<Vec<EvaluationRecord>> {
     let model = request.subject().resolve()?.model.ok_or_else(|| {
         Error::Range("an analysis over a space is evaluated by the caller".to_owned())
     })?;
+    model.check_observed(&request.metric)?;
     request
         .runs()?
         .into_iter()
         .map(|run| {
             let metrics = model.evaluate(&run.candidate.values, run.seed)?;
+            model.check_metric(&metrics, &request.metric)?;
             Ok(EvaluationRecord {
                 candidate: run.candidate,
                 replicate: run.replicate,

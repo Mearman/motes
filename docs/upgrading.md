@@ -56,6 +56,12 @@ The same parameters and seed give another world in these models, and nothing bri
 - The short address of a model (`#/model/<id>`) opens the new defaults.
 - A link to a library model whose source was edited holds the edit against the text of the model it was made from. For every model named on this page it is refused as a link from another version. Models saved under My models, and links that hold a whole model, are not affected.
 
+### Rust: a search is made with `SearchOptions::new`
+
+`SearchOptions` gained `aggregate`, how a candidate's replicates become the value of each objective, and is now `#[non_exhaustive]`, so a later setting breaks no program. A program that writes one as a literal (`SearchOptions { .. }`) no longer compiles: call `SearchOptions::new` and set the rest with `with_executor`, `with_batch_size` and `with_aggregate`, or through the fields. `aggregate` starts as the mean, which is how every search judged a candidate before.
+
+`Work`, the work an `Executor` is given, now has a lifetime. An executor that spells its `map` with `work: &Work` still compiles; write `&Work<'_>` where the lint `elided_lifetimes_in_paths` is on.
+
 ## To 6.2
 
 ### The validator refuses more documents the engine could not run

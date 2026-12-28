@@ -21,12 +21,30 @@ pub struct Observation {
     pub every: u64,
 }
 
+/// The share of a run a [suggested](Observation::suggested) window leaves out as the warm-up: one part in this many.
+const WARM_UP_PARTS: u64 = 5;
+/// The samples a [suggested](Observation::suggested) window takes at least, when the run has the ticks for them.
+const SUGGESTED_SAMPLES: u64 = 20;
+
 impl Observation {
+    /// A window that suits a run of so many ticks when nothing more is known of it: it leaves out the first fifth, in which most models still show how they were set up, and samples the rest about twenty times. [`Observation::validate`] accepts it for a run of one or more ticks.
+    ///
+    /// ```
+    /// use motes::search::observe::Observation;
+    /// assert_eq!(Observation::suggested(100), Observation { from: 20, every: 4 });
+    /// ```
+    #[must_use]
+    pub const fn suggested(ticks: u64) -> Self {
+        let from = ticks / WARM_UP_PARTS;
+        let every = (ticks - from) / SUGGESTED_SAMPLES;
+        Self { from, every: if every < 1 { 1 } else { every } }
+    }
+
     /// Checks the observation against the length of a run.
     ///
     /// # Errors
     ///
-    /// [`Error::Range`] when `every` is zero or `from` is after the last tick.
+    /// [`Error::Range`] when `every` is zero, `from` is after the last tick, or the run is sampled once only: the spread, the drift and the crossings of one sample are 0, which reads as a metric that stands still.
     pub fn validate(self, ticks: u64) -> Result<Self> {
         if self.every < 1 {
             return Err(Error::Range("a run is observed every one or more ticks".to_owned()));
@@ -35,6 +53,12 @@ impl Observation {
             return Err(Error::Range(format!(
                 "a run of {ticks} ticks cannot be observed from tick {}",
                 self.from
+            )));
+        }
+        if ticks - self.from < self.every {
+            return Err(Error::Range(format!(
+                "tick {} and every {} after it samples a run of {ticks} ticks once, and a statistic needs two samples or more",
+                self.from, self.every
             )));
         }
         Ok(self)
@@ -65,6 +89,62 @@ pub fn observed_names<'a>(metrics: impl IntoIterator<Item = &'a str>) -> Vec<Str
         .collect();
     names.sort();
     names
+}
+
+/// Words as a sentence lists them: `a`, `a and b`, `a, b and c`.
+fn listed(words: &[String]) -> String {
+    match words {
+        [] => String::new(),
+        [only] => only.clone(),
+        [earlier @ .., last] => format!("{} and {last}", earlier.join(", ")),
+    }
+}
+
+/// Why runs that report the metrics `reported` cannot be judged by `metric`, which is not one of them.
+///
+/// A statistic of a metric they do report is missing because the runs are not observed, so the message ends with `observing`, which says how the caller observes them. For any other name it lists the metrics there are, once each with the statistics apart. `subject` is what reports them, such as the model's id.
+///
+/// ```
+/// use motes::search::observe::missing_metric;
+/// assert_eq!(
+///     missing_metric("life", ["alive", "density"], "alive.min", "give observe"),
+///     "life reports no metric alive.min: it is a statistic of an observed run, so give observe"
+/// );
+/// assert_eq!(
+///     missing_metric("life", ["alive", "density"], "cells", "give observe"),
+///     "life reports no metric cells; its metrics are alive and density"
+/// );
+/// ```
+#[must_use]
+pub fn missing_metric<'a>(
+    subject: &str,
+    reported: impl IntoIterator<Item = &'a str>,
+    metric: &str,
+    observing: &str,
+) -> String {
+    let reported: Vec<&str> = reported.into_iter().collect();
+    let is_statistic = |name: &str| {
+        name.rsplit_once('.').is_some_and(|(base, statistic)| {
+            STATISTICS.contains(&statistic) && reported.contains(&base)
+        })
+    };
+    let missing = format!("{subject} reports no metric {metric}");
+    if is_statistic(metric) {
+        return format!("{missing}: it is a statistic of an observed run, so {observing}");
+    }
+    let (statistics, metrics): (Vec<&str>, Vec<&str>) =
+        reported.iter().copied().partition(|name| is_statistic(name));
+    let named: Vec<String> = metrics.into_iter().map(str::to_owned).collect();
+    match (named.as_slice(), statistics.is_empty()) {
+        ([], _) => format!("{missing}; it reports none"),
+        ([only], true) => format!("{missing}; its metric is {only}"),
+        (_, true) => format!("{missing}; its metrics are {}", listed(&named)),
+        (_, false) => format!(
+            "{missing}; its metrics are {}, each with the statistics {}",
+            listed(&named),
+            listed(&STATISTICS.map(|statistic| format!(".{statistic}")))
+        ),
+    }
 }
 
 /// The statistics of one metric's samples, in the order of [`STATISTICS`].
