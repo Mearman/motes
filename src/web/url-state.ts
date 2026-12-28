@@ -128,7 +128,7 @@ export class UrlStateTemplateError extends UrlStateError {
    */
   public constructor(id: string) {
     super(
-      `This link holds an edit of the ${id} template as another release of the app had it, but this app's ${id} template differs, so it cannot rebuild the same system.`,
+      `This link holds changes to the ${id} model as another release has it. This release's ${id} model is not the same, so the changes do not fit it.`,
     );
     this.id = id;
   }
@@ -147,7 +147,7 @@ export class UrlStateVersionError extends UrlStateError {
    */
   public constructor(found: number) {
     super(
-      `This link was made by version ${String(found)} of the engine, but this app runs version ${String(ENGINE_MAJOR_VERSION)}, so it cannot rebuild the same system.`,
+      `This link was made by version ${String(found)} of the engine. This is version ${String(ENGINE_MAJOR_VERSION)}, which would not run the same world.`,
     );
     this.found = found;
   }

@@ -2,6 +2,18 @@
 
 > What to change in code written against an earlier release. It is for users of the packages. The [GitHub releases](https://github.com/Mearman/motes/releases) list every change.
 
+## Opening a link another release made
+
+A link to a library model whose source was edited holds only the edit, so it opens in the releases that have the model as it was. The app shows "This link is from another version" in any other, and offers the model as it is now. A link of another engine version, the number a link starts with after `#/run/`, is refused in the same way.
+
+The release that made the link still opens it. To run the app of that release, check out its tag, follow the [setup](development.md#setup) as that tag has it, and open the link's part from `#` on at the address the development server prints:
+
+```sh
+git clone --branch v6.7.0 https://github.com/Mearman/motes
+```
+
+The [releases](https://github.com/Mearman/motes/releases) are listed with their dates. To take the model to the current app, copy the TypeScript of its source panel and paste it in My models there: it is then a whole model, which later changes to the library leave alone.
+
 ## To 6.9
 
 ### Models have new defaults
@@ -54,7 +66,7 @@ The same parameters and seed give another world in these models, and nothing bri
 
 - A share link (`#/run/3.…`) and an experiment link hold every parameter's value, so they open the same world as before, except for the four models above.
 - The short address of a model (`#/model/<id>`) opens the new defaults.
-- A link to a library model whose source was edited holds the edit against the text of the model it was made from. For every model named on this page it is refused as a link from another version. Models saved under My models, and links that hold a whole model, are not affected.
+- A link to a library model whose source was edited holds the edit against the text of the model it was made from. For every model named on this page it is refused as a link from another version, which the [release that made it](#opening-a-link-another-release-made) can still open. Models saved under My models, and links that hold a whole model, are not affected.
 
 ### Declarations are checked where they are written
 

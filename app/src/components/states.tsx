@@ -1,6 +1,7 @@
 import { Alert, Button, Group, Skeleton, Stack, Text, Title } from "@mantine/core";
 import IconAlertTriangle from "@tabler/icons-react/icons/IconAlertTriangle";
 import IconArrowLeft from "@tabler/icons-react/icons/IconArrowLeft";
+import IconExternalLink from "@tabler/icons-react/icons/IconExternalLink";
 import { Component } from "react";
 import type { ReactElement, ReactNode } from "react";
 import type { WayBack } from "../open.ts";
@@ -108,13 +109,17 @@ interface ProblemStateProps {
   readonly message: string;
   /** Where the way back leads, and what it is called. */
   readonly back?: WayBack | undefined;
+  /** What can be opened in its place. */
+  readonly instead?: WayBack | undefined;
+  /** Where to read what to do about it, outside the app. */
+  readonly help?: WayBack | undefined;
   /** Opens the page again, for a problem another try may mend. */
   readonly onRetry?: (() => void) | undefined;
 }
 
 /**
- * A page that cannot be shown: what went wrong, as an alert with a heading, another try where one may help, and a way back.
- * @param props - The title, the message, the way back and what tries again.
+ * A page that cannot be shown: what went wrong, as an alert with a heading, another try where one may help, what can be opened in its place, where to read about it, and a way back.
+ * @param props - The title, the message, the ways on and what tries again.
  * @returns The state.
  */
 export function ProblemState(props: ProblemStateProps): ReactElement {
@@ -140,6 +145,24 @@ export function ProblemState(props: ProblemStateProps): ReactElement {
           {props.onRetry === undefined ? undefined : (
             <Button onClick={props.onRetry} size="xs">
               Try again
+            </Button>
+          )}
+          {props.instead === undefined ? undefined : (
+            <Button component="a" href={props.instead.href} size="xs">
+              {props.instead.label}
+            </Button>
+          )}
+          {props.help === undefined ? undefined : (
+            <Button
+              component="a"
+              href={props.help.href}
+              rel="noopener noreferrer"
+              rightSection={<IconExternalLink aria-hidden size={ICON} />}
+              size="xs"
+              target="_blank"
+              variant="light"
+            >
+              {props.help.label}
             </Button>
           )}
           <Button
