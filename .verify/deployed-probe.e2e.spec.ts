@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { failingModel } from "../test/support/failing-models.ts";
 import { codeLink } from "./support/code-links.ts";
 import { refuseCopies } from "./support/copied-link.ts";
+import { storeLayout } from "./support/dock.ts";
 import { openModel, openSourceView } from "./support/floating-steps.ts";
 import { test } from "./support/stall-diagnostics.ts";
 
@@ -90,6 +91,15 @@ test("PROBE new block model on a short phone", async ({ page }) => {
   await expect(page.locator(".blocklySvg .blocklyDraggable").first()).toBeVisible({ timeout: SLOW });
   await page.waitForTimeout(1500);
   await shot(page, "m1-phone");
+});
+
+test("PROBE source docked left on a small laptop", async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await storeLayout(page, { active: { left: "source" }, placement: { source: "left" } });
+  await page.goto("/#/model/flocking");
+  await expect(page.locator(".blocklySvg .blocklyDraggable").first()).toBeVisible({ timeout: SLOW });
+  await page.waitForTimeout(1500);
+  await shot(page, "m5-docked-left");
 });
 
 test("PROBE picker, keys, views, seed and run buttons", async ({ page }) => {
