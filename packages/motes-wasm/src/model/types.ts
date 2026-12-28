@@ -537,10 +537,10 @@ export interface Model extends TierMembers {
   choice: (name: string, options: Readonly<ChoiceOptions>) => Parameter;
   /**
    * Declares a constant: a number a model uses under one name, in its spaces, its layers' ranges and its callbacks. It is not a parameter, so neither the model's definition nor its values list it.
-   * @param name - A lower-case name with underscores.
+   * @param name - Letters, digits and underscores, starting with a letter: `SIDE`, `sideLength` and `side_length` will all do.
    * @param value - The number, a parameter, another constant, or a function of no arguments that reads them and nothing else and gives a number. It is worked out for the world whose callback reads it.
    * @returns The constant.
-   * @throws RangeError for a name a parameter or another constant has.
+   * @throws RangeError for a name a parameter or another constant has, or a value that can be no number.
    */
   constant: (name: string, value: NumberOrParameter | (() => number)) => Constant;
   /**
