@@ -480,7 +480,11 @@ function pictureLabel(
   frame: FrameResponse,
   shown: Pick<StageState, "view"> & { readonly stale: boolean },
 ): string {
-  const words = `${shown.view.cells ? layer.label : "Patches hidden"} at tick ${String(frame.tick)}`;
+  const drawn =
+    layer.ground === undefined || frame.ground === undefined
+      ? layer.label
+      : `${layer.label} over ${layer.ground.label}`;
+  const words = `${shown.view.cells ? drawn : "Patches hidden"} at tick ${String(frame.tick)}`;
 
   return shown.stale ? `${words}, ${EARLIER}` : words;
 }
@@ -589,6 +593,7 @@ export function Stage(props: StageProps): ReactElement {
                     ref={cells}
                     shape={shape}
                     shown={view.cells}
+                    ground={frame.ground}
                     values={frame.values}
                   />
                 ) : (
@@ -598,6 +603,7 @@ export function Stage(props: StageProps): ReactElement {
                     layer={layer}
                     ref={cells}
                     shown={view.cells}
+                    ground={frame.ground}
                     values={frame.values}
                     width={frame.width}
                   />

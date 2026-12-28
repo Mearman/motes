@@ -24,7 +24,7 @@ The world is a picker of cells from the keyboard too. Tab moves the focus to it,
 - **In a slice:** the arrow keys move a cursor from cell to cell, ten at a time with Shift, and Enter reads out the cell under it.
 - **In a view that turns** (a box, a globe, the orbital view or the topopolis): the arrow keys turn the view, Shift with an arrow key moves a crosshair, and Enter reads out the cell or the body the crosshair is on. On the ring of the orbital view, Enter opens the segment under the crosshair, as a click does, and a message says which one.
 
-A library model opens from the short address `#/model/<id>`. As soon as its world is drawn, the address holds the whole reproducible state, and follows it: model, parameters, seed, tick, what is drawn and from where. A link such as `#/run/3.<payload>` therefore shares a running model as it was shown.
+A library model opens from the short address `#/model/<id>`, on its first layer. If that is one flat colour before the model runs and no agents stand on it, the model opens on the layer that shows the most. As soon as its world is drawn, the address holds the whole reproducible state, and follows it: model, parameters, seed, tick, what is drawn and from where. A link such as `#/run/3.<payload>` therefore shares a running model as it was shown.
 
 Once the model's source is edited in any view, the address also carries the edit relative to the model's template (`#/run/3.<payload>.<edit>`, see [`document.md`](document.md#in-a-link)), so the link reopens the edited world, an edit of the largest template included. An edit too large for a link is not copied: every copy of the link (the stage's button, the status bar's and the palette's) says why instead. A link made from a template another release of the app had opens with a message saying it is from another version.
 
@@ -120,6 +120,8 @@ Where the panel is too narrow for two views, "Split" and the palette make the ro
 The hint of "Split" says which of them a press makes, and a toggle whose view does not fit asks before it makes one. In a window too narrow for two views however the panels are laid out, "Split" cannot be pressed and says why, and the palette shows the blocks with a message in the events.
 
 Under each view is the first problem it marks, in words: the reason an edit is refused, the failure of the running model or an error of types, with its line in the code views. While one view holds an edit that is refused, the others say that they show the last accepted model.
+
+The wheel scrolls the blocks as it does the code, sideways with `Shift` held, and zooms them with `Ctrl` or `Cmd` held. A new block takes a name the model does not use yet, and one that reads a constant, a parameter or a kind takes one the model has. The `+` and `−` on a block add and take away what it lists, as the parameters of a routine.
 
 Blocks and code are two views of one document, the format of [`document.md`](document.md), so a change in either view prints back without losing the comments and spacing around it.
 

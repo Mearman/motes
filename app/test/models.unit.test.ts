@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { colourise } from "@mearman/motes/web";
+import { layerPixels } from "../src/model/layer-pixels.ts";
 import type { FrameResponse, LayerInfo, ReadyResponse, WorkerResponse } from "@mearman/motes/web";
 import { findModel, models } from "../src/catalogue.ts";
 import { createRunner } from "../src/runner.ts";
@@ -230,6 +231,42 @@ describe.each(models.map((model) => [model.id, model] as const))(
     );
   },
 );
+
+describe.each(models.map((model) => [model.id, model] as const))("%s", (_id, model) => {
+  it(
+    "opens on a picture that shows something of it before it runs",
+    { timeout: budgetFor(1, msPerTick(model.id) * RUNNER_FACTOR) },
+    () => {
+      const state = defaultState(model);
+      const received: WorkerResponse[] = [];
+      const handle = createRunner((response) => {
+        received.push(response);
+      });
+      handle({
+        model: model.id,
+        seed: state.seed,
+        tick: 0,
+        type: "init",
+        values: state.values,
+        view: state.view,
+      });
+      const frame = lastFrame(received);
+      const { layers } = lastReady(received);
+      const layer = layers[state.view.layer];
+      if (layer === undefined) {
+        throw new Error(`${model.id} opens on a layer it lacks`);
+      }
+      const marks = frame.agents.reduce((sum, { marks: { x } }) => sum + x.length, 0);
+      const { ground, values } = frame;
+      const pixels = layerPixels({ ground, layer, values });
+      const drawn = measurePixels(pixels, values.length);
+      // One cell alone is where a model of rain keeps its water, on a field that is otherwise blank.
+      const shown = Math.round(drawn.variation * values.length) > 1;
+      // A model of one layer shows its world as it starts, be that an empty table or one hot cell.
+      expect(marks > 0 || shown || frame.mode === "orbital" || layers.length === 1).toBe(true);
+    },
+  );
+});
 
 describe("reservoir-valley water depth rendering", () => {
   it(
