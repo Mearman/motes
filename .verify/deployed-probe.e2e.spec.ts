@@ -41,7 +41,7 @@ test("PROBE D4 a failed link shows the last whole frame", async ({ page }) => {
   await shot(page, "d4-failed-link");
 });
 
-for (const width of [320, 344, 360, 375]) {
+for (const width of [320, 344, 360, 375, 414, 480, 600, 740]) {
   test(`PROBE BAR at ${String(width)}`, async ({ page }) => {
     await page.setViewportSize({ height: 667, width });
     await openModel(page, "#/model/life");
@@ -52,7 +52,7 @@ for (const width of [320, 344, 360, 375]) {
     })()`;
     console.log("BAR", width, await page.evaluate(boxes));
     await shot(page, `bar-${String(width)}`);
-    await page.addStyleTag({ content: '[role=toolbar] .mantine-Slider-root:has([aria-label=Speed]) { margin-inline-start: 12px; }' });
+    await page.addStyleTag({ content: '[role=toolbar] .mantine-Slider-root:has([aria-label=Speed]) { margin-inline-start: 12px; } [role=toolbar] > div:has(> .mantine-Slider-root) { flex: 1 1 calc((100% - var(--mantine-spacing-xs)) / 2) !important; }' });
     console.log("BAR FIXED", width, await page.evaluate(boxes));
     await page.getByRole("slider", { name: "Speed" }).press("Home");
     await shot(page, `bar-fixed-${String(width)}`);
@@ -63,7 +63,8 @@ for (const index of ["0.5", "tick() / 4"]) {
   test(`PROBE M9 an index of ${index} is said not to be a whole number`, async ({ page }) => {
     await page.setViewportSize(LAPTOP);
     const source = failingModel("routine")
-      .replace("let seen: number[] = [];", "let seen: number[] = [1, 2];")
+      .replace("tick, u8 }", "tick, u8, withAppended }")
+      .replace("let seen: number[] = [];", "let seen: number[] = [];\n  seen = withAppended(seen, 1);\n  seen = withAppended(seen, 2);")
       .replace("seen_at(0)", `seen_at(${index})`);
     expect(source).toContain(`seen_at(${index})`);
     await page.goto(`/${await codeLink("typescript", { source })}`);
