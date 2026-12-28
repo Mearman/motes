@@ -41,6 +41,12 @@ export const ACCENT_TINT = {
   light: "#e8f8f0",
 } as const;
 
+/** The icons drawn on a block, a warning's triangle and a comment's disc, each the fill of its shape and the mark on it: light, as the blocks' words are, so each stands out from a block of any colour in either scheme. */
+export const BLOCK_ICONS = {
+  comment: { fill: PURE_WHITE, mark: "#25262b" },
+  warning: { fill: "#ffd43b", mark: "#2b1d00" },
+} as const;
+
 /** The words and icon of a warning on a yellow notice's tint in the light scheme: a brown dark enough to be read there, which no shade of Mantine's yellow is. */
 export const WARNING_TEXT = "#8a4b00";
 
