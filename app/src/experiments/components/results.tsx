@@ -3,6 +3,7 @@ import {
   Anchor,
   Badge,
   Button,
+  Checkbox,
   Group,
   Paper,
   Stack,
@@ -24,7 +25,10 @@ import {
 } from "../chart-data.ts";
 import { download } from "../../download.ts";
 import type { Experiment } from "../experiment.ts";
+import { statisticsAmong } from "../observation.ts";
 import type { Target } from "../target.ts";
+import { madeFrom, shownRuns, worstRun } from "../judging.ts";
+import type { ShownRun } from "../judging.ts";
 import { csvText, jsonlText, logRows, runLinker } from "../log-files.ts";
 import { scrollRegion } from "../../components/scroll-region.ts";
 import {
@@ -32,6 +36,7 @@ import {
   frontRow,
   numericCell,
   numericTable,
+  openCell,
   panel,
   resultChip,
   tableCard,
@@ -42,6 +47,9 @@ const ICON = 16;
 
 /** No links yet. */
 const EMPTY: ReadonlyMap<string, string> = new Map();
+
+/** No statistics, for runs that are not observed. */
+const NONE: ReadonlySet<string> = new Set();
 
 /** A run or its record, as far as its key needs. */
 interface Keyed {
@@ -109,17 +117,10 @@ export function runKey(record: Keyed): string {
 }
 
 /**
- * The link that opens a candidate's first replicate.
- * @param links - The links by run key.
- * @param id - The candidate's id.
- * @returns The link, once made.
+ * The app's own address, put before the links in a downloaded log so they open from anywhere.
+ * @returns The address, without its fragment.
  */
-export function candidateLink(links: ReadonlyMap<string, string>, id: number): string | undefined {
-  return links.get(`${String(id)}/0`);
-}
-
-/** The app's own address, put before the links in a downloaded log so they open from anywhere. */
-function appAddress(): string {
+export function appAddress(): string {
   return `${window.location.origin}${window.location.pathname}`;
 }
 
@@ -193,17 +194,38 @@ export function Downloads(props: DownloadsProps): ReactElement {
 interface BestResultProps {
   readonly experiment: Experiment;
   readonly summary: LogSummary;
+  /** The runs told so far. */
+  readonly records: readonly EvaluationRecord[];
   /** The run links by run key. */
   readonly links: ReadonlyMap<string, string>;
+}
+
+/** The link that opens one of the runs that show a candidate. */
+function ShownRunLink(props: {
+  readonly links: ReadonlyMap<string, string>;
+  readonly shown: ShownRun;
+}): ReactElement {
+  const { run, which } = props.shown;
+  const link = props.links.get(runKey(run));
+
+  return link === undefined ? (
+    <Text c="dimmed" component="span" size="xs">
+      making link
+    </Text>
+  ) : (
+    <Anchor href={link} size="xs">
+      Open candidate {run.candidate.id} in the viewer{which === undefined ? "" : ` (${which})`}
+    </Anchor>
+  );
 }
 
 function CandidateRow(props: {
   readonly candidate: CandidateSummary;
   readonly experiment: Experiment;
+  readonly records: readonly EvaluationRecord[];
   readonly links: ReadonlyMap<string, string>;
 }): ReactElement {
-  const { candidate, experiment, links } = props;
-  const link = candidateLink(links, candidate.candidate.id);
+  const { candidate, experiment, links, records } = props;
   const parameters = Object.keys(candidate.candidate.values);
   const metrics = experiment.objectives.map((objective) => objective.name);
 
@@ -221,24 +243,29 @@ function CandidateRow(props: {
             const oriented = candidate.objectives[index];
 
             return (
-              <Badge color="moss" key={objective.name} size="sm" variant="light">
+              <Badge color="moss" key={objective.name} size="sm" tt="none" variant="light">
                 {resultName(objective.name, "measured", parameters)}{" "}
                 {oriented === undefined ? "-" : formatNumber(metricValue(objective, oriented))}
               </Badge>
             );
           })}
         </Group>
-        {link === undefined ? (
-          <Text c="dimmed" component="span" size="xs">
-            making link
-          </Text>
-        ) : (
-          <Anchor href={link} size="xs">
-            Open candidate {candidate.candidate.id} in the viewer
-          </Anchor>
-        )}
+        {shownRuns(experiment, records, candidate.candidate.id).map((shown) => (
+          <ShownRunLink key={runKey(shown.run)} links={links} shown={shown} />
+        ))}
       </Group>
     </Paper>
+  );
+}
+
+/** How the values beside the candidates were made, when each is made of several runs. */
+function MadeNote(props: { readonly experiment: Experiment }): ReactElement | undefined {
+  const made = madeFrom(props.experiment);
+
+  return made === undefined ? undefined : (
+    <Text c="dimmed" size="xs">
+      Each measured value is {made}.
+    </Text>
   );
 }
 
@@ -248,7 +275,7 @@ function CandidateRow(props: {
  * @returns The answer so far.
  */
 export function BestResult(props: BestResultProps): ReactElement {
-  const { experiment, links, summary } = props;
+  const { experiment, links, records, summary } = props;
   if (experiment.objectives.length > 1) {
     const front = summary.candidates.filter(
       (candidate) => candidate.rank === 0 && candidate.feasible,
@@ -265,12 +292,14 @@ export function BestResult(props: BestResultProps): ReactElement {
           </Text>
         ) : (
           <Stack gap="xs">
+            <MadeNote experiment={experiment} />
             {front.map((candidate) => (
               <CandidateRow
                 candidate={candidate}
                 experiment={experiment}
                 key={candidate.candidate.id}
                 links={links}
+                records={records}
               />
             ))}
           </Stack>
@@ -290,7 +319,10 @@ export function BestResult(props: BestResultProps): ReactElement {
           No candidate meets every bound yet.
         </Text>
       ) : (
-        <CandidateRow candidate={best} experiment={experiment} links={links} />
+        <>
+          <MadeNote experiment={experiment} />
+          <CandidateRow candidate={best} experiment={experiment} links={links} records={records} />
+        </>
       )}
     </Paper>
   );
@@ -299,16 +331,18 @@ export function BestResult(props: BestResultProps): ReactElement {
 /** The properties of the replicate table. */
 interface ReplicateTableProps {
   readonly experiment: Experiment;
+  /** The runs told so far. */
+  readonly records: readonly EvaluationRecord[];
   readonly summary: LogSummary;
 }
 
 /**
- * Every candidate's replicate statistics: each objective metric's mean, spread and 95% confidence interval from the library.
- * @param props - The experiment and the summary.
+ * Every candidate's replicate statistics: each objective metric's mean, spread and 95% confidence interval from the library, after its worst replicate when that is what judges it.
+ * @param props - The experiment, its runs and the summary.
  * @returns The table, or a note when there is a single replicate.
  */
 export function ReplicateTable(props: ReplicateTableProps): ReactElement {
-  const { experiment, summary } = props;
+  const { experiment, records, summary } = props;
   if (experiment.replicates < 2) {
     return (
       <Text c="dimmed" size="sm">
@@ -316,7 +350,9 @@ export function ReplicateTable(props: ReplicateTableProps): ReactElement {
       </Text>
     );
   }
-  const names = experiment.objectives.map((objective) => objective.name);
+  const worst = experiment.aggregate === "worst";
+  const columns = `${worst ? "worst, " : ""}mean, sd, 95% interval`;
+  const shown = `${worst ? "The worst replicate, which judges the candidate, then the mean" : "Mean"} over ${String(experiment.replicates)} replicates, SD, and 95% confidence interval`;
 
   return (
     <Paper className={tableCard} radius="md" withBorder>
@@ -325,7 +361,7 @@ export function ReplicateTable(props: ReplicateTableProps): ReactElement {
           Replicate summaries ({summary.candidates.length})
         </Title>
         <Text c="dimmed" size="xs">
-          Mean over {experiment.replicates} replicates, SD, and 95% confidence interval
+          {shown}
         </Text>
       </div>
       <Table.ScrollContainer
@@ -333,18 +369,15 @@ export function ReplicateTable(props: ReplicateTableProps): ReactElement {
         scrollAreaProps={{ viewportProps: scrollRegion("Replicate summaries") }}
       >
         <Table className={numericTable} highlightOnHover striped>
-          <VisuallyHidden component="caption">
-            Replicate summaries: the mean over {experiment.replicates} replicates, its standard
-            deviation and 95% confidence interval
-          </VisuallyHidden>
+          <VisuallyHidden component="caption">Replicate summaries. {shown}</VisuallyHidden>
           <Table.Thead>
             <Table.Tr>
               <Table.Th className={numericCell} scope="col">
                 Candidate
               </Table.Th>
-              {names.map((name) => (
+              {experiment.objectives.map(({ name }) => (
                 <Table.Th className={numericCell} key={name} scope="col">
-                  {name}: mean, sd, 95% interval
+                  {name}: {columns}
                 </Table.Th>
               ))}
             </Table.Tr>
@@ -355,14 +388,21 @@ export function ReplicateTable(props: ReplicateTableProps): ReactElement {
                 <Table.Th className={numericCell} scope="row">
                   {candidate.candidate.id}
                 </Table.Th>
-                {names.map((name) => {
+                {experiment.objectives.map((objective) => {
+                  const { name } = objective;
                   const spread = candidate.replicates[name];
+                  const least = worst
+                    ? worstRun(
+                        records.filter((record) => record.candidate.id === candidate.candidate.id),
+                        objective,
+                      )?.metrics[name]
+                    : undefined;
 
                   return (
                     <Table.Td className={numericCell} key={name}>
                       {spread === undefined
                         ? "-"
-                        : `${formatNumber(spread.mean)}, ${formatNumber(Math.sqrt(spread.variance))}, ${formatNumber(spread.interval[0])} to ${formatNumber(spread.interval[1])}`}
+                        : `${least === undefined ? "" : `${formatNumber(least)}, `}${formatNumber(spread.mean)}, ${formatNumber(Math.sqrt(spread.variance))}, ${formatNumber(spread.interval[0])} to ${formatNumber(spread.interval[1])}`}
                     </Table.Td>
                   );
                 })}
@@ -385,12 +425,13 @@ interface RunTableProps {
 }
 
 /**
- * Every run told so far: its position, candidate, replicate and seed, the varied parameters, the objective metrics and every other metric, and a link that opens the run in the viewer.
+ * Every run told so far: a link that opens it in the viewer, which stays in sight as the table scrolls, its position, candidate, replicate and seed, the varied parameters, the objective metrics and every other metric. The statistics of an observed run that no objective reads are shown on request.
  * @param props - The experiment, the records, their candidates' standing and the links.
  * @returns The table.
  */
 export function RunTable(props: RunTableProps): ReactElement {
   const { experiment, links, records, summary } = props;
+  const [every, setEvery] = useState(false);
   const parameters = Object.keys(experiment.ranges);
   const objectiveNames = experiment.objectives.map((objective) => objective.name);
   const [first] = records;
@@ -398,7 +439,9 @@ export function RunTable(props: RunTableProps): ReactElement {
     first === undefined
       ? []
       : Object.keys(first.metrics).filter((name) => !objectiveNames.includes(name));
-  const metrics = [...objectiveNames, ...others];
+  const statistics = experiment.observe === undefined ? NONE : statisticsAmong(others);
+  const listed = every ? others : others.filter((name) => !statistics.has(name));
+  const metrics = [...objectiveNames, ...listed];
   const standing = new Map(
     summary?.candidates.map((candidate) => [candidate.candidate.id, candidate]),
   );
@@ -415,6 +458,16 @@ export function RunTable(props: RunTableProps): ReactElement {
         <Text c="dimmed" size="xs">
           * objective metric · ◆ Pareto front
         </Text>
+        {statistics.size === 0 ? undefined : (
+          <Checkbox
+            checked={every}
+            label="Show every statistic"
+            onChange={(event) => {
+              setEvery(event.currentTarget.checked);
+            }}
+            size="xs"
+          />
+        )}
       </div>
       <Table.ScrollContainer
         minWidth={0}
@@ -427,6 +480,9 @@ export function RunTable(props: RunTableProps): ReactElement {
           </VisuallyHidden>
           <Table.Thead>
             <Table.Tr>
+              <Table.Th className={openCell} scope="col">
+                Open
+              </Table.Th>
               <Table.Th className={numericCell} scope="col">
                 Run
               </Table.Th>
@@ -449,12 +505,11 @@ export function RunTable(props: RunTableProps): ReactElement {
                   {resultName(name, "measured", parameters)} *
                 </Table.Th>
               ))}
-              {others.map((name) => (
+              {listed.map((name) => (
                 <Table.Th className={numericCell} key={name} scope="col">
                   {resultName(name, "measured", parameters)}
                 </Table.Th>
               ))}
-              <Table.Th scope="col">Open</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -466,6 +521,17 @@ export function RunTable(props: RunTableProps): ReactElement {
 
               return (
                 <Table.Tr className={front ? frontRow : undefined} key={key}>
+                  <Table.Td className={openCell}>
+                    {link === undefined ? (
+                      <Text c="dimmed" component="span" size="xs">
+                        making link
+                      </Text>
+                    ) : (
+                      <Anchor aria-label={`Open run ${key} in the viewer`} href={link}>
+                        Open
+                      </Anchor>
+                    )}
+                  </Table.Td>
                   <Table.Td className={numericCell}>
                     {record.candidate.id * experiment.replicates + record.replicate}
                   </Table.Td>
@@ -494,17 +560,6 @@ export function RunTable(props: RunTableProps): ReactElement {
                       </Table.Td>
                     );
                   })}
-                  <Table.Td>
-                    {link === undefined ? (
-                      <Text c="dimmed" component="span" size="xs">
-                        making link
-                      </Text>
-                    ) : (
-                      <Anchor aria-label={`Open run ${key} in the viewer`} href={link}>
-                        Open
-                      </Anchor>
-                    )}
-                  </Table.Td>
                 </Table.Tr>
               );
             })}

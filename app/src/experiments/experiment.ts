@@ -318,6 +318,13 @@ export function problems(experiment: Experiment, metrics: readonly string[]): st
     found.push(
       `A run of ${String(experiment.ticks)} ticks cannot be observed from tick ${String(experiment.observe.from)}.`,
     );
+  } else if (
+    experiment.observe !== undefined &&
+    experiment.ticks - experiment.observe.from < experiment.observe.every
+  ) {
+    found.push(
+      `A run of ${String(experiment.ticks)} ticks is sampled only once, at tick ${String(experiment.observe.from)}, and a statistic needs 2 samples or more: start earlier or leave fewer ticks between samples.`,
+    );
   }
   if (experiment.replicates < 1) {
     found.push("Run each candidate at least once.");
@@ -368,9 +375,10 @@ const SEARCHER_FLAGS: Readonly<Record<string, string>> = {
 /**
  * The `motes search` command for an experiment, for a reader who wants it on the command line, with the settings that have no flag named rather than dropped.
  * @param experiment - The experiment.
+ * @param base - The app's address, put before the links the command writes, so its log is the page's download.
  * @returns The command and the settings it cannot express, or undefined for an experiment on a model of the user's own, which the command line, running registered models by their id, does not have.
  */
-export function commandLine(experiment: Experiment): CommandLine | undefined {
+export function commandLine(experiment: Experiment, base: string): CommandLine | undefined {
   if (typeof experiment.model !== "string") {
     return undefined;
   }
@@ -433,6 +441,8 @@ export function commandLine(experiment: Experiment): CommandLine | undefined {
     String(experiment.batchSize),
     "--shard",
     `${String(experiment.shard.index)}/${String(experiment.shard.count)}`,
+    "--base-url",
+    base,
   );
 
   return { command: words.join(" "), unsupported };

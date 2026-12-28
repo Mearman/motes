@@ -288,5 +288,23 @@ export const frontRow = style({
   fontWeight: 600,
 });
 
+/** A tint laid over a cell's own opaque background, as the row's tint is laid over the card's. */
+function tinted(colour: string): { readonly backgroundImage: string } {
+  return { backgroundImage: `linear-gradient(${colour}, ${colour})` };
+}
+
+/** The cell of a run's link, held at the left edge while the rest of a wide table scrolls under it, so it is opaque and carries its row's tint itself. */
+export const openCell = style({
+  backgroundColor: workbench.surface,
+  insetInlineStart: 0,
+  position: "sticky",
+  zIndex: 1,
+  selectors: {
+    "tbody > tr:nth-of-type(odd) > &": tinted("var(--table-striped-color)"),
+    [`tbody > tr.${frontRow} > &`]: tinted(workbench.accentTint),
+    "tbody > tr:hover > &": tinted("var(--table-hover-color)"),
+  },
+});
+
 /** Bottom-aligns paired form fields so inputs stay level even when one label wraps onto two lines. */
 export const pairGrid = style({ alignItems: "end" });

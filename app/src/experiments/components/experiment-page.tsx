@@ -32,6 +32,7 @@ import { encodeExperiment } from "../codec.ts";
 import { keepExperiment, keptExperiment } from "../kept-experiments.ts";
 import { commandLine, problems, searchedSpace, WHOLE } from "../experiment.ts";
 import type { Experiment } from "../experiment.ts";
+import { madeFrom, shownRuns } from "../judging.ts";
 import { readLog } from "../log-files.ts";
 import { openExperiment } from "../open-route.ts";
 import type { ExperimentRoute, Opened } from "../open-route.ts";
@@ -57,10 +58,11 @@ import {
   results,
 } from "./experiments.css.ts";
 import {
+  appAddress,
   BestResult,
-  candidateLink,
   Downloads,
   ReplicateTable,
+  runKey,
   RunTable,
   useRunLinks,
 } from "./results.tsx";
@@ -279,12 +281,12 @@ function Workbench(props: {
   const resetAnalysisFiles = useRef<() => void>(null);
   const run = useExperimentRun(kept?.search, target);
   const sensitivity = useSensitivity(kept?.analysis, target);
+  const reported = useMemo(() => target.metrics(experiment.values), [experiment.values, target]);
   const observed = experiment.observe !== undefined;
-  const metrics = useMemo(() => {
-    const reported = target.metrics(experiment.values);
-
-    return observed ? observedNames(reported) : reported;
-  }, [experiment.values, observed, target]);
+  const metrics = useMemo(
+    () => (observed ? observedNames(reported) : reported),
+    [observed, reported],
+  );
   const address = useExperimentAddress(experiment);
   useKeptRuns(address, run.view, sensitivity.view);
   // Leaving the page stopped its workers, so a search or analysis it left running starts again: the search from the runs it had told, which reproduces the uninterrupted search, and a paused search pauses again.
@@ -309,8 +311,15 @@ function Workbench(props: {
   const { view } = run;
   const shown = view.experiment ?? experiment;
   const links = useRunLinks(view.experiment, target, view.records);
+  // A chart's mark opens the run that decided the candidate's first objective, or its first run when it is judged by their mean.
+  const linkOf = (id: number): string | undefined => {
+    const [shownRun] = shownRuns(shown, view.records, id);
+
+    return shownRun === undefined ? undefined : links.get(runKey(shownRun.run));
+  };
+  const made = madeFrom(shown);
   const found = problems(experiment, metrics);
-  const command = commandLine(experiment);
+  const command = commandLine(experiment, appAddress());
   const busy = view.status === "running" || view.status === "paused";
   const total = Math.floor(shown.budget / Math.max(1, shown.replicates)) * shown.replicates;
   const progress = (PERCENT * view.records.length) / Math.max(1, total);
@@ -410,7 +419,7 @@ function Workbench(props: {
         <ExperimentForm
           experiment={experiment}
           locked={busy}
-          metrics={metrics}
+          metrics={reported}
           model={target}
           onChange={setExperiment}
         />
@@ -609,29 +618,41 @@ function Workbench(props: {
               <Title order={2} ref={resultsHeading} size="h4" tabIndex={-1}>
                 Results
               </Title>
-              <BestResult experiment={view.experiment} links={links} summary={view.summary} />
+              <BestResult
+                experiment={view.experiment}
+                links={links}
+                records={view.records}
+                summary={view.summary}
+              />
               <div className={chartGrid}>
                 <ConvergenceChart
                   candidates={view.summary.candidates}
-                  linkOf={(id) => candidateLink(links, id)}
+                  linkOf={linkOf}
+                  made={made}
                   objectives={shown.objectives}
                   replicates={shown.replicates}
                 />
                 <ParallelChart
                   candidates={view.summary.candidates}
-                  linkOf={(id) => candidateLink(links, id)}
+                  linkOf={linkOf}
+                  made={made}
                   objectives={shown.objectives}
                   space={space}
                 />
                 {shown.objectives.length > 1 ? (
                   <ParetoChart
                     candidates={view.summary.candidates}
-                    linkOf={(id) => candidateLink(links, id)}
+                    linkOf={linkOf}
+                    made={made}
                     objectives={shown.objectives}
                   />
                 ) : undefined}
               </div>
-              <ReplicateTable experiment={view.experiment} summary={view.summary} />
+              <ReplicateTable
+                experiment={view.experiment}
+                records={view.records}
+                summary={view.summary}
+              />
               <RunTable
                 experiment={view.experiment}
                 links={links}
