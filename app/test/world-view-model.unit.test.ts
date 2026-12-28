@@ -8,7 +8,9 @@ import {
   drawnSpace,
   fitWorldView,
   heldAxes,
+  linkedView,
   modeLabel,
+  namedView,
   openingView,
   pinchSteps,
   readoutText,
@@ -17,6 +19,7 @@ import {
 } from "../src/components/world-view/view-model.ts";
 
 const SIDE = 5;
+const MIDDLE = Math.floor(SIDE / 2);
 const FOUR = 4;
 const FIFTH_AXIS = 4;
 const SPREAD = 100;
@@ -151,6 +154,46 @@ describe("the world view's model", () => {
       fixed: [],
       world: undefined,
     });
+  });
+
+  const CUBE = cubic([SIDE, SIDE, SIDE], ["volume3d", "slice"]);
+  const PLANE = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 } as const;
+
+  it.each([
+    [CUBE, "volume3d"],
+    [SPHERE, "globe"],
+    [RING, "orbital"],
+  ] as const)(
+    "opens a link that names no view as the space opens, and one that names the slice as the slice",
+    (space, mode) => {
+      // As the command line writes a run's link.
+      const opened = linkedView(PLANE, space);
+      expect(fitWorldView(opened.world, space, true)?.mode).toBe(mode);
+      expect(namedView(opened, space)).toBe(opened);
+      const flat = namedView(PLANE, space);
+      expect(flat.world?.mode).toBe("slice");
+      expect(linkedView(flat, space)).toBe(flat);
+      expect(fitWorldView(flat.world, space, true)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ["another plane", [0, 1], [0, 0, 0]],
+    ["other axes", [0, 2], [MIDDLE, MIDDLE, MIDDLE]],
+  ] as const)("keeps the slice of a link that names %s of a lattice", (_what, axes, fixed) => {
+    const chosen = { ...PLANE, axes, fixed };
+    expect(linkedView(chosen, CUBE)).toBe(chosen);
+  });
+
+  it("keeps the slice of a segment a link names", () => {
+    const segment = { ...PLANE, segment: VIEWED_SEGMENT };
+    expect(linkedView(segment, RING)).toBe(segment);
+  });
+
+  it("names no view for a space that has only the slice, whose links stay as they were", () => {
+    const flat = cubic([SIDE, SIDE], ["slice"]);
+    expect(linkedView(PLANE, flat).world).toBeUndefined();
+    expect(namedView(PLANE, flat).world).toBeUndefined();
   });
 
   it("finds the space of a view's layer, the first for a layer past the last, and refuses a system that offers no layer", () => {

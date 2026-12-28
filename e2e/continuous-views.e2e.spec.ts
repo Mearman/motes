@@ -151,7 +151,7 @@ test.describe("a continuous space in the viewer", () => {
     expect((await addressState(page)).view.world?.mode).toBe("volume3d");
     await modes.getByText("Slice", { exact: true }).click();
     await expect(page.getByTestId("agent-canvas")).toBeVisible();
-    await expect.poll(async () => (await addressState(page)).view.world).toBeUndefined();
+    await expect.poll(async () => (await addressState(page)).view.world?.mode).toBe("slice");
   });
 
   test("in four dimensions offers the hypercube and picks the axes of its slice into the link", async ({

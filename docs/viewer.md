@@ -53,7 +53,7 @@ Clicking a cell (or an orbital body), or [picking it from the keyboard](app.md#w
 
 The background, the box's edges and floor grid, the axis gizmo and the outline of agent marks take the theme's colours. They are read from its CSS variables in [`app/src/theme/theme.ts`](../app/src/theme/theme.ts), so they follow the colour scheme.
 
-Cells keep their palette colours in either scheme, so they match the legend and the `slice`. The `globe` and `topopolis` surfaces are drawn without lighting for the same reason. A box shades its faces by a fixed amount per side so it reads as a solid.
+Cells keep their palette colours in either scheme, so they match the legend and the `slice`. A layer in the water palette is drawn over the model's terrain layer, on the slice and on the globe, so the shape the water runs over is seen: where there is no water the terrain shows alone, and the deeper it is the less of the terrain shows through. The `globe` and `topopolis` surfaces are drawn without lighting for the same reason. A box shades its faces by a fixed amount per side so it reads as a solid.
 
 ## How the box, globe, orbital, and topopolis scenes are drawn
 
@@ -95,4 +95,4 @@ The view's `g` key holds the three-dimensional view (`WORLD_VIEW_VERSION = 2`), 
 
 The position along every axis that is not drawn, the fourth axis included, is the slice's `f`.
 
-`g` is written only when the model is not drawn as the slice, so a slice's link omits `g`. A link without `g`, or whose `g` has another version, opens as the slice. The command line's `motes link` writes no `g` (it uses `ENGINE_MAJOR_VERSION = 3`), and encodes `s` / `u` on `v` when requested.
+`g` is written for every model that offers more than the slice, with the mode `slice` when that is what is drawn, so a link reopens what was shown. A model with nothing but the slice has a link without `g`. A link without `g`, or whose `g` has another version, names no way to draw the model and opens as the model's own address does: a sphere as the globe, a lattice of three axes as a box. One that names a segment of a ring (`s`), or a plane of a lattice other than the one a slice opens with, opens as that slice. The command line's `motes link` writes no `g` (it uses `ENGINE_MAJOR_VERSION = 3`), and encodes `s` / `u` on `v` when requested.

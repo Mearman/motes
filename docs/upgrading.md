@@ -36,6 +36,10 @@ The `ModelCallback` that `callbackOf` gives in TypeScript has three more roles, 
 
 In Python `motes.search` is a module, so `import motes.search` and `from motes.search import run` work. Its functions are the same.
 
+### Links to a slice
+
+A link to a model that opens in three dimensions now names the slice when the slice is shown. An older link names nothing, so one to the slice a model of a cube or a sphere opens with opens as the box or the globe; choose Slice to see it as before. One to another plane of a cube still opens on that plane.
+
 ## To 6.9
 
 ### Models have new defaults
