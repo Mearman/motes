@@ -6,7 +6,8 @@ import {
 } from "@mantine/core";
 import { describe, expect, it } from "vitest";
 import { CODE_FILLS, codeColours } from "../src/theme/code-theme.ts";
-import { PURE_WHITE } from "../src/theme/palette.ts";
+import { BLOCK_ICONS, PURE_WHITE } from "../src/theme/palette.ts";
+import { BLOCKS_THEMES } from "../src/theme/blockly-theme.ts";
 import { resolver, theme } from "../src/theme/theme.ts";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -142,5 +143,23 @@ describe.each(SCHEMES)("code in the %s scheme", (scheme) => {
     ),
   )("in %s can be read on the fill of %s", (_hue, _fill, colour, value) => {
     expect(contrast(colour, resolved(variables, value))).toBeGreaterThanOrEqual(TEXT_MIN);
+  });
+});
+
+describe.each(SCHEMES)("the icons on a block in the %s scheme", (scheme) => {
+  /** Every colour a block is filled with, a shadow's included. */
+  const fills = [
+    ...new Set(
+      Object.values(BLOCKS_THEMES[scheme].blockStyles).flatMap((style) => [
+        style.colourPrimary,
+        style.colourSecondary,
+      ]),
+    ),
+  ];
+
+  it.each(Object.entries(BLOCK_ICONS))("a %s stands out from every block", (_, { fill, mark }) => {
+    expect(fills.length).toBeGreaterThan(1);
+    expect(fills.filter((block) => contrast(fill, block) < SHAPE_MIN)).toEqual([]);
+    expect(contrast(mark, fill)).toBeGreaterThanOrEqual(TEXT_MIN);
   });
 });
