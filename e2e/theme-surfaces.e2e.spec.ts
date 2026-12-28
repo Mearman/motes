@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
+import { captureCopies, refuseCopies } from "./support/copied-link.ts";
 import { storeLayout } from "./support/dock.ts";
 import { CONTRAST_HELPERS } from "./support/page-contrast.ts";
 import { settleColours, settleColoursInPlace } from "./support/settle.ts";
@@ -76,11 +77,7 @@ for (const scheme of SCHEMES) {
       page,
     }) => {
       // The page's clipboard is a stub, so the toast for each outcome is drawn the same in every engine.
-      await page.addInitScript((accepts: boolean) => {
-        Reflect.set(navigator, "clipboard", {
-          writeText: async () => (accepts ? Promise.resolve() : Promise.reject(new Error("no"))),
-        });
-      }, outcome === "accepted");
+      await (outcome === "accepted" ? captureCopies(page) : refuseCopies(page));
       await open(page, scheme, "life");
       // A toast closes itself unless the pointer rests on it, and under load a test can be slower than its countdown. So the pointer is put on it by the page itself, in the same task the toast mounts in and before any timer can run, as the browser reports a pointer entering it; a hover from the test would first wait for the toast to stop sliding in.
       const pinned = page.evaluate(`new Promise((resolve) => {

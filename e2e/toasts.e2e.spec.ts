@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import type { Page } from "@playwright/test";
+import { captureCopies } from "./support/copied-link.ts";
 
 /** Opening the model page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
@@ -19,9 +20,7 @@ const TRY_MS = 1000;
  */
 async function open(page: Page): Promise<void> {
   // A link the clipboard refuses is shown to be copied by hand in a toast that does not close itself, and engines differ in whether they refuse, so the clipboard takes every link.
-  await page.addInitScript(() => {
-    Reflect.set(navigator, "clipboard", { writeText: async () => Promise.resolve() });
-  });
+  await captureCopies(page);
   await page.clock.install();
   await page.goto("/#/model/life");
   await expect(page.getByRole("status", { name: "Digest" })).toBeVisible({
