@@ -2,12 +2,17 @@ import * as Blockly from "blockly/core";
 import { BLOCK_CATALOGUE } from "@mearman/motes/document";
 import { categoryHatStyle, categoryStyle } from "../theme/block-categories.ts";
 import { shadowOf } from "./convert.ts";
+import { unused } from "./fresh-names.ts";
+import { ListButton } from "./list-button.ts";
 import { NamedDropdown, NamedNumber } from "./named-fields.ts";
 import { NameField } from "./names.ts";
+import { showWhile } from "./shown-fields.ts";
 import { WrappingTextField } from "./wrapping-text-field.ts";
 import {
+  hasKind,
   OUTPUTS_SPEC,
   planBlock,
+  routineParamNames,
   SETTING_FIELD,
   SETTING_SPECS,
   settingOptions,
@@ -100,8 +105,11 @@ export function setPlaced(
   EXTRAS.set(model, { ...extra, layout: { ...extra.layout, placed } });
 }
 
-function makeField(plan: Exclude<FieldPlan, { field: "label" }>): Blockly.Field {
+function makeField(plan: FieldPlan): Blockly.Field {
   switch (plan.field) {
+    case "label": {
+      return new Blockly.FieldLabel(plan.text);
+    }
     case "text": {
       return new WrappingTextField();
     }
@@ -116,12 +124,44 @@ function makeField(plan: Exclude<FieldPlan, { field: "label" }>): Blockly.Field 
         plan.options.map(([label, value]): Blockly.MenuOption => [label, value]),
       );
     }
+    default: {
+      throw new Error(`Unknown field ${JSON.stringify(plan satisfies never)}`);
+    }
   }
-
-  return new Blockly.FieldLabel("");
 }
 
-function buildInput(block: Blockly.Block, plan: InputPlan): void {
+/**
+ * Puts the buttons of a list in the input that heads it: one that adds an item, and one that takes the last away while there is one to take.
+ * @param block - The block.
+ * @param input - The input.
+ * @param spec - The block's spec.
+ * @param key - The list member.
+ */
+function addListButtons(
+  block: Blockly.Block,
+  input: Blockly.Input,
+  spec: BlockSpec,
+  key: string,
+): void {
+  const member = spec.members[key];
+  const resize = member === undefined ? undefined : resizable(key, member);
+  if (member === undefined || resize === undefined) {
+    throw new Error(`${spec.type} has no list ${key}`);
+  }
+  const less = new ListButton(false, resize.remove, () => {
+    resizeList(block, spec, key, -1);
+  });
+  showWhile(less, () => listLength(block, key, resize) > resize.least);
+  input
+    .appendField(
+      new ListButton(true, resize.add, () => {
+        resizeList(block, spec, key, 1);
+      }),
+    )
+    .appendField(less);
+}
+
+function buildInput(block: Blockly.Block, spec: BlockSpec, plan: InputPlan): void {
   let input: Blockly.Input;
   if (plan.input === "value") {
     input = block
@@ -136,12 +176,16 @@ function buildInput(block: Blockly.Block, plan: InputPlan): void {
   } else {
     input = block.appendDummyInput(plan.name);
   }
-  for (const field of plan.fields) {
-    if (field.field === "label") {
-      input.appendField(new Blockly.FieldLabel(field.text));
-    } else {
-      input.appendField(makeField(field), field.name);
+  for (const planned of plan.fields) {
+    const field = makeField(planned);
+    input.appendField(field, "name" in planned ? planned.name : undefined);
+    const type = "kindOf" in planned ? planned.kindOf : undefined;
+    if (type !== undefined) {
+      showWhile(field, () => hasKind(block.getFieldValue(type)));
     }
+  }
+  if (plan.list !== undefined) {
+    addListButtons(block, input, spec, plan.list);
   }
 }
 
@@ -163,7 +207,7 @@ function reconcile(block: Blockly.Block, spec: BlockSpec, extra: BlockExtra): vo
     if (block.getInput(plan.name) !== null) {
       return;
     }
-    buildInput(block, plan);
+    buildInput(block, spec, plan);
     const following = plans.slice(index + 1).find((later) => block.getInput(later.name) !== null);
     block.moveInputBefore(plan.name, following?.name ?? null);
   });
@@ -196,7 +240,11 @@ function mutate(
 ): void {
   const before = blockExtra(block);
   const after = change(before);
-  Blockly.Events.setGroup(true);
+  // A change that is part of a larger one is undone with it.
+  const outer = Blockly.Events.getGroup();
+  if (outer === "") {
+    Blockly.Events.setGroup(true);
+  }
   try {
     EXTRAS.set(block, after);
     reconcile(block, spec, after);
@@ -211,7 +259,7 @@ function mutate(
       ),
     );
   } finally {
-    Blockly.Events.setGroup(false);
+    Blockly.Events.setGroup(outer);
   }
   if (block instanceof Blockly.BlockSvg) {
     void block.queueRender();
@@ -304,6 +352,54 @@ function resizable(key: string, member: Member): Resize | undefined {
   return undefined;
 }
 
+/**
+ * How many items a list of a block has.
+ * @param block - The block.
+ * @param key - The list member.
+ * @param resize - How the list grows and shrinks.
+ * @returns The count.
+ */
+function listLength(block: Blockly.Block, key: string, resize: Resize): number {
+  return blockExtra(block).counts?.[key] ?? resize.start;
+}
+
+/** The name of a routine's new parameter, numbered from the second. */
+const NEW_PARAMETER = "input";
+
+/**
+ * Adds items to the end of a list of a block, or takes them from it, as one step to undo. A routine's new parameter is given a name no other of its parameters has.
+ * @param block - The block.
+ * @param spec - Its spec.
+ * @param key - The list member.
+ * @param by - How many items to add, or to take away when negative.
+ */
+function resizeList(block: Blockly.Block, spec: BlockSpec, key: string, by: number): void {
+  const member = spec.members[key];
+  const resize = member === undefined ? undefined : resizable(key, member);
+  if (member === undefined || resize === undefined) {
+    throw new Error(`${spec.type} has no list ${key}`);
+  }
+  const before = listLength(block, key, resize);
+  const after = Math.max(resize.least, before + by);
+  Blockly.Events.setGroup(true);
+  try {
+    mutate(block, spec, (old) => ({ ...old, counts: { ...old.counts, [key]: after } }));
+    if (member.m === "routineParams") {
+      const nameAt = (index: number): string => routineParamNames(key, index).name;
+      const taken = new Set(
+        Array.from({ length: before }, (_, index) => String(block.getFieldValue(nameAt(index)))),
+      );
+      for (let index = before; index < after; index++) {
+        const name = unused(NEW_PARAMETER, taken);
+        taken.add(name);
+        block.setFieldValue(name, nameAt(index));
+      }
+    }
+  } finally {
+    Blockly.Events.setGroup(false);
+  }
+}
+
 /** A context menu action of a block: its words, whether it can be taken now, and what it does. */
 export interface BlockAction {
   readonly enabled: boolean;
@@ -323,23 +419,18 @@ function resizeActions(block: Blockly.Block, spec: BlockSpec): readonly BlockAct
   return Object.entries(spec.members).flatMap(([key, member]): BlockAction[] => {
     const resize = resizable(key, member);
     if (resize !== undefined) {
-      const current = extra.counts?.[key] ?? resize.start;
-      const set = (count: number): void => {
-        mutate(block, spec, (old) => ({ ...old, counts: { ...old.counts, [key]: count } }));
-      };
-
       return [
         {
           enabled: true,
           run: () => {
-            set(current + 1);
+            resizeList(block, spec, key, 1);
           },
           text: resize.add,
         },
         {
-          enabled: current > resize.least,
+          enabled: listLength(block, key, resize) > resize.least,
           run: () => {
-            set(current - 1);
+            resizeList(block, spec, key, -1);
           },
           text: resize.remove,
         },
