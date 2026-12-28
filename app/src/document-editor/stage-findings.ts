@@ -32,6 +32,11 @@ function declarationOf(document: MotesDocument, callback: ModelCallback): Docume
     index < 0 ? undefined : [...path, index];
   const tiers = tiersOf(document);
   switch (callback.role) {
+    case "constant":
+      return at(
+        ["constants"],
+        (document.constants ?? []).findIndex(({ id }) => id === callback.name),
+      );
     case "coupling":
       return at(
         ["couplings"],
@@ -50,6 +55,16 @@ function declarationOf(document: MotesDocument, callback: ModelCallback): Docume
       }
 
       return undefined;
+    case "layer": {
+      const patches = document.layers.findIndex(({ label }) => label === callback.label);
+
+      return patches === -1
+        ? at(
+            ["agentLayers"],
+            document.agentLayers.findIndex(({ label }) => label === callback.label),
+          )
+        : ["layers", patches];
+    }
     case "metric":
       return at(
         ["metrics"],
@@ -65,10 +80,11 @@ function declarationOf(document: MotesDocument, callback: ModelCallback): Docume
             tier.rules.findIndex(({ name }) => name === callback.name),
           );
     }
-    case "setup": {
+    case "setup":
+    case "space": {
       const tier = tiers.find(({ id }) => id === callback.tier);
 
-      return tier === undefined ? undefined : [...tier.path, "setup"];
+      return tier === undefined ? undefined : [...tier.path, callback.role];
     }
     default:
       throw new Error(`Unknown callback ${JSON.stringify(callback satisfies never)}`);

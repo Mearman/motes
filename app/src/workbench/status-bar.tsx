@@ -18,7 +18,7 @@ import { useLayout } from "./layout.tsx";
 import { useOutputLog } from "./output-log.ts";
 import { hotkeyParts } from "./shortcut-keys.tsx";
 import { STATUS_ICON_PX } from "./sizes.ts";
-import { useWorkbenchStatus } from "./status-store.ts";
+import { didNotStart, useWorkbenchStatus } from "./status-store.ts";
 import type { RunState } from "./status-store.ts";
 import {
   keep,
@@ -42,7 +42,7 @@ function describeRun(run: RunState | undefined): string {
     return "No simulation";
   }
   if (run.error !== undefined) {
-    return "Stopped by an error";
+    return didNotStart(run) ? "Did not start" : "Stopped by an error";
   }
   // A run has a tick once its first frame is drawn: until then its model is being built, and there is nothing to have paused.
   if (run.tick === undefined) {
@@ -69,7 +69,11 @@ export function StatusBar(): ReactElement {
     { name: "model", text: model?.title },
     {
       name: "tick",
-      text: run?.tick === undefined ? undefined : `Tick ${run.tick.toLocaleString("en-GB")}`,
+      // The tick of an earlier version of a model that did not start is no tick of this one.
+      text:
+        run?.tick === undefined || didNotStart(run)
+          ? undefined
+          : `Tick ${run.tick.toLocaleString("en-GB")}`,
     },
     { name: "seed", text: run?.seed === undefined ? undefined : `Seed ${String(run.seed)}` },
     { name: "engine", text: model === undefined ? undefined : `Engine v${String(model.engine)}` },

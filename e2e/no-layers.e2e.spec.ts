@@ -74,7 +74,9 @@ for (const scheme of SCHEMES) {
       await expect(picture).toBeVisible({ timeout: DRAW_MS });
       await expect(picture).toHaveAttribute("width", String(SIDE));
       await expect(picture).toHaveAttribute("height", String(SIDE));
-      await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toHaveCount(0);
+      await expect(
+        page.getByRole("alert").filter({ hasText: /The model (?:stopped|did not start)/u }),
+      ).toHaveCount(0);
       if (agents !== undefined) {
         await expect(page.getByRole("img", { exact: true, name: agents })).toBeVisible();
       }

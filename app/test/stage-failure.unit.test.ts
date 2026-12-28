@@ -193,6 +193,61 @@ describe("a model that fails on the stage", () => {
   });
 });
 
+describe("a model that does not start for a declaration worked out from another", () => {
+  const program = (constant: string, size: string, range: string): string =>
+    [
+      'import { model, u8 } from "@mearman/motes-wasm/model";',
+      "",
+      "// Sized by a constant.",
+      'const sized = model("sized");',
+      'const size = sized.integer("size", { initial: 48, min: 4, max: 96 });',
+      `const side = sized.constant("side", () => ${constant});`,
+      `sized.torus([${size}, ${size}], "moore");`,
+      'const cell = sized.patches("cell", { on: u8(0) });',
+      "sized.setup(0, () => {",
+      "  for (const each of cell.all()) {",
+      "    each.set(cell.on, 1);",
+      "  }",
+      "});",
+      `sized.layer(cell.on, "On", "binary", [0, ${range}]);`,
+      "export const build = sized.build;",
+      "",
+    ].join("\n");
+
+  it.each([
+    {
+      marked: 'const side = sized.constant("side"',
+      path: ["constants", 0],
+      says: 'The constant "side" failed: a size of the space is a whole number of at least 1, and the constant side is 9.6',
+      source: program("size.value / 5", "side", "1"),
+      what: "constant",
+    },
+    {
+      marked: "sized.torus(",
+      path: ["space"],
+      says: "The space failed: a size of the space is a whole number of at least 1, not 9.6",
+      source: program("1", "() => size.value / 5", "1"),
+      what: "space",
+    },
+    {
+      marked: 'sized.layer(cell.on, "On"',
+      path: ["layers", 0],
+      says: 'The layer "On" failed: the range of the On layer has its low end 0 at or above its high end -48',
+      source: program("0 - size.value", "size", "side"),
+      what: "layer",
+    },
+  ])("names its $what and marks it", async ({ marked, path, says, source }) => {
+    const document = documentOf(source);
+    const printed = printTypeScript(document).text;
+    const error = errorOf(await staged(printed, 0));
+    expect(error.message).toBe(says);
+    expect(error.tick).toBeUndefined();
+    const [found] = stageFindings(document, { ...error, source: printed });
+    expect(found?.path).toEqual(path);
+    expect(printedAt(document, found?.path)).toContain(marked);
+  });
+});
+
 describe("the place in a program an error was thrown at", () => {
   it("is the place in the program as written, before its types were taken out and its import rewritten", async () => {
     const source = [

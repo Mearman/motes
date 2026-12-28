@@ -832,16 +832,22 @@ function isTrace(value: unknown): value is Trace {
  */
 function parseCallback(data: unknown): ModelCallback {
   if (isRecord(data)) {
-    const { kind, name, role, tier } = data;
+    const { kind, label, name, role, tier } = data;
     if (tier === undefined || typeof tier === "string") {
-      if (role === "setup") {
+      if (role === "setup" || role === "space") {
         return { role, tier };
       }
       if (role === "rule" && typeof name === "string") {
         return { name, role, tier };
       }
     }
-    if ((role === "coupling" || role === "metric") && typeof name === "string") {
+    if (role === "layer" && typeof label === "string") {
+      return { label, role };
+    }
+    if (
+      (role === "constant" || role === "coupling" || role === "metric") &&
+      typeof name === "string"
+    ) {
       return { name, role };
     }
     if (role === "field" && typeof name === "string" && typeof kind === "string") {

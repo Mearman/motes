@@ -60,7 +60,9 @@ The same parameters and seed give another world in these models, and nothing bri
 
 The model API refuses a constant, a size or an end of a range that is not a number, a parameter, a constant or a function, on the line that declares it. TypeScript throws a `RangeError` and Python raises a `TypeError`. A boolean is refused too: write 0 or 1. The words of a refusal have changed, both here and in the model editor, so match on the type of an error and not on its text.
 
-In Python `motes.search` and `motes.models` are modules, so `from motes.search import run` and `import motes.models` work. Their functions are the same.
+The `ModelCallback` that `callbackOf` gives in TypeScript has three more roles, `constant`, `space` and `layer`, for a world that could not be built with the value of one. A `switch` over the role that is checked to be exhaustive needs a case for each.
+
+In Python `motes.search` is a module, so `import motes.search` and `from motes.search import run` work. Its functions are the same.
 
 ## To 6.2
 
