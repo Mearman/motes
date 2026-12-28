@@ -72,10 +72,6 @@
         }
       ],
       "name": "the torus shows them from the start",
-      "observe": {
-        "every": 1,
-        "from": 20
-      },
       "replicates": 8,
       "seed": 1,
       "ticks": 20

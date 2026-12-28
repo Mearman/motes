@@ -55,7 +55,7 @@
     "question": "Do the rules that keep going do so on smaller and larger tori?"
   },
   {
-    "command": "motes search percolation --searcher grid --objective spans:max --objective clusters:max --budget 3200 --replicates 200 --ticks 0 --observe 0:1 --aggregate worst --param-range occupation=0.55:0.7 --seed 1 --batch-size 64 --jobs 4",
+    "command": "motes search percolation --searcher grid --objective spans:max --objective clusters:max --budget 3200 --replicates 200 --ticks 0 --aggregate worst --param-range occupation=0.55:0.7 --seed 1 --batch-size 64 --jobs 4",
     "model": "percolation",
     "question": "At which occupation does one cluster always span the lattice while others remain?"
   },
@@ -75,7 +75,7 @@
     "question": "How much rain leaves dry land between the pools and rivers?"
   },
   {
-    "command": "motes search reaction-diffusion --searcher grid --objective varianceV.min:max --objective meanV.max:min --budget 63 --replicates 1 --ticks 6000 --observe 300:300 --aggregate worst --param-range feed=0.034,0.036,0.038,0.04,0.042,0.044,0.046,0.048,0.05 --param-range kill=0.059,0.06,0.061,0.062,0.063,0.064,0.0645 --seed 11 --batch-size 64 --jobs 4",
+    "command": "motes search reaction-diffusion --searcher grid --objective varianceV.min:max --objective meanV.max:min --budget 63 --replicates 1 --ticks 6000 --observe 300:300 --param-range feed=0.034,0.036,0.038,0.04,0.042,0.044,0.046,0.048,0.05 --param-range kill=0.059,0.06,0.061,0.062,0.063,0.064,0.0645 --seed 11 --batch-size 64 --jobs 4",
     "model": "reaction-diffusion",
     "question": "Where between fading out and filling the field evenly does a pattern spread and last?"
   },
