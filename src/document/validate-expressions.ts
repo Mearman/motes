@@ -22,6 +22,18 @@ import type { Kind, RoutineParameter } from "./schema.ts";
 import type { Expression, ExpressionKind, ExpressionNode } from "./schema-nodes.ts";
 import type { Context, ListTy, MoteTy, Site, Ty } from "./validate-context.ts";
 
+/** Why a constant cannot be read where it is: it is the one being worked out, it is declared below that one, or there is none by the name. */
+function missingConstant(name: string, c: Context): string {
+  const { checking } = c.model;
+  if (checking?.below.has(name) !== true) {
+    return `No constant is named ${name}.`;
+  }
+
+  return name === checking.name
+    ? `The constant ${name} reads itself.`
+    : `The constant ${name} is declared below ${checking.name}, which reads it; move it above.`;
+}
+
 /** The blocks that read the signals and links of the visited mote's cell, which exist only while a rule visits it. */
 const RULE_ONLY: ReadonlySet<ExpressionKind> = new Set<ExpressionKind>([
   "linkDelays",
@@ -411,11 +423,7 @@ const expressionHandlers: {
   },
   const: (node, path, c) => {
     if (!c.model.constants.has(node.name)) {
-      c.report(
-        path,
-        "unknown-constant",
-        `The constant ${node.name} is not declared, or not before the constant that reads it.`,
-      );
+      c.report(path, "unknown-constant", missingConstant(node.name, c));
     }
 
     return NUMBER;

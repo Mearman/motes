@@ -89,7 +89,7 @@ function documentFindings(context: ParseContext, candidate: unknown): ParseDiagn
       {
         construct: `the document's rule ${finding.rule}`,
         origin: "document",
-        reason: `${finding.message} (the rule ${finding.rule}, at ${finding.path.join(".")})`,
+        reason: finding.message,
         rule: finding.rule,
       },
     );

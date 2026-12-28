@@ -1,5 +1,6 @@
 import { renameIdentifier } from "./print-api.ts";
 import { describe } from "./parse-literals.ts";
+import { asConstant } from "./parse-offers.ts";
 import type { DocumentPath } from "./diagnostics.ts";
 import type { ParseContext } from "./parse-context.ts";
 import type { Argument, Block, Expr, Range, Stmt } from "./parse-syntax.ts";
@@ -269,6 +270,39 @@ function definitionSite(item: Stmt & { readonly t: "definition" }): Site {
   };
 }
 
+/** What a program declares after its model, in the order it declares them, for a refusal. */
+export const DECLARED =
+  "its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection";
+
+/** What a statement binds at the top of a program, when it binds a value to a name. */
+function boundValue(item: Stmt): { readonly name: string; readonly value: Expr } | undefined {
+  if (item.t === "declaration" && item.value !== undefined) {
+    return { name: item.name, value: item.value };
+  }
+
+  return item.t === "assignment" && item.operator === "=" && item.target.t === "name"
+    ? { name: item.target.name, value: item.value }
+    : undefined;
+}
+
+/**
+ * Refuses a value bound to a name at the top of a program when the model could hold it as a constant, naming the declaration to write.
+ * @param context - The parse.
+ * @param item - The statement.
+ * @throws Rejection when it is such a value.
+ */
+function offerConstant(context: ParseContext, item: Stmt): void {
+  const found = boundValue(item);
+  const constant = found === undefined ? undefined : asConstant(context, found.name, found.value);
+  if (found !== undefined && constant !== undefined) {
+    context.reject(
+      item,
+      `a number named ${found.name} that the model does not declare`,
+      `a number a model uses under a name is a constant, declared on the model: ${constant}`,
+    );
+  }
+}
+
 /**
  * Reads a top-level statement as a call of the model API.
  * @param context - The parse.
@@ -281,8 +315,9 @@ export function siteOf(context: ParseContext, item: Stmt): Site {
     context.reject(
       item,
       what,
-      `${what} is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API`,
+      `${what} is not part of the motes dialect at the top of a program; the top level declares the model, then ${DECLARED}, with calls of the model API`,
     );
+  offerConstant(context, item);
   let call: Expr | undefined;
   let binds: Site["binds"];
   let decorator: number | undefined;

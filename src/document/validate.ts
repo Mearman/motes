@@ -416,7 +416,11 @@ function declareName(
 ): void {
   declareUnreserved(space, name, path, report);
   if (space.reserved.includes(name)) {
-    report(path, "reserved-identifier", `${name} is a reserved name.`);
+    report(
+      path,
+      "reserved-identifier",
+      `${name} is a keyword or a name of the model API; choose another name.`,
+    );
   }
 }
 
@@ -656,10 +660,15 @@ const declarationChecks: Record<DeclarationKind, DeclarationCheck> = {
   },
   constant: (document, c, names) => {
     const before = new Map<string, Constant>();
-    (document.constants ?? []).forEach((constant, index) => {
+    const constants = document.constants ?? [];
+    constants.forEach((constant, index) => {
       const path = ["constants", index];
+      const below = new Set(constants.slice(index).map(({ id }) => id));
       declareName(names, constant.id, [...path, "id"], c.report);
-      checkConstant(constant, path, { ...c, model: { ...c.model, constants: before } });
+      checkConstant(constant, path, {
+        ...c,
+        model: { ...c.model, checking: { below, name: constant.id }, constants: before },
+      });
       before.set(constant.id, constant);
     });
   },
@@ -813,6 +822,7 @@ export function validateDocument(document: MotesDocument): readonly Diagnostic[]
     metric: false,
     mode: "setup",
     model: {
+      checking: undefined,
       constants: new Map((document.constants ?? []).map((constant) => [constant.id, constant])),
       kindTiers: new Map(kinds.map(({ index, kind }) => [kind.id, index])),
       kinds: new Map(kinds.map(({ kind }) => [kind.id, kind])),

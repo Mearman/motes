@@ -23,7 +23,7 @@ function distance(a: string, b: string): number {
  * The name of a member of the model API a misspelt name is nearest to.
  * @param name - The name written.
  * @param candidates - The names the dialect has.
- * @returns The nearest, when one is within two edits.
+ * @returns The nearest, when one is within two edits and keeps some of the name.
  */
 export function nearest(name: string, candidates: readonly string[]): string | undefined {
   const best = candidates
@@ -33,5 +33,7 @@ export function nearest(name: string, candidates: readonly string[]): string | u
     }))
     .toSorted((a, b) => a.edits - b.edits)[0];
 
-  return best !== undefined && best.edits <= MAX_EDIT_DISTANCE ? best.candidate : undefined;
+  return best !== undefined && best.edits <= MAX_EDIT_DISTANCE && best.edits < name.length
+    ? best.candidate
+    : undefined;
 }
