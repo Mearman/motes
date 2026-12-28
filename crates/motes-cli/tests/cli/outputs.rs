@@ -1,0 +1,250 @@
+//! The files a command writes: one it could not write is refused before any work, and a search keeps every run as it finishes, so one that stops loses none of them and carries on from its log.
+
+use crate::common::{Failure, Run, TestResult, motes_in, motes_ok_in, scratch};
+use motes_cli::stream::Progress;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::time::Duration;
+
+/// A search of runs so short that a test can afford many of them.
+const SEARCH: &str = "search life --searcher random --objective density:max --param-range density=0.1:0.6 --param size=8 --ticks 1";
+/// More runs than a search finishes before the test that watches it stops it, and few enough that one nobody stops ends.
+const MANY: &str = "50000";
+/// How long to wait before looking at a log again.
+const LOOK_AGAIN: Duration = Duration::from_millis(5);
+
+fn words<'a>(flags: &'a str, more: &[&'a str]) -> Vec<&'a str> {
+    flags.split(' ').chain(more.iter().copied()).collect()
+}
+
+fn in_directory(directory: &Path, flags: &str) -> TestResult<Run> {
+    motes_in(directory, &words(flags, &[]))
+}
+
+fn read(directory: &Path, name: &str) -> TestResult<String> {
+    Ok(std::fs::read_to_string(directory.join(name))?)
+}
+
+/// The names of a directory's files, in order.
+fn listed(directory: &Path) -> TestResult<Vec<String>> {
+    let mut names = std::fs::read_dir(directory)?
+        .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+        .collect::<Result<Vec<_>, Failure>>()?;
+    names.sort();
+    Ok(names)
+}
+
+/// The commands that write a file, without the flag that names it and with it.
+const WRITERS: [(&str, &str); 6] = [
+    ("run life --param size=8 --ticks 2", "--snapshot"),
+    (SEARCH, "--out"),
+    (SEARCH, "--csv"),
+    ("search merge absent.jsonl", "--out"),
+    (
+        "analyse life --method morris --objective density --param-range density=0.1:0.6 --param size=8 --samples 2 --ticks 1",
+        "--out",
+    ),
+    ("analyse merge absent.jsonl", "--out"),
+];
+
+#[test]
+fn a_file_that_cannot_be_written_is_refused_before_any_work() -> TestResult {
+    let directory = scratch("unwritable")?;
+    std::fs::create_dir(directory.join("folder"))?;
+    std::fs::write(directory.join("file"), "kept")?;
+    let before = listed(&directory)?;
+    // No file system takes a name this long, whoever asks; each system has its own words for it.
+    let long = "x".repeat(1000);
+    for (command, flag) in WRITERS {
+        for (path, reason) in [
+            ("folder", "it is a directory, not a file"),
+            ("absent/log", "the directory absent does not exist"),
+            ("file/log", "file is not a directory"),
+            (long.as_str(), ""),
+        ] {
+            for force in [&[][..], &["--force"][..]] {
+                let mut arguments = words(command, &[flag, path]);
+                arguments.extend(force);
+                if command == SEARCH {
+                    arguments.extend(["--budget", "2"]);
+                }
+                let refused = motes_in(&directory, &arguments)?;
+                let named = format!("motes: {flag} {path}: {reason}");
+                assert_eq!(
+                    (refused.status, refused.stdout.as_str()),
+                    (Some(2), ""),
+                    "{arguments:?}: {}",
+                    refused.stderr
+                );
+                assert!(refused.stderr.starts_with(&named), "{arguments:?}: {}", refused.stderr);
+                assert_eq!(refused.stderr.lines().count(), 1, "{arguments:?}: {}", refused.stderr);
+            }
+        }
+        assert_eq!(listed(&directory)?, before, "{command}");
+    }
+    assert_eq!(read(&directory, "file")?, "kept");
+    Ok(())
+}
+
+/// Starts a search of many runs in a directory.
+fn start(directory: &Path, more: &[&str]) -> TestResult<Child> {
+    Ok(Command::new(env!("CARGO_BIN_EXE_motes"))
+        .args(words(SEARCH, &["--budget", MANY, "--jobs", "2"]))
+        .args(more)
+        .current_dir(directory)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?)
+}
+
+/// Stops a search once its log holds a few runs, and returns the runs the log then holds.
+fn stop_part_way(mut search: Child, log: &Path) -> TestResult<usize> {
+    let lines = || {
+        // The file is made by the search, so it can be absent at first.
+        std::fs::read_to_string(log).map_or(0, |text| text.matches('\n').count())
+    };
+    while lines() < 3 {
+        if let Some(status) = search.try_wait()? {
+            return Err(format!("the search ended with {status} and {} rows", lines()).into());
+        }
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    search.kill()?;
+    search.wait()?;
+    Ok(lines())
+}
+
+#[test]
+fn a_search_that_is_stopped_keeps_the_runs_it_finished_and_carries_on_from_them() -> TestResult {
+    let directory = scratch("stopped")?;
+    let search = start(&directory, &["--out", "log.jsonl", "--csv", "log.csv"])?;
+    let kept = stop_part_way(search, &directory.join("log.jsonl"))?;
+    assert!(kept < MANY.parse::<usize>()?, "the search was stopped after its last run");
+    assert!(read(&directory, "log.csv")?.starts_with("index,candidate,replicate,seed,"));
+    let longer = (kept + 5).to_string();
+    let budget = ["--budget", longer.as_str()];
+    let whole = motes_ok_in(&directory, &words(SEARCH, &budget))?;
+    assert!(whole.starts_with(&read(&directory, "log.jsonl")?), "the log is not the search's own");
+    let resumed = [&budget[..], &["--resume", "log.jsonl"]].concat();
+    assert_eq!(motes_ok_in(&directory, &words(SEARCH, &resumed))?, whole);
+    // The same file can be read and then replaced, which is how a search goes on in place.
+    let in_place = [&resumed[..], &["--out", "log.jsonl", "--force"]].concat();
+    motes_ok_in(&directory, &words(SEARCH, &in_place))?;
+    assert_eq!(read(&directory, "log.jsonl")?, whole);
+    assert_eq!(listed(&directory)?, ["log.csv", "log.jsonl"]);
+    Ok(())
+}
+
+#[test]
+fn a_search_that_is_stopped_leaves_the_file_it_was_to_replace_whole() -> TestResult {
+    let directory = scratch("stopped-force")?;
+    std::fs::write(directory.join("log.jsonl"), "from another day")?;
+    let search = start(&directory, &["--out", "log.jsonl", "--force"])?;
+    let kept = stop_part_way(search, &directory.join("log.jsonl.partial"))?;
+    assert_eq!(read(&directory, "log.jsonl")?, "from another day");
+    let budget = kept.to_string();
+    let flags = ["--budget", budget.as_str()];
+    let whole = motes_ok_in(&directory, &words(SEARCH, &flags))?;
+    let resumed = [&flags[..], &["--resume", "log.jsonl.partial"]].concat();
+    assert_eq!(motes_ok_in(&directory, &words(SEARCH, &resumed))?, whole);
+    // What an earlier search left is another search's to keep.
+    let again = [&flags[..], &["--out", "log.jsonl", "--force"]].concat();
+    motes_ok_in(&directory, &words(SEARCH, &again))?;
+    assert_eq!(read(&directory, "log.jsonl")?, whole);
+    assert_eq!(listed(&directory)?, ["log.jsonl", "log.jsonl.partial"]);
+    Ok(())
+}
+
+/// Changes the seed a row of a log records, so a search that resumes from the log stops there.
+fn spoilt(log: &str, spoil: usize) -> TestResult<String> {
+    let mut text = String::new();
+    for (number, line) in log.lines().enumerate() {
+        let mut row: serde_json::Value = serde_json::from_str(line)?;
+        if number == spoil {
+            *row.pointer_mut("/seed").ok_or("a row has no seed")? = 0.into();
+            text.push_str(&row.to_string());
+        } else {
+            text.push_str(line);
+        }
+        text.push('\n');
+    }
+    Ok(text)
+}
+
+#[test]
+fn a_search_that_fails_says_where_its_finished_runs_are() -> TestResult {
+    let directory = scratch("failed")?;
+    let whole = motes_ok_in(&directory, &words(SEARCH, &["--budget", "6"]))?;
+    std::fs::write(directory.join("spoilt.jsonl"), spoilt(&whole, 4)?)?;
+    std::fs::write(directory.join("old.jsonl"), "from another day")?;
+    let first_four: String = whole.split_inclusive('\n').take(4).collect();
+    for (out, force, held) in
+        [("new.jsonl", "", "new.jsonl"), ("old.jsonl", " --force", "old.jsonl.partial")]
+    {
+        let failed = in_directory(
+            &directory,
+            &format!("{SEARCH} --budget 6 --resume spoilt.jsonl --out {out}{force}"),
+        )?;
+        assert_eq!(failed.status, Some(1), "{}", failed.stderr);
+        let told = format!(
+            "; {held} holds the 4 runs that finished, and --resume {held} carries on from them\n"
+        );
+        assert!(failed.stderr.ends_with(&told), "{}", failed.stderr);
+        assert_eq!(failed.stderr.lines().count(), 1, "{}", failed.stderr);
+        assert_eq!(read(&directory, held)?, first_four);
+    }
+    assert_eq!(read(&directory, "old.jsonl")?, "from another day");
+    // A search that fails before its first run leaves nothing behind.
+    std::fs::write(directory.join("spoilt.jsonl"), spoilt(&whole, 0)?)?;
+    let before = listed(&directory)?;
+    let failed = in_directory(
+        &directory,
+        &format!("{SEARCH} --budget 6 --resume spoilt.jsonl --out none.jsonl --csv none.csv"),
+    )?;
+    assert_eq!(failed.status, Some(1), "{}", failed.stderr);
+    assert!(!failed.stderr.contains("none.jsonl"), "{}", failed.stderr);
+    assert_eq!(listed(&directory)?, before);
+    Ok(())
+}
+
+#[test]
+fn a_search_resumes_from_a_log_whose_last_line_was_cut_short() -> TestResult {
+    let directory = scratch("torn")?;
+    let whole = motes_ok_in(&directory, &words(SEARCH, &["--budget", "4"]))?;
+    let mut lines: Vec<&str> = whole.lines().collect();
+    let last = lines.pop().ok_or("no rows")?;
+    let (half, _) = last.split_at(last.len() / 2);
+    let earlier = lines.join("\n");
+    std::fs::write(directory.join("torn.jsonl"), format!("{earlier}\n{half}"))?;
+    let resumed = in_directory(&directory, &format!("{SEARCH} --budget 4 --resume torn.jsonl"))?;
+    assert_eq!((resumed.status, resumed.stdout), (Some(0), whole.clone()), "{}", resumed.stderr);
+    assert_eq!(
+        resumed.stderr,
+        "motes: torn.jsonl: the last line is cut short, so its run is done again\n"
+    );
+    // A line cut short anywhere else, or one with an end, is no log a search left.
+    for spoilt in [format!("{half}\n{earlier}\n"), format!("{earlier}\n{half}\n")] {
+        std::fs::write(directory.join("torn.jsonl"), spoilt)?;
+        let refused =
+            in_directory(&directory, &format!("{SEARCH} --budget 4 --resume torn.jsonl"))?;
+        assert_eq!((refused.status, refused.stdout.as_str()), (Some(1), ""), "{}", refused.stderr);
+    }
+    // A merge has nothing to do a missing run again with.
+    std::fs::write(directory.join("torn.jsonl"), format!("{earlier}\n{half}"))?;
+    assert_eq!(in_directory(&directory, "search merge torn.jsonl")?.status, Some(1));
+    Ok(())
+}
+
+#[test]
+fn a_count_of_runs_is_drawn_once_a_moment_and_wiped() -> TestResult {
+    let mut line = Vec::new();
+    let mut progress = Progress::new(Some(&mut line), 12);
+    // The second run finishes in the moment the first is drawn for.
+    progress.step()?;
+    progress.step()?;
+    progress.clear()?;
+    progress.clear()?;
+    let drawn = "1 of up to 12 runs";
+    assert_eq!(String::from_utf8(line)?, format!("\r{drawn}\r{}\r", " ".repeat(drawn.len())));
+    Ok(())
+}

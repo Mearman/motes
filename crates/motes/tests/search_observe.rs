@@ -4,7 +4,9 @@ use motes::model::checks::ModelChecks;
 use motes::model::{evaluate_model, instantiate, model_by_id, observe_model};
 use motes::search::check::{CheckOptions, Criterion, run_check, steps_around};
 use motes::search::objective::{Aggregate, Direction, ObjectiveSpec, PENALTY_OFFSET};
-use motes::search::observe::{Observation, STATISTICS, observed_metrics, observed_names};
+use motes::search::observe::{
+    Observation, STATISTICS, missing_metric, observed_metrics, observed_names,
+};
 use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use motes::search::run::{Metrics, SearchOptions, SequentialExecutor, run_search};
 use motes::search::searchers::grid::{GridOptions, GridSearcher};
@@ -112,11 +114,49 @@ fn an_observed_run_samples_the_ticks_asked_for_and_ends_where_the_unobserved_one
 #[test]
 fn an_observation_a_run_cannot_make_is_refused() -> TestResult {
     let life = model_by_id("life")?;
-    for window in [Observation { from: 0, every: 0 }, Observation { from: 11, every: 1 }] {
+    // The last two sample the run once, which spreads, drifts and crosses nothing whatever the run does.
+    for (from, every) in [(0, 0), (11, 1), (10, 1), (4, 7)] {
+        let window = Observation { from, every };
         let refused = observe_model(&life, &Values::new(), 1, 10, Some(window));
         assert!(matches!(refused, Err(Error::Range(_))), "{window:?}");
     }
     Ok(())
+}
+
+#[test]
+fn the_window_offered_for_a_run_is_one_it_can_be_observed_in() -> TestResult {
+    for ticks in 1..=1_000 {
+        let window = Observation::suggested(ticks);
+        window.validate(ticks)?;
+        let samples = (ticks - window.from) / window.every + 1;
+        assert!(samples <= 41, "{samples} samples of {ticks} ticks");
+        assert!(ticks < 25 || samples >= 21, "{samples} samples of {ticks} ticks");
+        assert!(ticks < 5 || window.from > 0, "{ticks} ticks have no warm-up");
+    }
+    assert_eq!(Observation::suggested(100), Observation { from: 20, every: 4 });
+    Ok(())
+}
+
+#[test]
+fn a_missing_metric_is_told_with_those_there_are_or_with_how_to_observe_it() {
+    let plain = ["density", "alive"];
+    assert_eq!(
+        missing_metric("life", plain, "alive.min", "observe the run"),
+        "life reports no metric alive.min: it is a statistic of an observed run, so observe the run"
+    );
+    assert_eq!(
+        missing_metric("life", plain, "alive.least", "observe the run"),
+        "life reports no metric alive.least; its metrics are density and alive"
+    );
+    let observed = observed_names(plain);
+    assert_eq!(
+        missing_metric("life", observed.iter().map(String::as_str), "none.min", "observe the run"),
+        "life reports no metric none.min; its metrics are alive and density, each with the statistics .crossings, .drift, .max, .mean, .min, .sd and .start"
+    );
+    assert_eq!(
+        missing_metric("life", [], "alive", "observe the run"),
+        "life reports no metric alive; it reports none"
+    );
 }
 
 /// A model that gives its parameter back on every seed but one in the candidates above a half, where it gives 0.
@@ -183,6 +223,12 @@ fn the_steps_of_a_check_stay_in_range_and_leave_out_what_cannot_move_a_little() 
             Values::new().with("count", 22.0),
         ]
     );
+    // A step is written with the digits that say where it lands, and the run takes the value written.
+    let third = ParameterSpace::new().with("rate", ParameterSpec::real(0.0, 1.0));
+    assert_eq!(
+        steps_around(&third, &Values::new().with("rate", 0.3), 0.1)?,
+        [Values::new().with("rate", 0.27), Values::new().with("rate", 0.33)]
+    );
     for step in [0.0, -0.1, f64::NAN] {
         assert!(matches!(steps_around(&space(), &centre, step), Err(Error::Range(_))));
     }
@@ -194,16 +240,15 @@ fn criterion(least: Option<f64>, most: Option<f64>, share: Option<f64>) -> Crite
 }
 
 fn options(criteria: Vec<Criterion>) -> CheckOptions {
-    CheckOptions {
-        space: ParameterSpace::new().with("x", ParameterSpec::real(0.0, 1.0)),
-        values: Values::new().with("x", 0.5),
+    CheckOptions::new(
+        ParameterSpace::new().with("x", ParameterSpec::real(0.0, 1.0)),
+        Values::new().with("x", 0.5),
         criteria,
-        evaluate: Arc::new(one_bad_seed),
-        seed: 5,
-        replicates: 4,
-        perturb: Some(0.2),
-        executor: Arc::new(SequentialExecutor),
-    }
+        Arc::new(one_bad_seed),
+        5,
+        4,
+    )
+    .with_perturb(0.2)
 }
 
 #[test]
@@ -223,8 +268,7 @@ fn a_check_counts_the_seeds_at_the_values_and_at_each_step() -> TestResult {
     assert_eq!(most.iter().map(|point| point.passed).collect::<Vec<_>>(), [true, false, true]);
     let last = most.last().and_then(|point| point.criteria.first()).ok_or("no outcome")?;
     assert_eq!((last.lowest, last.highest), (0.0, 0.6));
-    let threaded =
-        run_check(&CheckOptions { executor: Arc::new(ThreadedExecutor::new(3)?), ..all })?;
+    let threaded = run_check(&all.with_executor(Arc::new(ThreadedExecutor::new(3)?)))?;
     assert_eq!(threaded, points);
     Ok(())
 }
@@ -244,7 +288,8 @@ fn a_check_that_cannot_be_judged_is_refused() {
         let shown = format!("{criteria:?}");
         assert!(matches!(run_check(&options(criteria)), Err(Error::Range(_))), "{shown}");
     }
-    let none = CheckOptions { replicates: 0, ..options(vec![criterion(Some(1.0), None, None)]) };
+    let mut none = options(vec![criterion(Some(1.0), None, None)]);
+    none.replicates = 0;
     assert!(matches!(run_check(&none), Err(Error::Range(_))));
 }
 

@@ -607,3 +607,112 @@ fn heavens_river_model_world_exposes_tiers_and_pure_views() -> Result<()> {
     );
     Ok(())
 }
+
+/// A small search of the life model as text, to spoil one field at a time.
+const LIFE_SEARCH: &str = r#"{"model":"life","values":{"size":8},"ranges":{"density":{"min":0.1,"max":0.6}},"ticks":20,"observe":{"from":4,"every":2},"objectives":[{"name":"alive.min","direction":"maximise"}],"searcher":{"name":"random"},"budget":4,"replicates":2,"aggregate":"worst","seed":1}"#;
+
+/// The message a refusal carries.
+fn refusal<T>(outcome: Result<T>) -> Result<String> {
+    match outcome {
+        Err(Error::Range(message)) => Ok(message),
+        Err(other) => Err(other),
+        Ok(_) => Err(Error::Range("nothing was refused".to_owned())),
+    }
+}
+
+#[test]
+fn a_request_that_cannot_be_read_names_the_field_and_not_the_text_it_was_sent_as() -> Result<()> {
+    assert_eq!(parse::<SearchRequest>(LIFE_SEARCH).and_then(run_model_search)?.log.len(), 4);
+    for (from, to, said) in [
+        (r#","every":2"#, "", "observe: missing field `every`"),
+        (
+            r#""worst""#,
+            r#""median""#,
+            "aggregate: unknown value `median`, expected `mean` or `worst`",
+        ),
+        (
+            r#""budget":4"#,
+            r#""budget":-4"#,
+            "budget: invalid value: `-4`, expected a whole number, 0 or more",
+        ),
+        (
+            r#""budget":4"#,
+            r#""budget":"four""#,
+            "budget: invalid type: \"four\", expected a whole number, 0 or more",
+        ),
+        (r#""seed":1"#, r#""sed":1"#, "unknown field `sed`, expected one of `model`"),
+        (r#","seed":1"#, "", "missing field `seed`"),
+        (
+            r#"{"min":0.1,"max":0.6}"#,
+            r#"{"least":0.1}"#,
+            "ranges.density: expected an object of min and max, or of choices",
+        ),
+        (
+            r#"{"min":0.1,"max":0.6}"#,
+            "0.1",
+            "ranges.density: expected an object of min and max, or of choices",
+        ),
+        (
+            r#"[{"name":"alive.min","direction":"maximise"}]"#,
+            "5",
+            "objectives: invalid type: `5`, expected a list",
+        ),
+        (
+            r#""direction":"maximise""#,
+            r#""direction":"up""#,
+            "objectives[0].direction: unknown value `up`, expected ",
+        ),
+        (
+            r#"{"name":"random"}"#,
+            r#"{"name":"luck"}"#,
+            "searcher.name: unknown value `luck`, expected one of `grid`",
+        ),
+        (r#"{"name":"random"}"#, "7", "searcher: invalid type: `7`, expected an object"),
+    ] {
+        assert!(LIFE_SEARCH.contains(from), "{from}");
+        let message = refusal(parse::<SearchRequest>(&LIFE_SEARCH.replacen(from, to, 1)))?;
+        assert!(message.starts_with(said), "{to}: {message}");
+        assert!(!message.contains(" at line "), "{to}: {message}");
+    }
+    // Text that is no JSON at all is the caller's own, so where it breaks is worth saying.
+    assert!(refusal(parse::<SearchRequest>("{\"model\":"))?.contains(" at line 1 column "));
+    Ok(())
+}
+
+#[test]
+fn a_metric_no_run_reports_is_refused_with_the_metrics_there_are_or_with_how_to_observe()
+-> Result<()> {
+    let unobserved = LIFE_SEARCH.replace(r#""observe":{"from":4,"every":2},"#, "");
+    let hint = r#"life reports no metric alive.min: it is a statistic of an observed run, so give observe, as in {"from": 4, "every": 1}"#;
+    // Before the first run, so a search whose runs happen elsewhere is refused where it is made.
+    assert_eq!(refusal(parse(&unobserved).and_then(SteppedSearch::new))?, hint);
+    let unknown = LIFE_SEARCH.replace("alive.min", "alive.least");
+    let listed = "life reports no metric alive.least; its metrics are alive and density, each with the statistics .crossings, .drift, .max, .mean, .min, .sd and .start";
+    // Once one run has said what the model reports, before the rest of the batch is run or told.
+    let mut search = SteppedSearch::new(parse(&unknown)?)?;
+    let run = search.ask(1)?.pop().ok_or_else(|| Error::Range("no run".to_owned()))?;
+    let told = EvaluationRecord {
+        metrics: search
+            .model()
+            .ok_or_else(|| Error::Range("no model".to_owned()))?
+            .evaluate(&run.candidate.values, run.seed)?,
+        candidate: run.candidate,
+        replicate: run.replicate,
+        seed: run.seed,
+    };
+    assert_eq!(refusal(search.tell(vec![told]))?, listed);
+    assert_eq!(refusal(parse(&unknown).and_then(run_model_search))?, listed);
+
+    let analysis = |metric: &str| {
+        parse::<AnalysisRequest>(&format!(
+            r#"{{"model":"life","values":{{"size":8}},"ticks":20,"metric":"{metric}","seed":1,"method":{{"name":"morris","levels":4,"trajectories":2}}}}"#
+        ))
+        .and_then(|request| run_model_analysis(&request))
+    };
+    assert_eq!(refusal(analysis("alive.min"))?, hint);
+    assert_eq!(
+        refusal(analysis("cells"))?,
+        "life reports no metric cells; its metrics are alive and density"
+    );
+    Ok(())
+}
