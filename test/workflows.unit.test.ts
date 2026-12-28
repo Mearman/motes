@@ -595,8 +595,33 @@ describe("GitHub Actions workflows", () => {
         expect(gapsOf([{ run: "pnpm exec playwright install chromium" }])).toEqual([]);
       });
 
+      const CHECKED = "${{ steps.live.outputs.checked == 'true' }}";
+
+      it("accepts an assertion that depends on a check of the deployed site having been made", () => {
+        const run = "node scripts/check-live-site.ts site commit pnpm exec playwright test";
+        expect(
+          gapsOf([
+            { id: "live", run },
+            { if: CHECKED, run: ASSERT },
+          ]),
+        ).toEqual([]);
+        expect(
+          gapsOf([
+            { id: "other", run },
+            { if: CHECKED, run: ASSERT },
+          ]),
+        ).toHaveLength(1);
+      });
+
       it.each([
         ["no assertion", [{ run: "pnpm e2e --project=chromium" }]],
+        [
+          "an assertion that depends on another run than one of the deployed site",
+          [
+            { id: "live", run: "pnpm e2e" },
+            { if: CHECKED, run: ASSERT },
+          ],
+        ],
         ["the assertion before the run", [{ run: ASSERT }, { run: "pnpm e2e" }]],
         [
           "the assertion before the last of two runs",
@@ -860,11 +885,11 @@ describe("GitHub Actions workflows", () => {
     expect(steps.filter((step) => String(step.run).includes("version.json"))).toEqual([]);
   });
 
-  it("holds each deployed-site browser job back until the live site serves steadily with the build the wait found", () => {
+  it("holds each deployed-site browser job back until the live site serves its own commit steadily, and reads its report only when that build was checked", () => {
     const steps = stepsOf("pages-offline");
-    // One step waits for the site and runs the spec, so a deployment that replaces the site under the spec is checked in its turn.
+    // One step waits for the site and runs the spec, so a deployment that replaces the site under the spec is told from a fault of this commit's.
     const precondition = steps.findIndex((step) =>
-      /node scripts\/check-live-site\.ts\s+"\$MOTES_DEPLOYED_URL"\s+"\$MOTES_LIVE_BUILD"\s+xvfb-run .*e2e\/offline\.e2e\.spec\.ts/u.test(
+      /node scripts\/check-live-site\.ts\s+"\$MOTES_DEPLOYED_URL"\s+"\$GITHUB_SHA"\s+xvfb-run .*e2e\/offline\.e2e\.spec\.ts/u.test(
         String(step.run),
       ),
     );
@@ -880,18 +905,13 @@ describe("GitHub Actions workflows", () => {
     );
     expect(download).toBeGreaterThanOrEqual(0);
     expect(download).toBeLessThan(precondition);
-    const job = jobs().get("pages-offline");
-    expect(isRecord(job?.env) ? job.env.MOTES_LIVE_BUILD : undefined).toBe(
-      "${{ needs.pages-live.outputs.build }}",
-    );
-    const wait = stepsOf("pages-live").filter((step) =>
-      String(step.run).includes("scripts/live-build.sh wait"),
-    );
-    expect(wait.map((step) => step.id)).toEqual(["wait"]);
-    const live = jobs().get("pages-live");
-    expect(isRecord(live?.outputs) ? live.outputs.build : undefined).toBe(
-      "${{ steps.wait.outputs.build }}",
-    );
+    const id = steps[precondition]?.id;
+    expect(id).toBe("offline");
+    // A failing run fails the job at its own step, so the report is unread only when a later build was live.
+    const skips = steps.filter((step) => String(step.run).includes("assert-no-skipped-tests.ts"));
+    expect(skips.map((step) => step.if)).toEqual([
+      `\${{ steps.${String(id)}.outputs.checked == 'true' }}`,
+    ]);
   });
 
   it("runs no script that needs the GitHub CLI or jq inside a browser container, whose image lacks both", () => {
