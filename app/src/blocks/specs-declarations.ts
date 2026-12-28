@@ -5,12 +5,22 @@ import {
   KIND,
   NAME,
   NUMBER,
+  numberFrom,
   optionalName,
   PALETTE,
   single,
   TIER,
 } from "./spec-types.ts";
 import type { BlockSpec } from "./spec-types.ts";
+
+/** The cells along each axis of a new grid or hexagonal lattice. */
+const NEW_SIDE = 32;
+/** The frequency of a new geodesic sphere. */
+const NEW_FREQUENCY = 8;
+/** The motes of a new small-world network and how many of its neighbours either side each is linked to. */
+const NEW_NETWORK = { nodes: 100, reach: 2 } as const;
+/** The segments of a new topopolis, and the cells along, around and through each. */
+const NEW_RING = { axial: 16, circ: 16, segments: 8, shells: 2 } as const;
 
 /** The blocks of every kind of declaration, a block per form of a kind with several, typed over the schema's declaration kinds so a kind without a block fails to compile. */
 export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockSpec[]>> = {
@@ -60,7 +70,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     },
     {
       members: {
-        exp: { m: "number" },
+        exp: { fresh: 0, m: "number" },
         id: NAME,
         init: { m: "number" },
         t: { m: "const", value: "conserved" },
@@ -100,7 +110,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     tooltip: "A number plotted every tick.",
   }),
   constant: single("constant", {
-    members: { e: NUMBER, id: NAME },
+    members: { e: numberFrom(1), id: NAME },
     message: "constant %id is %e",
     shape: { as: "declaration", check: "Constant" },
     tooltip: "A number under a name, worked out from the parameters and the constants above it.",
@@ -134,10 +144,10 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
   parameter: [
     {
       members: {
-        def: { m: "number" },
+        def: { fresh: 10, m: "number" },
         id: NAME,
-        max: { m: "number" },
-        min: { m: "number" },
+        max: { fresh: 100, m: "number" },
+        min: { fresh: 1, m: "number" },
         t: { m: "const", value: "int" },
         unit: { m: "text", optional: true },
       },
@@ -148,10 +158,10 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     },
     {
       members: {
-        def: { m: "number" },
+        def: { fresh: 0.5, m: "number" },
         id: NAME,
-        max: { m: "number" },
-        min: { m: "number" },
+        max: { fresh: 1, m: "number" },
+        min: { fresh: 0, m: "number" },
         scale: {
           m: "option",
           optional: true,
@@ -265,11 +275,11 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
   space: [
     {
       members: {
-        axial: NUMBER,
-        circ: NUMBER,
-        segments: NUMBER,
+        axial: numberFrom(NEW_RING.axial),
+        circ: numberFrom(NEW_RING.circ),
+        segments: numberFrom(NEW_RING.segments),
         shape: { m: "const", value: "topopolis" },
-        shells: NUMBER,
+        shells: numberFrom(NEW_RING.shells),
       },
       message:
         "a topopolis of %segments segments, each %axial cells along, %circ around and %shells deep",
@@ -295,8 +305,8 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     },
     {
       members: {
-        nodes: NUMBER,
-        reach: NUMBER,
+        nodes: numberFrom(NEW_NETWORK.nodes),
+        reach: numberFrom(NEW_NETWORK.reach),
         rewiring: NUMBER,
         salt: { m: "number" },
         shape: { m: "const", value: "smallWorld" },
@@ -309,7 +319,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     },
     {
       members: {
-        frequency: NUMBER,
+        frequency: numberFrom(NEW_FREQUENCY),
         shape: { m: "const", value: "sphere" },
       },
       message: "a geodesic sphere of frequency %frequency",
@@ -319,10 +329,10 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     },
     {
       members: {
-        bin: NUMBER,
-        dimensions: NUMBER,
+        bin: numberFrom(1),
+        dimensions: numberFrom(2),
         edge: { m: "setting", shadow: "edge" },
-        extent: NUMBER,
+        extent: numberFrom(NEW_SIDE),
         shape: { m: "const", value: "continuous" },
       },
       message:
@@ -334,9 +344,9 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
     },
     {
       members: {
-        columns: NUMBER,
+        columns: numberFrom(NEW_SIDE),
         edge: { m: "setting", shadow: "edge" },
-        rows: NUMBER,
+        rows: numberFrom(NEW_SIDE),
         shape: { m: "const", value: "hex" },
       },
       message: "a hexagonal lattice of %columns columns and %rows rows with %edge edges",
@@ -349,7 +359,7 @@ export const DECLARATION_SPECS: Readonly<Record<DeclarationKind, readonly BlockS
       members: {
         edge: { m: "setting", shadow: "edge" },
         nbr: { m: "setting", shadow: "neighbourhood" },
-        sizes: { least: 1, m: "values", socket: "number", start: 2 },
+        sizes: { fresh: NEW_SIDE, least: 1, m: "values", socket: "number", start: 2 },
       },
       message: "a grid of %sizes with %edge edges and %nbr neighbours",
       shape: { as: "declaration", check: "Space", last: true },
