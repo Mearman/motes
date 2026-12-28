@@ -455,6 +455,8 @@ class DocumentSession {
       const started = performance.now();
       drawing.step();
       if (drawing.whole) {
+        // React takes the progress away in a task after this one, so until then it says that every hat is drawn, not all but the last.
+        progress();
         this.completed(document);
 
         return;

@@ -49,6 +49,21 @@ const DRAWING = `(() => {
   };
 })()`;
 
+/** The property of the page's window that {@link WATCH_WHOLE} leaves its reading in. */
+const AS_WHOLE = "drawingAsWhole";
+
+/** Run in the page: keeps a {@link Drawing} of the moment the blocks are whole, read as the task that draws the last hat ends, which a poll from outside the page meets only by chance. Page script, as text. */
+const WATCH_WHOLE = `(() => {
+  const host = document.querySelector('div[role="region"][aria-label="Block workspace"]');
+  const observer = new MutationObserver(() => {
+    if (host.dataset.drawing === "false") {
+      observer.disconnect();
+      window.${AS_WHOLE} = ${DRAWING};
+    }
+  });
+  observer.observe(host, { attributeFilter: ["data-drawing"] });
+})()`;
+
 /**
  * Reads how the drawing of the blocks stands.
  * @param page - The page.
@@ -78,6 +93,7 @@ test("a status naming the blocks shows within a second of the blocks view openin
   const { host, status } = await openLargest(page);
   await expect(status).toBeVisible({ timeout: SHOWN_WITHIN_MS });
   await expect(status).toHaveText(WORDS);
+  await page.evaluate(WATCH_WHOLE);
   const seen: Drawing[] = [];
   await expect
     .poll(
@@ -99,8 +115,12 @@ test("a status naming the blocks shows within a second of the blocks view openin
   expect(seen.filter(({ within }) => !within)).toEqual([]);
   // The bar shows the hats that are drawn, not those that were before the last step.
   const { hats: total } = await drawingOf(page);
+  const asWhole = await page.evaluate<Drawing>(`window.${AS_WHOLE}`);
+  expect(asWhole.hats).toBe(total);
   expect(
-    seen.filter(({ hats, share }) => Math.abs((share ?? 0) - (hats / total) * PERCENT) > 1),
+    [...seen, asWhole].filter(
+      ({ hats, share }) => share !== undefined && Math.abs(share - (hats / total) * PERCENT) > 1,
+    ),
   ).toEqual([]);
   await expect(status).toHaveCount(0);
 });
