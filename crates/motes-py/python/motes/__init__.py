@@ -10,7 +10,7 @@ continues the identical run. The engine's registered scenario models are motes.m
 search and sensitivity analysis over them are motes.search.
 """
 
-from . import model
+from . import model, search
 from ._motes import (
     CH_COMMS,
     CH_MONORAIL,
@@ -74,6 +74,7 @@ from ._motes import (
     World,
     WorldRng,
     WorldSpec,
+    __version__,
     acos,
     asin,
     atan,
@@ -97,7 +98,7 @@ from ._motes import (
     tan,
     value_noise,
 )
-from ._scenarios import Models, Searches, models, search
+from ._scenarios import Models, Searches, models
 
 __all__ = [
     "CH_COMMS",
@@ -164,6 +165,7 @@ __all__ = [
     "World",
     "WorldRng",
     "WorldSpec",
+    "__version__",
     "acos",
     "asin",
     "atan",

@@ -349,7 +349,7 @@ def case_model_constant() -> None:
     for taken in ("half", "size"):
         raises(ValueError, partial(probe.m.constant, taken, 1))
     raises(ValueError, lambda: probe.m.real("half", initial=0, minimum=0, maximum=1))
-    raises(ValueError, lambda: probe.m.constant("Half", 1))
+    raises(ValueError, lambda: probe.m.constant("half-way", 1))
     probe.m.layer(probe.cell.heat, "Heat", "sequential", (half, side))
     probe.m.metric("side", lambda: side.value)
     definition = probe.m.definition()

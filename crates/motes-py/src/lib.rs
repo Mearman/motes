@@ -18,6 +18,7 @@ use pyo3::prelude::*;
 #[pyo3(name = "_motes")]
 fn motes_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = module.py();
+    module.add("__version__", env!("CARGO_PKG_VERSION"))?;
     module.add_class::<spaces::Axis>()?;
     module.add_class::<spaces::ContinuousAxis>()?;
     module.add_class::<spaces::Link>()?;
