@@ -38,6 +38,7 @@ import {
   presetHash,
 } from "../route.ts";
 import { headlineOf } from "../runtime/printed.ts";
+import { REPOSITORY } from "../repository.ts";
 import type { Route } from "../route.ts";
 import { DOCK_PHRASES, PANEL_LABELS } from "./dock-labels.ts";
 import { DockTabs } from "./dock-tabs.tsx";
@@ -46,8 +47,6 @@ import type { Dock, SideView } from "./dock-layout.ts";
 import { useLayout } from "./layout.tsx";
 import { exampleLabel, sideCategoryDot } from "./workbench.css.ts";
 
-/** The repository, where the documentation lives. */
-const REPOSITORY = "https://github.com/Mearman/motes";
 const ICON = 14;
 
 function modelOf(route: Route): string | undefined {

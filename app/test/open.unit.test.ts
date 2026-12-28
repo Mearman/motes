@@ -17,6 +17,7 @@ import { editorState } from "../src/document-editor/controller.ts";
 import { openRoute as openRouteWith } from "../src/open.ts";
 import type { Opened } from "../src/open.ts";
 import { BLANK_DOCUMENT } from "../src/my-models/blank.ts";
+import { OLD_LINKS_HELP } from "../src/repository.ts";
 import { myModelsHash } from "../src/route.ts";
 import { templates } from "../src/templates.ts";
 import { defaultState } from "../src/viewer-state.ts";
@@ -202,9 +203,38 @@ describe("opening a link to an edited model", () => {
       kind: "run",
       state: [engine, older, edit].join("."),
     });
-    expect(opened.kind === "problem" ? opened.title : opened.kind).toBe(
-      "This link is from another version",
+    if (opened.kind !== "problem") {
+      throw new Error(`the link opened as ${opened.kind}`);
+    }
+    expect(opened).toMatchObject({
+      help: { href: OLD_LINKS_HELP },
+      instead: { href: "#/model/life", label: `Open the current ${life.title}` },
+      title: "This link is from another version",
+    });
+    expect(opened.message).toMatch(/release that made the link can still open it/u);
+    // A word of the source code, which the app's pages never explain to a reader.
+    expect(opened.message).not.toContain("template");
+  });
+
+  it("points a link of another engine version, which names no model it can read, at the same help", async () => {
+    const opened = await openRoute({ kind: "run", state: "99.e30" });
+    expect(opened).toMatchObject({
+      help: { href: OLD_LINKS_HELP },
+      title: "This link is from another version",
+    });
+    expect(opened).not.toHaveProperty("instead");
+  });
+
+  it("leads to a section the upgrade notes have", () => {
+    const [, section] = OLD_LINKS_HELP.split("#");
+    const notes = readFileSync(
+      join(import.meta.dirname, "..", "..", "docs", "upgrading.md"),
+      "utf8",
     );
+    const headings = [...notes.matchAll(/^#+ (.+)$/gmu)].map(([, heading = ""]) =>
+      heading.toLowerCase().replaceAll(" ", "-"),
+    );
+    expect(headings).toContain(section);
   });
 });
 

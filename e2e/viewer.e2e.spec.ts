@@ -94,6 +94,10 @@ test("a link from another engine version or for an unknown model says so", async
     page.getByRole("heading", { name: "This link is from another version" }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to the models" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "How to open it" })).toHaveAttribute(
+    "href",
+    /upgrading\.md#/u,
+  );
   await page.goto("/#/model/no-such-model");
   await expect(page.getByRole("heading", { name: "No such model" })).toBeVisible();
 });
