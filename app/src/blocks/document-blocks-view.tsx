@@ -677,7 +677,8 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
       maxInstances: { motes_projection: 1 },
       // Blockly's images and cursors come from the app's own origin, which the service worker precaches; Blockly's default is its own site, which is out of reach offline.
       media: `${import.meta.env.BASE_URL}${BLOCKLY_MEDIA_DIRECTORY}`,
-      move: { drag: true, scrollbars: true, wheel: false },
+      // The wheel scrolls, and zooms while Control or Command is held, which a trackpad's pinch is sent as.
+      move: { drag: true, scrollbars: true, wheel: true },
       renderer: RENDERER_NAME,
       sounds: false,
       theme: BLOCKS_THEMES[first.dark ? "dark" : "light"],
