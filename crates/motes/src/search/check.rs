@@ -7,7 +7,9 @@ use crate::js;
 use crate::search::objective::Metrics;
 use crate::search::parameter::{Candidate, ParameterSpace, ParameterSpec, ParameterValue, Values};
 use crate::search::replicates::{mean, replicate_seed};
-use crate::search::run::{EvaluationRecord, Executor, Job, Model, check_metrics};
+use crate::search::run::{
+    EvaluationRecord, Executor, Job, Model, SequentialExecutor, check_metrics, unreported,
+};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -63,7 +65,10 @@ impl Criterion {
 }
 
 /// A check: the values, the criteria, the seeds and how far around the values to look.
+///
+/// [`CheckOptions::new`] makes one that checks the values alone; the `with_` methods and the fields change it.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct CheckOptions {
     /// The parameters of the model, whose ranges a step never leaves.
     pub space: ParameterSpace,
@@ -93,6 +98,60 @@ impl core::fmt::Debug for CheckOptions {
             .field("replicates", &self.replicates)
             .field("perturb", &self.perturb)
             .finish_non_exhaustive()
+    }
+}
+
+impl CheckOptions {
+    /// A check of the values alone, with the sequential executor.
+    #[must_use]
+    pub fn new(
+        space: ParameterSpace,
+        values: Values,
+        criteria: Vec<Criterion>,
+        evaluate: Arc<Model>,
+        seed: u32,
+        replicates: u32,
+    ) -> Self {
+        Self {
+            space,
+            values,
+            criteria,
+            evaluate,
+            seed,
+            replicates,
+            perturb: None,
+            executor: Arc::new(SequentialExecutor),
+        }
+    }
+
+    /// The check with a step along each parameter, as a share of its value.
+    #[must_use]
+    pub const fn with_perturb(mut self, perturb: f64) -> Self {
+        self.perturb = Some(perturb);
+        self
+    }
+
+    /// The check run by another executor.
+    #[must_use]
+    pub fn with_executor(mut self, executor: Arc<dyn Executor>) -> Self {
+        self.executor = executor;
+        self
+    }
+
+    /// Checks that the check can be run, short of running it: [`run_check`] refuses the same options.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Range`] when there are no replicates or no criteria, or a criterion or the step is not one.
+    pub fn validate(&self) -> Result<()> {
+        if self.replicates < 1 {
+            return Err(Error::Range("replicates must be a positive integer".to_owned()));
+        }
+        if self.criteria.is_empty() {
+            return Err(Error::Range("a check needs at least one criterion".to_owned()));
+        }
+        self.criteria.iter().try_for_each(Criterion::validate)?;
+        self.perturb.map_or(Ok(()), check_step)
     }
 }
 
@@ -127,17 +186,34 @@ pub struct PointOutcome {
     pub passed: bool,
 }
 
+/// The significant digits a moved value keeps: more than a share of a value is ever given with, and few enough to leave out what the arithmetic of doubles adds, as in 0.32999999999999996.
+const MOVED_DIGITS: usize = 12;
+
+fn check_step(perturb: f64) -> Result<()> {
+    if perturb.is_finite() && perturb > 0.0 {
+        return Ok(());
+    }
+    Err(Error::Range(
+        "perturb must be a share above 0, or absent to check the values alone".to_owned(),
+    ))
+}
+
+/// A number rounded to [`MOVED_DIGITS`] significant digits.
+fn tidied(value: f64) -> Result<f64> {
+    format!("{value:.places$e}", places = MOVED_DIGITS - 1)
+        .parse()
+        .map_err(|_| Error::Range(format!("a step to {value} is no number")))
+}
+
 /// The points a step of `perturb` away from the values: down and then up along each numeric parameter in the space's order.
 ///
-/// A step is that share of the parameter's value, or of its range where the value is zero. It stops at the ends of the range, and an integer moves to the nearest whole number. A step that leaves the value where it is gives no point, so an integer too small to change by the share stays put, as does a choice, which has no small step.
+/// A step is that share of the parameter's value, or of its range where the value is zero. Where it lands is rounded to 12 significant digits, so the value a report prints is short and is the one that ran. It stops at the ends of the range, and an integer moves to the nearest whole number. A step that leaves the value where it is gives no point, so an integer too small to change by the share stays put, as does a choice, which has no small step.
 ///
 /// # Errors
 ///
 /// [`Error::Range`] when `perturb` is not a positive finite number or a parameter has no value.
 pub fn steps_around(space: &ParameterSpace, values: &Values, perturb: f64) -> Result<Vec<Values>> {
-    if !(perturb.is_finite() && perturb > 0.0) {
-        return Err(Error::Range("a step must be a positive share".to_owned()));
-    }
+    check_step(perturb)?;
     let mut points = Vec::new();
     for (name, spec) in space.iter() {
         let (min, max, integer) = match spec {
@@ -149,7 +225,7 @@ pub fn steps_around(space: &ParameterSpace, values: &Values, perturb: f64) -> Re
         let reach = if js::equal(value, 0.0) { max - min } else { value.abs() };
         let step = perturb * reach;
         for moved in [value - step, value + step] {
-            let within = js::max(min, js::min(max, moved));
+            let within = js::max(min, js::min(max, tidied(moved)?));
             let there = if integer { js::round(within) } else { within };
             if !js::equal(there, value) {
                 points.push(Values::new().with(name, ParameterValue::Number(there)));
@@ -163,9 +239,11 @@ fn judge(criterion: &Criterion, records: &[&EvaluationRecord]) -> Result<Criteri
     let readings = records
         .iter()
         .map(|record| {
-            record.metrics.get(&criterion.metric).copied().ok_or_else(|| {
-                Error::Range(format!("the model returned no metric {}", criterion.metric))
-            })
+            record
+                .metrics
+                .get(&criterion.metric)
+                .copied()
+                .ok_or_else(|| unreported(&record.metrics, &criterion.metric))
         })
         .collect::<Result<Vec<f64>>>()?;
     let mut held = 0_u32;
@@ -196,37 +274,28 @@ fn judge(criterion: &Criterion, records: &[&EvaluationRecord]) -> Result<Criteri
 /// use std::sync::Arc;
 /// use motes::search::check::{CheckOptions, Criterion, run_check};
 /// use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
-/// use motes::search::run::{Metrics, SequentialExecutor};
+/// use motes::search::run::Metrics;
 ///
-/// let options = CheckOptions {
-///     space: ParameterSpace::new().with("x", ParameterSpec::real(0.0, 10.0)),
-///     values: Values::new().with("x", 2.0),
-///     criteria: vec![Criterion {
+/// let options = CheckOptions::new(
+///     ParameterSpace::new().with("x", ParameterSpec::real(0.0, 10.0)),
+///     Values::new().with("x", 2.0),
+///     vec![Criterion {
 ///         metric: "x".to_owned(),
 ///         at_least: Some(1.9),
 ///         at_most: None,
 ///         share: None,
 ///     }],
-///     evaluate: Arc::new(|values, _seed| {
-///         Ok(Metrics::from([("x".to_owned(), values.number("x")?)]))
-///     }),
-///     seed: 1,
-///     replicates: 2,
-///     perturb: Some(0.1),
-///     executor: Arc::new(SequentialExecutor),
-/// };
+///     Arc::new(|values, _seed| Ok(Metrics::from([("x".to_owned(), values.number("x")?)]))),
+///     1,
+///     2,
+/// )
+/// .with_perturb(0.1);
 /// let passed: Vec<bool> = run_check(&options)?.iter().map(|point| point.passed).collect();
 /// assert_eq!(passed, [true, false, true]);
 /// # Ok::<(), motes::Error>(())
 /// ```
 pub fn run_check(options: &CheckOptions) -> Result<Vec<PointOutcome>> {
-    if options.replicates < 1 {
-        return Err(Error::Range("replicates must be a positive integer".to_owned()));
-    }
-    if options.criteria.is_empty() {
-        return Err(Error::Range("a check needs at least one criterion".to_owned()));
-    }
-    options.criteria.iter().try_for_each(Criterion::validate)?;
+    options.validate()?;
     let mut moves = vec![Values::new()];
     if let Some(perturb) = options.perturb {
         moves.extend(steps_around(&options.space, &options.values, perturb)?);

@@ -81,7 +81,7 @@ impl ShardExecutor {
 }
 
 impl Executor for ShardExecutor {
-    fn map(&self, jobs: &[Job], work: &Work) -> Result<Vec<EvaluationRecord>> {
+    fn map(&self, jobs: &[Job], work: &Work<'_>) -> Result<Vec<EvaluationRecord>> {
         if self.evaluate_all || self.shard.count == 1 {
             return self.inner.map(jobs, work);
         }
