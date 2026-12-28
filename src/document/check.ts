@@ -1,5 +1,6 @@
 import { DocumentVersionError, migrateDocument } from "./migrations.ts";
 import { documentSchema } from "./schema.ts";
+import { issueWords } from "./schema-words.ts";
 import { validateDocument } from "./validate.ts";
 import type * as z from "zod/mini";
 import type { Diagnostic, DocumentPath } from "./diagnostics.ts";
@@ -52,7 +53,11 @@ function diagnose(issue: z.core.$ZodIssue, base: DocumentPath): readonly Diagnos
     ];
   }
 
-  return [{ message: issue.message, path, rule: "schema" }];
+  const key = path.at(-1);
+
+  return [
+    { message: issueWords(issue, typeof key === "string" ? key : undefined), path, rule: "schema" },
+  ];
 }
 
 /**
@@ -70,7 +75,7 @@ export function checkDocument(input: unknown): CheckResult {
     }
     throw error;
   }
-  const parsed = documentSchema.safeParse(migrated);
+  const parsed = documentSchema.safeParse(migrated, { reportInput: true });
   if (!parsed.success) {
     return { diagnostics: parsed.error.issues.flatMap((issue) => diagnose(issue, [])), ok: false };
   }

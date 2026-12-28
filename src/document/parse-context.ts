@@ -45,6 +45,9 @@ export class ParseContext {
   /** The constants declared, by the variable that holds each. */
   public readonly constantVariables = new Map<string, string>();
 
+  /** The line, counted from 0, of each declaration the program binds to a variable: all of them before any is read, so a name read above its declaration is told from one that has none. */
+  public readonly declaredOn = new Map<string, number>();
+
   /** The text. */
   public readonly text: string;
 

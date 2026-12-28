@@ -28,7 +28,7 @@
       "language": "typescript",
       "line": 2,
       "origin": "dialect",
-      "reason": "a second import is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+      "reason": "a second import is not part of the motes dialect at the top of a program; the top level declares the model, then its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection, with calls of the model API"
     },
     {
       "base": "life",
@@ -92,7 +92,7 @@
       "language": "python",
       "line": 2,
       "origin": "dialect",
-      "reason": "an import of this form is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+      "reason": "an import of this form is not part of the motes dialect at the top of a program; the top level declares the model, then its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection, with calls of the model API"
     },
     {
       "base": "life",
@@ -172,7 +172,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, constants, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the routine comes before a rule"
+      "reason": "a program declares, in this order, its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection; the routine comes before a rule"
     },
     {
       "base": "life",
@@ -188,7 +188,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "something that is not a call is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+      "reason": "something that is not a call is not part of the motes dialect at the top of a program; the top level declares the model, then its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection, with calls of the model API"
     },
     {
       "base": "life",
@@ -1068,7 +1068,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "async is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+      "reason": "async is not part of the motes dialect at the top of a program; the top level declares the model, then its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection, with calls of the model API"
     },
     {
       "base": "life",
@@ -1148,7 +1148,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "a decorator that is not a call is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+      "reason": "a decorator that is not a call is not part of the motes dialect at the top of a program; the top level declares the model, then its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection, with calls of the model API"
     },
     {
       "base": "life",
@@ -1164,7 +1164,7 @@
       "language": "python",
       "line": 16,
       "origin": "dialect",
-      "reason": "a function with other than one decorator is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+      "reason": "a function with other than one decorator is not part of the motes dialect at the top of a program; the top level declares the model, then its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection, with calls of the model API"
     },
     {
       "base": "life",
@@ -1180,7 +1180,7 @@
       "language": "python",
       "line": 16,
       "origin": "dialect",
-      "reason": "a decorator that is not a call is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+      "reason": "a decorator that is not a call is not part of the motes dialect at the top of a program; the top level declares the model, then its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection, with calls of the model API"
     },
     {
       "base": "life",
@@ -1196,7 +1196,7 @@
       "language": "python",
       "line": 21,
       "origin": "dialect",
-      "reason": "a decorated class is not part of the motes dialect at the top of a program; the top level declares the model, its parameters, space, kinds, setup, rules, metrics and layers with calls of the model API"
+      "reason": "a decorated class is not part of the motes dialect at the top of a program; the top level declares the model, then its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection, with calls of the model API"
     },
     {
       "base": "life",
@@ -1612,7 +1612,7 @@
       "language": "typescript",
       "line": 18,
       "origin": "dialect",
-      "reason": "Infinity is not declared; a local is declared with let, and a parameter, a constant or a kind is declared at the top"
+      "reason": "infinity is INFINITY, a constant of the model API; import it before using it"
     },
     {
       "base": "life",
@@ -1788,7 +1788,7 @@
       "language": "typescript",
       "line": 18,
       "origin": "document",
-      "reason": "A break is inside a loop of the same body. (the rule loop-control, at rules.0.body.0)"
+      "reason": "A break is inside a loop of the same body."
     },
     {
       "base": "life",
@@ -2092,7 +2092,7 @@
       "language": "typescript",
       "line": 22,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, constants, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the setup comes before a rule"
+      "reason": "a program declares, in this order, its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection; the setup comes before a rule"
     },
     {
       "base": "life",
@@ -2140,7 +2140,7 @@
       "language": "typescript",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, constants, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the parameter comes before a space"
+      "reason": "a program declares, in this order, its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection; the parameter comes before a space"
     },
     {
       "base": "life",
@@ -2156,7 +2156,7 @@
       "language": "python",
       "line": 9,
       "origin": "dialect",
-      "reason": "a program declares in this order: parameters, constants, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the parameter comes before a space"
+      "reason": "a program declares, in this order, its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection; the parameter comes before a space"
     },
     {
       "base": "life",
@@ -2172,7 +2172,7 @@
       "language": "typescript",
       "line": 5,
       "origin": "dialect",
-      "reason": "model is not a declaration of the motes dialect; the model is declared with its parameters (integer, real, choice), constants, space (torus, bounded), kinds (patches, agents), setup, rule, metric, layer and agentLayer"
+      "reason": "model is not a declaration of the motes dialect; the top level declares the model once, then its parameters, constants, tiers, space, kinds, routines, setup, rules, couplings, metrics, layers, agent layers and projection"
     },
     {
       "base": "life",
@@ -2316,7 +2316,7 @@
       "language": "typescript",
       "line": 8,
       "origin": "document",
-      "reason": "0 is not a whole number of at least 1. (the rule space-size, at space.sizes.1)"
+      "reason": "0 is not a whole number of at least 1."
     },
     {
       "base": "life",
@@ -2444,7 +2444,7 @@
       "language": "typescript",
       "line": 23,
       "origin": "document",
-      "reason": "The kind cell has no field ghost. (the rule unknown-field, at layers.0.field)"
+      "reason": "The kind cell has no field ghost."
     },
     {
       "base": "life",
@@ -2828,7 +2828,7 @@
       "language": "typescript",
       "line": 11,
       "origin": "document",
-      "reason": "again calls itself, directly or through other routines. (the rule routine-recursion, at routines.0.id)"
+      "reason": "again calls itself, directly or through other routines."
     },
     {
       "base": "life",
@@ -2844,7 +2844,7 @@
       "language": "python",
       "line": 11,
       "origin": "document",
-      "reason": "again calls itself, directly or through other routines. (the rule routine-recursion, at routines.0.id)"
+      "reason": "again calls itself, directly or through other routines."
     },
     {
       "base": "life",
@@ -2860,7 +2860,7 @@
       "language": "typescript",
       "line": 11,
       "origin": "document",
-      "reason": "The reporter bad writes. (the rule reporter-effect, at routines.0)"
+      "reason": "The reporter bad writes."
     },
     {
       "base": "life",
@@ -2876,7 +2876,7 @@
       "language": "python",
       "line": 11,
       "origin": "document",
-      "reason": "The reporter bad writes. (the rule reporter-effect, at routines.0)"
+      "reason": "The reporter bad writes."
     },
     {
       "base": "life",
@@ -3376,7 +3376,7 @@
       "language": "typescript",
       "line": 40,
       "origin": "document",
-      "reason": "size is not a choice parameter with text choices. (the rule choice-literal, at rules.0.body.0.clauses.0.when.param)"
+      "reason": "size is not a choice parameter with text choices."
     },
     {
       "base": "corpus/choice-lists",
@@ -3429,7 +3429,7 @@
     {
       "base": "corpus/choice-lists",
       "column": 29,
-      "construct": "something that is not a number",
+      "construct": "a size of this form",
       "edits": [
         [
           "[size, lambda: size.value + 2.0]",
@@ -3440,7 +3440,7 @@
       "language": "python",
       "line": 20,
       "origin": "dialect",
-      "reason": "\"x\" is not a number; a declaration takes a number written out"
+      "reason": "\"x\" is none of what may stand here; a size is a whole number, an integer parameter, a constant or a function of the parameters"
     },
     {
       "base": "life",
@@ -3488,7 +3488,7 @@
       "language": "typescript",
       "line": 18,
       "origin": "document",
-      "reason": "A continue is inside a loop of the same body. (the rule loop-control, at rules.0.body.0)"
+      "reason": "A continue is inside a loop of the same body."
     },
     {
       "base": "life",
@@ -3504,7 +3504,7 @@
       "language": "python",
       "line": 18,
       "origin": "document",
-      "reason": "A break is inside a loop of the same body. (the rule loop-control, at rules.0.body.0)"
+      "reason": "A break is inside a loop of the same body."
     },
     {
       "base": "life",
@@ -3520,7 +3520,7 @@
       "language": "typescript",
       "line": 12,
       "origin": "document",
-      "reason": "A break is inside a loop of the same body. (the rule loop-control, at routines.0.body.0)"
+      "reason": "A break is inside a loop of the same body."
     },
     {
       "base": "corpus/stopping",
@@ -3568,7 +3568,7 @@
       "language": "typescript",
       "line": 14,
       "origin": "document",
-      "reason": "Invalid input (the rule schema, at setup.body.2.limit)"
+      "reason": "0 is not at least 1."
     },
     {
       "base": "corpus/stopping",
@@ -4389,7 +4389,7 @@
     {
       "base": "life",
       "column": 47,
-      "construct": "something that is not a number",
+      "construct": "a range end of this form",
       "edits": [
         [
           "life.layer(cell.alive, \"Alive\", \"binary\", [0, 1]);",
@@ -4400,12 +4400,12 @@
       "language": "typescript",
       "line": 23,
       "origin": "dialect",
-      "reason": "\"high\" is not a number; a declaration takes a number written out"
+      "reason": "\"high\" is none of what may stand here; a range end is a number, a numeric parameter, a constant or a function of the parameters"
     },
     {
       "base": "life",
       "column": 47,
-      "construct": "something that is not a number",
+      "construct": "a range end of this form",
       "edits": [
         [
           "life.layer(cell.alive, \"Alive\", \"binary\", (0, 1))",
@@ -4416,7 +4416,7 @@
       "language": "python",
       "line": 22,
       "origin": "dialect",
-      "reason": "\"high\" is not a number; a declaration takes a number written out"
+      "reason": "\"high\" is none of what may stand here; a range end is a number, a numeric parameter, a constant or a function of the parameters"
     },
     {
       "base": "life",
@@ -4549,7 +4549,7 @@
     {
       "base": "corpus/sphere",
       "column": 14,
-      "construct": "something that is not a number",
+      "construct": "a size of this form",
       "edits": [
         [
           "globe.sphere(frequency);",
@@ -4560,12 +4560,12 @@
       "language": "typescript",
       "line": 16,
       "origin": "dialect",
-      "reason": "\"six\" is not a number; a declaration takes a number written out"
+      "reason": "\"six\" is none of what may stand here; a size is a whole number, an integer parameter, a constant or a function of the parameters"
     },
     {
       "base": "corpus/sphere",
       "column": 14,
-      "construct": "something that is not a number",
+      "construct": "a size of this form",
       "edits": [
         [
           "globe.sphere(frequency)",
@@ -4576,7 +4576,7 @@
       "language": "python",
       "line": 16,
       "origin": "dialect",
-      "reason": "\"six\" is not a number; a declaration takes a number written out"
+      "reason": "\"six\" is none of what may stand here; a size is a whole number, an integer parameter, a constant or a function of the parameters"
     },
     {
       "base": "corpus/continuous",

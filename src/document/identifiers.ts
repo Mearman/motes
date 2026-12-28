@@ -56,7 +56,9 @@ export interface NameRule {
  * @returns The rule, or `undefined` when the pattern is no name's.
  */
 export function suggestName(refused: string, pattern: string | undefined): NameRule | undefined {
-  const shape = NAME_SHAPES.find((candidate) => String(candidate.pattern) === pattern);
+  const shape = NAME_SHAPES.find(
+    (candidate) => `/${candidate.pattern.source}/${candidate.pattern.flags}` === pattern,
+  );
   if (shape === undefined) {
     return undefined;
   }
