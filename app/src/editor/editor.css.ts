@@ -56,21 +56,33 @@ globalStyle(`${workspaceFrame} .blocklyScrollbarHandle`, {
   "@media": { "(prefers-reduced-motion: reduce)": { transition: "none" } },
 });
 
-/** The notice at the foot of the workspace while the blocks below the first screen are drawn, clear of the blocks a reader starts at and of the pointer. */
+/** The height of the bar along the top of the workspace, in pixels. */
+const DRAWING_BAR_PX = 3;
+
+/** The bar along the top edge of the workspace that fills while the blocks below the first screen are drawn, over no block a reader reads and out of the pointer's way. */
 export const drawingRest = style({
-  alignItems: "center",
-  backgroundColor: workbench.panel,
-  border: `${rem(1)} solid ${workbench.divider}`,
-  borderRadius: vars.radius.sm,
-  bottom: vars.spacing.lg,
-  display: "flex",
-  gap: vars.spacing.sm,
-  left: "50%",
-  padding: `${rem(2)} ${vars.spacing.xs}`,
+  left: 0,
   pointerEvents: "none",
   position: "absolute",
-  transform: "translateX(-50%)",
+  right: 0,
+  top: 0,
+});
+
+/** The bar itself, as wide as the workspace. */
+export const drawingRestBar = style({
+  height: rem(DRAWING_BAR_PX),
+  // A browser drawing in the user's own colours takes every fill away, which is all a bar is.
+  "@media": { "(forced-colors: active)": { forcedColorAdjust: "none" } },
+});
+
+/** The words that say what the bar is, for a screen reader: there is no room for them in a bar, and over the blocks they would cover some. */
+export const drawingRestWords = style({
+  clipPath: "inset(50%)",
+  height: rem(1),
+  overflow: "hidden",
+  position: "absolute",
   whiteSpace: "nowrap",
+  width: rem(1),
 });
 
 /** The notice over the workspace while the blocks of the first screen are drawn, centred on the panel's colour: the workspace under it is hidden until they are. */

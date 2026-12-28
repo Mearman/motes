@@ -21,6 +21,8 @@ import {
   blocksView,
   drawing as drawingClass,
   drawingRest,
+  drawingRestBar,
+  drawingRestWords,
   moreToRight,
   tools,
   workspace as workspaceClass,
@@ -213,9 +215,11 @@ const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => vo
   },
 };
 
-/** The width of the bar that shows the share of the hats drawn above the progress text, in pixels. A bar that only fills, never animates, costs the draw nothing: a spinner or a pulsing skeleton repaints every frame of a draw that blocks the page. */
+/** The width of the bar that shows the share of the hats drawn above the words that say so, in pixels. A bar that only fills, never animates, costs the draw nothing: a spinner or a pulsing skeleton repaints every frame of a draw that blocks the page. */
 const BAR_WIDTH_PX = 160;
 const PERCENT = 100;
+/** What the workspace says while its blocks are drawn. */
+const DRAWING_WORDS = "Drawing the blocks";
 
 /** What a reader does first to work on the blocks, wherever in the workspace: a press, a key or bringing the focus there. Scrolling and zooming by wheel only look. */
 const FIRST_ACTS = ["focusin", "keydown", "pointerdown"] as const;
@@ -699,7 +703,16 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     search.init();
     const current = new DocumentSession(workspace, search, first.document, parent);
     session.current = current;
-    current.onProgress = setProgress;
+    current.onProgress = (next) => {
+      // A step that draws a hat holds the page for longer than React's own turn takes to come, which would leave the count a hat behind what is drawn.
+      if (next !== undefined && next.done > 0) {
+        flushSync(() => {
+          setProgress(next);
+        });
+      } else {
+        setProgress(next);
+      }
+    };
     // The toolbox is shown or put away for the room the view has, which a view that is hidden does not have yet. The first hats can be drawn before the browser first tells the observer below of the view's size, so the frame asks for it as well.
     const settle = (): void => {
       if (parent.clientWidth > 0) {
@@ -865,14 +878,24 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
         {/* Named apart from the pane that frames it, which is the region "Blocks": two landmarks of one role and name cannot be told apart. */}
         <div aria-label="Block workspace" className={workspaceClass} ref={host} role="region" />
         {progress === undefined ? undefined : (
-          <div className={progress.shown ? drawingRest : drawingClass} role="status">
+          <div className={progress.shown ? drawingRest : drawingClass}>
             <Progress
               aria-hidden
               size="sm"
               value={(progress.done / progress.total) * PERCENT}
-              w={BAR_WIDTH_PX}
+              {...(progress.shown
+                ? { className: drawingRestBar, radius: 0, w: "100%" }
+                : { w: BAR_WIDTH_PX })}
             />
-            <Text size="sm">{`Drawing the blocks, ${String(progress.done)} of ${String(progress.total)} hats`}</Text>
+            {/* Said once: a count in it would be read out again at every hat. */}
+            <Text className={progress.shown ? drawingRestWords : undefined} role="status" size="sm">
+              {DRAWING_WORDS}
+            </Text>
+            {progress.shown ? undefined : (
+              <Text aria-hidden c="dimmed" size="xs">
+                {`${String(progress.done)} of ${String(progress.total)}`}
+              </Text>
+            )}
           </div>
         )}
         {more ? <div aria-hidden className={moreToRight} data-cue="right" /> : undefined}
