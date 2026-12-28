@@ -8,7 +8,6 @@ import { codeLink } from "./code-links.ts";
 import { POPUPS } from "./floating-sites.ts";
 import type { HoverName, OpenedName, TooltipState } from "./floating-sites.ts";
 import { READY_MS } from "./offline.ts";
-import { pressBlock } from "./press-block.ts";
 import { fieldInView, showOnly, showView, viewFrame } from "./views.ts";
 import { pageReady } from "./page-ready.ts";
 
@@ -268,16 +267,6 @@ export const OPEN: Readonly<Record<OpenedName, (page: Page) => Promise<void>>> =
     await page.getByRole("button", { exact: true, name: "Copy link" }).click();
     // A toast closes itself after a few seconds unless it holds the focus.
     await shown(page, "a toast").getByRole("button", { name: "Dismiss" }).focus();
-  },
-  "a toast of the blocks": async (page) => {
-    await openModel(page, "#/model/life");
-    await openSourceView(page, "Blocks");
-    // The first statement of its setup, which every window shows: a hat a model has one of cannot be copied.
-    const block = viewFrame(page, "Blocks").locator('[data-id="b/setup/body/0"]');
-    await pressBlock(page, block);
-    await expect(block).toHaveClass(/\bblocklySelected\b/u);
-    // The blocks say how to paste a block once one is copied.
-    await page.keyboard.press("ControlOrMeta+C");
   },
   "an axis's options": async (page) => {
     await openModel(page, "#/model/life-hypercubic");

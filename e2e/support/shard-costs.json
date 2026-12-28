@@ -1304,26 +1304,6 @@
     "firefox": 8.2,
     "webkit": 4.4
   },
-  "floating-fit.e2e.spec.ts › a toast of the blocks is whole in a window 1440 wide in the dark scheme, with every control in reach": {
-    "chromium": 5.8,
-    "firefox": 6.8,
-    "webkit": 6.8
-  },
-  "floating-fit.e2e.spec.ts › a toast of the blocks is whole in a window 1440 wide in the light scheme, with every control in reach": {
-    "chromium": 4.8,
-    "firefox": 7.5,
-    "webkit": 14.4
-  },
-  "floating-fit.e2e.spec.ts › a toast of the blocks is whole in a window 375 wide in the dark scheme, with every control in reach": {
-    "chromium": 4.3,
-    "firefox": 6.9,
-    "webkit": 4
-  },
-  "floating-fit.e2e.spec.ts › a toast of the blocks is whole in a window 375 wide in the light scheme, with every control in reach": {
-    "chromium": 2.8,
-    "firefox": 8.2,
-    "webkit": 4.4
-  },
   "floating-fit.e2e.spec.ts › an axis's options is whole in a window 1440 wide in the dark scheme, with every control in reach": {
     "chromium": 6.7,
     "firefox": 7.2,

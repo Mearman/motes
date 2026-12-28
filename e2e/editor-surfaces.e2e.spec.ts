@@ -14,6 +14,8 @@ const SCHEMES = ["light", "dark"] as const;
 const WINDOW = { height: 900, width: 1440 };
 /** Opening a model and running it to where it fails on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
+/** The least width and height of a control the pointer presses: WCAG 2.2 SC 2.5.8 Target Size (Minimum). */
+const TARGET_MIN_PX = 24;
 /** A statement's block of the Game of Life, and a point of it that is on no field. */
 const STATEMENT_BLOCK = '[data-id="b/rules/0/body/0"]';
 const STATEMENT = `${STATEMENT_BLOCK} > .blocklyPath`;
@@ -184,6 +186,11 @@ for (const scheme of SCHEMES) {
     const surface: unknown = await page.evaluate("getComputedStyle(document.body).backgroundColor");
     // Black words on a white notice pass every contrast rule in the dark scheme too, so its surface is read as well.
     await expect(page.locator(".blocklyToast")).toHaveCSS("background-color", String(surface));
+    const small: unknown = await page.evaluate(`(() => {
+      const { height, width } = document.querySelector(".blocklyToastCloseButton").getBoundingClientRect();
+      return Math.min(height, width) < ${String(TARGET_MIN_PX)} ? [width + " by " + height] : [];
+    })()`);
+    expect(small, "the button that closes the notice is too small").toEqual([]);
   });
 }
 
