@@ -41,6 +41,24 @@ test("PROBE D4 a failed link shows the last whole frame", async ({ page }) => {
   await shot(page, "d4-failed-link");
 });
 
+for (const width of [320, 344, 360, 375]) {
+  test(`PROBE BAR at ${String(width)}`, async ({ page }) => {
+    await page.setViewportSize({ height: 667, width });
+    await openModel(page, "#/model/life");
+    const boxes = `(() => {
+      const bar = document.querySelector('[role=toolbar][aria-label="Run controls"]');
+      const at = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom].map(Math.round).join(" "); };
+      return JSON.stringify({ bar: at(bar), parts: [...bar.children].map((e) => e.textContent.slice(0, 12) + ": " + at(e)), sliders: [...bar.querySelectorAll(".mantine-Slider-root, .mantine-Slider-track, [role=slider]")].map((e) => e.className.split(" ")[0] + ": " + at(e)) });
+    })()`;
+    console.log("BAR", width, await page.evaluate(boxes));
+    await shot(page, `bar-${String(width)}`);
+    await page.addStyleTag({ content: '[role=toolbar] .mantine-Slider-root:has([aria-label=Speed]) { margin-inline-start: 12px; }' });
+    console.log("BAR FIXED", width, await page.evaluate(boxes));
+    await page.getByRole("slider", { name: "Speed" }).press("Home");
+    await shot(page, `bar-fixed-${String(width)}`);
+  });
+}
+
 for (const index of ["0.5", "tick() / 4"]) {
   test(`PROBE M9 an index of ${index} is said not to be a whole number`, async ({ page }) => {
     await page.setViewportSize(LAPTOP);
@@ -49,8 +67,11 @@ for (const index of ["0.5", "tick() / 4"]) {
       .replace("seen_at(0)", `seen_at(${index})`);
     expect(source).toContain(`seen_at(${index})`);
     await page.goto(`/${await codeLink("typescript", { source })}`);
-    const alert = page.getByRole("alert").filter({ hasText: "The model stopped" });
-    await expect(alert).toBeVisible({ timeout: SLOW });
+    const alert = page.getByRole("alert").first();
+    await page.waitForTimeout(20_000);
+    await shot(page, `m9-${index.replaceAll(/\W+/gu, "-")}`);
+    console.log("M9 MAIN", index, JSON.stringify(await page.getByRole("main").innerText()));
+    await expect(alert).toBeVisible();
     console.log("M9", index, await alert.innerText());
     await expect(alert).toContainText("0.5 is not a whole number (use 0 to 1)");
   });

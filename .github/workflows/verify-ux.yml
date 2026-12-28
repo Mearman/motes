@@ -56,7 +56,7 @@ jobs:
           node .verify/site-proxy.mjs 4199 https://mearman.uk &
           sleep 3; curl -s http://127.0.0.1:4199/version.json
           code=0
-          xvfb-run --auto-servernum pnpm exec playwright test --reporter list deployed-probe -g "M9|D1|phone" || code=1
+          xvfb-run --auto-servernum pnpm exec playwright test --reporter list deployed-probe -g "M9|BAR" || code=1
           xvfb-run --auto-servernum pnpm exec playwright test --reporter list splitter-hit floating-fit -g "slider|separator" || code=1
           curl -s http://127.0.0.1:4199/version.json
           exit $code
