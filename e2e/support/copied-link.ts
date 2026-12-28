@@ -16,6 +16,18 @@ export async function captureCopies(page: Page): Promise<void> {
 }
 
 /**
+ * Has the clipboard refuse whatever the page copies, in every engine.
+ * @param page - The page, before it navigates.
+ */
+export async function refuseCopies(page: Page): Promise<void> {
+  await page.addInitScript({
+    content: `Object.defineProperty(navigator.clipboard, "writeText", {
+      value: async () => { throw new Error("no"); },
+    });`,
+  });
+}
+
+/**
  * The last link the page copied.
  * @param page - The page.
  * @returns The link, or undefined while none has been copied.
