@@ -1,6 +1,7 @@
 import { DECLARATION_RECOGNISERS, MODEL_SECTION } from "./parse-recognisers.ts";
 import { unsupportedReason } from "./parse-expressions.ts";
-import { Program, siteOf, withTrivia } from "./parse-site.ts";
+import { DECLARED, Program, siteOf, withTrivia } from "./parse-site.ts";
+import { nearest } from "./parse-suggestions.ts";
 import { triviaOf } from "./parse-trivia.ts";
 import { API_MEMBER_NAMES, spell, unspell } from "./print-api.ts";
 import type { DocumentPath } from "./diagnostics.ts";
@@ -227,11 +228,15 @@ function recogniserOf(
   );
   if (entry === undefined) {
     const name = site.callee.method;
+    const methods = Object.values(DECLARATION_RECOGNISERS)
+      .flatMap((recogniser) => recogniser.methods)
+      .map((method) => spell(method, context.language));
+    const near = nearest(name, methods);
 
     return context.reject(
       item,
       site.callee.object === undefined ? `a call of ${name}` : `a call of the member ${name}`,
-      `${name} is not a declaration of the motes dialect; the model is declared with its parameters (integer, real, choice), constants, space (torus, bounded), kinds (patches, agents), setup, rule, metric, layer and ${context.language === "python" ? "agent_layer" : "agentLayer"}`,
+      `${name} is not a declaration of the motes dialect; ${near === undefined ? `the top level declares the model once, then ${DECLARED}` : `the nearest is ${near}`}`,
     );
   }
 
@@ -254,7 +259,7 @@ class Sequence {
       context.reject(
         item,
         `${kind} after ${this.#placed.what}`,
-        `a program declares in this order: parameters, constants, the tiers, the spaces, kinds, routines, the setups, rules, couplings, metrics, layers, agent layers and the projection; the ${kind} comes before ${this.#placed.what}`,
+        `a program declares, in this order, ${DECLARED}; the ${kind} comes before ${this.#placed.what}`,
       );
     }
     const key = `${kind}:${String(tier)}`;
@@ -357,6 +362,15 @@ export function readProgram(
   for (const item of body) {
     if (item.t === "definition" && item.decorators.length === 0) {
       context.routines.set(context.identifier(item, item.name), item.returns);
+    }
+    const bound =
+      item.t === "declaration"
+        ? item.name
+        : item.t === "assignment" && item.target.t === "name"
+          ? item.target.name
+          : undefined;
+    if (bound !== undefined && !context.declaredOn.has(bound)) {
+      context.declaredOn.set(bound, context.layout.lineOf(item.from));
     }
   }
   let cursor = model.end;

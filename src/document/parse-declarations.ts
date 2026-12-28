@@ -1,6 +1,13 @@
 import { RESERVED_FIELD_NAMES } from "./identifiers.ts";
 import { expression, kindNamed } from "./parse-expressions.ts";
 import { describe, literalNumber } from "./parse-literals.ts";
+import {
+  asFunction,
+  bareValue,
+  declaredBelow,
+  isNumberLiteral,
+  isWorkedOut,
+} from "./parse-offers.ts";
 import { bound, modelCall, stringOf, tierCall, unbound, withTrivia } from "./parse-site.ts";
 import { triviaOf } from "./parse-trivia.ts";
 import { optionName, spell, unspell } from "./print-api.ts";
@@ -295,12 +302,32 @@ export function sizeOf(
       ? context.reject(
           node,
           `the ${wording.noun} ${node.name}`,
-          `${node.name} is not a declared parameter or constant; a ${wording.noun} is ${wording.numberKind}, ${wording.parameterKind}, a constant or a function of the parameters`,
+          declaredBelow(context, node) ??
+            `${node.name} is not a declared parameter or constant; a ${wording.noun} is ${wording.numberKind}, ${wording.parameterKind}, a constant or a function of the parameters`,
         )
       : { k: "const", name: constantName };
   }
 
-  return literalNumber(context, node);
+  if (isNumberLiteral(node)) {
+    return literalNumber(context, node);
+  }
+  const allowed = `a ${wording.noun} is ${wording.numberKind}, ${wording.parameterKind}, a constant or a function of the parameters`;
+  if (!isWorkedOut(node)) {
+    return context.reject(
+      node,
+      `a ${wording.noun} of this form`,
+      `${describe(context, node)} is none of what may stand here; ${allowed}`,
+    );
+  }
+  const bare = bareValue(context, node);
+
+  return context.reject(
+    node,
+    `a ${wording.noun} worked out in place`,
+    bare === undefined
+      ? `${describe(context, node)} is worked out when a world is built, so write it as a function: ${asFunction(context, node)}`
+      : `${describe(context, node)} is read when a world is built, so write ${bare} on its own`,
+  );
 }
 
 /**

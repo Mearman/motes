@@ -1,5 +1,6 @@
 import { memberRead } from "./parse-members.ts";
 import { BINARY_MATH, MATH_FUNCTIONS } from "./schema-types.ts";
+import { undeclared } from "./parse-offers.ts";
 import { describe, numberValue } from "./parse-literals.ts";
 import { nearest } from "./parse-suggestions.ts";
 import { spell, unspell } from "./print-api.ts";
@@ -789,6 +790,13 @@ function bareName(context: ParseContext, node: Expr & { readonly t: "name" }): E
   if (isInfinity(context, node)) {
     return { k: "infinity" };
   }
+  if (node.name === "Infinity") {
+    return context.reject(
+      node,
+      "the name Infinity",
+      "infinity is INFINITY, a constant of the model API; import it before using it",
+    );
+  }
   const restored = context.identifier(node, node.name);
   if (context.kinds.declared(restored)) {
     return { k: "local", name: restored };
@@ -815,11 +823,7 @@ function bareName(context: ParseContext, node: Expr & { readonly t: "name" }): E
     );
   }
 
-  return context.reject(
-    node,
-    `the name ${node.name}`,
-    `${node.name} is not declared; a local is declared with ${context.language === "python" ? "its first assignment" : "let"}, and a parameter, a constant or a kind is declared at the top`,
-  );
+  return context.reject(node, `the name ${node.name}`, undeclared(context, node));
 }
 
 /**

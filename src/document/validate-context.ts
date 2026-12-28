@@ -114,6 +114,8 @@ export interface Model {
   readonly params: ReadonlyMap<string, Parameter>;
   /** The constants a block may read, by name in the order they are declared: every one, or those before a constant that is itself being checked. */
   readonly constants: ReadonlyMap<string, Constant>;
+  /** While a constant's value is checked, that constant's name and the names of it and those declared after it, which its value may not read. */
+  readonly checking: { readonly below: ReadonlySet<string>; readonly name: string } | undefined;
   readonly routines: ReadonlyMap<string, RoutineInfo>;
   /** Each tier, by index: one for a document of one world. */
   readonly tiers: readonly TierModel[];
