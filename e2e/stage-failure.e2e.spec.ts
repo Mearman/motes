@@ -69,12 +69,13 @@ for (const { blocks, message, place, python, typescript } of PLACES) {
   test(`says which part of a model failed on the stage and marks it in the three views: a failure in its ${place}`, async ({
     page,
   }, info) => {
+    // A setup fails before there is a world, and a rule in one that was built.
+    const heading = place === "setup" ? "The model did not start" : "The model stopped";
     await page.setViewportSize(WIDE);
     await page.goto(`/${await codeLink("typescript", { source: failingModel(place) })}`);
-    await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toContainText(
-      message,
-      { timeout: OPEN_MS },
-    );
+    await expect(page.getByRole("alert").filter({ hasText: heading })).toContainText(message, {
+      timeout: OPEN_MS,
+    });
     await moveSource(page, "main");
     const editor = page.getByRole("region", { name: "Model editor" });
     const drawn = editor.locator('[data-ready="true"]');
@@ -108,7 +109,7 @@ for (const { blocks, message, place, python, typescript } of PLACES) {
       .locator("span", { hasText: new RegExp(`^${String(FAILS_AFTER)}$`, "u") })
       .dblclick();
     await page.keyboard.insertText(String(LATER));
-    await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toHaveCount(0, {
+    await expect(page.getByRole("alert").filter({ hasText: heading })).toHaveCount(0, {
       timeout: OPEN_MS,
     });
     await expect(editor.locator(".cm-lintRange-error")).toHaveCount(0);
@@ -205,7 +206,7 @@ test("a model that stopped cannot be played, says why, and names the tick it sto
 
 test("a model that did not build can be kept in My models", async ({ page }) => {
   await page.goto(`/${await codeLink("typescript", { source: failingModel("setup") })}`);
-  await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toBeVisible({
+  await expect(page.getByRole("alert").filter({ hasText: "The model did not start" })).toBeVisible({
     timeout: OPEN_MS,
   });
   const save = page.getByRole("button", { name: "Save to My models" });
@@ -213,7 +214,7 @@ test("a model that did not build can be kept in My models", async ({ page }) => 
   await save.click();
   await expect(page).toHaveURL(/#\/mine\/[\da-f-]+/u);
   await page.reload();
-  await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toBeVisible({
+  await expect(page.getByRole("alert").filter({ hasText: "The model did not start" })).toBeVisible({
     timeout: OPEN_MS,
   });
 });

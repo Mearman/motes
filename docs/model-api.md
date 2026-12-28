@@ -96,7 +96,7 @@ To run a model in [the app](app.md), paste its program into "My models". The app
 
 `build(seed, values)` returns a world at tick 0. Its `values` are the defaults with whatever you chose over them, each checked against the parameter's range.
 
-An error a rule, the setup, a metric, a coupling or a generated field throws reaches the caller of `build`, `step`, `run` or `metrics` unchanged. In TypeScript `callbackOf(error)`, from `@mearman/motes-wasm`, says which of them threw it, by the name it was declared with and its tier.
+An error a rule, the setup, a metric, a coupling or a generated field throws reaches the caller of `build`, `step`, `run` or `metrics` unchanged. In TypeScript `callbackOf(error)`, from `@mearman/motes-wasm`, says which of them threw it, by the name it was declared with and its tier. It also names a constant, a tier's space or a layer whose value a world cannot be built with.
 
 A debugger that watches a callback run can ask two things of the values in it, from the same package: `moteIdentity(value)` gives the kind and slot of a mote and nothing for any other value, and `isShownAt(mote, shown)` says whether a mote is in a cell that one of the world's views shows.
 

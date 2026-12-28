@@ -299,6 +299,8 @@ export const canvasArea = style({
   minHeight: 0,
   minWidth: 0,
   overflow: "hidden",
+  // A world of an earlier version of the model, left there when a later one did not start, is not to be taken for the model beside it.
+  selectors: { "&[data-stale]": { filter: "grayscale(1)", opacity: 0.45 } },
   // Beside its readouts, a square of the stage's full height, or narrower where the readouts take the width; the picture then sits at the top, under the run controls, rather than centred in a band taller than it.
   "@container": {
     [LANDSCAPE]: {

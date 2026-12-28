@@ -186,6 +186,18 @@ export function isStuck(run: Pick<RunState, "error" | "failure" | "tick">): bool
 }
 
 /**
+ * Whether the model asked for last did not start: building it failed, or nothing was ever drawn. What is drawn then, if anything, is a version of the model that built before.
+ * @param run - The run.
+ * @returns Whether it did not.
+ */
+export function didNotStart(run: Pick<RunState, "error" | "failure" | "tick">): boolean {
+  return (
+    run.error !== undefined &&
+    (run.tick === undefined || (run.failure !== undefined && run.failure.tick === undefined))
+  );
+}
+
+/**
  * What stopped the simulation on the page, re-rendering the caller only when that changes and not with each frame drawn.
  * @returns The failure, or undefined while nothing has failed.
  */

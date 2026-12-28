@@ -42,6 +42,35 @@ describe("the callback an error left", () => {
     readonly what: string;
   }[] = [
     {
+      expected: { name: "side", role: "constant" },
+      run: () => {
+        const m = api.model("failing");
+        m.torus([m.constant("side", fail), SIDE], "moore");
+        m.patches("cell", {});
+        m.build(SEED);
+      },
+      what: "a constant, in the space it sizes",
+    },
+    {
+      expected: { role: "space", tier: undefined },
+      run: () => {
+        const m = api.model("failing");
+        m.torus([fail, SIDE], "moore");
+        m.patches("cell", {});
+        m.build(SEED);
+      },
+      what: "the space",
+    },
+    {
+      expected: { label: "Heat", role: "layer" },
+      run: () => {
+        const { cell, m } = declared();
+        m.layer(cell.heat, "Heat", "sequential", [0, fail]);
+        m.build(SEED);
+      },
+      what: "a layer",
+    },
+    {
       expected: { name: "graze", role: "rule", tier: undefined },
       run: () => {
         const { cell, m } = declared();

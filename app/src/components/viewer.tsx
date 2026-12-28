@@ -18,7 +18,7 @@ import type { PrintedModel, ViewedModel } from "../runtime/printed.ts";
 import { copyLink, provideLink } from "../workbench/commands.tsx";
 import type { LinkReadiness } from "../workbench/commands.tsx";
 import { announce, log } from "../workbench/output-log.ts";
-import { isStuck } from "../workbench/status-store.ts";
+import { didNotStart, isStuck } from "../workbench/status-store.ts";
 import { NARROW_QUERY } from "../workbench/layout.tsx";
 import { InSlot } from "../workbench/slots.tsx";
 import {
@@ -546,6 +546,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           readout: readoutBelow ? readout : undefined,
           seed,
           speed,
+          startFailed: didNotStart({ error, failure, tick: frame?.tick }),
           stoppedAt: failure?.tick,
           stuck,
           view,

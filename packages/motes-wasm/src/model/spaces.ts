@@ -9,7 +9,8 @@ import {
   createTopopolisSpace,
 } from "../space.ts";
 import type { Neighbourhood, Space, TopopolisSpace } from "../space.ts";
-import { numberOf } from "./constants.ts";
+import { asCallback } from "./callbacks.ts";
+import { DeclaredConstant, numberOf } from "./constants.ts";
 import { withValues } from "./frame.ts";
 import type { Declaration, SpaceDeclaration } from "./frame.ts";
 import type { SpaceSize } from "./types.ts";
@@ -37,22 +38,45 @@ const CANONICAL_RING = {
 } as const;
 
 /**
- * A count a space declares, for some values.
- * @param what - What it counts, for an error.
- * @param size - A number, a parameter or a function of the parameters.
+ * A number a space declares, for some values.
+ * @param what - What it is, for an error.
+ * @param size - A number, a parameter, a constant or a function of the parameters.
  * @param values - The values of the world being built.
- * @returns The count.
- * @throws RangeError when it is not a whole number of at least 1.
+ * @returns The number.
+ * @throws RangeError when it is not a number.
  */
-function wholeCount(what: string, size: SpaceSize, values: Values): number {
+function numberFor(what: string, size: SpaceSize, values: Values): number {
   const value = withValues(values, () => numberOf(size, values));
-  if (typeof value !== "number" || !Number.isInteger(value) || value < MIN_SIZE) {
-    throw new RangeError(
-      `the ${what} is a whole number of at least ${String(MIN_SIZE)}, not ${String(value)}`,
-    );
+  if (typeof value !== "number") {
+    throw new RangeError(`${what} is not a number`);
   }
 
   return value;
+}
+
+/**
+ * A size a space declares, for some values. One a constant gives is refused as that constant's fault and by its name, since what is wrong is written there and not at the space.
+ * @param what - What it is the size of, starting the error's sentence.
+ * @param size - A number, a parameter, a constant or a function of the parameters.
+ * @param values - The values of the world being built.
+ * @returns The size.
+ * @throws RangeError when it is not a whole number of at least 1.
+ */
+function wholeSize(what: string, size: SpaceSize, values: Values): number {
+  const value = numberFor(what, size, values);
+  if (Number.isInteger(value) && value >= MIN_SIZE) {
+    return value;
+  }
+  const rule = `${what} is a whole number of at least ${String(MIN_SIZE)}`;
+  if (size instanceof DeclaredConstant) {
+    const { name } = size;
+
+    return asCallback({ name, role: "constant" }, () => {
+      throw new RangeError(`${rule}, and the constant ${name} is ${String(value)}`);
+    });
+  }
+
+  throw new RangeError(`${rule}, not ${String(value)}`);
 }
 
 /**
@@ -80,15 +104,13 @@ function spaceOf(
     throw new Error(`${id} has no space: declare one with torus, bounded or space`);
   }
   if (given.shape === "continuous") {
-    const length = (what: string, size: SpaceSize): number => {
-      const value = withValues(values, () => numberOf(size, values));
-      if (typeof value !== "number") {
-        throw new RangeError(`the ${what} of the continuous space is not a number`);
-      }
-
-      return value;
-    };
-    const dimensions = wholeCount("dimensions of the continuous space", given.dimensions, values);
+    const length = (what: string, size: SpaceSize): number =>
+      numberFor(`the ${what} of the continuous space`, size, values);
+    const dimensions = wholeSize(
+      "the dimensions of the continuous space",
+      given.dimensions,
+      values,
+    );
     const extent = length("extent", given.extent);
     const wrap = typeof given.wrap === "function" ? withValues(values, given.wrap) : given.wrap;
 
@@ -101,28 +123,28 @@ function spaceOf(
     const wrap = typeof given.wrap === "function" ? withValues(values, given.wrap) : given.wrap;
 
     return createHexLattice({
-      columns: wholeCount("columns of the hexagonal lattice", given.columns, values),
-      rows: wholeCount("rows of the hexagonal lattice", given.rows, values),
+      columns: wholeSize("the columns of the hexagonal lattice", given.columns, values),
+      rows: wholeSize("the rows of the hexagonal lattice", given.rows, values),
       wrapQ: wrap,
       wrapR: wrap,
     });
   }
   if (given.shape === "sphere") {
     return createGeodesicSphere({
-      frequency: wholeCount("frequency of the sphere", given.frequency, values),
+      frequency: wholeSize("the frequency of the sphere", given.frequency, values),
     });
   }
   if (given.shape === "topopolis") {
     return createTopopolisSpace({
       ...CANONICAL_RING,
-      axialCells: wholeCount("axial cells of the topopolis", given.axial, values),
-      circumferentialCells: wholeCount(
-        "circumferential cells of the topopolis",
+      axialCells: wholeSize("the axial cells of the topopolis", given.axial, values),
+      circumferentialCells: wholeSize(
+        "the circumferential cells of the topopolis",
         given.circumferential,
         values,
       ),
-      radialShells: wholeCount("shells of the topopolis", given.shells, values),
-      segments: wholeCount("segments of the topopolis", given.segments, values),
+      radialShells: wholeSize("the shells of the topopolis", given.shells, values),
+      segments: wholeSize("the segments of the topopolis", given.segments, values),
     });
   }
   if (given.shape === "ringSystem") {
@@ -147,14 +169,8 @@ function spaceOf(
     });
   }
   if (given.shape === "smallWorld") {
-    const count = (what: string, size: SpaceSize): number => {
-      const value = withValues(values, () => numberOf(size, values));
-      if (typeof value !== "number") {
-        throw new RangeError(`the ${what} of the network is not a number`);
-      }
-
-      return value;
-    };
+    const count = (what: string, size: SpaceSize): number =>
+      numberFor(`the ${what} of the network`, size, values);
 
     return createSmallWorld({
       nodes: count("nodes", given.nodes),
@@ -163,19 +179,7 @@ function spaceOf(
       seed: (seed ^ given.salt) >>> 0,
     });
   }
-  const sizes = given.sizes.map((size) => {
-    const value = withValues(values, () => numberOf(size, values));
-    if (typeof value !== "number") {
-      throw new RangeError("a size of the space is not a number");
-    }
-    if (!Number.isInteger(value) || value < MIN_SIZE) {
-      throw new RangeError(
-        `a size of the space is a whole number of at least ${String(MIN_SIZE)}, not ${String(value)}`,
-      );
-    }
-
-    return value;
-  });
+  const sizes = given.sizes.map((size) => wholeSize("a size of the space", size, values));
   const neighbourhood =
     typeof given.neighbourhood === "string"
       ? given.neighbourhood
@@ -211,7 +215,12 @@ export function tierSpacesOf(
         Number(a.tier.space?.shape === "ringSystem") - Number(b.tier.space?.shape === "ringSystem"),
     );
   for (const { index, tier } of order) {
-    built.set(index, spaceOf(tier.space, { built, id: declaration.id, seed, values }));
+    built.set(
+      index,
+      asCallback({ role: "space", tier: tier.name }, () =>
+        spaceOf(tier.space, { built, id: declaration.id, seed, values }),
+      ),
+    );
   }
 
   return declaration.tiers.map((_tier, index) => {

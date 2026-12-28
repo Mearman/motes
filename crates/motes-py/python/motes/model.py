@@ -2287,15 +2287,22 @@ def _whole_count(count: float, what: str) -> int:
     return int(count)
 
 
-def _whole_size(size: float) -> int:
-    """Return a size of an axis as an int.
+def _whole_size(what: str, given: SpaceSize, values: Values) -> int:
+    """Return a size a space declares as an int, evaluated for some values.
+
+    One a constant gives is refused by the constant's name, since what is wrong is written there.
 
     Raises:
         ValueError: Unless it is a whole number of at least 1.
 
     """
+    size = _number_for(what, given, values)
     if not math.isfinite(size) or size != int(size) or size < 1:
-        message = f"a size of the space is a whole number of at least 1, not {size}"
+        rule = f"{what} is a whole number of at least 1"
+        if isinstance(given, Constant):
+            message = f"{rule}, and the constant {given.name} is {size}"
+        else:
+            message = f"{rule}, not {size}"
         raise ValueError(message)
     return int(size)
 
@@ -2374,9 +2381,7 @@ def _wrap_for(values: Values, *, wrap: bool | Callable[[], bool]) -> bool:
 
 def _continuous_of(given: _Continuous, values: Values) -> _motes.ContinuousSpace:
     """Return the continuous space a declaration gives for some values."""
-    dimensions = _whole_size(
-        _number_for("the dimensions of the continuous space", given.dimensions, values),
-    )
+    dimensions = _whole_size("the dimensions of the continuous space", given.dimensions, values)
     extent = _number_for("the extent of the continuous space", given.extent, values)
     bin_size = _number_for("the bin of the continuous space", given.bin_size, values)
     wrapped = _wrap_for(values, wrap=given.wrap)
@@ -2386,10 +2391,8 @@ def _continuous_of(given: _Continuous, values: Values) -> _motes.ContinuousSpace
 
 def _hex_of(given: _Hex, values: Values) -> _motes.HexLattice:
     """Return the hexagonal lattice a declaration gives for some values."""
-    columns = _whole_size(
-        _number_for("the columns of the hexagonal lattice", given.columns, values),
-    )
-    rows = _whole_size(_number_for("the rows of the hexagonal lattice", given.rows, values))
+    columns = _whole_size("the columns of the hexagonal lattice", given.columns, values)
+    rows = _whole_size("the rows of the hexagonal lattice", given.rows, values)
     wrapped = _wrap_for(values, wrap=given.wrap)
     return _motes.HexLattice(columns, rows, wrap_q=wrapped, wrap_r=wrapped)
 
@@ -2397,7 +2400,7 @@ def _hex_of(given: _Hex, values: Values) -> _motes.HexLattice:
 def _topopolis_of(given: _Topopolis, values: Values) -> _motes.TopopolisSpace:
     """Return the topopolis a declaration gives for some values."""
     counts = {
-        what: _whole_size(_number_for(f"the {what} of the topopolis", size, values))
+        what: _whole_size(f"the {what} of the topopolis", size, values)
         for what, size in (
             ("segments", given.segments),
             ("axial cells", given.axial),
@@ -2473,7 +2476,7 @@ def _cubic_of(given: _Space, values: Values) -> _motes.CubicLattice:
         ValueError: When the neighbourhood is neither moore nor von-neumann.
 
     """
-    sizes = [_whole_size(_number_for("a size of the space", size, values)) for size in given.sizes]
+    sizes = [_whole_size("a size of the space", size, values) for size in given.sizes]
     neighbourhood = (
         values.get(given.neighbourhood.name)
         if isinstance(given.neighbourhood, Parameter)
@@ -2508,7 +2511,7 @@ def _lattice_of(
     elif isinstance(given, _Hex):
         space = _hex_of(given, values)
     elif isinstance(given, _Sphere):
-        frequency = _whole_size(_number_for("the frequency of the sphere", given.frequency, values))
+        frequency = _whole_size("the frequency of the sphere", given.frequency, values)
         space = _motes.GeodesicSphere(frequency)
     else:
         space = _small_world_of(given, values, seed)

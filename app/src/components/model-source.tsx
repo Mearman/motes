@@ -14,7 +14,12 @@ import { templateLoader } from "../templates.ts";
 import { togglePlaying } from "../workbench/commands.tsx";
 import { useLayout } from "../workbench/layout.tsx";
 import { BOTTOM_BLOCKS_HEIGHT } from "../workbench/sizes.ts";
-import { isStuck, useStageFailure, useWorkbenchStatus } from "../workbench/status-store.ts";
+import {
+  didNotStart,
+  isStuck,
+  useStageFailure,
+  useWorkbenchStatus,
+} from "../workbench/status-store.ts";
 import {
   setFailureMarked,
   setSourceDocument,
@@ -52,8 +57,8 @@ export function SourceHeader(props: SourceHeaderProps): ReactElement {
     <Group className={sourceHeader} gap="xs" justify="space-between" wrap="wrap">
       {stuck ? (
         <VisuallyHidden id={reasonId}>
-          The model stopped with an error, and is built again when its source, its seed or a
-          parameter changes.
+          {didNotStart(simulation) ? "The model did not start" : "The model stopped with an error"},
+          and is built again when its source, its seed or a parameter changes.
         </VisuallyHidden>
       ) : undefined}
       <Button

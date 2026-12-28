@@ -176,7 +176,7 @@ describe("the stage of a model written as code", () => {
     open("typescript", SOURCES.typescript);
     await press(stage(), "Run the code");
     await act(async () => Promise.resolve());
-    expect(stage().textContent).toContain("The model stopped");
+    expect(stage().textContent).toContain("The model did not start");
     expect(stage().textContent).toContain(FAILURE);
     expect(stage().textContent).not.toContain("Building the model.");
   });

@@ -1,10 +1,13 @@
-/** A function of a model that the engine runs as the world is built, steps or is read, by what it was declared as. */
+/** A part of a model that is evaluated as the world is built, steps or is read, by what it was declared as: a function the engine runs, or a constant, a space or a layer worked out from the values of the world. */
 export type ModelCallback =
+  | { readonly role: "constant"; readonly name: string }
   | { readonly role: "coupling"; readonly name: string }
   | { readonly role: "field"; readonly kind: string; readonly name: string }
+  | { readonly role: "layer"; readonly label: string }
   | { readonly role: "metric"; readonly name: string }
   | { readonly role: "rule"; readonly name: string; readonly tier: string | undefined }
-  | { readonly role: "setup"; readonly tier: string | undefined };
+  | { readonly role: "setup"; readonly tier: string | undefined }
+  | { readonly role: "space"; readonly tier: string | undefined };
 
 /** The callback each error left, held by the error, so a program that catches one gets exactly what the callback threw. */
 const failures = new WeakMap<object, ModelCallback>();
