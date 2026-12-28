@@ -1,4 +1,5 @@
 import type { ParameterValue, Values } from "../models.ts";
+import { asCallback } from "./callbacks.ts";
 import { currentValues, withValues } from "./frame.ts";
 import type { Constant, SpaceSize } from "./types.ts";
 
@@ -14,13 +15,15 @@ export class DeclaredConstant implements Constant {
   }
 
   get value(): number {
-    const values = currentValues();
-    const value = withValues(values, () => numberOf(this.#given, values));
-    if (typeof value !== "number") {
-      throw new RangeError(`the constant ${this.name} is not a number`);
-    }
+    return asCallback({ name: this.name, role: "constant" }, () => {
+      const values = currentValues();
+      const value = withValues(values, () => numberOf(this.#given, values));
+      if (typeof value !== "number") {
+        throw new RangeError(`the constant ${this.name} is not a number`);
+      }
 
-    return value;
+      return value;
+    });
   }
 }
 

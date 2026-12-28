@@ -143,6 +143,8 @@ export interface StageState {
   readonly agentLayers: readonly AgentLayerSpec[];
   readonly view: ViewOptions;
   readonly error: string | undefined;
+  /** Whether the error is that the model did not start, so a picture there is of a version of it that built before. */
+  readonly startFailed: boolean;
   /** The tick the run stopped at with that error, or undefined for a model that did not build or a worker that failed. */
   readonly stoppedAt: number | undefined;
   /** Whether the run can go no further than the tick shown, since it stopped there or was never built. */
@@ -163,6 +165,9 @@ export interface StageState {
   /** The strip that chooses the world's view, drawn under it where the panel for it is out of reach (a phone), or nothing. */
   readonly worldControls: ReactNode;
 }
+
+/** What a world drawn after a later version of its model did not start is. */
+const EARLIER = "from the last version of the model that built";
 
 /** What the stage's controls do. */
 export interface StageActions {
@@ -205,7 +210,7 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
   const describedBy = unbuilt || state.stuck ? reasonId : undefined;
   let reason: string | undefined;
   if (state.error !== undefined && (unbuilt || state.stuck)) {
-    reason = unbuilt
+    reason = state.startFailed
       ? `The run controls are unavailable because the model did not start. ${REBUILD}`
       : `The model stopped at this tick and cannot go on. ${REBUILD}`;
   } else if (idle) {
@@ -467,11 +472,17 @@ function StagePlot(props: StagePlotProps): ReactElement {
  * What the picture shows, for people who cannot see it.
  * @param layer - The layer drawn.
  * @param frame - The frame.
- * @param view - The view, which may hide the cells.
+ * @param shown - The view, which may hide the cells, and whether the frame is of an earlier version of the model.
  * @returns The words.
  */
-function pictureLabel(layer: LayerInfo, frame: FrameResponse, view: ViewOptions): string {
-  return `${view.cells ? layer.label : "Patches hidden"} at tick ${String(frame.tick)}`;
+function pictureLabel(
+  layer: LayerInfo,
+  frame: FrameResponse,
+  shown: Pick<StageState, "view"> & { readonly stale: boolean },
+): string {
+  const words = `${shown.view.cells ? layer.label : "Patches hidden"} at tick ${String(frame.tick)}`;
+
+  return shown.stale ? `${words}, ${EARLIER}` : words;
 }
 
 /**
@@ -484,6 +495,7 @@ export function Stage(props: StageProps): ReactElement {
   const { agentLayers, frame, hexagonal, layer, model, view } = state;
   const layout = useLayout();
   const marked = useFailureMarked();
+  const stale = state.startFailed && frame !== undefined;
   const columns = frame?.width;
   const rows = frame?.height;
   const shape = useMemo(() => {
@@ -514,9 +526,9 @@ export function Stage(props: StageProps): ReactElement {
           icon={<IconAlertTriangle aria-hidden size={ICON} />}
           role="alert"
           title={
-            state.stoppedAt === undefined
-              ? "The model stopped"
-              : `The model stopped after tick ${String(state.stoppedAt)}`
+            state.startFailed
+              ? "The model did not start"
+              : `The model stopped${state.stoppedAt === undefined ? "" : ` after tick ${String(state.stoppedAt)}`}`
           }
           variant="light"
         >
@@ -552,6 +564,7 @@ export function Stage(props: StageProps): ReactElement {
         <div className={stageBodyLayout}>
           <div
             className={state.worldView === undefined ? canvasArea : worldArea}
+            data-stale={stale || undefined}
             data-world-ready={frame !== undefined}
           >
             {state.worldView === undefined ? undefined : (
@@ -571,7 +584,7 @@ export function Stage(props: StageProps): ReactElement {
                 {hexagonal ? (
                   <HexCanvas
                     columns={frame.width}
-                    label={pictureLabel(layer, frame, view)}
+                    label={pictureLabel(layer, frame, { stale, view })}
                     layer={layer}
                     ref={cells}
                     shape={shape}
@@ -581,7 +594,7 @@ export function Stage(props: StageProps): ReactElement {
                 ) : (
                   <PixelCanvas
                     height={frame.height}
-                    label={pictureLabel(layer, frame, view)}
+                    label={pictureLabel(layer, frame, { stale, view })}
                     layer={layer}
                     ref={cells}
                     shown={view.cells}
@@ -629,6 +642,11 @@ export function Stage(props: StageProps): ReactElement {
               </div>
             )}
             <div className={metricsStrip}>
+              {stale ? (
+                <Text c="dimmed" size="xs">
+                  The world and its readings are {EARLIER}.
+                </Text>
+              ) : undefined}
               <Text component="p" data-testid="metrics" role="status" size="sm">
                 <span className={metricPill}>
                   <span className={metricKey}>Tick</span>{" "}

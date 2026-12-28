@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { outcomeFor, standingAttempt } from "../src/hooks/use-python-run.ts";
 import type { PythonAttempt } from "../src/hooks/use-python-run.ts";
 import { pythonStartFailure } from "../src/runtime/python-start.ts";
-import { isStuck } from "../src/workbench/status-store.ts";
+import { didNotStart, isStuck } from "../src/workbench/status-store.ts";
 
 const SOURCE = "code";
 const NOW = { build: 2, seed: 1, ticks: 50 };
@@ -76,5 +76,15 @@ describe("a run stopped by an error", () => {
   it("goes nowhere when it was never built", () => {
     expect(isStuck({ error: "no", failure: undefined, tick: undefined })).toBe(true);
     expect(isStuck({ error: "no", failure: { ...failure, tick: undefined }, tick: 4 })).toBe(true);
+  });
+
+  it("is told from one that did not start, whatever an earlier version left drawn", () => {
+    const unbuilt = { ...failure, tick: undefined };
+    expect(didNotStart({ error: undefined, failure: undefined, tick: 4 })).toBe(false);
+    expect(didNotStart({ error: "no", failure, tick: 4 })).toBe(false);
+    // A worker ended for a tick that never came back stopped a run that had started.
+    expect(didNotStart({ error: "no", failure: undefined, tick: 4 })).toBe(false);
+    expect(didNotStart({ error: "no", failure: undefined, tick: undefined })).toBe(true);
+    expect(didNotStart({ error: "no", failure: unbuilt, tick: 4 })).toBe(true);
   });
 });

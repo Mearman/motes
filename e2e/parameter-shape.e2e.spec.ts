@@ -92,9 +92,11 @@ async function expectRuns(page: Page, model: string, values: Values): Promise<vo
     Promise.resolve(),
   );
   await expect(digest).toHaveText(cliDigest(model, values, SHAPE_TICKS));
-  await expect(page.getByRole("alert").filter({ hasText: "The model stopped" })).toHaveCount(0);
+  await expect(
+    page.getByRole("alert").filter({ hasText: /The model (?:stopped|did not start)/u }),
+  ).toHaveCount(0);
   await expect(page.getByRole("contentinfo", { name: "Status bar" })).not.toContainText(
-    "Stopped by an error",
+    /Stopped by an error|Did not start/u,
   );
 }
 

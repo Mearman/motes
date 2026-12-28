@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { callbackOf } from "@mearman/motes-wasm";
 import { model } from "@mearman/motes-wasm/model";
+import type { Constant, Model } from "@mearman/motes-wasm/model";
 
 const SIDE = 4;
 
@@ -85,5 +87,47 @@ describe("a value that is no number", () => {
     expect(() => {
       Reflect.apply(model("probe").constant, undefined, ["side", undefined]);
     }).toThrow(/the constant side/u);
+  });
+});
+
+describe("a constant that works out to no size", () => {
+  const FRACTION = 9.6;
+
+  test.each([
+    [
+      "a lattice",
+      (m: Readonly<Model>, side: Readonly<Constant>): void => {
+        m.torus([side, SIDE]);
+      },
+    ],
+    [
+      "a hexagonal lattice",
+      (m: Readonly<Model>, side: Readonly<Constant>): void => {
+        m.hex(side, SIDE);
+      },
+    ],
+    [
+      "a sphere",
+      (m: Readonly<Model>, side: Readonly<Constant>): void => {
+        m.sphere(side);
+      },
+    ],
+  ])("is refused by its name in %s", (_what, declare) => {
+    const m = model("probe");
+    declare(
+      m,
+      m.constant("side", () => FRACTION),
+    );
+    m.patches("cell", {});
+    let thrown: unknown;
+    try {
+      m.build(1);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(String(thrown)).toContain(
+      "is a whole number of at least 1, and the constant side is 9.6",
+    );
+    expect(callbackOf(thrown)).toEqual({ name: "side", role: "constant" });
   });
 });

@@ -75,3 +75,21 @@ def test_constant_is_named() -> None:
     """The refusal names the constant."""
     with pytest.raises(TypeError, match=re.escape("the constant side")):
         api.model("probe").constant("side", cast("float", "4"))
+
+
+SIZED: dict[str, Callable[[api.Model, api.Constant], object]] = {
+    "lattice": lambda m, side: m.torus([side, SIDE]),
+    "hexagons": lambda m, side: m.hex(side, SIDE),
+    "sphere": lambda m, side: m.sphere(side),
+}
+
+
+@pytest.mark.parametrize("space", SIZED)
+def test_constant_that_is_no_size(space: str) -> None:
+    """A size a constant gives is refused by the constant's name."""
+    m = api.model("probe")
+    SIZED[space](m, m.constant("side", lambda: 9.6))
+    m.patches("cell")
+    said = re.escape("is a whole number of at least 1, and the constant side is 9.6")
+    with pytest.raises(ValueError, match=said):
+        m.build(1)

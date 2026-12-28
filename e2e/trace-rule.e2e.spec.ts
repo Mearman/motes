@@ -164,7 +164,7 @@ test("steps through what a rule computed for the motes in a cell, each step mark
       .getByRole("region", { name: "Left panel" })
       .getByRole("row", { exact: true, name: `Tick ${String(FAILS_AFTER)}` }),
   ).toBeVisible();
-  await expect(page.getByText("The model stopped")).toHaveCount(0);
+  await expect(page.getByText(/The model (?:stopped|did not start)/u)).toHaveCount(0);
 });
 
 test("names the cell a tick failed at before the rule reached the one picked, picks it on request, and keeps the rule", async ({

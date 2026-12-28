@@ -14,16 +14,22 @@ function ofTier(tier: string | undefined): string {
  */
 function nameOf(callback: ModelCallback): string {
   switch (callback.role) {
+    case "constant":
+      return `The constant "${callback.name}"`;
     case "coupling":
       return `The coupling "${callback.name}"`;
     case "field":
       return `The generated field "${callback.name}" of "${callback.kind}"`;
+    case "layer":
+      return `The layer "${callback.label}"`;
     case "metric":
       return `The metric "${callback.name}"`;
     case "rule":
       return `The rule "${callback.name}"${ofTier(callback.tier)}`;
     case "setup":
       return `The setup${ofTier(callback.tier)}`;
+    case "space":
+      return `The space${ofTier(callback.tier)}`;
     default:
       throw new Error(`Unknown callback ${JSON.stringify(callback satisfies never)}`);
   }

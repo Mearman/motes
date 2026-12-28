@@ -147,7 +147,9 @@ function rangeOf(what: string, range: DeclaredRange, values: Values): LayerSpec[
 export function layersOf(declaration: Readonly<Declaration>, values: Values): LayerSpec[] {
   return declaration.layers.map((layer) => ({
     ...layer,
-    range: rangeOf(`the ${layer.label} layer`, layer.range, values),
+    range: asCallback({ label: layer.label, role: "layer" }, () =>
+      rangeOf(`the ${layer.label} layer`, layer.range, values),
+    ),
   }));
 }
 
@@ -161,7 +163,7 @@ export function layersOf(declaration: Readonly<Declaration>, values: Values): La
 function agentLayerFor(layer: DeclaredAgentLayer, values: Values): AgentLayerSpec {
   const { colour, size, ...rest } = layer;
 
-  return {
+  return asCallback({ label: layer.label, role: "layer" }, () => ({
     ...rest,
     colour:
       colour.by === "class"
@@ -178,7 +180,7 @@ function agentLayerFor(layer: DeclaredAgentLayer, values: Values): AgentLayerSpe
             range: rangeOf(`the size of the ${layer.label} layer`, size.range, values),
           },
         }),
-  };
+  }));
 }
 
 /**
