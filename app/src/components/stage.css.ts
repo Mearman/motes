@@ -102,6 +102,9 @@ export const toolbarDivider = style({
   "@media": { [NARROW]: { display: "none" } },
 });
 
+/** Half of a row of the run controls less half the gap in it: what the scrubber and the speed each ask for on a phone, so that they wrap onto a row of their own rather than being squeezed beside the seed until their tracks have no length. */
+const HALF_ROW = `calc((100% - ${vars.spacing.xs}) / 2)`;
+
 /** The tick scrubber with its label and the tick it is at, taking the bar's spare width; it keeps the room its thumb overhangs the track's end by, so the thumb never touches the control after it. */
 export const tickGroup = style({
   alignItems: "center",
@@ -110,8 +113,8 @@ export const tickGroup = style({
   gap: rem(GAP_SM_PX),
   minWidth: rem(SCRUBBER_MIN_PX),
   paddingInlineEnd: rem(THUMB_OVERHANG_PX + SCRUBBER_GAP_PX),
-  // On a phone the scrubber shares the second row with the speed, half each, under the transport and the seed.
-  "@media": { [NARROW]: { flex: "1 1 0", minWidth: 0 } },
+  // On a phone the scrubber shares a row with the speed, half each, under the transport and the seed.
+  "@media": { [NARROW]: { flex: `1 1 ${HALF_ROW}`, minWidth: 0 } },
 });
 
 /** The scrubber's label, which keeps its width so the track takes what it leaves. */
@@ -131,8 +134,10 @@ export const tickValue = style({
 /** The tick scrubber's track, which takes what its label and value leave. */
 export const tickSlider = style({ flex: 1, minWidth: 0 });
 
-/** The speed with its label and value, which on a phone takes half of the second row beside the scrubber. */
-export const speedGroup = style({ "@media": { [NARROW]: { flex: "1 1 0", minWidth: 0 } } });
+/** The speed with its label and value, which on a phone takes half of the scrubber's row. */
+export const speedGroup = style({
+  "@media": { [NARROW]: { flex: `1 1 ${HALF_ROW}`, minWidth: 0 } },
+});
 
 /** The speed slider, which on a phone takes what its label and value leave of its half of the row; it keeps the room the thumb at the start of its track overhangs it by, so the thumb and its focus ring are never over the words before it, which are the label alone where the value is hidden. */
 export const speedSlider = style({
