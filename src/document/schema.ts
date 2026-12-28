@@ -2,7 +2,14 @@ import * as z from "zod/mini";
 import type { OrbitalBodyKind, PaletteName } from "@mearman/motes-wasm";
 import { SLUG_PATTERN } from "./identifiers.ts";
 import { choiceNode, expression, paramNode, statement } from "./schema-nodes.ts";
-import { camelName, count, identifier, singleLine, trivia } from "./schema-primitives.ts";
+import {
+  camelName,
+  constantName,
+  count,
+  identifier,
+  singleLine,
+  trivia,
+} from "./schema-primitives.ts";
 import type { ExpressionKind, StatementKind } from "./schema-nodes.ts";
 
 /** The version of the document format this library writes. A change that makes an older document mean something else, or no longer valid, raises it and adds a migration from the version before; a change that only adds blocks does not. */
@@ -69,7 +76,7 @@ const parameterSchema = z.discriminatedUnion("t", [
     trivia,
   }),
 ]);
-const constantSchema = z.strictObject({ e: expression, id: identifier, trivia });
+const constantSchema = z.strictObject({ e: expression, id: constantName, trivia });
 const latticeSchema = z.strictObject({
   edge: z.union([z.enum(["torus", "bounded"]), choiceNode]),
   nbr: z.union([neighbourhood, paramNode]),

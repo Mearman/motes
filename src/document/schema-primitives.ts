@@ -1,9 +1,16 @@
 import * as z from "zod/mini";
-import { IDENTIFIER_PATTERN, NAME_PATTERN, SINGLE_LINE_PATTERN } from "./identifiers.ts";
+import {
+  CONSTANT_NAME_PATTERN,
+  IDENTIFIER_PATTERN,
+  NAME_PATTERN,
+  SINGLE_LINE_PATTERN,
+} from "./identifiers.ts";
 
 export const identifier = z.string().check(z.regex(IDENTIFIER_PATTERN));
 /** The name of a parameter or a metric. */
 export const camelName = z.string().check(z.regex(NAME_PATTERN));
+/** The name of a constant. */
+export const constantName = z.string().check(z.regex(CONSTANT_NAME_PATTERN));
 export const singleLine = z.string().check(z.regex(SINGLE_LINE_PATTERN));
 export const count = z.int().check(z.gte(0));
 

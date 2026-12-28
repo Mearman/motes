@@ -82,7 +82,7 @@ export const LAYER_CASES: Readonly<Record<string, () => void>> = {
       expect(() => probe.m.constant(taken, 1)).toThrow(RangeError);
     }
     expect(() => probe.m.real("half", { initial: 0, max: 1, min: 0 })).toThrow(RangeError);
-    expect(() => probe.m.constant("Half", 1)).toThrow(RangeError);
+    expect(() => probe.m.constant("half-side", 1)).toThrow(RangeError);
     probe.m.layer(probe.cell.heat, "Heat", "sequential", [half, side]);
     probe.m.metric("side", () => side.value);
     expect(Object.keys(probe.m.definition().parameters)).not.toContain("side");

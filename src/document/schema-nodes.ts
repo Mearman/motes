@@ -1,6 +1,6 @@
 import * as z from "zod/mini";
 import { MAX_LOOP_COUNT } from "./loop-bounds.ts";
-import { camelName, identifier, singleLine, trivia } from "./schema-primitives.ts";
+import { camelName, constantName, identifier, singleLine, trivia } from "./schema-primitives.ts";
 import { MATH_FUNCTIONS } from "./schema-types.ts";
 import { TIER_EXPRESSION_NODES, TIER_STATEMENT_NODES } from "./schema-tier-nodes.ts";
 import type { ExpressionMembers, StatementMembers } from "./schema-types.ts";
@@ -26,7 +26,7 @@ type BodySchema = z.ZodMiniArray<StatementSchema>;
 export const paramNode = z.strictObject({ k: z.literal("param"), name: camelName });
 
 /** The value of a named constant of the model. */
-const constNode = z.strictObject({ k: z.literal("const"), name: identifier });
+const constNode = z.strictObject({ k: z.literal("const"), name: constantName });
 
 /** A test that a choice parameter has a chosen text: true when the parameter's value is that text. */
 export const choiceNode = z.strictObject({
