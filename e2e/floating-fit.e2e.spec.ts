@@ -26,6 +26,8 @@ const WINDOWS = {
   phone: { height: 812, width: 375 },
   wide: { height: 1080, width: 1920 },
 } as const;
+/** A phone narrow enough that the speed's value is hidden beside its slider: WCAG 2.2's width for reflow (SC 1.4.10). */
+const SMALLEST_PHONE = { height: 568, width: 320 } as const;
 /** Gives up on tooltips that never stay open to be read, which is a defect worth failing on; it only guards against a hang. */
 const READ_HANG_GUARD_MS = 60_000;
 /** A sideways scroll of the code past the padding before a line's text and short of two letters, in pixels. */
@@ -34,6 +36,30 @@ const NAME_START_HIDDEN_PX = 12;
 const CLOSE_MIN_PX = 24;
 /** The keys that take a slider to either end of its track. */
 const ENDS = ["Home", "End"] as const;
+/**
+ * Run in the page: the words of the toolbar or panel a focused slider is in that its thumb, or the ring drawn around the thumb while it has the focus, lies over, each with the slider's name. The words over the thumb are the slider's own label, which is meant to be there. Page script, as text: the checks are compiled without the DOM's types.
+ */
+const WORDS_UNDER_THUMB = `(() => {
+  const thumb = document.activeElement;
+  const { outlineOffset, outlineStyle, outlineWidth } = getComputedStyle(thumb);
+  if (outlineStyle === "none") return [thumb.getAttribute("aria-label") + ": no focus ring"];
+  const reach = parseFloat(outlineOffset) + parseFloat(outlineWidth);
+  const box = thumb.getBoundingClientRect();
+  const root = thumb.closest('[role="toolbar"], [role="tabpanel"]');
+  if (root === null) return [thumb.getAttribute("aria-label") + ": in no toolbar or panel"];
+  const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const under = [];
+  while (texts.nextNode()) {
+    const text = texts.currentNode;
+    const parent = text.parentElement;
+    if (!parent.checkVisibility({ visibilityProperty: true }) || parent.closest(".mantine-Slider-label") !== null) continue;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const over = [...range.getClientRects()].some((words) => words.width > 0 && words.left < box.right + reach && words.right > box.left - reach && words.top < box.bottom + reach && words.bottom > box.top - reach);
+    if (over) under.push(thumb.getAttribute("aria-label") + " over " + parent.textContent);
+  }
+  return under;
+})()`;
 /** The narrowest window with the workbench's docks, which a phone has not. */
 const NARROWEST_DOCKED = { height: 1024, width: 768 } as const;
 /** The state whose tooltips belong to a dock. */
@@ -171,6 +197,29 @@ for (const size of ["phone", "laptop"] as const) {
     const speed = page.getByRole("slider", { name: "Speed" });
     await speed.press("Home");
     await expect(speed).toHaveAttribute("aria-valuetext", "1 tick per second");
+  });
+}
+
+for (const window of [WINDOWS.laptop, WINDOWS.phone, SMALLEST_PHONE]) {
+  test(`no slider's thumb or focus ring lies over the words beside it at either end of its track in a window ${String(window.width)} wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(window);
+    await REACH["a model's world"](page);
+    const sliders = page.getByRole("slider").filter({ visible: true });
+    const count = await sliders.count();
+    expect(count).toBeGreaterThan(0);
+    const ends = Array.from({ length: count }, (_, index) =>
+      ENDS.map((end) => ({ end, slider: sliders.nth(index) })),
+    ).flat();
+    const under = await ends.reduce<Promise<readonly string[]>>(async (before, { end, slider }) => {
+      const found = await before;
+      await slider.scrollIntoViewIfNeeded();
+      await slider.press(end);
+
+      return [...found, ...(await page.evaluate<readonly string[]>(WORDS_UNDER_THUMB))];
+    }, Promise.resolve([]));
+    expect(under).toEqual([]);
   });
 }
 
