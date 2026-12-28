@@ -63,7 +63,7 @@ jobs:
       - if: ${{ always() && matrix.engine == 'chromium' }}
         run: pnpm exec prettier --check e2e/floating-fit.e2e.spec.ts e2e/splitter-hit.e2e.spec.ts e2e/support/shard-costs.json app/src/components/stage.css.ts
       - if: ${{ always() && matrix.engine == 'chromium' }}
-        run: pnpm exec eslint e2e/floating-fit.e2e.spec.ts e2e/splitter-hit.e2e.spec.ts app/src/components/stage.css.ts
+        run: pnpm exec eslint --max-warnings 0 e2e/floating-fit.e2e.spec.ts e2e/splitter-hit.e2e.spec.ts app/src/components/stage.css.ts
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: "shots-${{ matrix.engine }}", path: ".cache/shots\ntest-results", include-hidden-files: true, retention-days: 7 }
