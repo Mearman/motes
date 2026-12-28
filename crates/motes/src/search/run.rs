@@ -4,6 +4,7 @@ use crate::error::{Error, Result};
 use crate::search::objective::Evaluation;
 pub use crate::search::objective::Metrics;
 use crate::search::objective::{Aggregate, ObjectiveSpec, objective_values, validate_objectives};
+use crate::search::observe::missing_metric;
 use crate::search::parameter::{Candidate, ParameterSpace, Values, validate_space};
 use crate::search::replicates::replicate_seed;
 use crate::search::searcher::{Searcher, SearcherContext};
@@ -17,8 +18,8 @@ pub type Model = dyn Fn(&Values, u32) -> Result<Metrics> + Send + Sync;
 /// Builds the searcher of a search from its context. It is called afresh for every run, so a resumed search starts from a new searcher and replays the log into it.
 pub type SearcherFactory = dyn Fn(&SearcherContext) -> Result<Box<dyn Searcher>> + Send + Sync;
 
-/// The work an executor runs over each job: one run of the model.
-pub type Work = dyn Fn(&Job) -> Result<EvaluationRecord> + Send + Sync;
+/// The work an executor runs over each job: one run of the model. It may borrow, so an executor can hand its own work over to another around the work it was given.
+pub type Work<'a> = dyn Fn(&Job) -> Result<EvaluationRecord> + Send + Sync + 'a;
 
 /// One run to perform: a candidate and which replicate it is.
 #[derive(Debug, Clone, PartialEq)]
@@ -50,7 +51,7 @@ pub trait Executor: Send + Sync {
     /// # Errors
     ///
     /// The first error `work` returns, or the executor's own failure.
-    fn map(&self, jobs: &[Job], work: &Work) -> Result<Vec<EvaluationRecord>>;
+    fn map(&self, jobs: &[Job], work: &Work<'_>) -> Result<Vec<EvaluationRecord>>;
 }
 
 /// Runs the work one job at a time, in order.
@@ -58,7 +59,7 @@ pub trait Executor: Send + Sync {
 pub struct SequentialExecutor;
 
 impl Executor for SequentialExecutor {
-    fn map(&self, jobs: &[Job], work: &Work) -> Result<Vec<EvaluationRecord>> {
+    fn map(&self, jobs: &[Job], work: &Work<'_>) -> Result<Vec<EvaluationRecord>> {
         jobs.iter().map(work).collect()
     }
 }
@@ -67,7 +68,10 @@ impl Executor for SequentialExecutor {
 pub const DEFAULT_BATCH_SIZE: usize = 8;
 
 /// A search: the space, the objectives, the searcher, the model and how much to spend.
+///
+/// [`SearchOptions::new`] makes one, with the settings most searches leave alone at their defaults; the `with_` methods and the fields change them.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct SearchOptions {
     /// The parameters.
     pub space: ParameterSpace,
@@ -169,6 +173,12 @@ pub(crate) fn check_metrics(metrics: Metrics) -> Result<Metrics> {
         return Err(Error::Range(format!("metric {name} is not finite")));
     }
     Ok(metrics)
+}
+
+/// The refusal of a metric a run did not report.
+pub(crate) fn unreported(metrics: &Metrics, metric: &str) -> Error {
+    let reported = metrics.keys().map(String::as_str);
+    Error::Range(missing_metric("the model", reported, metric, "observe the run"))
 }
 
 /// Runs a search to its budget or until the searcher has no more to offer.
@@ -299,9 +309,11 @@ fn run_with_log(options: &SearchOptions, prior_log: &[EvaluationRecord]) -> Resu
                 let samples = own
                     .iter()
                     .map(|record| {
-                        record.metrics.get(&spec.name).copied().ok_or_else(|| {
-                            Error::Range(format!("the model returned no metric {}", spec.name))
-                        })
+                        record
+                            .metrics
+                            .get(&spec.name)
+                            .copied()
+                            .ok_or_else(|| unreported(&record.metrics, &spec.name))
                     })
                     .collect::<Result<Vec<f64>>>()?;
                 aggregated

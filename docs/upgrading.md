@@ -2,6 +2,20 @@
 
 > What to change in code written against an earlier release. It is for users of the packages. The [GitHub releases](https://github.com/Mearman/motes/releases) list every change.
 
+## To 8.0
+
+### An observation needs two samples
+
+A search, a check or a run whose observation samples each run once is refused, in every package and in the command line: the spread, the drift and the crossings of one sample are 0, which reads as a metric that stands still. Start the observation earlier or sample more often.
+
+### Rust: a search and a check are made with `new`
+
+`SearchOptions` gained `aggregate`, how a candidate's replicates become the value of each objective, and is now `#[non_exhaustive]`, so a later setting breaks no program. A program that writes one as a literal (`SearchOptions { .. }`) no longer compiles: call `SearchOptions::new` and set the rest with `with_executor`, `with_batch_size` and `with_aggregate`, or through the fields. `aggregate` starts as the mean, which is how every search judged a candidate before.
+
+`CheckOptions` is `#[non_exhaustive]` too: make it with `CheckOptions::new` and set the rest with its `with_` methods or through the fields.
+
+`Work`, the work an `Executor` is given, now has a lifetime. An executor that spells its `map` with `work: &Work` still compiles; write `&Work<'_>` where the lint `elided_lifetimes_in_paths` is on.
+
 ## To 6.9
 
 ### Models have new defaults

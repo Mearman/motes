@@ -637,7 +637,7 @@ fn options(create: &Arc<SearcherFactory>) -> SearchOptions {
 struct ReverseExecutor;
 
 impl Executor for ReverseExecutor {
-    fn map(&self, jobs: &[Job], work: &Work) -> MotesResult<Vec<EvaluationRecord>> {
+    fn map(&self, jobs: &[Job], work: &Work<'_>) -> MotesResult<Vec<EvaluationRecord>> {
         let mut results: Vec<EvaluationRecord> =
             jobs.iter().rev().map(work).collect::<MotesResult<_>>()?;
         results.reverse();

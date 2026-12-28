@@ -4,9 +4,9 @@
 //!
 //! Requests arrive as JSON text and are read straight into these types, never through a [`serde_json::Value`], whose objects sort their keys: the order of a space's parameters is part of the search.
 
-use motes::model::{ModelDefinition, model_by_id, observe_model, resolve_values};
+use motes::model::{ModelDefinition, instantiate, model_by_id, observe_model, resolve_values};
 use motes::search::objective::{Aggregate, ObjectiveSpec};
-use motes::search::observe::Observation;
+use motes::search::observe::{Observation, missing_metric};
 use motes::search::parameter::{ParameterSpace, ParameterSpec, ParameterValue, Values};
 use motes::search::run::{DEFAULT_BATCH_SIZE, Metrics, SearcherFactory};
 use motes::search::searcher::{Searcher, SearcherContext};
@@ -22,6 +22,7 @@ use motes::search::searchers::reproduction::Reproduction;
 use motes::search::searchers::sobol::{SobolOptions, SobolSearcher};
 use motes::{Error, Result, js};
 use serde::Deserialize;
+use serde_path_to_error::Segment;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -36,11 +37,70 @@ const MIN_GRID_LEVELS: usize = 2;
 
 /// Reads JSON text into a request type.
 ///
+/// A binding writes the text itself from the objects its caller gave, so a refusal names the field of those objects at fault, as in `observe: missing field`, in words of JavaScript and Python rather than of Rust. Only text that is no JSON is refused with the place where it breaks.
+///
 /// # Errors
 ///
-/// [`Error::Range`] with the reader's message when the text is not that type.
+/// [`Error::Range`] saying what is wrong when the text is not that type.
 pub fn parse<T: for<'de> Deserialize<'de>>(text: &str) -> Result<T> {
-    serde_json::from_str(text).map_err(|error| Error::Range(error.to_string()))
+    let mut reader = serde_json::Deserializer::from_str(text);
+    let request = serde_path_to_error::deserialize(&mut reader)
+        .map_err(|error| Error::Range(refusal(&error)))?;
+    reader.end().map_err(|error| Error::Range(error.to_string()))?;
+    Ok(request)
+}
+
+/// What a refusal says of the field at fault, in the words of the objects a caller writes.
+fn refusal(error: &serde_path_to_error::Error<serde_json::Error>) -> String {
+    let reason = error.inner();
+    let written = reason.to_string();
+    if !reason.is_data() {
+        return written;
+    }
+    let place = format!(" at line {} column {}", reason.line(), reason.column());
+    let message = written.strip_suffix(&place).map_or_else(|| plain_words(&written), plain_words);
+    let mut path = String::new();
+    for segment in error.path() {
+        match segment {
+            Segment::Seq { index } => path = format!("{path}[{index}]"),
+            // A field that is not known is named by the message, so the path stops at what holds it.
+            Segment::Map { key } if message.starts_with(&format!("unknown field `{key}`")) => {}
+            Segment::Map { key } if path.is_empty() => path.push_str(key),
+            Segment::Map { key } => path = format!("{path}.{key}"),
+            Segment::Enum { .. } | Segment::Unknown => {}
+        }
+    }
+    if path.is_empty() { message } else { format!("{path}: {message}") }
+}
+
+/// The reader's words for what it expected, each with the words a caller knows it by.
+const EXPECTED: [(&str, &str); 7] = [
+    ("u32", WHOLE_NUMBER),
+    ("u64", WHOLE_NUMBER),
+    ("usize", WHOLE_NUMBER),
+    ("f64", "a number"),
+    ("a sequence", "a list"),
+    ("a map", "an object"),
+    ("a boolean", "true or false"),
+];
+const WHOLE_NUMBER: &str = "a whole number, 0 or more";
+/// What the reader calls a type of this crate that callers write as an object.
+const OBJECTS: [&str; 3] = ["struct ", "internally tagged enum ", "struct variant "];
+
+/// A reader's message without the names of Rust types: `invalid type: integer `5`, expected a sequence` becomes `invalid type: `5`, expected a list`.
+fn plain_words(message: &str) -> String {
+    let message = message.replacen("unknown variant ", "unknown value ", 1);
+    let Some((found, expected)) = message.rsplit_once(", expected ") else {
+        return message;
+    };
+    let found = ["integer ", "floating point ", "string ", "boolean "]
+        .iter()
+        .fold(found.to_owned(), |text, kind| text.replacen(&format!(": {kind}"), ": ", 1));
+    let known = EXPECTED.iter().find(|(name, _)| *name == expected).map(|(_, words)| *words);
+    let object = OBJECTS.iter().any(|kind| expected.starts_with(kind)).then_some("an object");
+    let plain = known.or(object);
+    let expected = plain.unwrap_or(expected);
+    format!("{found}, expected {expected}")
 }
 
 /// Writes a value as JSON text, every double to the bits it holds (`-0` as `-0.0`).
@@ -54,7 +114,11 @@ pub fn write<T: serde::Serialize>(value: &T) -> Result<String> {
 
 /// A narrower range for one parameter of a model: `{"min", "max"}` for a real or integer parameter, keeping its scale and unit, or `{"choices"}` for any parameter.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(untagged, deny_unknown_fields)]
+#[serde(
+    untagged,
+    deny_unknown_fields,
+    expecting = "expected an object of min and max, or of choices"
+)]
 pub enum RangeRequest {
     /// The interval `[min, max]`.
     Interval {
@@ -98,7 +162,10 @@ impl ReproductionRequest {
 
 /// Grid levels: one count for every real and integer parameter, or a count per parameter name.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(untagged)]
+#[serde(
+    untagged,
+    expecting = "expected levels as a whole number, or as an object of one for each parameter"
+)]
 pub enum LevelsRequest {
     /// The same count for every parameter.
     All(usize),
@@ -389,6 +456,40 @@ impl ModelSubject {
             chosen.insert(name, value.clone());
         }
         observe_model(&self.model, &chosen, seed, self.ticks, self.observe)
+    }
+
+    /// Checks before any run that a metric is not a statistic of runs nobody observes, the one missing metric its name gives away. The model is built only for such a name.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Range`] saying how to observe the runs; whatever building the model returns.
+    pub fn check_observed(&self, metric: &str) -> Result<()> {
+        if self.observe.is_some() || !metric.contains('.') {
+            return Ok(());
+        }
+        let mut instance = instantiate(&self.model, &self.fixed, 0)?;
+        self.check_metric(&instance.metrics()?, metric)
+    }
+
+    /// Checks that the metrics of a run of the model have one it is judged by.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Range`] with the metrics there are, or with how to observe the runs when the metric is a statistic.
+    pub fn check_metric(&self, reported: &Metrics, metric: &str) -> Result<()> {
+        if reported.contains_key(metric) {
+            return Ok(());
+        }
+        let window = Observation::suggested(self.ticks);
+        Err(Error::Range(missing_metric(
+            &self.model.id,
+            reported.keys().map(String::as_str),
+            metric,
+            &format!(
+                r#"give observe, as in {{"from": {}, "every": {}}}"#,
+                window.from, window.every
+            ),
+        )))
     }
 }
 

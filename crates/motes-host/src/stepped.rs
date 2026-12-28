@@ -76,7 +76,7 @@ impl Frontier {
 }
 
 impl Executor for Frontier {
-    fn map(&self, jobs: &[Job], work: &Work) -> Result<Vec<EvaluationRecord>> {
+    fn map(&self, jobs: &[Job], work: &Work<'_>) -> Result<Vec<EvaluationRecord>> {
         let missing: Vec<Job> = jobs
             .iter()
             .filter(|job| {
@@ -121,9 +121,12 @@ impl SteppedSearch {
     ///
     /// # Errors
     ///
-    /// [`Error::Range`] for an invalid request, including settings the searcher refuses.
+    /// [`Error::Range`] for an invalid request, including settings the searcher refuses and an objective that is a statistic of runs the request does not observe.
     pub fn new(request: SearchRequest) -> Result<Self> {
         let subject = request.subject().resolve()?;
+        if let Some(model) = &subject.model {
+            request.objectives.iter().try_for_each(|spec| model.check_observed(&spec.name))?;
+        }
         let shard = request.shard.unwrap_or(Shard::WHOLE).validate()?;
         // Never called: the frontier executor answers every run from the log or stops the replay.
         let evaluate: Arc<Model> = Arc::new(|_: &Values, _: u32| {
@@ -193,6 +196,14 @@ impl SteppedSearch {
         self.finished.is_some()
     }
 
+    /// Checks that a run of the search's model reports every objective, so a metric nobody reports is refused at the first run rather than once a whole batch is known.
+    fn check_objectives(&self, metrics: &Metrics) -> Result<()> {
+        self.model.iter().try_for_each(|model| {
+            let mut objectives = self.options.objectives.iter();
+            objectives.try_for_each(|spec| model.check_metric(metrics, &spec.name))
+        })
+    }
+
     /// Hands out up to `count` runs of the frontier not yet handed out. None when the search is done, or when every run of the frontier is out and the search waits for their records.
     ///
     /// # Errors
@@ -224,7 +235,7 @@ impl SteppedSearch {
     ///
     /// # Errors
     ///
-    /// [`Error::Range`] for a record of a run not handed out or already told, with other values or another seed than the run handed out, or with a metric that is not finite.
+    /// [`Error::Range`] for a record of a run not handed out or already told, with other values or another seed than the run handed out, or with a metric that is not finite or without an objective of the search.
     pub fn tell(&mut self, records: Vec<EvaluationRecord>) -> Result<()> {
         for record in records {
             let key = (record.candidate.id, record.replicate);
@@ -248,6 +259,7 @@ impl SteppedSearch {
             if let Some((name, _)) = record.metrics.iter().find(|(_, value)| !value.is_finite()) {
                 return Err(Error::Range(format!("metric {name} is not finite")));
             }
+            self.check_objectives(&record.metrics)?;
             self.issued.remove(&key);
             self.known.insert(key, record);
         }
@@ -275,6 +287,7 @@ impl SteppedSearch {
             .into_iter()
             .map(|run| {
                 let metrics = model.evaluate(&run.candidate.values, run.seed)?;
+                self.check_objectives(&metrics)?;
                 Ok(EvaluationRecord {
                     candidate: run.candidate,
                     replicate: run.replicate,

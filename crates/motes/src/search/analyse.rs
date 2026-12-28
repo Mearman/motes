@@ -5,7 +5,7 @@
 use crate::error::{Error, Result};
 use crate::search::parameter::{Candidate, ParameterSpace, decode_unit, validate_space};
 use crate::search::replicates::{mean, replicate_seed};
-use crate::search::run::{EvaluationRecord, Executor, Job, Model, SequentialExecutor};
+use crate::search::run::{EvaluationRecord, Executor, Job, Model, SequentialExecutor, unreported};
 use crate::search::sensitivity::morris::{
     MorrisIndices, MorrisOptions, morris_design, morris_indices,
 };
@@ -243,9 +243,8 @@ pub fn replicate_means(
     for record in records {
         match record.metrics.get(metric) {
             Some(value) if value.is_finite() => values.push(*value),
-            _ => {
-                return Err(Error::Range(format!("the model returned no finite metric {metric}")));
-            }
+            Some(_) => return Err(Error::Range(format!("metric {metric} is not finite"))),
+            None => return Err(unreported(&record.metrics, metric)),
         }
     }
     values.chunks(per_point).map(mean).collect()

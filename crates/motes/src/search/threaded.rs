@@ -44,7 +44,12 @@ impl ThreadedExecutor {
 
 type Outcome = (usize, Result<EvaluationRecord>);
 
-fn work_loop(jobs: &[Job], work: &Work, next: &AtomicUsize, failed: &AtomicBool) -> Vec<Outcome> {
+fn work_loop(
+    jobs: &[Job],
+    work: &Work<'_>,
+    next: &AtomicUsize,
+    failed: &AtomicBool,
+) -> Vec<Outcome> {
     let mut done = Vec::new();
     while !failed.load(Ordering::SeqCst) {
         let index = next.fetch_add(1, Ordering::SeqCst);
@@ -59,7 +64,7 @@ fn work_loop(jobs: &[Job], work: &Work, next: &AtomicUsize, failed: &AtomicBool)
 }
 
 impl Executor for ThreadedExecutor {
-    fn map(&self, jobs: &[Job], work: &Work) -> Result<Vec<EvaluationRecord>> {
+    fn map(&self, jobs: &[Job], work: &Work<'_>) -> Result<Vec<EvaluationRecord>> {
         let next = AtomicUsize::new(0);
         let failed = AtomicBool::new(false);
         let count = self.workers.min(jobs.len());
