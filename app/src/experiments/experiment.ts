@@ -416,7 +416,8 @@ export function commandLine(experiment: Experiment): CommandLine | undefined {
     const { every, from } = experiment.observe;
     words.push("--observe", `${String(from)}:${String(every)}`);
   }
-  if (experiment.aggregate !== undefined) {
+  // The command line refuses to judge a candidate by the worst of one run, which is its mean too.
+  if (experiment.aggregate !== undefined && experiment.replicates > 1) {
     words.push("--aggregate", experiment.aggregate);
   }
   words.push(
