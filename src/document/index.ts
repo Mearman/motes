@@ -9,6 +9,7 @@ export type { CheckResult } from "./check.ts";
 export { VALIDATION_RULES } from "./diagnostics.ts";
 export type { Diagnostic, DocumentPath, RuleId } from "./diagnostics.ts";
 export {
+  CONSTANT_NAME_PATTERN,
   IDENTIFIER_PATTERN,
   NAME_PATTERN,
   RESERVED_FIELD_NAMES,
