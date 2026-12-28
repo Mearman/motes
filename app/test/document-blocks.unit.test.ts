@@ -259,7 +259,7 @@ describe("the block language", () => {
     },
   );
 
-  it("offers each category's declarations in the order of the design's block table", () => {
+  it("offers each category's declarations in the order of the design's block table, but a constant with the parameters it is worked out from", () => {
     const kindOf = new Map(
       BLOCK_KINDS.flatMap(({ form, kind }) =>
         form === "declaration" ? BLOCK_SPECS[kind].map((spec) => [spec.type, kind] as const) : [],
@@ -269,7 +269,7 @@ describe("the block language", () => {
       const rows = blocks.flatMap((block) => {
         const kind = kindOf.get(block.type);
 
-        return kind === undefined ? [] : [BLOCK_CATALOGUE[kind].row];
+        return kind === undefined || kind === "constant" ? [] : [BLOCK_CATALOGUE[kind].row];
       });
 
       return rows.some((row, index) => rows.slice(0, index).some((earlier) => earlier > row))
