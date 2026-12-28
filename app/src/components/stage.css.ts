@@ -134,8 +134,9 @@ export const tickSlider = style({ flex: 1, minWidth: 0 });
 /** The speed with its label and value, which on a phone takes half of the second row beside the scrubber. */
 export const speedGroup = style({ "@media": { [NARROW]: { flex: "1 1 0", minWidth: 0 } } });
 
-/** The speed slider, which on a phone takes what its label and value leave of its half of the row. */
+/** The speed slider, which on a phone takes what its label and value leave of its half of the row; it keeps the room the thumb at the start of its track overhangs it by, so the thumb and its focus ring are never over the words before it, which are the label alone where the value is hidden. */
 export const speedSlider = style({
+  marginInlineStart: rem(THUMB_OVERHANG_PX),
   width: rem(SPEED_WIDTH_PX),
   "@media": { [NARROW]: { flex: 1, minWidth: 0, width: "auto" } },
 });
