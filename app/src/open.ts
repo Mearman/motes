@@ -12,7 +12,8 @@ import { findModel as registered } from "./catalogue.ts";
 import type { CodeLanguage, TypedCode } from "./document-editor/controller.ts";
 import { codeLanguageOf, MODEL_CODE_IMPORTS } from "./runtime/code-language.ts";
 import { templates } from "./templates.ts";
-import { myModelsHash, parseRoute } from "./route.ts";
+import { OLD_LINKS_HELP } from "./repository.ts";
+import { modelHash, myModelsHash, parseRoute } from "./route.ts";
 import type { Route } from "./route.ts";
 import { documentModel, printedModel, shownModel, valuesFor } from "./runtime/printed.ts";
 import { BLANK_DOCUMENT } from "./my-models/blank.ts";
@@ -56,9 +57,13 @@ export type Opened =
       readonly message: string;
       /** Where the way back leads, for a problem met on the way from another page than the library. */
       readonly back?: WayBack;
+      /** What can be opened in its place. */
+      readonly instead?: WayBack;
+      /** Where to read what to do about it. */
+      readonly help?: WayBack;
     };
 
-/** A way back from a page that cannot be shown. */
+/** A way on from a page that cannot be shown. */
 export interface WayBack {
   readonly href: string;
   readonly label: string;
@@ -193,7 +198,20 @@ async function readState(
     return { kind: "read", state: await decodeState(text, deflateCodec, templates) };
   } catch (error) {
     if (error instanceof UrlStateVersionError || error instanceof UrlStateTemplateError) {
-      return problem("This link is from another version", error.message);
+      const current = error instanceof UrlStateTemplateError ? registered(error.id) : undefined;
+
+      return {
+        ...problem(
+          "This link is from another version",
+          `${error.message} The release that made the link can still open it, so keep the link if you want what it holds.`,
+        ),
+        help: { href: OLD_LINKS_HELP, label: "How to open it" },
+        ...(current === undefined
+          ? {}
+          : {
+              instead: { href: modelHash(current.id), label: `Open the current ${current.title}` },
+            }),
+      };
     }
     if (error instanceof UrlStateError) {
       return problem("This link cannot be read", error.message);
@@ -235,7 +253,7 @@ async function openMine(
   const read = await readState(route.state);
 
   return read.kind === "problem"
-    ? mineProblem(read.title, read.message)
+    ? { ...read, back: TO_MY_MODELS }
     : openDocument(document, read.state, { saved: id });
 }
 

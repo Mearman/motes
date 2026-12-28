@@ -264,7 +264,11 @@ export function ModelPage(props: ModelPageProps): ReactElement {
     return <ModelSkeleton heading={awaitedHeading(route)} />;
   }
   if (opened.kind === "problem") {
-    return <ProblemState back={opened.back} message={opened.message} title={opened.title} />;
+    const { back, help, instead, message, title } = opened;
+
+    return (
+      <ProblemState back={back} help={help} instead={instead} message={message} title={title} />
+    );
   }
   if (opened.kind === "code") {
     return (
