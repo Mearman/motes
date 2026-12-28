@@ -130,7 +130,7 @@ The report also holds the memory each register pointed at, so an object that was
 
 A WebKit page that stops answering without crashing is ended by the failed check itself, so its stacks are kept the same way: `abortedForStacks` in the check's `stall-diagnostics` attachment lists the processes, and the reports are named by them. A process killed for want of memory leaves no stack, and the kernel's lines on it are in `kernel.txt`.
 
-[`e2e/offline.e2e.spec.ts`](../e2e/offline.e2e.spec.ts) checks a deployed site in place of a local build when `MOTES_DEPLOYED_URL` names it, as CI does after each deployment. Nothing is built or served locally then, but the WebAssembly package is still needed. The address must be the one Pages serves the site at, which CI reads from the Pages API, since the check counts any request to another origin, a redirect's target included, as a fault:
+[`e2e/offline.e2e.spec.ts`](../e2e/offline.e2e.spec.ts) checks a deployed site in place of a local build when `MOTES_DEPLOYED_URL` names it, as CI does after each deployment. Nothing is built or served locally then, but the WebAssembly package is still needed. The results it expects are the checkout's own, so check out the commit the site's `version.json` names: another commit's models and links can differ. CI leaves a site that a later push has replaced to that push's own run. The address must be the one Pages serves the site at, which CI reads from the Pages API, since the check counts any request to another origin, a redirect's target included, as a fault:
 
 ```sh
 MOTES_DEPLOYED_URL="$(gh api repos/Mearman/motes/pages --jq .html_url)" pnpm exec playwright test e2e/offline.e2e.spec.ts

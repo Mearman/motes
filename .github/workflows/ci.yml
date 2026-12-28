@@ -757,7 +757,7 @@ jobs:
         if: steps.order.outputs.live != 'newer'
         uses: actions/deploy-pages@v5
 
-  # Waits until the build Pages serves is this commit's or a descendant of it on main and the site serves every file of that build's precache manifest and page as the build made it (the CDN can answer a file of a live build with a cached 404 for as long as its max-age), apart from the container the browsers run in: the wait script needs the GitHub CLI and jq, which the runner has and the Playwright image does not. Pages serves a deployment some time after it is made and caches responses for minutes, and a later push may replace this commit's deployment (or deploy first) before the check starts; the build the spec runs against is logged.
+  # Waits until the build Pages serves is this commit's or a descendant of it on main and the site serves every file of that build's precache manifest and page as the build made it (the CDN can answer a file of a live build with a cached 404 for as long as its max-age), apart from the container the browsers run in: the wait script needs the GitHub CLI and jq, which the runner has and the Playwright image does not. Pages serves a deployment some time after it is made and caches responses for minutes, and a later push may replace this commit's deployment (or deploy first) before the check starts.
   pages-live:
     name: Deployed site live
     needs: pages-deploy
@@ -766,18 +766,14 @@ jobs:
     timeout-minutes: 20
     env:
       MOTES_DEPLOYED_URL: ${{ needs.pages-deploy.outputs.page_url }}
-    # The build the wait found live, which each browser job then waits to see served steadily before it starts.
-    outputs:
-      build: ${{ steps.wait.outputs.build }}
     steps:
       - uses: actions/checkout@v7
       - name: Wait for this commit's build, or a later one, to be live
-        id: wait
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/live-build.sh wait "$MOTES_DEPLOYED_URL" "$GITHUB_SHA"
 
-  # The live site, once the build Pages serves is this commit's or a later one's: one visit caches everything, then every route, a model, a Python model and an experiment run with the network cut, in each of three engines in a job of its own. A failure here fails the run, since it is the deployed app that is broken.
+  # The live site, while the build Pages serves is this commit's: one visit caches everything, then every route, a model, a Python model and an experiment run with the network cut, in each of three engines in a job of its own. A failure here fails the run, since it is the deployed app that is broken. A later push's build is checked by that push's own run and not here: the spec's digests and links are its own commit's, which another build need not share.
   pages-offline:
     name: Deployed site offline (${{ matrix.engine }})
     needs: [pages-deploy, pages-live]
@@ -795,7 +791,6 @@ jobs:
     env:
       HOME: /root
       MOTES_DEPLOYED_URL: ${{ needs.pages-deploy.outputs.page_url }}
-      MOTES_LIVE_BUILD: ${{ needs.pages-live.outputs.build }}
     steps:
       - uses: actions/checkout@v7
       # The spec computes the expected digests and logs with the engine in Node.
@@ -817,15 +812,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # A browser process that crashes leaves no error in the page or its workers, only Playwright's "Target crashed", so the system is asked to keep its stack (`scripts/browser-crashes.ts`).
       - run: node scripts/browser-crashes.ts arm
-      # The host can still answer a request with a 503 for a short time after a deployment, which the spec's strict fault check rightly counts as a fault. The site is served steadily, with the build the previous job found live or a later one that replaced it while this job was queued, before the browser starts (`scripts/live-site-ready.ts` holds the bounds).
-      # The same step runs the spec and, when a newer push's deployment replaced the site under a failing run, checks that deployment in its turn; a run that fails against an unchanged site fails the job.
+      # The host can still answer a request with a 503 for a short time after a deployment, which the spec's strict fault check rightly counts as a fault. The site is served steadily with this commit's build before the browser starts (`scripts/live-site-ready.ts` holds the bounds).
+      # The same step runs the spec, and leaves the site to a newer push's own run when its deployment replaced this commit's before the spec or under a failing one; a run that fails against an unchanged site fails the job.
       # Under a display, as the pull request's browser jobs run, so Firefox draws as it does there.
-      - name: Check the live site offline once it serves every file steadily
+      - id: offline
+        name: Check the live site offline once it serves every file steadily
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/check-live-site.ts "$MOTES_DEPLOYED_URL" "$MOTES_LIVE_BUILD" xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts --project=${{ matrix.engine }}
-      # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`).
-      - run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
+        run: node scripts/check-live-site.ts "$MOTES_DEPLOYED_URL" "$GITHUB_SHA" xvfb-run --auto-servernum pnpm exec playwright test e2e/offline.e2e.spec.ts --project=${{ matrix.engine }}
+      # A run in which any check was skipped fails here, whatever the checks reported: a skip is never a pass (`scripts/assert-no-skipped-tests.ts`). There is no report of a build that a later one replaced.
+      - if: ${{ steps.offline.outputs.checked == 'true' }}
+        run: node scripts/assert-no-skipped-tests.ts test-results/playwright.json
       - if: ${{ !success() }}
         run: node scripts/browser-crashes.ts collect test-results/crash-reports
       # A failing check leaves its trace, the report and the service worker's install state, so a first visit that never became ready leaves evidence.

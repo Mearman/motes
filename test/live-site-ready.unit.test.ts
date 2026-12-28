@@ -9,6 +9,7 @@ import {
   liveSiteFiles,
   type Fetched,
   type Outcome,
+  type Verdict,
 } from "../scripts/live-site-ready.ts";
 
 const SITE = "https://example.com/motes/";
@@ -173,25 +174,21 @@ describe("waiting for the live site", () => {
     expect(outcome.ok).toBe(true);
   });
 
-  it("passes against a later build that replaced the expected one before the wait began, and names it", async () => {
-    const { outcome, sleeps } = await poll((url, round) =>
-      url.endsWith("version.json") ? { build: LATER_BUILD, status: 200 } : served(url, round),
+  it("ends at once with a later build that replaced the expected one, whatever the files listed for the expected one answer", async () => {
+    const { outcome, sleeps } = await poll((url) =>
+      url.endsWith("version.json") ? { build: LATER_BUILD, status: 200 } : { status: 404 },
     );
-    expect(outcome).toEqual({ build: LATER_BUILD, ok: true, rounds: CONSECUTIVE_ROUNDS });
-    expect(sleeps).toHaveLength(CONSECUTIVE_ROUNDS - 1);
+    expect(outcome).toEqual({ build: LATER_BUILD, ok: true, rounds: 1 });
+    expect(sleeps).toEqual([]);
   });
 
-  it("starts the run of consecutive rounds again when a later build replaces the expected one in the middle of it", async () => {
+  it("ends with a later build that replaces the expected one in the middle of the consecutive rounds", async () => {
     const { outcome } = await poll((url, round) =>
       url.endsWith("version.json")
         ? { build: round < CONSECUTIVE_ROUNDS ? BUILD : LATER_BUILD, status: 200 }
         : served(url, round),
     );
-    expect(outcome).toEqual({
-      build: LATER_BUILD,
-      ok: true,
-      rounds: CONSECUTIVE_ROUNDS - 1 + CONSECUTIVE_ROUNDS,
-    });
+    expect(outcome).toEqual({ build: LATER_BUILD, ok: true, rounds: CONSECUTIVE_ROUNDS });
   });
 
   it("waits while the version file names no build, then fails", async () => {
@@ -265,24 +262,32 @@ describe("listing the files of the live site", () => {
 
 describe("checking the live site", () => {
   /**
-   * Runs the check against a site whose deployment and check are scripted.
+   * Runs a commit's check against a site whose builds, deployment and check are scripted.
+   * @param builds - The build the site settles on at each wait for it, in order.
    * @param deployments - What identifies the site's deployment at each reading of it, in order.
    * @param passes - Whether each run of the check passes, in order.
    * @returns The outcome and the number of runs made.
    */
   async function check(
+    builds: readonly string[],
     deployments: readonly string[],
     passes: readonly boolean[],
-  ): Promise<{ outcome: Outcome; runs: number }> {
+  ): Promise<{ outcome: Verdict; runs: number }> {
+    const settled = builds.values();
     const readings = deployments.values();
     const results = passes.values();
     let runs = 0;
     const outcome = await checkLiveSite({
       awaitSite: async () => {
         await Promise.resolve();
+        const { done, value } = settled.next();
+        if (done === true) {
+          throw new Error("the site was waited for more often than expected");
+        }
 
-        return { build: BUILD, ok: true, rounds: CONSECUTIVE_ROUNDS };
+        return { build: value, ok: true, rounds: CONSECUTIVE_ROUNDS };
       },
+      commit: BUILD,
       deployment: async () => {
         await Promise.resolve();
         const { done, value } = readings.next();
@@ -304,22 +309,38 @@ describe("checking the live site", () => {
   }
 
   it("passes on one run that passes", async () => {
-    const { outcome, runs } = await check(["first"], [true]);
-    expect(outcome.ok).toBe(true);
+    const { outcome, runs } = await check([BUILD], ["first"], [true]);
+    expect(outcome).toEqual({ build: BUILD, checked: true, ok: true });
     expect(runs).toBe(1);
   });
 
   it("fails on one run that fails while the deployment stays the same", async () => {
-    const { outcome, runs } = await check(["first", "first"], [false]);
+    const { outcome, runs } = await check([BUILD], ["first", "first"], [false]);
     expect(outcome.ok).toBe(false);
     expect(runs).toBe(1);
   });
 
-  it("checks the new deployment when one replaced the site under a failing run, and takes its result", async () => {
-    const passing = await check(["first", "second", "second"], [false, true]);
-    expect(passing.outcome.ok).toBe(true);
+  it("leaves a later build that is already live to its own run, since the commit's expectations are not that build's", async () => {
+    const { outcome, runs } = await check([LATER_BUILD], [], []);
+    expect(outcome).toEqual({ build: LATER_BUILD, checked: false, ok: true });
+    expect(runs).toBe(0);
+  });
+
+  it("leaves a later build that replaced the site under a failing run to its own run", async () => {
+    const { outcome, runs } = await check([BUILD, LATER_BUILD], ["first", "second"], [false]);
+    expect(outcome).toEqual({ build: LATER_BUILD, checked: false, ok: true });
+    expect(runs).toBe(1);
+  });
+
+  it("checks the commit's build again when it was deployed anew under a failing run, and takes the result", async () => {
+    const passing = await check([BUILD, BUILD], ["first", "second", "second"], [false, true]);
+    expect(passing.outcome).toEqual({ build: BUILD, checked: true, ok: true });
     expect(passing.runs).toBe(2);
-    const failing = await check(["first", "second", "second", "second"], [false, false]);
+    const failing = await check(
+      [BUILD, BUILD],
+      ["first", "second", "second", "second"],
+      [false, false],
+    );
     expect(failing.outcome.ok).toBe(false);
     expect(failing.runs).toBe(2);
   });
@@ -332,6 +353,7 @@ describe("checking the live site", () => {
 
         return { ok: false, reason: "unsettled" };
       },
+      commit: BUILD,
       deployment: async () => {
         await Promise.resolve();
 
