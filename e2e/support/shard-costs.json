@@ -144,6 +144,11 @@
     "firefox": 6,
     "webkit": 6
   },
+  "blocks-first-screen.e2e.spec.ts › blocks drawn before the browser tells their view its size are framed in the room the toolbox leaves them": {
+    "chromium": 3.5,
+    "firefox": 5.2,
+    "webkit": 7.7
+  },
   "blocks-first-screen.e2e.spec.ts › on a desktop the largest model's blocks are shown once those of the first screen are drawn, and the rest follow without moving them": {
     "chromium": 9.6,
     "firefox": 13.9,

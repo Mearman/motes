@@ -1,6 +1,8 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { FIRST_FRAME } from "../app/src/editor/framing.ts";
+import { framing, framingProblems } from "./support/blocks-framing.ts";
+import { storeLayout } from "./support/dock.ts";
 import { test } from "./support/stall-diagnostics.ts";
 
 /** The largest model's document, whose hats run down many screens. */
@@ -88,3 +90,47 @@ for (const window of WINDOWS) {
     expectSamePlaces(whole.canvas, shown.canvas);
   });
 }
+
+/** Has the browser tell the block view of its size only once its blocks are drawn, as on a page slow to lay out, and marks the view when it has. */
+const TELL_THE_SIZE_LATE = `
+  const Observer = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class extends Observer {
+    constructor(told) {
+      super((entries, observer) => {
+        const blocks = entries.map(({ target }) => target).find((target) => target.querySelector(":scope > .injectionDiv") !== null);
+        if (blocks === undefined) {
+          told(entries, observer);
+          return;
+        }
+        const wait = setInterval(() => {
+          if (blocks.dataset.ready !== "true") return;
+          clearInterval(wait);
+          told(entries, observer);
+          blocks.dataset.toldItsSize = "true";
+        });
+      });
+    }
+  };
+`;
+
+test("blocks drawn before the browser tells their view its size are framed in the room the toolbox leaves them", async ({
+  page,
+}) => {
+  await page.addInitScript(TELL_THE_SIZE_LATE);
+  // Beside the stage of this window the blocks have no room for the toolbox, which is put away.
+  await page.setViewportSize({ height: 768, width: 1024 });
+  await storeLayout(page, {
+    active: {},
+    bottomOpen: false,
+    placement: { source: "right" },
+    rightOpen: true,
+    side: "model",
+    sizes: {},
+  });
+  await page.goto("/#/model/seed-dispersal");
+  await expect(page.locator('[data-told-its-size="true"]')).toBeAttached({ timeout: OPEN_MS });
+  const framed = await framing(page);
+  // The model's first blocks fit above the least scale without the toolbox, and are held to the least scale beside it.
+  expect(framed.expected).toBeGreaterThan(FIRST_FRAME.minScale);
+  expect(framingProblems(framed)).toEqual([]);
+});

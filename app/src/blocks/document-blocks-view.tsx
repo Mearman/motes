@@ -279,6 +279,9 @@ class DocumentSession {
   /** Called with how far a document drawn in steps has got after each hat, and with `undefined` once it is whole or dropped. */
   public onProgress: ((progress: DrawProgress | undefined) => void) | undefined;
 
+  /** Called before the blocks are framed, to settle what is beside them, which the frame is fitted to. */
+  public onFraming: (() => void) | undefined;
+
   /** The findings last given, marked again once a document drawn in steps is whole. */
   private diagnostics: readonly Finding[] = [];
 
@@ -454,7 +457,6 @@ class DocumentSession {
       }
       if (this.hidden && this.firstScreenDrawn(drawing)) {
         this.show();
-        this.host.dataset.drawing = "rest";
       }
       progress();
       this.cancelStep =
@@ -492,12 +494,14 @@ class DocumentSession {
   private show(): void {
     this.host.inert = false;
     this.host.style.visibility = "";
-    this.framed = frameFirstScreen(this.workspace);
+    this.host.dataset.drawing = "rest";
+    this.frame();
   }
 
   /** Frames the blocks if they are shown and have not been: a view drawn in a box with no size is framed once it has one. */
   public frame(): void {
     if (!this.framed && !this.hidden) {
+      this.onFraming?.();
       this.framed = frameFirstScreen(this.workspace);
     }
   }
@@ -695,6 +699,16 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     const current = new DocumentSession(workspace, search, first.document, parent);
     session.current = current;
     current.onProgress = setProgress;
+    // The toolbox is shown or put away for the room the view has, which a view that is hidden does not have yet. The first hats can be drawn before the browser first tells the observer below of the view's size, so the frame asks for it as well.
+    const settle = (): void => {
+      if (parent.clientWidth > 0) {
+        flushSync(() => {
+          setRoomy(parent.clientWidth >= TOOLBOX_PX + PHONE_BLOCKS_PX);
+        });
+      }
+      Blockly.svgResize(workspace);
+    };
+    current.onFraming = settle;
     current.draw(first.document);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const listener = (event: Blockly.Events.Abstract): void => {
@@ -734,13 +748,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     workspace.addChangeListener(cue);
     cue();
     const resize = new ResizeObserver(() => {
-      // A view that is hidden has no width to say what fits. The toolbox is shown or put away before the first frame is taken, which is fitted to the room beside it.
-      if (parent.clientWidth > 0) {
-        flushSync(() => {
-          setRoomy(parent.clientWidth >= TOOLBOX_PX + PHONE_BLOCKS_PX);
-        });
-      }
-      Blockly.svgResize(workspace);
+      settle();
       current.frame();
       current.revealWaiting();
       cue();
