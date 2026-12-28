@@ -6,7 +6,7 @@ use crate::cell::{opt_cell_to_js, parse_cell_id, parse_safe_u64, u64_to_js};
 use crate::host::to_js;
 use crate::pass::pack_strokes;
 use motes::model::AgentData;
-use motes::search::observe::{observed_metrics, observed_names};
+use motes::search::observe::{Observation, observed_metrics, observed_names};
 use motes::search::parameter::Values;
 use motes::search::run::{EvaluationRecord, Metrics};
 use motes::{Error, js};
@@ -679,6 +679,16 @@ pub fn observed(samples: &str, last: &str) -> Result<JsValue, JsValue> {
 pub fn observed_run_names(metrics: &str) -> Result<Vec<String>, JsValue> {
     let metrics: Vec<String> = engine(parse(metrics))?;
     Ok(observed_names(metrics.iter().map(String::as_str)))
+}
+
+/// The observation that suits a run of so many ticks (JSON text of a whole number) when nothing more is known of it.
+///
+/// # Errors
+///
+/// A `RangeError` when the text is not a whole number of ticks.
+#[wasm_bindgen(js_name = suggestedObservation)]
+pub fn suggested_observation(ticks: &str) -> Result<JsValue, JsValue> {
+    data(parse(ticks).map(Observation::suggested))
 }
 
 /// The runs of an analysis's design.

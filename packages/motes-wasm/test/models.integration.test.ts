@@ -319,6 +319,10 @@ describe("the step API", () => {
         evaluations?.[0]?.objectives,
       );
       expect(() => motes.observedMetrics([], { alive: 1 })).toThrow(RangeError);
+      // The first fifth is left out and the rest sampled twenty times.
+      const suggestion = { observe: { every: 4, from: 20 }, ticks: 100 };
+      expect(motes.suggestedObservation(suggestion.ticks)).toEqual(suggestion.observe);
+      expect(() => motes.suggestedObservation(-1)).toThrow(RangeError);
     },
   );
 

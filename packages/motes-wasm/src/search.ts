@@ -397,6 +397,16 @@ export function observedNames(metrics: readonly string[]): readonly string[] {
   return engine().observedNames(toEngineJson(metrics));
 }
 
+/**
+ * When to observe a run of so many ticks, when nothing more is known of it: the first fifth, in which most models still show how they were set up, is left out, and the rest is sampled about twenty times.
+ * @param ticks - The ticks the run lasts.
+ * @returns The observation, which {@link runSearch} accepts for a run of one or more ticks.
+ * @throws RangeError when the ticks are not a whole number of 0 or more.
+ */
+export function suggestedObservation(ticks: number): Observation {
+  return engine().suggestedObservation(toEngineJson(ticks));
+}
+
 /** A sensitivity method and its settings. */
 export type MethodSpec =
   | { readonly name: "morris"; readonly levels: number; readonly trajectories: number }
