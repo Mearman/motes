@@ -16,21 +16,22 @@ import {
 import type { Baseline } from "../test/support/baselines.ts";
 import { showOnly, typeProblems, viewFrame } from "./support/views.ts";
 import type { View } from "./support/views.ts";
-import { pythonBudgetMs, pythonWork } from "./support/python-budget.ts";
+import { Pace, startBeats } from "./support/pace.ts";
+import type { Beats } from "./support/pace.ts";
+import { PAGE_BEATS, pythonWork, runBeats } from "./support/python-budget.ts";
 import { pageReady } from "./support/page-ready.ts";
 
 /** The tag that keeps this check out of the engine shards of the rest of the suite, which run it in jobs of their own (`.github/workflows/ci.yml`). */
 const EVERY_MODEL = "@every-model";
 const PREFIX = "#/run/";
-/** How long the address may take to follow the system: it is rewritten after a short pause in changes. */
-const ADDRESS_MS = 10_000;
-/** Opening a model on a loaded machine; this only guards against a hang. */
-const OPEN_MS = 60_000;
+/** No limit on time, given to every wait here, since each is bounded by the beats that pass meanwhile (`e2e/support/pace.ts`): the longest delay a timer can hold. */
+const UNTIMED_MS = 2_147_483_647;
 /** The views of a model's document, in the editor's order. */
 const SHOWN: readonly View[] = ["Blocks", "TypeScript", "Python"];
 
-/** The page every check of a worker shares, with what reads it when a check stalls. */
+/** The page every check of a worker shares, with what reads it when a check stalls and the beats its waits are bounded by. */
 interface Shared {
+  readonly beats: Beats;
   readonly page: Page;
   readonly diagnostics: Collector;
 }
@@ -38,7 +39,7 @@ interface Shared {
 /**
  * One page for every model a worker checks. Starting Pyodide and installing the engine in a fresh page costs far more than the rest of a model's check, and the page keeps its Python worker for as long as it lives, so a page per model paid that start thirty-odd times a shard. A model's page is reached by its route, as a person moves between models, and each check starts from that route's own state. The page is not the fixture `page`, so it is observed here, and a check that does not end as expected carries what the page and its workers were doing.
  */
-const test = base.extend<{ stalls: undefined }, { shared: Shared }>({
+const test = base.extend<{ pace: Pace; stalls: undefined }, { shared: Shared }>({
   shared: [
     async ({ browser }, use, workerInfo) => {
       const { baseURL, userAgent, viewport } = workerInfo.project.use;
@@ -47,12 +48,27 @@ const test = base.extend<{ stalls: undefined }, { shared: Shared }>({
         ...(userAgent === undefined ? {} : { userAgent }),
         ...(viewport === undefined ? {} : { viewport }),
       });
+      context.setDefaultTimeout(UNTIMED_MS);
+      context.setDefaultNavigationTimeout(UNTIMED_MS);
       const page = await context.newPage();
-      await use({ diagnostics: await observe(page), page });
+      const beats = startBeats();
+      await use({ beats, diagnostics: await observe(page), page });
+      await beats.stop();
       await context.close();
     },
     { scope: "worker" },
   ],
+  // Leaves what each wait took in the report, which is what the allowances are set from.
+  pace: async ({ shared }, use, testInfo) => {
+    const pace = new Pace(shared.beats);
+    await use(pace);
+    for (const { allowed, beats, what } of pace.spent()) {
+      testInfo.annotations.push({
+        description: `${what}: ${String(beats)} of ${String(allowed)}`,
+        type: "beats",
+      });
+    }
+  },
   // Attaches at the end of each check, while the shared page is still open to be read.
   stalls: [
     async ({ shared }, use, testInfo) => {
@@ -118,12 +134,12 @@ function expectReferenceIsBaseline(id: string, baseline: Baseline): void {
  * @param view - The view.
  */
 async function expectSourceWithoutErrors(page: Page, view: View): Promise<void> {
-  await showOnly(page, view);
+  await showOnly(page, view, UNTIMED_MS);
   const frame = viewFrame(page, view);
   if (view === "Blocks") {
     // Every model has a document, so a model whose Blocks view draws no blocks fails here.
     expect(await frame.locator(".blocklyDraggable").count()).toBeGreaterThan(0);
-    await expect(frame.locator(".blocklyWarningIcon")).toHaveCount(0);
+    await expect(frame.locator(".blocklyWarningIcon")).toHaveCount(0, { timeout: UNTIMED_MS });
 
     return;
   }
@@ -132,31 +148,33 @@ async function expectSourceWithoutErrors(page: Page, view: View): Promise<void> 
   );
   // The editor draws only the lines in its window, so its marks miss a problem further down: the count of the whole document's diagnostics is read from the view, once its type check has ended.
   if (view === "TypeScript") {
-    expect(await typeProblems(page)).toBe(0);
+    expect(await typeProblems(page, UNTIMED_MS)).toBe(0);
   }
-  await expect(frame.locator("[data-diagnostics]")).toHaveAttribute("data-diagnostics", "0");
-  await expect(frame.locator(".cm-lintRange-error")).toHaveCount(0);
+  await expect(frame.locator("[data-diagnostics]")).toHaveAttribute("data-diagnostics", "0", {
+    timeout: UNTIMED_MS,
+  });
+  await expect(frame.locator(".cm-lintRange-error")).toHaveCount(0, { timeout: UNTIMED_MS });
 }
 
 for (const { id, title } of REGISTERED) {
   test(
     `opens the ${id} model with its source in the blocks, TypeScript and Python, and its stage and its Python run in Pyodide reach the Rust model's digest at every baseline seed`,
     { tag: EVERY_MODEL },
-    async ({ shared: { page } }) => {
+    async ({ pace, shared: { page } }) => {
       const baseline = baselineOf(BASELINES, id);
       const further = seededBaselinesOf(SEEDED, id).filter(({ seed }) => seed !== baseline.seed);
-      // The whole check is bounded by the Python runs' budgets, which follow the model's work at each seed, and the address's wait at each seed. Each run is given the whole budget the first one is, start included: the work counts cells and agents, and the cost of a model's Python rules per cell differs between the models by orders of magnitude, so a run of a light model with costly rules is covered by the start term rather than by its work.
-      const pythonMs = pythonBudgetMs(pythonWork(id, baseline));
-      test.setTimeout(
-        further.reduce(
-          (total, seeded) => total + pythonBudgetMs(pythonWork(id, seeded)) + ADDRESS_MS,
-          pythonMs + ADDRESS_MS,
-        ),
-      );
+      // Every wait below is bounded by beats, so the check as a whole has no limit of its own on time. A run is given its start and its work at each seed: the work counts cells and agents, and the cost of a model's Python rules per cell differs between the models by orders of magnitude, so a run of a light model with costly rules is covered by the start rather than by its work.
+      test.setTimeout(0);
       expectReferenceIsBaseline(id, baseline);
       for (const seeded of further) {
         expectReferenceIsBaseline(id, seeded);
       }
+      // Computed before the waits, since the engine runs in this process and holds up what counts their beats.
+      const digest = pythonFormDigest(id, baseline);
+      const furtherRuns = further.map((seeded) => ({
+        ...seeded,
+        pythonDigest: pythonFormDigest(id, seeded),
+      }));
       const errors: string[] = [];
       const collect = (error: Error): void => {
         errors.push(error.message);
@@ -225,7 +243,7 @@ for (const { id, title } of REGISTERED) {
         const probe = async (): Promise<CanvasProbeResult> =>
           parseCanvasProbe(await page.evaluate(script));
         await expect
-          .poll(async () => (await probe()).status, { timeout: ADDRESS_MS })
+          .poll(async () => (await probe()).status, { timeout: UNTIMED_MS })
           .not.toBe("pending");
         const settled = await probe();
 
@@ -234,38 +252,88 @@ for (const { id, title } of REGISTERED) {
           : null;
       };
 
-      await page.goto(`./#/model/${id}`);
-      // The route changes without a page load, so the previous model stays drawn until this one's stage replaces it.
-      await pageReady(page, title, OPEN_MS);
       const shown = page.getByRole("status", { name: "Digest" });
-      // One step makes the address hold the run, whose state is then moved to the baseline's tick: the link a person shares.
-      await page.getByRole("button", { name: "Step", exact: true }).click();
-      await expect
-        .poll(
-          async () => {
-            const held = await stateOf(page.url());
+      const { state, tickOneCanvas } = await pace.within(
+        "opening the model",
+        PAGE_BEATS,
+        async () => {
+          await page.goto(`./#/model/${id}`);
+          // The route changes without a page load, so the previous model stays drawn until this one's stage replaces it.
+          await pageReady(page, title, UNTIMED_MS);
+          // One step makes the address hold the run, whose state is then moved to the baseline's tick: the link a person shares.
+          await page.getByRole("button", { name: "Step", exact: true }).click();
+          await expect
+            .poll(
+              async () => {
+                const held = await stateOf(page.url());
 
-            return held?.model.kind === "id" && held.model.id === id ? held.tick : undefined;
-          },
-          { timeout: ADDRESS_MS },
-        )
-        .toBe(1);
-      const tickOneCanvas = await measureStageCanvas(1);
-      const state = await stateOf(page.url());
-      if (state === undefined) {
-        throw new Error("the address holds no state");
-      }
-      const link = await encodeState(
-        { ...state, tick: baseline.ticks },
-        deflateCodec,
-        diskTemplates,
+                return held?.model.kind === "id" && held.model.id === id ? held.tick : undefined;
+              },
+              { timeout: UNTIMED_MS },
+            )
+            .toBe(1);
+          const canvas = await measureStageCanvas(1);
+          const held = await stateOf(page.url());
+          if (held === undefined) {
+            throw new Error("the address holds no state");
+          }
+
+          return { state: held, tickOneCanvas: canvas };
+        },
       );
-      await page.goto(`./${PREFIX}${link}`);
-      await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(baseline.ticks)}`);
       // The stage reads its metrics for the plot, as the baseline's snapshot was taken after them.
       expect(state.seed).toBe(baseline.seed);
-      await expect(shown).toHaveText(baseline.digest);
-      const baselineCanvas = await measureStageCanvas(baseline.ticks);
+
+      /**
+       * Opens the stage at a baseline's seed and tick by the link a person shares, and checks it reaches the baseline.
+       * @param run - The baseline.
+       */
+      const stageReaches = async (run: Readonly<Baseline>): Promise<void> => {
+        const link = await encodeState(
+          { ...state, seed: run.seed, tick: run.ticks },
+          deflateCodec,
+          diskTemplates,
+        );
+        // The engine's run of the stage does the work of the Python run without Python's cost, so the Python run's allowance covers it.
+        await pace.within(
+          `the stage's run at seed ${String(run.seed)}`,
+          runBeats(pythonWork(id, run)),
+          async () => {
+            await page.goto(`./${PREFIX}${link}`);
+            await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(run.ticks)}`, {
+              timeout: UNTIMED_MS,
+            });
+            await expect(shown).toHaveText(run.digest, { timeout: UNTIMED_MS });
+          },
+        );
+      };
+
+      /**
+       * Runs the model in Python from the form at a baseline's seed and ticks, and checks the digest it reports.
+       * @param run - The baseline.
+       * @param expected - The digest the form reports.
+       */
+      const pythonReaches = async (run: Readonly<Baseline>, expected: string): Promise<void> => {
+        await pace.within(
+          `the Python run at seed ${String(run.seed)}`,
+          runBeats(pythonWork(id, run)),
+          async () => {
+            const form = viewFrame(page, "Python").getByRole("form", { name: "Run in Python" });
+            await form.getByLabel("Seed").fill(String(run.seed));
+            await form.getByLabel("Ticks").fill(String(run.ticks));
+            await form.getByRole("button", { name: "Run in Python" }).click();
+            await expect(form.getByRole("status")).toHaveText(
+              `Ran to tick ${String(run.ticks)} (digest ${expected})`,
+              { timeout: UNTIMED_MS },
+            );
+          },
+        );
+      };
+
+      await stageReaches(baseline);
+      const baselineCanvas = await pace.within("drawing the stage", PAGE_BEATS, async () =>
+        measureStageCanvas(baseline.ticks),
+      );
       const stageCanvases = [tickOneCanvas, baselineCanvas].filter(
         (spread): spread is { readonly colours: number; readonly variation: number } =>
           spread !== null,
@@ -285,39 +353,22 @@ for (const { id, title } of REGISTERED) {
       // Each view is shown alone, one after another.
       await SHOWN.reduce(async (previous, view) => {
         await previous;
-        await expectSourceWithoutErrors(page, view);
+        await pace.within(`the ${view} view`, PAGE_BEATS, async () =>
+          expectSourceWithoutErrors(page, view),
+        );
       }, Promise.resolve());
 
-      const run = viewFrame(page, "Python").getByRole("form", { name: "Run in Python" });
-      await run.getByLabel("Seed").fill(String(baseline.seed));
-      await run.getByLabel("Ticks").fill(String(baseline.ticks));
-      await run.getByRole("button", { name: "Run in Python" }).click();
-      await expect(run.getByRole("status")).toHaveText(
-        `Ran to tick ${String(baseline.ticks)} (digest ${pythonFormDigest(id, baseline)})`,
-        { timeout: pythonMs },
-      );
+      await pythonReaches(baseline, digest);
 
       // At each further seed the link a person shares opens the stage there, and the Python form runs there; the views hold the same source at any seed, so they are read once above.
-      await further.reduce(async (previous, seeded) => {
+      await furtherRuns.reduce(async (previous, seeded) => {
         await previous;
         await test.step(`the stage and the Python run at seed ${String(seeded.seed)}`, async () => {
-          const seededLink = await encodeState(
-            { ...state, seed: seeded.seed, tick: seeded.ticks },
-            deflateCodec,
-            diskTemplates,
+          await stageReaches(seeded);
+          await pace.within("the Python view again", PAGE_BEATS, async () =>
+            showOnly(page, "Python", UNTIMED_MS),
           );
-          await page.goto(`./${PREFIX}${seededLink}`);
-          await expect(page.getByTestId("metrics")).toContainText(`Tick ${String(seeded.ticks)}`);
-          await expect(shown).toHaveText(seeded.digest);
-          await showOnly(page, "Python");
-          const seededRun = viewFrame(page, "Python").getByRole("form", { name: "Run in Python" });
-          await seededRun.getByLabel("Seed").fill(String(seeded.seed));
-          await seededRun.getByLabel("Ticks").fill(String(seeded.ticks));
-          await seededRun.getByRole("button", { name: "Run in Python" }).click();
-          await expect(seededRun.getByRole("status")).toHaveText(
-            `Ran to tick ${String(seeded.ticks)} (digest ${pythonFormDigest(id, seeded)})`,
-            { timeout: pythonBudgetMs(pythonWork(id, seeded)) },
-          );
+          await pythonReaches(seeded, seeded.pythonDigest);
         });
       }, Promise.resolve());
       page.off("pageerror", collect);
