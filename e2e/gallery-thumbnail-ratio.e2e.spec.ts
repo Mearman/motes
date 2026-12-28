@@ -39,6 +39,9 @@ const measure = `(() => {
     if (Math.abs(box.width - wide) > edge) problems.push(name + ": the frame is " + box.width.toFixed(1) + " px wide in a card " + wide.toFixed(1) + " px wide inside its border");
     const inner = canvas.getBoundingClientRect();
     if (inner.left < box.left - edge || inner.top < box.top - edge || inner.right > box.right + edge || inner.bottom > box.bottom + edge) problems.push(name + ": the thumbnail spills outside its frame");
+    for (const badge of card.querySelectorAll(".mantine-Badge-label")) {
+      if (badge.scrollWidth > badge.clientWidth) problems.push(name + ": the badge " + badge.textContent + " is cut to " + badge.clientWidth + " of its " + badge.scrollWidth + " px");
+    }
     if (frame.scrollHeight > frame.clientHeight + edge || frame.scrollWidth > frame.clientWidth + edge) problems.push(name + ": the frame clips " + (frame.scrollHeight - frame.clientHeight) + " px of its content");
   }
   return problems;
