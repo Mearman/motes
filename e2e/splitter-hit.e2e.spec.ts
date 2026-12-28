@@ -5,8 +5,10 @@ import { test } from "./support/stall-diagnostics.ts";
 const WINDOW = { height: 1080, width: 1920 };
 /** The least width across its line, in CSS pixels, of the strip a pointer takes a separator in, whatever the line's drawn width. */
 const GRIP_MIN_PX = 8;
-/** The least width of the strip at the middle of the line, in CSS pixels: WCAG 2.2's least target size (SC 2.5.8). */
+/** The least width of the strip at the middle of the line, and how far along the line it stays that wide, in CSS pixels: WCAG 2.2's least target size (SC 2.5.8). */
 const HANDLE_MIN_PX = 24;
+/** How far from the line the square at its middle is read along, in CSS pixels: past half the narrower strip, so only the square answers there, and inside half the square. */
+const BESIDE_PX = 8;
 /** The share of a separator's length at which its strip is read away from its middle. */
 const AWAY = 0.25;
 /** The share at its middle. */
@@ -26,13 +28,13 @@ const SEPARATORS = [
 ] as const;
 
 /**
- * Run in the page: for each separator, the width of the strip across its line, at the middle of its length and away from it, in which the point a pointer presses lands on the separator. The strip belongs to the element with the separator role. Page script, as text: the checks are compiled without the DOM's types.
+ * Run in the page: for each separator, the width of the strip across its line, at the middle of its length and away from it, in which the point a pointer presses lands on the separator, and how far along the line it does so beside the middle, on the side where that is shorter. The strip belongs to the element with the separator role. Page script, as text: the checks are compiled without the DOM's types.
  */
 const GRIPS = `(() => {
   const names = ${JSON.stringify(SEPARATORS)};
   return names.map((name) => {
     const element = document.querySelector('[role="separator"][aria-label="' + name + '"]');
-    if (element === null) return { grip: -1, middle: -1, name };
+    if (element === null) return { grip: -1, length: -1, middle: -1, name };
     const box = element.getBoundingClientRect();
     const vertical = element.getAttribute("aria-orientation") === "vertical";
     const gripAt = (share) => {
@@ -45,7 +47,18 @@ const GRIPS = `(() => {
       }
       return grip;
     };
-    return { grip: gripAt(${String(AWAY)}), middle: gripAt(${String(MIDDLE)}), name };
+    const lengthAt = (beside) => {
+      let length = 0;
+      for (let offset = -${String(PROBE_REACH_PX)}; offset <= ${String(PROBE_REACH_PX)}; offset += ${String(PROBE_STEP_PX)}) {
+        const x = box.left + box.width / 2 + (vertical ? beside : offset);
+        const y = box.top + box.height / 2 + (vertical ? offset : beside);
+        const hit = document.elementFromPoint(x, y);
+        if (hit !== null && element.contains(hit)) length += ${String(PROBE_STEP_PX)};
+      }
+      return length;
+    };
+    const length = Math.min(lengthAt(-${String(BESIDE_PX)}), lengthAt(${String(BESIDE_PX)}));
+    return { grip: gripAt(${String(AWAY)}), length, middle: gripAt(${String(MIDDLE)}), name };
   });
 })()`;
 
@@ -65,13 +78,22 @@ test("every separator of a model's page takes the pointer across a strip at leas
   );
   const grips =
     await page.evaluate<
-      readonly { readonly grip: number; readonly middle: number; readonly name: string }[]
+      readonly {
+        readonly grip: number;
+        readonly length: number;
+        readonly middle: number;
+        readonly name: string;
+      }[]
     >(GRIPS);
   expect(
     grips
-      .filter(({ grip, middle }) => grip < GRIP_MIN_PX || middle < HANDLE_MIN_PX)
+      .filter(
+        ({ grip, length, middle }) =>
+          grip < GRIP_MIN_PX || middle < HANDLE_MIN_PX || length < HANDLE_MIN_PX,
+      )
       .map(
-        ({ grip, middle, name }) => `${name}: ${String(grip)} px, ${String(middle)} at its middle`,
+        ({ grip, length, middle, name }) =>
+          `${name}: ${String(grip)} px, ${String(middle)} at its middle for ${String(length)} along it`,
       ),
   ).toEqual([]);
 });
