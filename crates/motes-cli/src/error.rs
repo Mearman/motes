@@ -22,6 +22,24 @@ impl CliError {
         Self::Failure(message.into())
     }
 
+    /// The same error with more said after its message.
+    #[must_use]
+    pub fn followed_by(self, more: &str) -> Self {
+        match self {
+            Self::Usage(message) => Self::Usage(format!("{message}{more}")),
+            Self::Failure(message) => Self::Failure(format!("{message}{more}")),
+        }
+    }
+
+    /// The same error with where it is before its message.
+    #[must_use]
+    pub fn within(self, place: &str) -> Self {
+        match self {
+            Self::Usage(message) => Self::Usage(format!("{place}: {message}")),
+            Self::Failure(message) => Self::Failure(format!("{place}: {message}")),
+        }
+    }
+
     /// The exit status of the process: 2 for a usage error, 1 for a failure.
     #[must_use]
     pub const fn exit_code(&self) -> u8 {

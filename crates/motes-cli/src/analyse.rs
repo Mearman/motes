@@ -7,10 +7,13 @@ use crate::error::{CliError, Result};
 use crate::log::Row;
 use crate::output;
 use crate::params::{
-    check_observation, chosen_values, lookup_model, metric_names, require_metric, search_space,
+    check_observation, chosen_values, lookup_model, metric_names, observing_flag, require_metric,
+    search_space,
 };
-use crate::search::{build_rows, executor};
+use crate::search::executor;
 use crate::shard::record_index;
+use crate::stream::{Progress, recorded};
+use motes::model::link::RunLinks;
 use motes::model::observe_model;
 use motes::search::analyse::{
     AnalysisIndices, AnalysisMethod, AnalysisOptions, design_jobs, design_points,
@@ -20,6 +23,7 @@ use motes::search::observe::Observation;
 use motes::search::parameter::{Candidate, Values, validate_space};
 use motes::search::run::{EvaluationRecord, Model};
 use serde::{Deserialize, Serialize};
+use std::io::{IsTerminal, stderr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -189,7 +193,8 @@ pub fn analyse(args: &AnalyseArgs) -> Result<()> {
     let space = search_space(&model, &fixed, &args.param_range)?;
     let ticks = args.ticks.unwrap_or(model.baseline_ticks);
     check_observation(args.observe, ticks)?;
-    require_metric(&metric_names(&model, &fixed, args.observe)?, &model.id, &args.objective)?;
+    let known = metric_names(&model, &fixed, args.observe)?;
+    require_metric(&known, &model.id, &args.objective, &observing_flag(ticks))?;
     check_design(args)?;
     output::check(&[("--out", args.out.as_ref())], args.force)?;
     validate_space(&space)?;
@@ -232,21 +237,25 @@ pub fn analyse(args: &AnalyseArgs) -> Result<()> {
         })
         .collect();
     let analysis =
-        AnalysisOptions::new(space, evaluate, args.objective.clone(), args.replicates, args.seed)
-            .with_executor(executor(args.jobs)?);
-    let records = run_jobs(&analysis, &own)?;
+        AnalysisOptions::new(space, evaluate, args.objective.clone(), args.replicates, args.seed);
+    let total =
+        u64::try_from(own.len()).map_err(|_| CliError::failure("too many runs to number"))?;
+    let mut progress = Progress::new(stderr().is_terminal().then(stderr), total);
+    let records = recorded(
+        executor(args.jobs)?,
+        |executor| Ok(run_jobs(&analysis.with_executor(executor), &own)?),
+        |_| progress.step(),
+    );
+    progress.clear()?;
+    let records = records?;
     let text = if args.shard.count == 1 {
         plan.finish(&records)?
     } else {
-        let rows = build_rows(
-            &model,
-            &fixed,
-            &records,
-            args.replicates,
-            args.shard,
-            args.base_url.as_deref(),
-            ticks,
-        )?;
+        let mut links = RunLinks::new(&model, &fixed, ticks, args.base_url.as_deref());
+        let rows = records
+            .into_iter()
+            .map(|record| Row::of(record, args.replicates, &mut links))
+            .collect::<Result<Vec<_>>>()?;
         shard_log(&plan, &rows)?
     };
     args.out

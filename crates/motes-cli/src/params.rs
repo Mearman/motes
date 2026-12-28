@@ -3,7 +3,7 @@
 use crate::error::{CliError, Result};
 use motes::model::{ModelDefinition, instantiate, model_by_id, resolve_values};
 use motes::search::objective::{Direction, ObjectiveSpec};
-use motes::search::observe::{Observation, observed_names};
+use motes::search::observe::{Observation, missing_metric, observed_names};
 use motes::search::parameter::{
     ParameterSpace, ParameterSpec, ParameterValue, Values, validate_space,
 };
@@ -245,11 +245,38 @@ pub fn parse_observation(text: &str) -> core::result::Result<Observation, String
     Ok(Observation { from, every })
 }
 
+/// Reads a whole number of 0 or more.
+///
+/// # Errors
+///
+/// A message for clap when the text is no such number, or the number is beyond the type.
+pub fn parse_whole<T: TryFrom<u64>>(text: &str) -> core::result::Result<T, String> {
+    const TOO_LARGE: &str = "the number is too large";
+    if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("give a whole number, 0 or more".to_owned());
+    }
+    // Digits alone fail to read only for being too many.
+    let number: u64 = text.parse().map_err(|_| TOO_LARGE)?;
+    T::try_from(number).map_err(|_| TOO_LARGE.to_owned())
+}
+
+/// Reads a `--perturb SHARE` flag.
+///
+/// # Errors
+///
+/// A message for clap when the flag is not a finite number of 0 or more.
+pub fn parse_share(text: &str) -> core::result::Result<f64, String> {
+    text.parse::<f64>()
+        .ok()
+        .filter(|share| share.is_finite() && *share >= 0.0)
+        .ok_or_else(|| "give a share such as 0.1, or 0 for the values alone".to_owned())
+}
+
 /// Checks an observation against the length of the runs it samples.
 ///
 /// # Errors
 ///
-/// [`CliError::Usage`] when it starts after the last tick.
+/// [`CliError::Usage`] when it starts after the last tick or samples a run once only.
 pub fn check_observation(observe: Option<Observation>, ticks: u64) -> Result<()> {
     match observe.map(|observe| observe.validate(ticks)) {
         Some(Err(error)) => Err(CliError::usage(format!("--observe: {error}"))),
@@ -298,17 +325,22 @@ pub fn metric_names(
     })
 }
 
-/// Checks that a model reports a metric.
+/// Checks that a model reports a metric. `observing` says how to observe the runs, for a statistic of runs nobody observes.
 ///
 /// # Errors
 ///
-/// [`CliError::Usage`] naming the metrics the model does report.
-pub fn require_metric(known: &[String], model: &str, metric: &str) -> Result<()> {
+/// [`CliError::Usage`] naming the metrics the model does report, or ending with `observing`.
+pub fn require_metric(known: &[String], model: &str, metric: &str, observing: &str) -> Result<()> {
     if known.iter().any(|name| name == metric) {
         return Ok(());
     }
-    Err(CliError::usage(format!(
-        "{model} reports no metric {metric}; its metrics are {}",
-        known.join(", ")
-    )))
+    let reported = known.iter().map(String::as_str);
+    Err(CliError::usage(missing_metric(model, reported, metric, observing)))
+}
+
+/// How to observe the runs of a search or an analysis of so many ticks, for [`require_metric`].
+#[must_use]
+pub fn observing_flag(ticks: u64) -> String {
+    let window = Observation::suggested(ticks);
+    format!("give --observe FROM:EVERY, as in --observe {}:{}", window.from, window.every)
 }

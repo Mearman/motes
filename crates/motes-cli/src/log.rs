@@ -1,6 +1,8 @@
 //! The log of a search: one JSON object per line, one line per model run, in the order of the unsharded search.
 
 use crate::error::{CliError, Result};
+use crate::shard::record_index;
+use motes::model::link::RunLinks;
 use motes::search::parameter::{Candidate, Values};
 use motes::search::run::{EvaluationRecord, Metrics};
 use serde::{Deserialize, Serialize};
@@ -27,6 +29,24 @@ pub struct Row {
 }
 
 impl Row {
+    /// The row of a run, with the share link that opens it. The index counts `replicates` per candidate.
+    ///
+    /// # Errors
+    ///
+    /// Whatever [`RunLinks::link`] returns.
+    pub fn of(record: EvaluationRecord, replicates: u32, links: &mut RunLinks<'_>) -> Result<Self> {
+        let EvaluationRecord { candidate, replicate, seed, metrics } = record;
+        Ok(Self {
+            index: record_index(candidate.id, replicate, replicates),
+            candidate: candidate.id,
+            replicate,
+            seed,
+            link: links.link(&candidate.values, seed)?,
+            parameters: candidate.values,
+            metrics,
+        })
+    }
+
     /// The library's record of the run, without the index and link, which the library derives.
     #[must_use]
     pub fn record(&self) -> EvaluationRecord {
@@ -45,8 +65,33 @@ impl Row {
 ///
 /// [`CliError::Failure`] when the file cannot be read or a line is not a row, naming the line.
 pub fn read(path: &Path) -> Result<Vec<(String, Row)>> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| CliError::failure(format!("{}: {error}", path.display())))?;
+    rows(path, &load(path)?)
+}
+
+/// What every row begins with, which tells a row cut short from a file that is no log.
+const ROW_START: &str = "{\"index\":";
+
+/// The rows of a log a search was writing when it stopped, which can end in the middle of a line, and whether it does: that run is not among the rows.
+///
+/// # Errors
+///
+/// As [`read`], except for a last line cut short.
+pub fn read_unfinished(path: &Path) -> Result<(Vec<(String, Row)>, bool)> {
+    let text = load(path)?;
+    let ends = text.rfind('\n').map_or(0, |at| at + 1);
+    let (whole, last) = text.split_at(ends);
+    let cut_short = !last.is_empty()
+        && (last.starts_with(ROW_START) || ROW_START.starts_with(last))
+        && serde_json::from_str::<Row>(last).is_err();
+    Ok((rows(path, if cut_short { whole } else { &text })?, cut_short))
+}
+
+fn load(path: &Path) -> Result<String> {
+    std::fs::read_to_string(path)
+        .map_err(|error| CliError::failure(format!("{}: {error}", path.display())))
+}
+
+fn rows(path: &Path, text: &str) -> Result<Vec<(String, Row)>> {
     text.lines()
         .enumerate()
         .filter(|(_, line)| !line.trim().is_empty())
@@ -67,48 +112,79 @@ fn csv_field(text: &str) -> String {
     }
 }
 
-/// The rows as CSV.
+/// Writes rows as the lines of a CSV file, one at a time.
 ///
-/// The columns are the index, candidate, replicate and seed, then `parameter.NAME` for each searched parameter and `metric.NAME` for each metric (so a parameter and a metric of one name stay apart), then the link. They are those of the first row.
-///
-/// # Errors
-///
-/// [`CliError::Failure`] when a row's columns differ from the first row's.
-pub fn csv(rows: &[Row]) -> Result<String> {
-    let Some(first) = rows.first() else { return Ok(String::new()) };
-    let parameters: Vec<&str> = first.parameters.names().collect();
-    let metrics: Vec<&str> = first.metrics.keys().map(String::as_str).collect();
-    let mut header: Vec<String> =
-        ["index", "candidate", "replicate", "seed"].map(str::to_owned).into();
-    header.extend(parameters.iter().map(|name| format!("parameter.{name}")));
-    header.extend(metrics.iter().map(|name| format!("metric.{name}")));
-    header.push("link".to_owned());
-    let mut text =
-        format!("{}\n", header.iter().map(|name| csv_field(name)).collect::<Vec<_>>().join(","));
-    for row in rows {
+/// The columns are the index, candidate, replicate and seed, then `parameter.NAME` for each searched parameter and `metric.NAME` for each metric (so a parameter and a metric of one name stay apart), then the link. They are those of the first row, whose text begins with the header.
+#[derive(Debug, Default)]
+pub struct Csv {
+    columns: Option<Columns>,
+}
+
+#[derive(Debug)]
+struct Columns {
+    parameters: Vec<String>,
+    metrics: Vec<String>,
+}
+
+impl Columns {
+    fn of(row: &Row) -> Self {
+        Self {
+            parameters: row.parameters.names().map(str::to_owned).collect(),
+            metrics: row.metrics.keys().cloned().collect(),
+        }
+    }
+
+    fn header(&self) -> String {
+        let named = |kind: &'static str, names: &[String]| -> Vec<String> {
+            names.iter().map(|name| csv_field(&format!("{kind}.{name}"))).collect()
+        };
+        let mut header: Vec<String> =
+            ["index", "candidate", "replicate", "seed"].map(str::to_owned).into();
+        header.extend(named("parameter", &self.parameters));
+        header.extend(named("metric", &self.metrics));
+        header.push("link".to_owned());
+        format!("{}\n", header.join(","))
+    }
+
+    fn line(&self, row: &Row) -> Result<String> {
         let mut fields = vec![
             row.index.to_string(),
             row.candidate.to_string(),
             row.replicate.to_string(),
             row.seed.to_string(),
         ];
-        for name in &parameters {
+        for name in &self.parameters {
             let value = row.parameters.get(name).ok_or_else(|| {
                 CliError::failure(format!("row {} has no parameter {name}", row.index))
             })?;
             fields.push(csv_field(&value.to_string()));
         }
-        for name in &metrics {
-            let value = row.metrics.get(*name).ok_or_else(|| {
+        for name in &self.metrics {
+            let value = row.metrics.get(name).ok_or_else(|| {
                 CliError::failure(format!("row {} has no metric {name}", row.index))
             })?;
             fields.push(serde_json::to_string(value)?);
         }
         fields.push(csv_field(&row.link));
-        text.push_str(&fields.join(","));
-        text.push('\n');
+        Ok(format!("{}\n", fields.join(",")))
     }
-    Ok(text)
+}
+
+impl Csv {
+    /// The text the next row adds to the file.
+    ///
+    /// # Errors
+    ///
+    /// [`CliError::Failure`] when the row lacks a column of the first.
+    pub fn add(&mut self, row: &Row) -> Result<String> {
+        if let Some(columns) = &self.columns {
+            return columns.line(row);
+        }
+        let columns = Columns::of(row);
+        let text = format!("{}{}", columns.header(), columns.line(row)?);
+        self.columns = Some(columns);
+        Ok(text)
+    }
 }
 
 /// Merges the lines of shard logs into the unsharded log: ordered by index, each line kept byte for byte.
