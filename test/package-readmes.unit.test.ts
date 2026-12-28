@@ -13,7 +13,7 @@ const READMES = FILES.filter((path) => /^(?:crates|packages)\/[^/]+\/README\.md$
 /** A fenced block, whose names are of the reader's own files. */
 const FENCED = /^```.*?^```/gmsu;
 /** The name a page asks the reader to save a program under, a file of the reader's own too. */
-const SAVED = /\bas `[^`]+`/gu;
+const SAVED = /(?:\bas|\breplace) `[^`]+`/gu;
 /** Text set as code that is the name or the path of one file. */
 const FILE_NAME = /`((?:[\w.-]+\/)*[\w.-]*\w\.(?:json|mjs|pyi?|rs|toml|ts|typed))`/gu;
 
