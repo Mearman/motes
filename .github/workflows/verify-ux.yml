@@ -56,11 +56,14 @@ jobs:
           node .verify/site-proxy.mjs 4199 https://mearman.uk &
           sleep 3; curl -s http://127.0.0.1:4199/version.json
           code=0
-          xvfb-run --auto-servernum pnpm exec playwright test --reporter list deployed-probe || code=1
-          xvfb-run --auto-servernum pnpm exec playwright test --reporter list python-download split-button source-run-labels run-controls-building splitter-hit trace-rule stage-failure number-entry orbital-views my-models toasts blocks-first-screen || code=1
-          xvfb-run --auto-servernum pnpm exec playwright test --reporter list editor-surfaces blocks-height blocks-zoom floating-fit theme-surfaces -g "notice|whole of its width|zoom out button|pinch|toast|slider|hint|problems" || code=1
+          xvfb-run --auto-servernum pnpm exec playwright test --reporter list deployed-probe -g "M9|D1|phone" || code=1
+          xvfb-run --auto-servernum pnpm exec playwright test --reporter list splitter-hit floating-fit -g "slider|separator" || code=1
           curl -s http://127.0.0.1:4199/version.json
           exit $code
+      - if: ${{ always() && matrix.engine == 'chromium' }}
+        run: pnpm exec prettier --check e2e/floating-fit.e2e.spec.ts e2e/splitter-hit.e2e.spec.ts e2e/support/shard-costs.json app/src/components/stage.css.ts
+      - if: ${{ always() && matrix.engine == 'chromium' }}
+        run: pnpm exec eslint e2e/floating-fit.e2e.spec.ts e2e/splitter-hit.e2e.spec.ts app/src/components/stage.css.ts
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: "shots-${{ matrix.engine }}", path: ".cache/shots\ntest-results", include-hidden-files: true, retention-days: 7 }

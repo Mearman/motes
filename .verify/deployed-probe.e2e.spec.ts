@@ -41,6 +41,21 @@ test("PROBE D4 a failed link shows the last whole frame", async ({ page }) => {
   await shot(page, "d4-failed-link");
 });
 
+for (const index of ["0.5", "tick() / 4"]) {
+  test(`PROBE M9 an index of ${index} is said not to be a whole number`, async ({ page }) => {
+    await page.setViewportSize(LAPTOP);
+    const source = failingModel("routine")
+      .replace("let seen: number[] = [];", "let seen: number[] = [1, 2];")
+      .replace("seen_at(0)", `seen_at(${index})`);
+    expect(source).toContain(`seen_at(${index})`);
+    await page.goto(`/${await codeLink("typescript", { source })}`);
+    const alert = page.getByRole("alert").filter({ hasText: "The model stopped" });
+    await expect(alert).toBeVisible({ timeout: SLOW });
+    console.log("M9", index, await alert.innerText());
+    await expect(alert).toContainText("0.5 is not a whole number (use 0 to 1)");
+  });
+}
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`PROBE D6 D8 D9 failure words and problems panel ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
