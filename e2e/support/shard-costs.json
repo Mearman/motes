@@ -1424,6 +1424,21 @@
     "firefox": 4.2,
     "webkit": 5.5
   },
+  "floating-fit.e2e.spec.ts › no slider's thumb or focus ring lies over the words beside it at either end of its track in a window 1280 wide": {
+    "chromium": 3.7,
+    "firefox": 5.3,
+    "webkit": 3.9
+  },
+  "floating-fit.e2e.spec.ts › no slider's thumb or focus ring lies over the words beside it at either end of its track in a window 320 wide": {
+    "chromium": 3.7,
+    "firefox": 5.3,
+    "webkit": 3.9
+  },
+  "floating-fit.e2e.spec.ts › no slider's thumb or focus ring lies over the words beside it at either end of its track in a window 375 wide": {
+    "chromium": 3.7,
+    "firefox": 5.3,
+    "webkit": 3.9
+  },
   "floating-fit.e2e.spec.ts › the axes and cut is whole in a window 375 wide in the dark scheme, with every control in reach": {
     "chromium": 4.1,
     "firefox": 4.2,
@@ -1678,21 +1693,6 @@
     "chromium": 5.3,
     "firefox": 5,
     "webkit": 5.2
-  },
-  "floating-fit.e2e.spec.ts › no slider's thumb or focus ring lies over the words beside it at either end of its track in a window 1280 wide": {
-    "chromium": 3.7,
-    "firefox": 5.3,
-    "webkit": 3.9
-  },
-  "floating-fit.e2e.spec.ts › no slider's thumb or focus ring lies over the words beside it at either end of its track in a window 320 wide": {
-    "chromium": 3.7,
-    "firefox": 5.3,
-    "webkit": 3.9
-  },
-  "floating-fit.e2e.spec.ts › no slider's thumb or focus ring lies over the words beside it at either end of its track in a window 375 wide": {
-    "chromium": 3.7,
-    "firefox": 5.3,
-    "webkit": 3.9
   },
   "floating-fit.e2e.spec.ts › the words over every slider of a model are whole at both ends of its track in a window 1280 wide": {
     "chromium": 3.7,
