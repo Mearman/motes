@@ -40,7 +40,11 @@ In Python `motes.search` is a module, so `import motes.search` and `from motes.s
 
 A link to a model that opens in three dimensions now names the slice when the slice is shown. An older link names nothing, so one to the slice a model of a cube or a sphere opens with opens as the box or the globe; choose Slice to see it as before. One to another plane of a cube still opens on that plane.
 
-## To 6.9
+## To 7.0
+
+### The command line keeps a file that exists
+
+`motes run`, `search`, `search merge`, `analyse` and `analyse merge` exit with status 2, before they run anything, when a file named by `--out`, `--csv` or `--snapshot` exists. Add `--force` where a script means to replace it. Mistakes in the flags start with `motes: ` like every other error, no longer with `error: `.
 
 ### Models have new defaults
 
