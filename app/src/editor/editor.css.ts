@@ -2,6 +2,7 @@ import { rem } from "@mantine/core";
 import { globalStyle, style } from "@vanilla-extract/css";
 import { page } from "../page.css.ts";
 import { CURRENT_ITEM } from "../theme/floating.css.ts";
+import { BLOCK_ICONS } from "../theme/palette.ts";
 import { vars, workbench } from "../theme/theme.ts";
 import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
 import { TOUCH_TARGET_PX } from "../workbench/sizes.ts";
@@ -263,3 +264,21 @@ globalStyle(
 );
 
 globalStyle(`${workspace} .blocklyMainBackground`, { stroke: "none" });
+
+// The icon of a warning or a comment is Blockly's plain blue otherwise, faded until the pointer is on it, which is lost on the darker blocks.
+globalStyle(`${workspace} .blocklyIconGroup:not(:hover):not(:focus)`, { opacity: 1 });
+
+globalStyle(`${workspace} .blocklyWarningIcon .blocklyIconShape`, {
+  fill: BLOCK_ICONS.warning.fill,
+  stroke: BLOCK_ICONS.warning.mark,
+});
+globalStyle(`${workspace} .blocklyWarningIcon .blocklyIconSymbol`, {
+  fill: BLOCK_ICONS.warning.mark,
+});
+globalStyle(`${workspace} .blocklyCommentIcon .blocklyIconShape`, {
+  fill: BLOCK_ICONS.comment.fill,
+  stroke: BLOCK_ICONS.comment.mark,
+});
+globalStyle(`${workspace} .blocklyCommentIcon .blocklyIconSymbol`, {
+  fill: BLOCK_ICONS.comment.mark,
+});
