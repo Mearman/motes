@@ -55,18 +55,32 @@ export type Member =
   | { readonly m: "routineResult" }
   | { readonly m: "mark"; readonly labels: readonly [whenAbsent: string, whenTrue: string] }
   | { readonly m: "name"; readonly of?: NameSource; readonly optional?: true }
-  | { readonly m: "number"; readonly optional?: true; readonly absent?: number }
+  | {
+      readonly m: "number";
+      readonly optional?: true;
+      readonly absent?: number;
+      /** The number a new block holds, one where it is not given. */
+      readonly fresh?: number;
+    }
   | { readonly m: "option"; readonly options: Options; readonly optional?: true }
   | { readonly m: "range" }
   | { readonly m: "setting"; readonly shadow: SettingShadow }
   | { readonly m: "stack"; readonly check: StackCheck }
   | { readonly m: "text"; readonly optional?: true }
-  | { readonly m: "value"; readonly socket: Socket; readonly optional?: true }
+  | {
+      readonly m: "value";
+      readonly socket: Socket;
+      readonly optional?: true;
+      /** The number a new block holds, where zero is refused. */
+      readonly fresh?: number;
+    }
   | {
       readonly m: "values";
       readonly socket: Socket;
       readonly least: number;
       readonly start: number;
+      /** The number each socket of a new block holds, where zero is refused. */
+      readonly fresh?: number;
     };
 
 /** The declarations whose names a name dropdown offers: the kinds, the fields of every kind, the parameters, the constants, the routines or the tiers. */
@@ -102,6 +116,14 @@ export interface BlockSpec {
 }
 
 export const NUMBER: Member = { m: "value", socket: "number" };
+/**
+ * A number a new block starts at, for a member that refuses zero.
+ * @param fresh - The number.
+ * @returns The member.
+ */
+export function numberFrom(fresh: number): Member {
+  return { fresh, m: "value", socket: "number" };
+}
 export const CONDITION: Member = { m: "value", socket: "condition" };
 export const MOTE: Member = { m: "value", socket: "mote" };
 export const LIST: Member = { m: "value", socket: "list" };

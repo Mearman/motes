@@ -5,6 +5,16 @@ import type { NameSource } from "./spec-types.ts";
 /** The name of the field that holds a declaration's name. */
 const DECLARED_NAME = "id";
 
+/** What a name of each kind is called. */
+export const SOURCE_WORDS: Readonly<Record<NameSource, string>> = {
+  constant: "constant",
+  field: "field",
+  kind: "kind",
+  param: "parameter",
+  routine: "routine",
+  tier: "tier",
+};
+
 /** The value of a dropdown on no name. */
 const NOTHING = "";
 
@@ -18,6 +28,33 @@ const DECLARERS: Readonly<Record<NameSource, (type: string) => string | undefine
   tier: (type) =>
     type === "motes_tier" ? DECLARED_NAME : type === "motes_model" ? "tier" : undefined,
 };
+
+/** A name a block of the workspace declares. */
+export interface DeclaredName {
+  readonly name: string;
+  /** The type of the block that declares it. */
+  readonly type: string;
+}
+
+/**
+ * The names a workspace declares of one kind, in the order its blocks were made.
+ * @param workspace - The workspace.
+ * @param source - The kind of name.
+ * @returns The names, those that are empty left out.
+ */
+export function declaredNames(
+  workspace: Blockly.Workspace,
+  source: NameSource,
+): readonly DeclaredName[] {
+  const fieldOf = DECLARERS[source];
+
+  return workspace.getAllBlocks(false).flatMap((block) => {
+    const field = fieldOf(block.type);
+    const name: unknown = field === undefined ? undefined : block.getFieldValue(field);
+
+    return typeof name === "string" && name !== "" ? [{ name, type: block.type }] : [];
+  });
+}
 
 /**
  * A dropdown of the names a workspace declares of one kind: its kinds, fields, parameters, constants, routines or tiers. It always offers the value it holds, and takes any text as its value, so a name that nothing declares any longer (a renamed kind, a document the validator refuses) is kept and shown as it is rather than dropped.
@@ -54,13 +91,8 @@ export class NameField extends NamedDropdown {
       workspace instanceof Blockly.WorkspaceSvg
         ? (workspace.targetWorkspace ?? workspace)
         : workspace;
-    const fieldOf = DECLARERS[this.source];
-    const declared = (target?.getAllBlocks(false) ?? []).flatMap((declarer) => {
-      const field = fieldOf(declarer.type);
-      const name: unknown = field === undefined ? undefined : declarer.getFieldValue(field);
-
-      return typeof name === "string" && name !== "" ? [name] : [];
-    });
+    const declared =
+      target === undefined ? [] : declaredNames(target, this.source).map(({ name }) => name);
     const names = [
       ...new Set([...(this.optional ? [NOTHING] : []), ...declared, this.current()]),
     ].toSorted();
@@ -91,10 +123,14 @@ export class NameField extends NamedDropdown {
   /**
    * The option that stands for a name.
    * @param name - The name.
-   * @returns The option, shown as the name itself, or as nothing where the field may name nothing.
+   * @returns The option, shown as the name itself; for no name, as nothing where the field may name nothing, else as the choice still to be made.
    */
   private optionOf(name: string): [string, string] {
-    return [this.optional && name === NOTHING ? "nothing" : name, name];
+    if (name !== NOTHING) {
+      return [name, name];
+    }
+
+    return [this.optional ? "nothing" : `choose a ${SOURCE_WORDS[this.source]}`, name];
   }
 
   /**
