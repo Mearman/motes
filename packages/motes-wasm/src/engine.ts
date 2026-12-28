@@ -16,6 +16,7 @@ import type {
   AnalysisOutcome,
   EvaluationRecord,
   LogSummary,
+  Observation,
   RunRequest,
   SearchOutcome,
 } from "./search.ts";
@@ -386,6 +387,7 @@ export interface Engine {
   summariseLog: (request: string, records: string) => LogSummary;
   observedMetrics: (samples: string, last: string) => Metrics;
   observedNames: (metrics: string) => string[];
+  suggestedObservation: (ticks: string) => Observation;
   analysisRuns: (request: string) => readonly RunRequest[];
   analysisFinish: (request: string, records: string) => AnalysisOutcome;
   runModelAnalysis: (request: string) => AnalysisOutcome;

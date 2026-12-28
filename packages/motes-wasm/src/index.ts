@@ -174,6 +174,7 @@ export {
   recordLinks,
   runSearch,
   shareLink,
+  suggestedObservation,
   summariseLog,
 } from "./search.ts";
 export type {

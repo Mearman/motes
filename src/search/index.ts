@@ -13,6 +13,7 @@ export {
   recordLinks,
   runSearch,
   shareLink,
+  suggestedObservation,
 } from "@mearman/motes-wasm";
 export type {
   Aggregate,
