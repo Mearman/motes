@@ -35,7 +35,7 @@ export interface ViewOptions {
   readonly cells: boolean;
   /** The indices of the agent layers not drawn, ascending, in the order of the model's agent layers; every other agent layer is drawn over the cells. */
   readonly hiddenAgents: readonly number[];
-  /** The three-dimensional view (mode, drawn axes, clip plane and camera), or `undefined` (or absent) for the slice. */
+  /** The three-dimensional view (mode, drawn axes, clip plane and camera), whose mode may name the slice, or `undefined` (or absent) for a view that names none. */
   readonly world?: WorldView | undefined;
   /** The views of the model's editor that are shown, as letters in a fixed order (`b` the blocks, `t` the TypeScript, `p` the Python), or `undefined` (or absent) for the default of the window the link opens in. */
   readonly panes?: string | undefined;
@@ -488,9 +488,9 @@ export async function encodeState(
   if (state.view.hiddenAgents.length > 0) {
     view.h = [...new Set(state.view.hiddenAgents)].toSorted((a, b) => a - b);
   }
-  // The three-dimensional view is written only when the system is not drawn as the slice, so a slice's link is the one an earlier revision wrote.
+  // Written only where the view names how the system is drawn, the slice of a system that opens in three dimensions included; a link that names nothing leaves it to the system.
   const world = state.view.world;
-  if (world !== undefined && world.mode !== "slice") {
+  if (world !== undefined) {
     const written: Record<string, Json> = {
       c: cameraIntegers(world.camera),
       d: [...world.axes],

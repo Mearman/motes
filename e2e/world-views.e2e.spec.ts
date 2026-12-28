@@ -370,9 +370,7 @@ test.describe("the three-dimensional views", () => {
     );
   });
 
-  test("switches a cube to its slice and leaves the three-dimensional view out of the link", async ({
-    page,
-  }) => {
+  test("switches a cube to its slice and names the slice in the link", async ({ page }) => {
     await page.goto("/#/model/life-cubic");
     await expectWebGL2(page);
     await page
@@ -381,8 +379,8 @@ test.describe("the three-dimensional views", () => {
       .click();
     await expect(page.getByRole("img", { name: /^Alive at tick/u })).toBeVisible();
     await expect
-      .poll(async () => (await addressState(page)).view.world, { timeout: ADDRESS_MS })
-      .toBeUndefined();
+      .poll(async () => (await addressState(page)).view.world?.mode, { timeout: ADDRESS_MS })
+      .toBe("slice");
   });
 
   test("draws Heaven's River in orbital and topopolis modes, navigates segments cleanly, preserves observation invariance, and round-trips links", async ({

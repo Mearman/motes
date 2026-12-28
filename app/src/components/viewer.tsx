@@ -39,6 +39,8 @@ import {
   cellReadout,
   drawnSpace,
   fitWorldView,
+  linkedView,
+  namedView,
   openingView,
   sharesView,
   withLayer,
@@ -188,6 +190,8 @@ export function Viewer(props: ViewerProps): ReactElement {
     const space = drawnSpace(ready, rawView.layer);
     if (built === undefined ? unviewed : !sharesView(drawnSpace(built, rawView.layer), space)) {
       setRawView(openingView(rawView, space));
+    } else if (built === undefined) {
+      setRawView(linkedView(rawView, space));
     }
   }
   const { seed } = build;
@@ -226,13 +230,14 @@ export function Viewer(props: ViewerProps): ReactElement {
       world: fitWorldView(rawView.world, space, drawable),
     };
   }, [drawable, rawView, ready]);
-  const linkView = useMemo(
-    () =>
-      ready === undefined
-        ? rawView
-        : { ...view, world: fitWorldView(rawView.world, drawnSpace(ready, rawView.layer), true) },
-    [rawView, ready, view],
-  );
+  const linkView = useMemo(() => {
+    if (ready === undefined) {
+      return rawView;
+    }
+    const space = drawnSpace(ready, rawView.layer);
+
+    return namedView({ ...view, world: fitWorldView(rawView.world, space, true) }, space);
+  }, [rawView, ready, view]);
   const shownSpace = ready === undefined ? undefined : drawnSpace(ready, view.layer);
   // An inspection answered after a layer of another tier was chosen is of a cell of the space left.
   const inspected =
