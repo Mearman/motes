@@ -45,12 +45,13 @@ export function viewFrame(page: Page, view: View): Locator {
  * Shows a view, turning it on with its toggle or picking it in the switcher, and waits until it is drawn: the blocks on the workspace, or the code's text.
  * @param page - The model's page.
  * @param view - The view.
+ * @param timeout - How long each thing it waits for may take, in milliseconds.
  */
-export async function showView(page: Page, view: View): Promise<void> {
+export async function showView(page: Page, view: View, timeout = VIEW_MS): Promise<void> {
   const editor = page.getByRole("region", { name: "Model editor" });
   // The editor offers a switcher and one view until it has been measured, then the toggles and as many views as fit.
-  await expect(editor).toHaveAttribute("data-measured", "true", { timeout: VIEW_MS });
-  await expect(viewControl(page)).toBeVisible({ timeout: VIEW_MS });
+  await expect(editor).toHaveAttribute("data-measured", "true", { timeout });
+  await expect(viewControl(page)).toBeVisible({ timeout });
   const frame = viewFrame(page, view);
   // The editor swaps its toggles for the switcher as its width changes, so the control is read afresh on each try until the view shows.
   await expect(async () => {
@@ -82,13 +83,13 @@ export async function showView(page: Page, view: View): Promise<void> {
         .click({ timeout: TRY_MS });
     }
     await expect(frame).toBeVisible({ timeout: TRY_MS });
-  }).toPass({ timeout: VIEW_MS });
+  }).toPass({ timeout });
   // The blocks of the first screen show before those below are drawn, and a check that reads or counts the blocks reads all of them.
   await expect(
     view === "Blocks"
       ? frame.locator('[data-drawing="false"] .blocklyDraggable').first()
       : frame.getByRole("textbox", { name: view }),
-  ).toBeVisible({ timeout: VIEW_MS });
+  ).toBeVisible({ timeout });
 }
 
 /**
@@ -119,8 +120,13 @@ export async function fieldInView(page: Page, field = ".blocklyEditableField"): 
  * Turns off the views other than one, until none is shown. Each toggle is waited for until it reads as off, since the editor shows again a view it had chosen but left out for want of width as soon as another is turned off, and the next toggle is read only after that render: a toggle read before it would miss the view that came back.
  * @param toggles - The editor's view toggles.
  * @param view - The view kept.
+ * @param timeout - How long a toggle may take to read as off, in milliseconds.
  */
-async function turnOffOthers(toggles: Readonly<Locator>, view: View): Promise<void> {
+async function turnOffOthers(
+  toggles: Readonly<Locator>,
+  view: View,
+  timeout: number,
+): Promise<void> {
   const shown = toggles.getByRole("button", { pressed: true });
   const names = (await shown.allTextContents()).filter((name) => name !== view);
   const [next] = names;
@@ -129,36 +135,39 @@ async function turnOffOthers(toggles: Readonly<Locator>, view: View): Promise<vo
   }
   const toggle = toggles.getByRole("button", { name: next, exact: true });
   await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await turnOffOthers(toggles, view);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false", { timeout });
+  await turnOffOthers(toggles, view, timeout);
 }
 
 /**
  * Shows one view alone: turns it on, then every other off.
  * @param page - The model's page.
  * @param view - The view.
+ * @param timeout - How long each thing it waits for may take, in milliseconds.
  */
-export async function showOnly(page: Page, view: View): Promise<void> {
-  await showView(page, view);
+export async function showOnly(page: Page, view: View, timeout = VIEW_MS): Promise<void> {
+  await showView(page, view, timeout);
   const toggles = page
     .getByRole("region", { name: "Model editor" })
     .getByRole("group", { name: "Views" });
   if (await toggles.isVisible()) {
-    await turnOffOthers(toggles, view);
+    await turnOffOthers(toggles, view, timeout);
   }
   await expect(page.getByRole("region", { name: "Model editor" }).locator("section")).toHaveCount(
     1,
+    { timeout },
   );
 }
 
 /**
  * Waits for the TypeScript view's type check, run by the language service in the palette's worker, to end, and gives how many problems of types it found.
  * @param page - The model's page, with the TypeScript view shown.
+ * @param timeout - How long the check may take, in milliseconds.
  * @returns The count of problems.
  */
-export async function typeProblems(page: Page): Promise<number> {
+export async function typeProblems(page: Page, timeout = VIEW_MS): Promise<number> {
   const checked = viewFrame(page, "TypeScript").locator('[data-type-checked="true"]');
-  await expect(checked).toBeVisible({ timeout: VIEW_MS });
+  await expect(checked).toBeVisible({ timeout });
 
   return Number(await checked.getAttribute("data-type-problems"));
 }

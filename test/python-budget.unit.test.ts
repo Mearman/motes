@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { listModels } from "@mearman/motes-wasm";
 import {
-  PYTHON_RUN_MARGIN,
-  PYTHON_START_MS,
-  pythonBudgetMs,
+  BEATS_MARGIN,
+  HEAVIEST_OBSERVED_BEATS,
+  HEAVIEST_OBSERVED_WORK,
   pythonWork,
+  runBeats,
 } from "../e2e/support/python-budget.ts";
 import { baselineOf, readBaselines } from "./support/baselines.ts";
 import { budgetFor } from "./support/test-budget.ts";
 
-/** The slowest observed Python run of the heaviest model, in milliseconds (`e2e/support/python-budget.ts`). */
-const SLOWEST_OBSERVED_MS = 156_000;
-/** Two amounts of work, the second larger, for the budget's growth. */
+/** Two amounts of work, the second larger, for the allowance's growth. */
 const LIGHT_WORK = 1_000_000;
 const HEAVY_WORK = 2_000_000;
 const BASELINES = readBaselines();
@@ -20,22 +19,22 @@ const MS_PER_MODEL = 8;
 /** The time a test that visits every registered model may take. */
 const MODELS_BUDGET_MS = budgetFor(listModels().length, MS_PER_MODEL);
 
-describe("the in-browser Python budget of the every-model check", () => {
+describe("the beats the every-model check allows a run", () => {
   it(
-    "is defined from a positive work measure for every registered model",
+    "are defined from a finite work measure for every registered model",
     { timeout: MODELS_BUDGET_MS },
     () => {
       for (const { id } of listModels()) {
         const work = pythonWork(id, baselineOf(BASELINES, id));
         expect(Number.isFinite(work), id).toBe(true);
         expect(work, id).toBeGreaterThanOrEqual(0);
-        expect(pythonBudgetMs(work), id).toBeGreaterThanOrEqual(PYTHON_START_MS);
+        expect(runBeats(work), id).toBeGreaterThanOrEqual(runBeats(0));
       }
     },
   );
 
   it(
-    "allows the heaviest model the slowest observed run, start included, with the margin",
+    "cover the most the heaviest model was seen to take, with the margin",
     { timeout: MODELS_BUDGET_MS },
     () => {
       const works = listModels().map(({ id }) => ({
@@ -44,14 +43,14 @@ describe("the in-browser Python budget of the every-model check", () => {
       }));
       // The calibration is of the heaviest model: a model that outgrows it is a case the constants were not measured on.
       const heaviest = works.reduce((most, next) => (next.work > most.work ? next : most));
-      expect(heaviest.id).toBe("heavens-river");
-      expect(pythonBudgetMs(heaviest.work)).toBeGreaterThanOrEqual(
-        PYTHON_RUN_MARGIN * SLOWEST_OBSERVED_MS,
+      expect(heaviest).toEqual({ id: "heavens-river", work: HEAVIEST_OBSERVED_WORK });
+      expect(runBeats(heaviest.work)).toBeGreaterThanOrEqual(
+        BEATS_MARGIN * HEAVIEST_OBSERVED_BEATS,
       );
     },
   );
 
-  it("grows with the work, so a larger model is given more", () => {
-    expect(pythonBudgetMs(HEAVY_WORK)).toBeGreaterThan(pythonBudgetMs(LIGHT_WORK));
+  it("grow with the work, so a larger model is given more", () => {
+    expect(runBeats(HEAVY_WORK)).toBeGreaterThan(runBeats(LIGHT_WORK));
   });
 });
