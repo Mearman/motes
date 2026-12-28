@@ -1,5 +1,5 @@
 import { rem } from "@mantine/core";
-import { style } from "@vanilla-extract/css";
+import { globalStyle, style } from "@vanilla-extract/css";
 import { vars, workbench } from "../theme/theme.ts";
 
 /** The widest a document page grows, in pixels, before it centres. */
@@ -102,7 +102,18 @@ export const cardFooter = style({
   paddingTop: vars.spacing.xs,
 });
 
+/** What a card says of its model: its parameters and badges, each whole, on another line where the card is too narrow for them all. */
+export const cardFacts = style({
+  alignItems: "center",
+  display: "flex",
+  flexWrap: "wrap",
+  gap: `calc(${vars.spacing.xs} / 2)`,
+});
+
+globalStyle(`${cardFacts} > *`, { flexShrink: 0, whiteSpace: "nowrap" });
+
 export const cardArrow = style({
+  flexShrink: 0,
   opacity: 0.45,
   transition: "transform 150ms ease-out, opacity 150ms ease-out",
   selectors: {

@@ -27,6 +27,7 @@ import { CATEGORY_COLOURS, CATEGORY_TITLES } from "./categories.ts";
 import {
   card,
   cardArrow,
+  cardFacts,
   cardFooter,
   cardGrid,
   categoryDot,
@@ -227,7 +228,7 @@ export function Gallery(): ReactElement {
                           {model.summary}
                         </Text>
                         <div className={cardFooter}>
-                          <Group gap={6} wrap="nowrap">
+                          <div className={cardFacts}>
                             <span>
                               {paramCount} {paramCount === 1 ? "parameter" : "parameters"}
                             </span>
@@ -241,7 +242,7 @@ export function Gallery(): ReactElement {
                                 Agents
                               </Badge>
                             ) : undefined}
-                          </Group>
+                          </div>
                           <IconArrowRight aria-hidden className={cardArrow} size={ICON} />
                         </div>
                       </Card>
