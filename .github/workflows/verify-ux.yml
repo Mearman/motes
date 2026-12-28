@@ -1,0 +1,66 @@
+name: Verify usability fixes
+on:
+  push:
+    branches: [verify/ux-505]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  red:
+    if: ${{ contains(github.event.head_commit.message, 'red') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: motes-wasm, path: packages/motes-wasm/pkg, run-id: 52239253410, github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v8
+        with: { name: motes-pyodide, path: crates/motes-py/dist-pyodide, run-id: 52239253410, github-token: "${{ github.token }}" }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter motes-app exec vitest run --project unit theme-contrast copy-text code-problems
+      - run: python3 .verify/mut.py && git diff --stat
+      - run: "! pnpm --filter motes-app exec vitest run --project unit theme-contrast copy-text code-problems"
+        shell: bash
+  deployed:
+    if: ${{ contains(github.event.head_commit.message, 'deployed') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --init --ipc=host --privileged
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    env:
+      HOME: /root
+      MOTES_BROWSERS: ${{ matrix.engine }}
+      MOTES_DEPLOYED_URL: http://127.0.0.1:4199
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: motes-wasm, path: packages/motes-wasm/pkg, run-id: 52239253410, github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v8
+        with: { name: motes-pyodide, path: crates/motes-py/dist-pyodide, run-id: 52239253410, github-token: "${{ github.token }}" }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - name: Check the deployed app
+        shell: bash
+        run: |
+          mkdir -p .cache/shots && cp .verify/deployed-probe.e2e.spec.ts e2e/
+          node .verify/site-proxy.mjs 4199 https://mearman.uk &
+          sleep 3; curl -s http://127.0.0.1:4199/version.json
+          code=0
+          xvfb-run --auto-servernum pnpm exec playwright test --reporter list deployed-probe || code=1
+          xvfb-run --auto-servernum pnpm exec playwright test --reporter list python-download split-button source-run-labels run-controls-building splitter-hit trace-rule stage-failure number-entry orbital-views my-models toasts blocks-first-screen || code=1
+          xvfb-run --auto-servernum pnpm exec playwright test --reporter list editor-surfaces blocks-height blocks-zoom floating-fit theme-surfaces -g "notice|whole of its width|zoom out button|pinch|toast|slider|hint|problems" || code=1
+          curl -s http://127.0.0.1:4199/version.json
+          exit $code
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: "shots-${{ matrix.engine }}", path: .cache/shots, include-hidden-files: true, retention-days: 7 }
