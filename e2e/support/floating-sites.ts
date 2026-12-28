@@ -179,11 +179,6 @@ export const POPUPS = {
     site: { file: "workbench/output-log.ts", opens: "notifications.show(" },
     windows: EVERY_WINDOW,
   },
-  "a toast of the blocks": {
-    opening: "unasked",
-    selector: ".blocklyToast",
-    windows: EVERY_WINDOW,
-  },
   "an axis's options": {
     items: OPTION_ITEMS,
     opening: "asked",
