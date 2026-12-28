@@ -67,7 +67,14 @@ async function link(source: string, view: ViewOptions): Promise<string> {
  * @returns The view.
  */
 function sliceView(fixed: readonly number[]): ViewOptions {
-  return { axes: [0, 1], cells: true, fixed, hiddenAgents: [], layer: 0 };
+  return {
+    axes: [0, 1],
+    cells: true,
+    fixed,
+    hiddenAgents: [],
+    layer: 0,
+    world: { axes: [0, 1, 2], camera: defaultCamera("slice"), clip: undefined, mode: "slice" },
+  };
 }
 
 /**

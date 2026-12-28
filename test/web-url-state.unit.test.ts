@@ -391,13 +391,17 @@ describe("the three-dimensional view in a link", () => {
     expect(await encodeState(back, REVERSING, diskTemplates)).toBe(text);
   });
 
-  it("writes no three-dimensional view for the slice, so a slice's link is unchanged", async () => {
+  it("writes the slice only where the view names it, so a link that names nothing is unchanged", async () => {
     const shown = firstGolden();
     const plain = await encodeState(shown, REVERSING, diskTemplates);
     const world: WorldView = { ...volumeView(), mode: "slice" };
-    expect(
-      await encodeState({ ...shown, view: { ...shown.view, world } }, REVERSING, diskTemplates),
-    ).toBe(plain);
+    const named = await encodeState(
+      { ...shown, view: { ...shown.view, world } },
+      REVERSING,
+      diskTemplates,
+    );
+    expect(named).not.toBe(plain);
+    expect((await decodeState(named, REVERSING, diskTemplates)).view.world?.mode).toBe("slice");
     expect((await decodeState(plain, REVERSING, diskTemplates)).view.world).toBeUndefined();
   });
 

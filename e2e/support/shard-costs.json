@@ -6539,7 +6539,7 @@
     "firefox": 3.6,
     "webkit": 4.7
   },
-  "world-views.e2e.spec.ts › the three-dimensional views › switches a cube to its slice and leaves the three-dimensional view out of the link": {
+  "world-views.e2e.spec.ts › the three-dimensional views › switches a cube to its slice and names the slice in the link": {
     "chromium": 2.5,
     "firefox": 3.5,
     "webkit": 4

@@ -67,6 +67,7 @@ The same parameters and seed give another world in these models, and nothing bri
 - A share link (`#/run/3.…`) and an experiment link hold every parameter's value, so they open the same world as before, except for the four models above.
 - The short address of a model (`#/model/<id>`) opens the new defaults.
 - A link to a library model whose source was edited holds the edit against the text of the model it was made from. For every model named on this page it is refused as a link from another version, which the [release that made it](#opening-a-link-another-release-made) can still open. Models saved under My models, and links that hold a whole model, are not affected.
+- A link to a model that opens in three dimensions now names the slice when the slice is shown. An older link names nothing, so one to the slice a model of a cube or a sphere opens with opens as the box or the globe; choose Slice to see it as before. One to another plane of a cube still opens on that plane.
 
 ### Declarations are checked where they are written
 

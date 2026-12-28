@@ -153,6 +153,50 @@ export function openingView(view: ViewOptions, space: DrawnSpace): ViewOptions {
 }
 
 /**
+ * Whether a view cuts a lattice through a plane somebody chose, rather than the one a slice opens with (`defaultSlice`): its first two axes, through the middle of every other.
+ * @param view - The view.
+ * @param sizes - The cells along each axis of the space it is of.
+ * @returns Whether the plane was chosen, which it cannot be in a space without axes.
+ */
+function choosesPlane(view: ViewOptions, sizes: readonly number[]): boolean {
+  const { axes, fixed } = view;
+  return (
+    fixed.length === sizes.length &&
+    (axes[0] !== 0 ||
+      axes[1] !== Math.min(1, sizes.length - 1) ||
+      sizes.some((size, axis) => !axes.includes(axis) && fixed[axis] !== Math.floor(size / 2)))
+  );
+}
+
+/**
+ * The view a link opens with: the one it names, or, for a link that names no way to draw the system, as one the command line writes, the way the system's space opens with. A link that names a segment of a ring, or a plane of a lattice other than the one a slice opens with, names what it shows, that slice.
+ * @param view - The link's view.
+ * @param space - The space its layer is drawn on.
+ * @returns The view, to be fitted like any other.
+ */
+export function linkedView(view: ViewOptions, space: DrawnSpace): ViewOptions {
+  return view.world === undefined &&
+    view.segment === undefined &&
+    (space.axisSizes.length === 0 || !choosesPlane(view, space.axisSizes))
+    ? { ...view, world: defaultWorldView(shapeOf(space)) }
+    : view;
+}
+
+/**
+ * The view a link of what is shown names: the slice by name where the space opens in three dimensions, so the link does not open as they do.
+ * @param view - The view shown, in which the slice is the absence of a three-dimensional view.
+ * @param space - The space its layer is drawn on.
+ * @returns The view to write.
+ */
+export function namedView(view: ViewOptions, space: DrawnSpace): ViewOptions {
+  const opening = defaultWorldView(shapeOf(space));
+
+  return view.world !== undefined || opening === undefined
+    ? view
+    : { ...view, world: { ...opening, mode: "slice" } };
+}
+
+/**
  * A view with another layer: as it is where the two layers' spaces share a view, else the view the new layer's space opens with.
  * @param view - The view held.
  * @param layer - The layer chosen.
