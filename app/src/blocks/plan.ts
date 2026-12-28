@@ -29,11 +29,18 @@ export interface HatLayout {
 /** A field of a block: fixed words, typed text, a typed number or a dropdown. */
 export type FieldPlan =
   | { readonly field: "dropdown"; readonly name: string; readonly options: Options }
-  | { readonly field: "label"; readonly text: string }
+  | {
+      readonly field: "label";
+      readonly text: string;
+      /** The dropdown of a type, for words shown only while the type is of a kind of mote. */
+      readonly kindOf?: string;
+    }
   | {
       readonly field: "names";
       readonly name: string;
       readonly of: NameSource;
+      /** The dropdown of a type, for a kind shown only while the type is of a kind of mote. */
+      readonly kindOf?: string;
       /** Whether the dropdown also offers nothing. */
       readonly optional?: true;
     }
@@ -48,6 +55,8 @@ export interface InputPlan {
   /** The connection check: the declarations a statement input takes, or `Boolean` for a condition socket so it is drawn as one. */
   readonly check: readonly string[] | null;
   readonly fields: readonly FieldPlan[];
+  /** The list member whose items follow, for the input that heads them, which carries the buttons that add an item and take one away. */
+  readonly list?: string;
 }
 
 /** The check of a socket for a condition: it names `Value`, which every value block's output names too, so any expression still fits and a document whose condition is a number reads back as it was. */
@@ -355,6 +364,22 @@ class Planner {
     this.pending = [];
   }
 
+  /**
+   * Heads a list with the words gathered so far.
+   * @param key - The list member.
+   * @param input - The head's form.
+   */
+  public head(key: string, input: "dummy" | "endRow"): void {
+    this.inputs.push({
+      check: null,
+      fields: this.pending,
+      input,
+      list: key,
+      name: headName(key),
+    });
+    this.pending = [];
+  }
+
   /** Drops the words gathered for an input that is not drawn. */
   public drop(): void {
     this.pending = [];
@@ -377,6 +402,15 @@ function present(extra: BlockExtra, key: string): boolean {
 
 function socketCheck(member: Extract<Member, { m: "value" | "values" }>): InputPlan["check"] {
   return member.socket === "condition" ? CONDITION_CHECK : null;
+}
+
+/** Plans the kind of what a routine takes or gives, shown only while its type has one. */
+function planKind(
+  planner: Planner,
+  { kind, type }: { readonly kind: string; readonly type: string },
+): void {
+  planner.field({ field: "label", kindOf: type, text: "of kind" });
+  planner.field({ field: "names", kindOf: type, name: kind, of: "kind" });
 }
 
 /** Plans a range: its mode, then a socket for each of the ends it holds when fixed. */
@@ -412,7 +446,7 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       break;
     }
     case "values": {
-      planner.input(headName(key), "dummy");
+      planner.head(key, "dummy");
       for (let index = 0; index < count(extra, key, member.start); index++) {
         planner.input(itemName(key, index), "value", socketCheck(member));
       }
@@ -430,7 +464,7 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
     }
     case "fieldValues": {
       // Each field set starts a row of its own, as a list of settings reads down the page rather than across it.
-      planner.input(headName(key), "endRow");
+      planner.head(key, "endRow");
       for (let index = 0; index < count(extra, key, 0); index++) {
         const names = fieldValueNames(index);
         planner.field({ field: "label", text: "with" });
@@ -442,7 +476,7 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       break;
     }
     case "bodies": {
-      planner.input(headName(key), "endRow");
+      planner.head(key, "endRow");
       for (let index = 0; index < count(extra, key, 0); index++) {
         const names = bodyNames(key, index);
         planner.field({ field: "text", name: names.name });
@@ -459,7 +493,7 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       break;
     }
     case "ledgers": {
-      planner.input(headName(key), "endRow");
+      planner.head(key, "endRow");
       for (let index = 0; index < count(extra, key, 0); index++) {
         const names = ledgerNames(key, index);
         planner.field({ field: "names", name: names.fromKind, of: "kind" });
@@ -479,7 +513,7 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       break;
     }
     case "fieldReporters": {
-      planner.input(headName(key), "endRow");
+      planner.head(key, "endRow");
       for (let index = 0; index < count(extra, key, 0); index++) {
         const names = fieldReporterNames(key, index);
         planner.field({ field: "names", name: names.kind, of: "kind" });
@@ -514,7 +548,7 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       break;
     }
     case "choiceValues": {
-      planner.input(headName(key), "endRow");
+      planner.head(key, "endRow");
       for (let index = 0; index < count(extra, key, 0); index++) {
         const names = choiceValueNames(itemName(key, index));
         planner.field({ field: "dropdown", name: names.type, options: CHOICE_TYPES });
@@ -524,14 +558,13 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       break;
     }
     case "routineParams": {
-      planner.input(headName(key), "endRow");
+      planner.head(key, "endRow");
       for (let index = 0; index < count(extra, key, 0); index++) {
         const names = routineParamNames(key, index);
         planner.field({ field: "text", name: names.name });
         planner.field({ field: "label", text: "a" });
         planner.field({ field: "dropdown", name: names.type, options: ROUTINE_PARAM_TYPES });
-        planner.field({ field: "label", text: "of kind" });
-        planner.field({ field: "names", name: names.kind, of: "kind" });
+        planKind(planner, names);
         planner.input(endName(itemName(key, index)), "endRow");
       }
       break;
@@ -539,8 +572,7 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
     case "routineResult": {
       const names = routineResultNames(key);
       planner.field({ field: "dropdown", name: names.type, options: ROUTINE_RESULT_TYPES });
-      planner.field({ field: "label", text: "of kind" });
-      planner.field({ field: "names", name: names.kind, of: "kind" });
+      planKind(planner, names);
       break;
     }
     case "agentColour": {
@@ -558,7 +590,7 @@ function planMember(planner: Planner, key: string, member: Member, extra: BlockE
       break;
     }
     case "agentHeading": {
-      planner.input(headName(key), "endRow");
+      planner.head(key, "endRow");
       for (let index = 0; index < count(extra, key, 0); index++) {
         planner.field({ field: "names", name: itemName(key, index), of: "field" });
         planner.input(endName(itemName(key, index)), "endRow");

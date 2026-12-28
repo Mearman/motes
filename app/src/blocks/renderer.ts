@@ -1,6 +1,7 @@
 import * as Blockly from "blockly/core";
 import { FIRST_FRAME } from "../editor/framing.ts";
 import { PHONE_BLOCKS_PX } from "../workbench/sizes.ts";
+import { shownFields } from "./shown-fields.ts";
 import { WrappingTextField } from "./wrapping-text-field.ts";
 
 /** The name the block view's renderer is registered and injected under. */
@@ -175,7 +176,7 @@ class WrappingInfo extends Blockly.zelos.RenderInfo {
       last = input;
       if (input instanceof Blockly.inputs.StatementInput) {
         this.fitChild(input, statementWidth(this.constants_, this.wrapWidth));
-        for (const field of input.fieldRow) {
+        for (const field of shownFields(input)) {
           row.elements.push(new Blockly.blockRendering.Field(this.constants_, field, input));
         }
         this.addInput_(input, row);
@@ -185,7 +186,7 @@ class WrappingInfo extends Blockly.zelos.RenderInfo {
       if (this.isInline) {
         this.fitChild(input, room);
       }
-      const fields = input.fieldRow.map((field) => {
+      const fields = shownFields(input).map((field) => {
         if (field instanceof WrappingTextField) {
           field.wrapTo(room);
         }
