@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pythonRuntime } from "../app/python-runtime.ts";
 import { SERVICE_WORKER_FILE, VERSION_FILE } from "../app/src/offline/paths.ts";
@@ -11,20 +12,15 @@ import {
 } from "./live-site-ready.ts";
 
 /**
- * Runs a check of the deployed site once the site is serving steadily, so the browsers start against a host that has settled, and runs it again when another deployment replaced the site under a run that failed.
+ * Runs a commit's check of its own build on the deployed site once the site is serving steadily, so the browsers start against a host that has settled, and leaves a later build that has replaced it to that build's own run.
  *
- * Usage: `node scripts/check-live-site.ts <site-url> <expected-build> <command> [argument...]`, where the site's address ends in `/` and the build is the commit the deployed `version.json` must name, or an ancestor of the one it names: a newer push can deploy while the job is queued, and its build is then the one the checks run against. `GH_TOKEN`, `GITHUB_API_URL` and `GITHUB_REPOSITORY` name the repository whose history relates the two. The files are the document, the version file, the service worker, every file it precaches and every file of the Python runtime the build lists (`pythonRuntime()`), so the wheel the app fetches is the build's own and the motes-pyodide artifact must have been downloaded to where `pnpm build:pyodide` puts it. Exits 1 with the last fault seen when the site has not answered correctly within the bounded rounds, and when the command fails against a deployment that did not change.
+ * Usage: `node scripts/check-live-site.ts <site-url> <commit> <command> [argument...]`, where the site's address ends in `/` and the deployed `version.json` must name the commit or a descendant of it: a newer push can deploy while the job is queued or under the check. Writes `checked=true` to the file `GITHUB_OUTPUT` names when the command ran against the commit's build, and `checked=false` when a later build is live. `GH_TOKEN`, `GITHUB_API_URL` and `GITHUB_REPOSITORY` name the repository whose history relates the two. The files are the document, the version file, the service worker, every file it precaches and every file of the Python runtime the build lists (`pythonRuntime()`), so the wheel the app fetches is the build's own and the motes-pyodide artifact must have been downloaded to where `pnpm build:pyodide` puts it. Exits 1 with the last fault seen when the site has not answered correctly within the bounded rounds, and when the command fails against a deployment that did not change.
  */
 const HTTP_OK = 200;
-const [site, expectedBuild, command, ...commandArguments] = process.argv.slice(2);
-if (
-  site === undefined ||
-  expectedBuild === undefined ||
-  command === undefined ||
-  !site.endsWith("/")
-) {
+const [site, commit, command, ...commandArguments] = process.argv.slice(2);
+if (site === undefined || commit === undefined || command === undefined || !site.endsWith("/")) {
   throw new Error(
-    "usage: node scripts/check-live-site.ts <site-url ending in /> <expected-build> <command> [argument...]",
+    "usage: node scripts/check-live-site.ts <site-url ending in /> <commit> <command> [argument...]",
   );
 }
 
@@ -46,12 +42,12 @@ const comparisons = `${required("GITHUB_API_URL")}/repos/${required("GITHUB_REPO
 const token = required("GH_TOKEN");
 
 /**
- * Whether a build's commit descends from the expected build's, by the repository's own comparison of the two.
+ * Whether a build's commit descends from the one checked, by the repository's own comparison of the two.
  * @param build - The build the site serves.
  * @returns True when it is a later one.
  */
 const isLater = async (build: string): Promise<boolean> => {
-  const response = await fetch(`${comparisons}/${expectedBuild}...${build}`, {
+  const response = await fetch(`${comparisons}/${commit}...${build}`, {
     headers: { accept: "application/vnd.github+json", authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
@@ -120,7 +116,7 @@ const deployment = async (): Promise<string> => {
 const outcome = await checkLiveSite({
   awaitSite: async () => {
     const settled = await awaitLiveSite({
-      expectedBuild,
+      expectedBuild: commit,
       fetchFile,
       isLater,
       listFiles: async () =>
@@ -130,14 +126,15 @@ const outcome = await checkLiveSite({
         await sleep(ms);
       },
     });
-    if (settled.ok) {
+    if (settled.ok && settled.build === commit) {
       console.log(
-        `${site} served build ${settled.build} and every file in ${String(settled.rounds)} rounds; the check runs against it`,
+        `${site} served build ${settled.build} and every file in ${String(settled.rounds)} rounds`,
       );
     }
 
     return settled;
   },
+  commit,
   deployment,
   run: async () => {
     const { error, status } = spawnSync(command, commandArguments, { stdio: "inherit" });
@@ -148,7 +145,14 @@ const outcome = await checkLiveSite({
     return Promise.resolve(status === 0);
   },
 });
-if (!outcome.ok) {
+if (outcome.ok) {
+  appendFileSync(required("GITHUB_OUTPUT"), `checked=${String(outcome.checked)}\n`);
+  console.log(
+    outcome.checked
+      ? `the check passed against build ${outcome.build}`
+      : `build ${outcome.build} has replaced build ${commit}, and its own run checks it`,
+  );
+} else {
   console.error(outcome.reason);
   process.exitCode = 1;
 }

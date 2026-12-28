@@ -97,9 +97,9 @@ interface Streak {
 const NO_STREAK: Streak = { build: undefined, rounds: 0 };
 
 /**
- * Lists and requests every file of the site in rounds until all of them answer 200, with the version file naming the expected build or a later one, the same in each, for the required number of rounds in a row. A deployment that replaces the build part-way through starts the run of rounds again. A host still answering 503 after a deployment, or still serving an earlier build, is waited out; a site that does not settle within the bounded rounds fails with the last fault seen. The strict fault check of the browser spec stays as it is: this only keeps it from starting while a deployment is settling.
+ * Lists and requests every file of the site in rounds until all of them answer 200, with the version file naming the expected build, for the required number of rounds in a row. A later build ends the wait as soon as it is named, whatever its files answer: a deployment never goes back to an earlier build, and the files listed are of the expected one. A host still answering 503 after a deployment, or still serving an earlier build, is waited out; a site that does not settle within the bounded rounds fails with the last fault seen. The strict fault check of the browser spec stays as it is: this only keeps it from starting while a deployment is settling.
  * @param options - The site, the expected build, how its files are listed and the means of requesting and waiting.
- * @returns Ready after the rounds in a row, with the build they all named, or the last fault when the bound is exceeded.
+ * @returns Ready after the rounds in a row with the expected build, or at once with a later one, or the last fault when the bound is exceeded.
  */
 export async function awaitLiveSite(options: AwaitOptions): Promise<Outcome> {
   const required = options.consecutiveRounds ?? CONSECUTIVE_ROUNDS;
@@ -143,6 +143,9 @@ export async function awaitLiveSite(options: AwaitOptions): Promise<Outcome> {
       "files" in listed ? await Promise.all(listed.files.map(check)) : [listed];
     const found = checked.flatMap(({ fault }) => (fault === undefined ? [] : [fault]));
     const build = checked.find((file) => file.build !== undefined)?.build;
+    if (build !== undefined && build !== options.expectedBuild) {
+      return { build, ok: true, rounds: number };
+    }
     const steady =
       found.length === 0
         ? { build, rounds: build === streak.build ? streak.rounds + 1 : 1 }
@@ -165,7 +168,14 @@ export async function awaitLiveSite(options: AwaitOptions): Promise<Outcome> {
   return round(1, NO_STREAK, "no request was made");
 }
 
+/** The result of a check: the build that is live, and whether it is the commit's own and was checked, or a later one, which its own run checks; or why the commit's build failed. */
+export type Verdict =
+  | { readonly ok: true; readonly build: string; readonly checked: boolean }
+  | { readonly ok: false; readonly reason: string };
+
 export interface CheckOptions {
+  /** The commit the check is of. Its expectations (a model's digest, the template a link is relative to) are its own build's, so they hold against no other. */
+  readonly commit: string;
   /** Waits until the site serves a build steadily, as `awaitLiveSite` does. */
   readonly awaitSite: () => Promise<Outcome>;
   /** Identifies the deployment the site serves now: equal for two readings of one deployment, different once another has replaced it. */
@@ -175,21 +185,25 @@ export interface CheckOptions {
 }
 
 /**
- * Checks the live site once it is served steadily. A newer push can deploy at any moment, and a browser that meets two builds in one visit reports faults neither build has: Chromium looks for a new service worker even with the network cut, and that worker's install then fails. So a run that failed while its deployment was replaced says nothing about either, and the new deployment is waited for and checked in its turn; a run that failed against an unchanged deployment is the result.
- * @param options - The wait, the reading of the deployment and the check.
- * @returns The build that passed, or why the site did not.
+ * Checks a commit's build on the live site once it is served steadily. A newer push can deploy at any moment, before the check or under it, and a browser that meets two builds in one visit reports faults neither build has: Chromium and Firefox look for a new service worker even with the network cut, and in Firefox it installs and the later build takes over a page opened later. So a run that failed while its deployment was replaced says nothing about either, and the site is waited for again. Once a later build is live, the commit's is no longer there to check, and the later one is left to its own run, whose checks are of that build; a run that failed against an unchanged deployment is the result.
+ * @param options - The commit, the wait, the reading of the deployment and the check.
+ * @returns The live build and whether it was checked, or why the commit's build failed.
  */
-export async function checkLiveSite(options: CheckOptions): Promise<Outcome> {
+export async function checkLiveSite(options: CheckOptions): Promise<Verdict> {
   const settled = await options.awaitSite();
   if (!settled.ok) {
     return settled;
   }
+  const { build } = settled;
+  if (build !== options.commit) {
+    return { build, checked: false, ok: true };
+  }
   const before = await options.deployment();
   if (await options.run()) {
-    return settled;
+    return { build, checked: true, ok: true };
   }
 
   return (await options.deployment()) === before
-    ? { ok: false, reason: `the check failed against build ${settled.build}` }
+    ? { ok: false, reason: `the check failed against build ${build}` }
     : checkLiveSite(options);
 }

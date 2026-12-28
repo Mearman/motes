@@ -247,7 +247,7 @@ export async function updateTaken(
 }
 
 /**
- * Cuts the network the way each engine allows. Every engine is set offline. Chromium also aborts every request that reaches the network, which never touches one its service worker answers from the caches. Firefox and WebKit are set offline only: with a route in place, Firefox's navigations failed offline though the service worker controlled the page, and WebKit applies routes before its service worker, so a route refuses even the requests the service worker would answer ("Blocked by Web Inspector").
+ * Cuts the network the way each engine allows. Every engine is set offline. Chromium also aborts every request that reaches the network, which never touches one its service worker answers from the caches. Firefox and WebKit are set offline only: with a route in place, Firefox's navigations failed offline though the service worker controlled the page, and WebKit applies routes before its service worker, so a route refuses even the requests the service worker would answer ("Blocked by Web Inspector"). Being offline does not stop Firefox from fetching and installing a new service worker, so a later build deployed after the cut takes over a page opened later there.
  * @param context - The browser context.
  * @param browserName - The engine.
  */

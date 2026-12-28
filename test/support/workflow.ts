@@ -62,6 +62,9 @@ export const BUDGET_FRACTION = 0.6;
 /** The script that fails a Playwright run in which any check was skipped, reading the run's JSON report. */
 export const SKIP_ASSERTION = "node scripts/assert-no-skipped-tests.ts";
 
+/** The script that runs a check of the deployed site, which fails with the check, and passes without it when a later push's build has replaced the commit's, saying which in its output `checked`. */
+const LIVE_CHECK = "node scripts/check-live-site.ts ";
+
 /** The configuration a Playwright step runs when it names none. */
 export const DEFAULT_PLAYWRIGHT_CONFIG = "playwright.config.ts";
 
@@ -84,7 +87,7 @@ export function playwrightConfigOf(command: string): string {
 }
 
 /**
- * The jobs that run Playwright and do not fail on a skipped check: each such job's last Playwright step must be followed by an unconditional step that runs the skip assertion on the JSON report its configuration writes.
+ * The jobs that run Playwright and do not fail on a skipped check: each such job's last Playwright step must be followed by a step that runs the skip assertion on the JSON report its configuration writes. The step is unconditional, but after a check of the deployed site, which leaves no report when it had no build of the commit's to check, it may depend on that check having been made.
  * @param definitions - The workflow's jobs, by identifier.
  * @param reports - The JSON report each configuration writes, by the configuration's file name.
  * @returns For each offending job, its identifier and why.
@@ -108,14 +111,22 @@ export function skipAssertionGaps(
       continue;
     }
     const expected = `${SKIP_ASSERTION} ${report}`;
+    const conditions: readonly unknown[] = [
+      undefined,
+      ...((commands[last] ?? "").startsWith(LIVE_CHECK)
+        ? [`\${{ steps.${String(steps[last]?.id)}.outputs.checked == 'true' }}`]
+        : []),
+    ];
     const asserted = steps
       .slice(last + 1)
       .some(
         (step) =>
-          step.run === expected && step.if === undefined && step["continue-on-error"] === undefined,
+          step.run === expected &&
+          conditions.includes(step.if) &&
+          step["continue-on-error"] === undefined,
       );
     if (!asserted) {
-      gaps.push(`${id}: no unconditional \`${expected}\` after its Playwright run`);
+      gaps.push(`${id}: no \`${expected}\` that always follows its Playwright run`);
     }
   }
 
