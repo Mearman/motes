@@ -207,7 +207,7 @@ describe("an experiment on a model of the user's own", () => {
       expect(Object.keys(started.ranges)).toEqual(["size", "initial_sheep"]);
       expect(started.ticks).toBe(DEFAULT_BASELINE_TICKS);
       expect(problems(started, target.metrics({}))).toEqual([]);
-      expect(commandLine(started)).toBeUndefined();
+      expect(commandLine(started, "")).toBeUndefined();
     },
   );
 

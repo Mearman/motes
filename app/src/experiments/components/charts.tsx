@@ -7,6 +7,7 @@ import {
   formatNumber,
   formatValue,
   linearScale,
+  metricValue,
   parallelView,
   paretoPlane,
   placeLabels,
@@ -47,16 +48,22 @@ const LEGEND_SVG = 14;
 const LEGEND_HALF = LEGEND_SVG / 2;
 const LEGEND_SWATCH_W = 20;
 
-/**
- * A candidate's averaged metric for a table cell.
- * @param candidate - The candidate.
- * @param name - The metric.
- * @returns The value, or a dash when the model reports no such metric.
- */
-export function metricText(candidate: CandidateSummary, name: string): string {
-  const value = candidate.metrics[name];
+/** The sentence that says how each candidate's values were made, empty when each is its only run's. */
+function madeNote(made: string | undefined): string {
+  return made === undefined ? "" : ` A candidate's value is ${made}.`;
+}
 
-  return value === undefined ? "-" : formatNumber(value);
+/**
+ * The value a candidate is judged by for an objective, for a table cell.
+ * @param candidate - The candidate.
+ * @param objective - The objective.
+ * @param index - Its place among the objectives.
+ * @returns The value in the metric's units, or a dash when it has none.
+ */
+function judgedText(candidate: CandidateSummary, objective: ObjectiveSpec, index: number): string {
+  const value = candidate.objectives[index];
+
+  return value === undefined ? "-" : formatNumber(metricValue(objective, value));
 }
 
 /** The height the rows of labels after the first take. */
@@ -93,7 +100,9 @@ function LabelRows(props: {
 interface CandidateChartProps {
   readonly candidates: readonly CandidateSummary[];
   readonly objectives: readonly ObjectiveSpec[];
-  /** The link that opens a candidate's first run in the viewer, once known. */
+  /** How a candidate's values are made from its runs, as `madeFrom` says it, or undefined when it has one run. */
+  readonly made: string | undefined;
+  /** The link that opens the run that shows a candidate in the viewer, once known. */
   readonly linkOf: (id: number) => string | undefined;
 }
 
@@ -105,7 +114,7 @@ interface CandidateChartProps {
 export function ConvergenceChart(
   props: CandidateChartProps & { readonly replicates: number },
 ): ReactElement {
-  const { candidates, objectives, replicates } = props;
+  const { candidates, made, objectives, replicates } = props;
   const [objective] = objectives;
   if (objective === undefined) {
     return (
@@ -174,7 +183,7 @@ export function ConvergenceChart(
   return (
     <Figure
       marks="picture"
-      description={`The best ${objective.name} found so far (${objective.direction === "minimise" ? "lower" : "higher"} is better) against the model runs spent: a step down or up marks each improvement.`}
+      description={`The best ${objective.name} found so far (${objective.direction === "minimise" ? "lower" : "higher"} is better) against the model runs spent: a step down or up marks each improvement.${madeNote(made)}`}
       table={
         <Table highlightOnHover striped>
           <Table.Thead>
@@ -208,7 +217,7 @@ export function ConvergenceChart(
 export function ParallelChart(
   props: CandidateChartProps & { readonly space: Readonly<Record<string, ParameterSpec>> },
 ): ReactElement {
-  const { candidates, objectives, space } = props;
+  const { candidates, made, objectives, space } = props;
   const chart = parallelView(candidates, space, objectives);
   const ordered = [
     ...chart.lines.filter((line) => !line.front),
@@ -288,7 +297,7 @@ export function ParallelChart(
   return (
     <Figure
       marks="picture"
-      description="Each candidate is a line through its value on every axis: the varied parameters over their declared ranges, then the objectives over the values found. Pareto-front candidates are thick solid lines, others thin, and candidates that break a bound are dashed and stop at the parameters."
+      description={`Each candidate is a line through its value on every axis: the varied parameters over their declared ranges, then the objectives over the values found. Pareto-front candidates are thick solid lines, others thin, and candidates that break a bound are dashed and stop at the parameters.${madeNote(made)}`}
       legend={
         <div className={chartLegend}>
           <span className={legendItem}>
@@ -366,9 +375,11 @@ export function ParallelChart(
                 {Object.keys(space).map((name) => (
                   <Table.Td key={name}>{formatValue(candidate.candidate.values[name])}</Table.Td>
                 ))}
-                {objectives.map((objective) => (
+                {objectives.map((objective, index) => (
                   <Table.Td key={objective.name}>
-                    {candidate.feasible ? metricText(candidate, objective.name) : "breaks a bound"}
+                    {candidate.feasible
+                      ? judgedText(candidate, objective, index)
+                      : "breaks a bound"}
                   </Table.Td>
                 ))}
                 <Table.Td>{candidate.rank === 0 ? "yes" : "no"}</Table.Td>
@@ -390,7 +401,7 @@ export function ParallelChart(
  * @returns The chart with a choice of the two objectives when there are more than two.
  */
 export function ParetoChart(props: CandidateChartProps): ReactElement {
-  const { candidates, linkOf, objectives } = props;
+  const { candidates, linkOf, made, objectives } = props;
   const [pair, setPair] = useState<readonly [number, number]>([0, 1]);
   const across = objectives[pair[0]];
   const up = objectives[pair[1]];
@@ -510,7 +521,7 @@ export function ParetoChart(props: CandidateChartProps): ReactElement {
     <Figure
       marks="links"
       controls={picker}
-      description={`Feasible candidates by ${across.name} (${across.direction}) across and ${up.name} (${up.direction}) up. Pareto-front candidates, which no other candidate beats on every objective, are filled diamonds joined by a line and link to their run; the others are hollow circles.`}
+      description={`Feasible candidates by ${across.name} (${across.direction}) across and ${up.name} (${up.direction}) up. Pareto-front candidates, which no other candidate beats on every objective, are filled diamonds joined by a line and link to their run; the others are hollow circles.${madeNote(made)}`}
       legend={
         <div className={chartLegend}>
           <span className={legendItem}>

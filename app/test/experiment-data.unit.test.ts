@@ -1,4 +1,4 @@
-import { createSearch, listModels } from "@mearman/motes-wasm";
+import { createSearch, listModels, observedNames } from "@mearman/motes-wasm";
 import type { CandidateSummary, ParameterSpec } from "@mearman/motes-wasm";
 import { describe, expect, it } from "vitest";
 import {
@@ -29,6 +29,8 @@ import cases from "./fixtures/cli/rust-format-cases.json" with { type: "json" };
 import { budgetFor } from "../../test/support/test-budget.ts";
 
 const [PRESET] = PRESETS;
+/** The app's address, which a command writes its links with. */
+const APP = "https://example.com/motes/";
 const TWO_REPLICATES = 2;
 const LOG_SPEC: ParameterSpec = { kind: "real", max: 100, min: 1, scale: "log" };
 const TEN = 10;
@@ -94,7 +96,7 @@ const LIFE_LIKE = (() => {
 })();
 
 function commandOf(experiment: Experiment): CommandLine {
-  const line = commandLine(experiment);
+  const line = commandLine(experiment, APP);
   if (line === undefined) {
     throw new Error("the experiment has no command");
   }
@@ -181,7 +183,8 @@ describe("experiments", () => {
 
   it("ship presets the engine accepts", () => {
     for (const preset of PRESETS) {
-      const metrics = libraryTarget(preset.experiment.model).metrics(preset.experiment.values);
+      const reported = libraryTarget(preset.experiment.model).metrics(preset.experiment.values);
+      const metrics = preset.experiment.observe === undefined ? reported : observedNames(reported);
       expect(problems(preset.experiment, metrics)).toEqual([]);
       const search = createSearch(librarySearch(preset.experiment));
       expect(search.done).toBe(false);
@@ -197,7 +200,11 @@ describe("experiments", () => {
       for (const { bound, name } of preset.experiment.objectives) {
         expect(command.includes(` --bound ${name}=${String(bound)}`)).toBe(bound !== undefined);
       }
-      expect(command).not.toMatch(/--observe|--aggregate/u);
+      const { aggregate, observe } = preset.experiment;
+      expect(command.includes(" --observe ")).toBe(observe !== undefined);
+      expect(command.includes(" --aggregate ")).toBe(aggregate !== undefined);
+      // The rows' links start with the app's address, as those of the page's download do.
+      expect(command.endsWith(` --base-url ${APP}`)).toBe(true);
     }
     const lasting = commandOf({
       ...LIFE_LIKE,
@@ -222,11 +229,12 @@ describe("experiments", () => {
     if (PRESET === undefined) {
       throw new Error("no presets");
     }
-    const { experiment } = PRESET;
+    const { aggregate, observe, ...experiment } = PRESET.experiment;
+    expect([aggregate, observe]).not.toContain(undefined);
     const observed = {
       ...experiment,
       aggregate: "worst",
-      observe: { every: 5, from: 20 },
+      observe: { every: 5, from: 30 },
     } as const;
     expect(await decodeExperiment(await encodeExperiment(observed))).toEqual(observed);
     expect(canonicalJson(experiment)).not.toMatch(/observe|aggregate/u);
@@ -258,7 +266,8 @@ describe("experiments", () => {
       replicates: TWO_REPLICATES,
       searcher: { name: "cmaes" as const },
     };
-    const reported = libraryTarget(PRESET.experiment.model).metrics(PRESET.experiment.values);
+    const plain = libraryTarget(PRESET.experiment.model).metrics(PRESET.experiment.values);
+    const reported = observedNames(plain);
     expect(problems(bad, reported)).toEqual([
       "Vary at least one parameter.",
       "This searcher optimises one objective, but 2 are chosen.",
@@ -269,12 +278,23 @@ describe("experiments", () => {
     const unread = {
       ...PRESET.experiment,
       observe: { every: 0, from: ticks + 1 },
-      sensitivity: { ...sensitivity, metric: "wolves.min" },
+      sensitivity: { ...sensitivity, metric: "wolves.least" },
     };
     expect(problems(unread, reported)).toEqual([
-      "The runs report no wolves.min: choose another metric, or observe the runs for its statistics.",
+      "The runs report no wolves.least: choose another metric, or observe the runs for its statistics.",
       "Leave at least 1 tick between samples.",
       `A run of ${String(ticks)} ticks cannot be observed from tick ${String(ticks + 1)}.`,
+    ]);
+    // One sample has no spread, drift or crossings, which would read as a metric that stands still.
+    const once = { ...PRESET.experiment, observe: { every: 5, from: ticks } };
+    expect(problems(once, reported)).toEqual([
+      `A run of ${String(ticks)} ticks is sampled only once, at tick ${String(ticks)}, and a statistic needs 2 samples or more: start earlier or leave fewer ticks between samples.`,
+    ]);
+    // A statistic is asked for of runs that are not observed.
+    const { observe, ...unobserved } = PRESET.experiment;
+    expect(observe).toBeDefined();
+    expect(problems(unobserved, plain)).toEqual([
+      "The runs report no sheep.min and wolves.min: choose another metric, or observe the runs for its statistics.",
     ]);
   });
 });
