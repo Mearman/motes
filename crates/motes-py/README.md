@@ -115,7 +115,48 @@ It prints:
 True 1024 0.1787109375 16 True True
 ```
 
-A sensitivity analysis shards the same way: `motes.search.analyse_shard({**analysis, "shard": {"index": i, "count": n}})` performs the runs of shard `i` of its design and returns their records, and `motes.search.merge_analysis(analysis, shards)` turns the records of all `n` shards into the indices that `motes.search.analyse(analysis)` gives.
+### Observing runs and judging replicates
+
+`observe` samples a run from tick `from` and at every `every` ticks after it, and gives each metric statistics over the samples (`sheep.min`, `sheep.max`, `sheep.mean`, `sheep.sd`, `sheep.start`, `sheep.drift` and `sheep.crossings`), which an objective names like any other metric. `aggregate` says how the replicates of a candidate become one value: `"mean"`, or `"worst"` for the least favourable of them. Together they look for a behaviour that lasts under every seed, here sheep that never run low.
+
+Save this as `lasting.py` and run `python lasting.py`:
+
+```python
+import motes
+
+options = {
+    "model": "predator-prey",
+    "values": {"size": 16},
+    "ranges": {"sheep_reproduction": {"min": 0.05, "max": 0.2}},
+    "ticks": 60,
+    "observe": {"from": 20, "every": 5},
+    "objectives": [{"name": "sheep.min", "direction": "maximise"}],
+    "searcher": {"name": "random"},
+    "budget": 8,
+    "replicates": 2,
+    "aggregate": "worst",
+    "seed": 1,
+}
+outcome = motes.search.outcome(options)
+
+# The fewest sheep each candidate had in any sample, in each of its two runs.
+for candidate in range(4):
+    runs = [run for run in outcome["log"] if run["candidate"]["id"] == candidate]
+    print(candidate, [run["metrics"]["sheep.min"] for run in runs])
+```
+
+It prints:
+
+```text
+0 [6.0, 0.0]
+1 [4.0, 2.0]
+2 [2.0, 1.0]
+3 [0.0, 0.0]
+```
+
+### Analyses, models and options
+
+A sensitivity analysis shards the same way as a search: `motes.search.analyse_shard({**analysis, "shard": {"index": i, "count": n}})` performs the runs of shard `i` of its design and returns their records, and `motes.search.merge_analysis(analysis, shards)` turns the records of all `n` shards into the indices that `motes.search.analyse(analysis)` gives.
 
 `motes.models.list()` gives each model's `id`, `title`, `summary`, `category`, `parameters` (each with its `kind`, `min` and `max` or `choices`, `scale` and `unit`), `defaults`, `baselineTicks`, `layers` and `agentLayers` (the layers of free motes drawn over the cells, as in the WebAssembly package); `motes.models.get(id)` gives one. `motes.models.create(id, values, *, seed, **values)` returns a `ModelWorld` with `step(ticks=1)`, `run(ticks)`, `tick`, `metrics()`, `serialise()`, `restore(snapshot)`, `space()` (dimensions, cell count, every cell's centre and a lattice's axis sizes), `layer(kind, field)`, `agent_layers` and `agents(index)` (an agent layer's living motes as lists aligned by mote: `slots`, flattened `positions`, and the `colour`, `size` and flattened `heading` fields it draws); runs release the interpreter lock. `motes.models.evaluate(id, *, seed, ticks=None, **values)` runs a model and returns its metrics.
 
