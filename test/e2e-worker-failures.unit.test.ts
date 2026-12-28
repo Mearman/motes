@@ -12,13 +12,20 @@ const BROWSER_TEST_DIRECTORIES = [
 ];
 /** The module that makes a failed worker end the wait for it. */
 const FAILURES_MODULE = "worker-failures.ts";
-/** A worker started in a page, in code or in the page script a check writes as text. */
-const STARTS_WORKER = /\bnew\s+(?:Shared)?Worker\s*\(/u;
+/** A worker started in code or in the page script a check writes as text. */
+const STARTS_WORKER = /\bnew\s+(?:Shared)?Worker\s*\(/gu;
+/** The module whose `Worker` is a thread of the check's own process and not of a page. */
+const THREADS_MODULE = "node:worker_threads";
 
-/** How a source that starts a worker in a page deals with the worker failing. */
+/** How a source that starts a worker deals with the worker failing. */
 interface Usage {
   readonly file: string;
+  /** Whether it starts a worker in a page. */
   readonly startsWorker: boolean;
+  /** Whether it starts a thread of the check's own process. */
+  readonly startsThread: boolean;
+  /** Whether it listens for a thread's error, which no page reports. */
+  readonly hearsError: boolean;
   /** Whether it imports `watchWorkers` from the failures module. */
   readonly importsWatch: boolean;
   /** Whether it calls `watchWorkers`. */
@@ -35,10 +42,32 @@ interface Usage {
  */
 function usageOf(file: string, text: string): Usage {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  let importsThread = false;
+  let threads = 0;
+  let hearsError = false;
   let importsWatch = false;
   let callsWatch = false;
   let waitsDuring = false;
   const visit = (node: ts.Node): void => {
+    if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      node.moduleSpecifier.text === THREADS_MODULE
+    ) {
+      const bindings = node.importClause?.namedBindings;
+      importsThread ||=
+        bindings !== undefined &&
+        ts.isNamedImports(bindings) &&
+        bindings.elements.some((element) => element.name.text === "Worker");
+    }
+    if (
+      importsThread &&
+      ts.isNewExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "Worker"
+    ) {
+      threads += 1;
+    }
     if (
       ts.isImportDeclaration(node) &&
       ts.isStringLiteral(node.moduleSpecifier) &&
@@ -54,6 +83,16 @@ function usageOf(file: string, text: string): Usage {
       }
     }
     if (ts.isCallExpression(node)) {
+      const [event] = node.arguments;
+      if (
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === "on" &&
+        event !== undefined &&
+        ts.isStringLiteral(event) &&
+        event.text === "error"
+      ) {
+        hearsError = true;
+      }
       if (ts.isIdentifier(node.expression) && node.expression.text === "watchWorkers") {
         callsWatch = true;
       }
@@ -68,7 +107,15 @@ function usageOf(file: string, text: string): Usage {
   };
   visit(source);
 
-  return { callsWatch, file, importsWatch, startsWorker: STARTS_WORKER.test(text), waitsDuring };
+  return {
+    callsWatch,
+    file,
+    hearsError,
+    importsWatch,
+    startsThread: threads > 0,
+    startsWorker: [...text.matchAll(STARTS_WORKER)].length > threads,
+    waitsDuring,
+  };
 }
 
 /**
@@ -95,7 +142,9 @@ describe("the workers the browser checks start", () => {
       usages()
         .filter(
           (usage) =>
-            usage.startsWorker && !(usage.importsWatch && usage.callsWatch && usage.waitsDuring),
+            (usage.startsWorker &&
+              !(usage.importsWatch && usage.callsWatch && usage.waitsDuring)) ||
+            (usage.startsThread && !usage.hearsError),
         )
         .map((usage) => usage.file),
     ).toEqual([]);
@@ -125,5 +174,21 @@ describe("the workers the browser checks start", () => {
       callsWatch: true,
     });
     expect(usageOf("e2e/fixture.ts", "const workers = page.workers();").startsWorker).toBe(false);
+  });
+
+  it("are told from a thread of the check's own process, which must be listened to for its error", () => {
+    const thread = 'import { Worker } from "node:worker_threads";\nconst thread = new Worker(url);';
+    expect(usageOf("e2e/fixture.ts", thread)).toMatchObject({
+      hearsError: false,
+      startsThread: true,
+      startsWorker: false,
+    });
+    expect(usageOf("e2e/fixture.ts", `${thread}\nthread.on("error", end);`)).toMatchObject({
+      hearsError: true,
+      startsThread: true,
+    });
+    expect(
+      usageOf("e2e/fixture.ts", `${thread}\nawait page.evaluate('new Worker("/entry.js")');`),
+    ).toMatchObject({ startsThread: true, startsWorker: true });
   });
 });
