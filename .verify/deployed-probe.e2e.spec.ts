@@ -15,6 +15,7 @@ const PHONE = { height: 667, width: 375 };
 const SLOW = 90_000;
 
 async function shot(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(600);
   await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 }
 
@@ -67,8 +68,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
 test("PROBE first-model hint at 1280 is off the parameters", async ({ page }) => {
   await page.setViewportSize(LAPTOP);
-  await page.goto("/#/my-models");
-  await page.getByRole("button", { name: /new block model/iu }).first().click({ timeout: SLOW });
+  await page.goto("/#/new");
   const close = page.getByRole("button", { name: "Close the hint" });
   await expect(close).toBeVisible({ timeout: SLOW });
   await page.waitForTimeout(1500);
@@ -86,8 +86,7 @@ test("PROBE first-model hint at 1280 is off the parameters", async ({ page }) =>
 
 test("PROBE new block model on a short phone", async ({ page }) => {
   await page.setViewportSize(PHONE);
-  await page.goto("/#/my-models");
-  await page.getByRole("button", { name: /new block model/iu }).first().click({ timeout: SLOW });
+  await page.goto("/#/new");
   await expect(page.locator(".blocklySvg .blocklyDraggable").first()).toBeVisible({ timeout: SLOW });
   await page.waitForTimeout(1500);
   await shot(page, "m1-phone");
@@ -117,6 +116,7 @@ test("PROBE picker, keys, views, seed and run buttons", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Shift");
+  console.log("KEYS", await page.getByRole("dialog", { name: "Keyboard shortcuts" }).innerText());
   await shot(page, "shortcuts");
 });
 
