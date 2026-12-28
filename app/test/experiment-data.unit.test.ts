@@ -213,10 +213,6 @@ describe("experiments", () => {
     });
     expect(lasting.command).toContain("--observe 100:10 --aggregate worst");
     expect(lasting.unsupported).toEqual([]);
-    // The worst of one run is its mean, which the command line says rather than runs.
-    expect(commandOf({ ...LIFE_LIKE, aggregate: "worst", replicates: 1 }).command).not.toContain(
-      "--aggregate",
-    );
     const genetic = commandOf({
       ...LIFE_LIKE,
       searcher: { eliteCount: 1, name: "genetic", populationSize: TEN },
@@ -289,6 +285,12 @@ describe("experiments", () => {
     const once = { ...PRESET.experiment, observe: { every: 5, from: ticks } };
     expect(problems(once, reported)).toEqual([
       `A run of ${String(ticks)} ticks is sampled only once, at tick ${String(ticks)}, and a statistic needs 2 samples or more: start earlier or leave fewer ticks between samples.`,
+    ]);
+    // The worst of one run is its mean, so choosing it would change nothing.
+    const single = { ...PRESET.experiment, replicates: 1 };
+    expect(problems({ ...single, aggregate: "mean" }, reported)).toEqual([]);
+    expect(problems({ ...single, aggregate: "worst" }, reported)).toEqual([
+      "One replicate is both the worst and the mean: run 2 replicates or more, or judge by the mean.",
     ]);
     // A statistic is asked for of runs that are not observed.
     const { observe, ...unobserved } = PRESET.experiment;

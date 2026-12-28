@@ -460,6 +460,8 @@ def test_an_observed_runs_statistics_are_those_of_the_samples_a_caller_read() ->
         expect.equal(record["metrics"], observed)
         least.append(observed["alive.min"])
     expect.equal(outcome["evaluations"][0]["objectives"], [-min(least)])
+    with pytest.raises(motes.MotesError, match="aggregate worst needs replicates of at least 2"):
+        motes.search.outcome({**options, "replicates": 1})
     with pytest.raises(motes.MotesError):
         motes.search.observed([], {"alive": 1.0})
 

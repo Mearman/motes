@@ -169,7 +169,7 @@ fn one_bad_seed(values: &Values, seed: u32) -> MotesResult<Metrics> {
 #[test]
 fn a_bound_on_the_worst_replicate_holds_at_every_seed_where_one_on_the_mean_does_not() -> TestResult
 {
-    let search = |aggregate: Aggregate| {
+    let search = |aggregate: Aggregate, replicates: u32| {
         let options = SearchOptions::new(
             ParameterSpace::new().with("x", ParameterSpec::real(0.0, 1.0)),
             vec![ObjectiveSpec::new("y", Direction::Maximise).bounded(0.4)],
@@ -178,7 +178,7 @@ fn a_bound_on_the_worst_replicate_holds_at_every_seed_where_one_on_the_mean_does
             }),
             Arc::new(one_bad_seed),
             12,
-            4,
+            replicates,
             5,
         )
         .with_aggregate(aggregate);
@@ -191,8 +191,14 @@ fn a_bound_on_the_worst_replicate_holds_at_every_seed_where_one_on_the_mean_does
         })
     };
     let infeasible = PENALTY_OFFSET * (1.0 + 0.4);
-    assert_eq!(search(Aggregate::Mean)?, [Some(infeasible), Some(-0.5), Some(-0.75)]);
-    assert_eq!(search(Aggregate::Worst)?, [Some(infeasible), Some(-0.5), Some(infeasible)]);
+    assert_eq!(search(Aggregate::Mean, 4)?, [Some(infeasible), Some(-0.5), Some(-0.75)]);
+    assert_eq!(search(Aggregate::Worst, 4)?, [Some(infeasible), Some(-0.5), Some(infeasible)]);
+    // One run is both the worst and the mean, so asking for either would change nothing.
+    assert!(search(Aggregate::Mean, 1).is_ok());
+    assert!(matches!(
+        search(Aggregate::Worst, 1),
+        Err(Error::Range(said)) if said.starts_with("aggregate worst needs replicates of at least 2")
+    ));
     Ok(())
 }
 

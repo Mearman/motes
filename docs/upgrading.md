@@ -20,6 +20,10 @@ The [releases](https://github.com/Mearman/motes/releases) are listed with their 
 
 A search, a check or a run whose observation samples each run once is refused, in every package and in the command line: the spread, the drift and the crossings of one sample are 0, which reads as a metric that stands still. Start the observation earlier or sample more often.
 
+### Judging by the worst needs two replicates
+
+A search that judges its candidates by the worst replicate (`--aggregate worst`, or `aggregate` in Python, npm and Rust) is refused when `replicates` is 1, as one run is both the worst and the mean. Run two replicates or more, or leave the setting out, which gives the same results as before.
+
 ### Rust: a search and a check are made with `new`
 
 `SearchOptions` gained `aggregate`, how a candidate's replicates become the value of each objective, and is now `#[non_exhaustive]`, so a later setting breaks no program. A program that writes one as a literal (`SearchOptions { .. }`) no longer compiles: call `SearchOptions::new` and set the rest with `with_executor`, `with_batch_size` and `with_aggregate`, or through the fields. `aggregate` starts as the mean, which is how every search judged a candidate before.

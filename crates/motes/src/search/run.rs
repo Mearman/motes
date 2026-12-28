@@ -85,7 +85,7 @@ pub struct SearchOptions {
     pub budget: usize,
     /// Model runs per candidate. Replicate `r` uses the same seed for every candidate.
     pub replicates: u32,
-    /// How the replicates of a candidate become the value of each objective; [`Aggregate::Mean`] unless changed.
+    /// How the replicates of a candidate become the value of each objective; [`Aggregate::Mean`] unless changed. A search refuses [`Aggregate::Worst`] of one replicate, which is its mean too.
     pub aggregate: Aggregate,
     /// The seed of the search.
     pub search_seed: u32,
@@ -246,6 +246,12 @@ fn run_with_log(options: &SearchOptions, prior_log: &[EvaluationRecord]) -> Resu
     check_positive("budget", options.budget)?;
     if options.replicates < 1 {
         return Err(Error::Range("replicates must be a positive integer".to_owned()));
+    }
+    if options.aggregate == Aggregate::Worst && options.replicates < 2 {
+        return Err(Error::Range(
+            "aggregate worst needs replicates of at least 2: one run is both the worst and the mean"
+                .to_owned(),
+        ));
     }
     check_positive("batchSize", options.batch_size)?;
     let replicates = usize::try_from(options.replicates)

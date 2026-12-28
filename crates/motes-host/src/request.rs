@@ -625,7 +625,7 @@ pub struct SearchRequest {
     pub budget: usize,
     /// Model runs per candidate; one when absent.
     pub replicates: Option<u32>,
-    /// How a candidate's replicates become the value of each objective: their mean when absent.
+    /// How a candidate's replicates become the value of each objective: their mean when absent. The worst needs two replicates or more.
     pub aggregate: Option<Aggregate>,
     /// The seed of the search.
     pub seed: u32,

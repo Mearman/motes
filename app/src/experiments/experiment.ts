@@ -328,6 +328,10 @@ export function problems(experiment: Experiment, metrics: readonly string[]): st
   }
   if (experiment.replicates < 1) {
     found.push("Run each candidate at least once.");
+  } else if (experiment.replicates < 2 && experiment.aggregate === "worst") {
+    found.push(
+      "One replicate is both the worst and the mean: run 2 replicates or more, or judge by the mean.",
+    );
   }
   if (experiment.budget < experiment.replicates) {
     found.push(
@@ -424,8 +428,7 @@ export function commandLine(experiment: Experiment, base: string): CommandLine |
     const { every, from } = experiment.observe;
     words.push("--observe", `${String(from)}:${String(every)}`);
   }
-  // The command line refuses to judge a candidate by the worst of one run, which is its mean too.
-  if (experiment.aggregate !== undefined && experiment.replicates > 1) {
+  if (experiment.aggregate !== undefined) {
     words.push("--aggregate", experiment.aggregate);
   }
   words.push(
