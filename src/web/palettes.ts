@@ -103,6 +103,47 @@ export function extent(values: ArrayLike<number>): readonly [number, number] {
   return low > high ? [0, 1] : [low, high];
 }
 
+/** How a layer's values become colour. */
+interface Colouring {
+  readonly palette: PaletteName;
+  readonly range: readonly [number, number] | "auto";
+}
+
+/** The least share of its own colour a value over the low end of its range is drawn with over a ground, so a thin film is seen. */
+const FILM = 0.35;
+
+/**
+ * Turns field values into pixels laid over a ground, as water lies over terrain: a value at or below the low end of its range shows the ground alone, and the more there is of a value the less of the ground shows through.
+ * @param values - One value per pixel, row by row.
+ * @param layer - How the values become colour.
+ * @param ground - One value per pixel of what lies beneath, and how it becomes colour.
+ * @returns Four bytes per value, as {@link colourise} gives; transparent where the layer itself has nothing to show.
+ */
+export function colouriseOver(
+  values: ArrayLike<number>,
+  layer: Colouring,
+  ground: Colouring & { readonly values: ArrayLike<number> },
+): Uint8Array {
+  const pixels = colourise(values, layer.range, layer.palette);
+  const beneath = colourise(ground.values, ground.range, ground.palette);
+  const [low, high] = layer.range === "auto" ? extent(values) : layer.range;
+  for (let index = 0; index < values.length; index++) {
+    const offset = index * CHANNELS;
+    if (pixels[offset + ALPHA_OFFSET] !== OPAQUE || beneath[offset + ALPHA_OFFSET] !== OPAQUE) {
+      continue;
+    }
+    const value = values[index] ?? low;
+    const depth = high > low ? Math.min(1, Math.max(0, (value - low) / (high - low))) : 0;
+    const share = depth === 0 ? 0 : FILM + (1 - FILM) * Math.sqrt(depth);
+    for (let channel = offset; channel < offset + ALPHA_OFFSET; channel++) {
+      const under = beneath[channel] ?? 0;
+      pixels[channel] = Math.round(under + ((pixels[channel] ?? 0) - under) * share);
+    }
+  }
+
+  return pixels;
+}
+
 /**
  * Turns field values into pixels.
  * @param values - One value per pixel, row by row.

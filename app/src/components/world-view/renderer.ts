@@ -1,7 +1,6 @@
 import {
   boxPlacement,
   BYTES_PER_INSTANCE,
-  colourise,
   eyeOf,
   project,
   viewProjection,
@@ -19,6 +18,7 @@ import type {
   VolumeInstances,
 } from "@mearman/motes/web";
 import type { SchemeColours } from "./scheme-colours.ts";
+import { layerPixels } from "../../model/layer-pixels.ts";
 import { pushLine, pushStrokeLines, rgbaBytes } from "./scene-lines.ts";
 import type { Lines } from "./scene-lines.ts";
 import {
@@ -59,6 +59,8 @@ export type SceneCells =
       readonly kind: "globe";
       readonly mesh: GlobeMesh;
       readonly values: Float32Array;
+      /** The values of the layer beneath, for a layer drawn over another. */
+      readonly ground: Float32Array | undefined;
       readonly layer: LayerInfo;
     }
   | {
@@ -297,8 +299,12 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
   let gizmoKey = "";
   let linesVersion = 0;
 
-  function uploadColourTexture(values: Float32Array, layer: LayerInfo): void {
-    const pixels = colourise(values, layer.range, layer.palette);
+  function uploadColourTexture(
+    values: Float32Array,
+    layer: LayerInfo,
+    ground?: Float32Array,
+  ): void {
+    const pixels = layerPixels({ ground, layer, values });
     const width = Math.min(TEXTURE_ROW, Math.max(1, values.length));
     const rows = Math.max(1, Math.ceil(values.length / width));
     const texels = new Uint8Array(width * rows * CHANNELS);
@@ -399,7 +405,7 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
     const rims = new Float32Array(vertexCount).map((_, index) => (index % XYZ === 0 ? 0 : 1));
     gl.bindBuffer(gl.ARRAY_BUFFER, globeRims);
     gl.bufferData(gl.ARRAY_BUFFER, rims, gl.STATIC_DRAW);
-    uploadColourTexture(next.values, next.layer);
+    uploadColourTexture(next.values, next.layer, next.ground);
   }
 
   function scenePoint(marks: AgentMarks, index: number): Vector3 {

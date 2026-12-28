@@ -315,7 +315,7 @@ export function WorldViewCanvas(props: WorldViewProps): ReactElement {
       current.setCells({ kind: "topopolis", layer, mesh: topopolisMesh, values: shown });
     } else if (globe !== undefined) {
       const shown = cells ? frame.values : new Float32Array(frame.values.length).fill(Number.NaN);
-      current.setCells({ kind: "globe", layer, mesh: globe, values: shown });
+      current.setCells({ ground: frame.ground, kind: "globe", layer, mesh: globe, values: shown });
     }
     current.setAgents({ marks: frame.agents.map((entry) => entry.marks), strokes: frame.strokes });
   }, [

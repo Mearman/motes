@@ -159,6 +159,21 @@ export function pictureAt(state: Readonly<Pictures>, layer: number): Picture {
 }
 
 /**
+ * The layer a layer is drawn over: the terrain beneath water, both of one kind. A film of water alone hides the shape it runs over and, before any falls, is a blank picture.
+ * @param world - The model's world.
+ * @param layer - The layer drawn.
+ * @returns The layer beneath, or undefined for a layer drawn alone.
+ */
+export function groundOf(
+  world: Pick<ModelWorld, "layers">,
+  layer: LayerSpec,
+): LayerSpec | undefined {
+  return layer.palette === "water"
+    ? world.layers.find(({ kind, palette }) => palette === "terrain" && kind === layer.kind)
+    : undefined;
+}
+
+/**
  * What the page is told of a picture. Bare cells hold no values, so their palette and range colour nothing.
  * @param state - The world and its pictures.
  * @param picture - The picture.
@@ -169,8 +184,17 @@ export function describedLayer(state: Readonly<Pictures>, picture: Picture): Lay
   const space = state.spaces.indexOf(drawn);
   if (layer !== undefined) {
     const { label, palette, range } = layer;
+    const ground = groundOf(state.world, layer);
 
-    return { label, palette, range, space };
+    return {
+      ...(ground === undefined
+        ? {}
+        : { ground: { label: ground.label, palette: ground.palette, range: ground.range } }),
+      label,
+      palette,
+      range,
+      space,
+    };
   }
   const { agentLayers } = state.world;
   const standing = agentLayers.filter(({ kind }) => state.world.tierView(kind) === drawn.view);

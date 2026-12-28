@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { categoricalClassCount, colourise, extent, paletteColour } from "../src/web/palettes.ts";
+import {
+  categoricalClassCount,
+  colourise,
+  colouriseOver,
+  extent,
+  paletteColour,
+} from "../src/web/palettes.ts";
 import cases from "./fixtures/web-palette-cases.json" with { type: "json" };
 import type { PaletteName } from "@mearman/motes-wasm";
 import { budgetFor } from "./support/test-budget.ts";
@@ -34,6 +40,25 @@ const EXTENT_VALUES = [...cases.extentValues, Number.NaN];
 function bytesOf(pixels: Uint8Array, pixel: number, count: number): number[] {
   return Array.from(pixels.subarray(pixel * PIXEL_BYTES, pixel * PIXEL_BYTES + count));
 }
+
+describe("a layer drawn over another", () => {
+  const water = { palette: "water", range: [0, 1] } as const;
+  const terrain = { palette: "terrain", range: "auto" } as const;
+  const heights = [0, HALF, 1, 2];
+
+  it("shows the ground where there is none of it, more of itself the more there is, and nothing where it has no value", () => {
+    const depths = [0, HALF, 1, Number.NaN];
+    const pixels = colouriseOver(depths, water, { ...terrain, values: heights });
+    const ground = colourise(heights, terrain.range, terrain.palette);
+    const alone = colourise(depths, water.range, water.palette);
+    const all = (bytes: Uint8Array, pixel: number): number[] => bytesOf(bytes, pixel, PIXEL_BYTES);
+    expect(all(pixels, 0)).toEqual(all(ground, 0));
+    expect(all(pixels, 1)).not.toEqual(all(ground, 1));
+    expect(all(pixels, 1)).not.toEqual(all(alone, 1));
+    expect(all(pixels, 2)).toEqual(all(alone, 2));
+    expect(all(pixels, heights.length - 1)).toEqual([0, 0, 0, 0]);
+  });
+});
 
 describe("palettes", () => {
   it(

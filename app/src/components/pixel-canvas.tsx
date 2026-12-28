@@ -1,13 +1,15 @@
 import { useEffect } from "react";
 import type { ReactElement, RefObject } from "react";
-import { colourise } from "@mearman/motes/web";
 import type { LayerInfo } from "@mearman/motes/web";
+import { layerPixels } from "../model/layer-pixels.ts";
 import { pixelCanvas } from "./stage.css.ts";
 
 /** The properties of the canvas that draws a field. */
 interface PixelCanvasProps {
   /** One value per pixel, row by row from the top. */
   readonly values: ArrayLike<number>;
+  /** The values of the layer beneath, laid out as `values`, for a layer drawn over another. */
+  readonly ground?: ArrayLike<number> | undefined;
   /** The picture's width in pixels. */
   readonly width: number;
   /** The picture's height in pixels. */
@@ -28,7 +30,7 @@ interface PixelCanvasProps {
  * @returns The canvas.
  */
 export function PixelCanvas(props: PixelCanvasProps): ReactElement {
-  const { height, label, layer, ref, shown, values, width } = props;
+  const { ground, height, label, layer, ref, shown, values, width } = props;
 
   useEffect(() => {
     const context = ref.current?.getContext("2d");
@@ -40,11 +42,11 @@ export function PixelCanvas(props: PixelCanvasProps): ReactElement {
 
       return;
     }
-    const pixels = colourise(values, layer.range, layer.palette);
+    const pixels = layerPixels({ ground, layer, values });
     const image = new ImageData(width, height);
     image.data.set(pixels);
     context.putImageData(image, 0, 0);
-  }, [values, width, height, layer, ref, shown]);
+  }, [ground, values, width, height, layer, ref, shown]);
 
   return (
     <canvas
