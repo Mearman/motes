@@ -2,7 +2,9 @@
 
 use crate::error::{CliError, Result};
 use serde::Serialize;
-use std::io::Write;
+use std::ffi::OsString;
+use std::fs::File;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 /// Prints one line to standard output.
@@ -38,15 +40,22 @@ pub fn text(text: &str) -> Result<()> {
     Ok(())
 }
 
-/// Checks the files a command is asked to write, each given with its flag, so a command that cannot keep what it makes is refused before it does the work.
+/// Checks the files a command is asked to write, each given with its flag.
+///
+/// A command that cannot keep what it makes is so refused before it does the work. It opens each file to be sure, and leaves every one as it was.
 ///
 /// # Errors
 ///
-/// [`CliError::Usage`] naming the flag of a file that is there already unless `force` is set, or the two flags that name one file.
+/// [`CliError::Usage`] naming the flag of a file that is there already unless `force` is set, of one that cannot be written, or the two flags that name one file.
 pub fn check(files: &[(&str, Option<&PathBuf>)], force: bool) -> Result<()> {
     let mut seen: Vec<(&str, PathBuf)> = Vec::new();
     for (flag, path) in files {
         let Some(path) = path else { continue };
+        let refused =
+            |reason: String| CliError::usage(format!("{flag} {}: {reason}", path.display()));
+        if path.is_dir() {
+            return Err(refused("it is a directory, not a file".to_owned()));
+        }
         if path.is_file() && !force {
             return Err(CliError::usage(format!("{flag} {}", exists(path))));
         }
@@ -62,8 +71,39 @@ pub fn check(files: &[(&str, Option<&PathBuf>)], force: bool) -> Result<()> {
             )));
         }
         seen.push((flag, absolute));
+        // A bare file name has an empty parent, which is the working directory.
+        if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+            if !parent.exists() {
+                return Err(refused(format!("the directory {} does not exist", parent.display())));
+            }
+            if !parent.is_dir() {
+                return Err(refused(format!("{} is not a directory", parent.display())));
+            }
+        }
+        probe(path).map_err(|error| refused(error.to_string()))?;
     }
     Ok(())
+}
+
+/// Opens a file for writing to learn whether it can be, without changing what it holds; one that is not there is made and removed.
+fn probe(path: &Path) -> std::io::Result<()> {
+    if path.is_file() {
+        return File::options().write(true).open(path).map(|_| ());
+    }
+    drop(open_new(path)?);
+    std::fs::remove_file(path.canonicalize()?)
+}
+
+/// Makes a file that is not there. A link that leads nowhere is followed, so the file it names is made; any other name must be free.
+fn open_new(path: &Path) -> std::io::Result<File> {
+    let mut options = File::options();
+    options.write(true);
+    if path.is_symlink() {
+        options.create(true).truncate(false);
+    } else {
+        options.create_new(true);
+    }
+    options.open(path)
 }
 
 fn exists(path: &Path) -> String {
@@ -76,7 +116,7 @@ fn exists(path: &Path) -> String {
 ///
 /// [`CliError::Failure`] naming the file when it is there without `force`, or cannot be written, or when standard error cannot.
 pub fn file(path: &Path, contents: &[u8], force: bool) -> Result<()> {
-    let failed = |error: std::io::Error| CliError::failure(format!("{}: {error}", path.display()));
+    let failed = |error: std::io::Error| naming(path, &error);
     // Only a regular file holds contents to lose: a device such as /dev/null does not.
     let replaces = path.is_file();
     // The file can have been made since the command began.
@@ -88,4 +128,120 @@ pub fn file(path: &Path, contents: &[u8], force: bool) -> Result<()> {
         writeln!(std::io::stderr().lock(), "motes: replaced {}", path.display())?;
     }
     Ok(())
+}
+
+/// Where the text of a [`Growing`] file goes.
+enum Place {
+    /// The file itself, which was not there.
+    Made,
+    /// A device, which holds nothing to keep or remove.
+    Device,
+    /// A file beside the one it replaces once it is whole.
+    Beside { target: PathBuf },
+}
+
+/// A file written a piece at a time while a command works, so whatever stops the command leaves what was written.
+///
+/// A new file is written in its place. One that replaces a file grows beside it, under its name and `.partial`, and takes its place only when it is finished, so the file it replaces stays whole until then.
+pub struct Growing {
+    file: File,
+    /// The file the text goes to.
+    at: PathBuf,
+    place: Place,
+    written: bool,
+}
+
+impl Growing {
+    /// Opens the file.
+    ///
+    /// # Errors
+    ///
+    /// [`CliError::Failure`] naming the file when it is there without `force`, or cannot be opened.
+    pub fn create(path: &Path, force: bool) -> Result<Self> {
+        let failed = |error: std::io::Error| naming(path, &error);
+        if path.is_file() {
+            if !force {
+                return Err(CliError::failure(exists(path)));
+            }
+            // Renaming over a link would replace the link and not the file it leads to.
+            let target =
+                if path.is_symlink() { path.canonicalize().map_err(failed)? } else { path.into() };
+            let (file, at) = beside(&target).map_err(failed)?;
+            return Ok(Self { file, at, place: Place::Beside { target }, written: false });
+        }
+        let (file, place) = if path.exists() {
+            (File::options().write(true).open(path).map_err(failed)?, Place::Device)
+        } else {
+            (open_new(path).map_err(failed)?, Place::Made)
+        };
+        Ok(Self { file, at: path.into(), place, written: false })
+    }
+
+    /// Adds text to the end of the file.
+    ///
+    /// # Errors
+    ///
+    /// [`CliError::Failure`] naming the file when it cannot be written.
+    pub fn write(&mut self, text: &str) -> Result<()> {
+        self.file.write_all(text.as_bytes()).map_err(|error| naming(&self.at, &error))?;
+        self.written = true;
+        Ok(())
+    }
+
+    /// Puts the finished file in its place, saying so on standard error when it replaces one.
+    ///
+    /// # Errors
+    ///
+    /// [`CliError::Failure`] naming the file when it cannot take the place of the other, or when standard error cannot be written.
+    pub fn finish(self) -> Result<()> {
+        let Self { file, at, place, .. } = self;
+        let Place::Beside { target } = place else { return Ok(()) };
+        // Some systems move no file that is open.
+        drop(file);
+        std::fs::metadata(&target)
+            .and_then(|replaced| std::fs::set_permissions(&at, replaced.permissions()))
+            .and_then(|()| std::fs::rename(&at, &target))
+            .map_err(|error| naming(&at, &error))?;
+        writeln!(std::io::stderr().lock(), "motes: replaced {}", target.display())?;
+        Ok(())
+    }
+
+    /// Leaves the file as far as it got and returns where it is, or removes one that holds nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`CliError::Failure`] naming the file when it cannot be removed.
+    pub fn stop(self) -> Result<Option<PathBuf>> {
+        let Self { file, at, place, written } = self;
+        drop(file);
+        if matches!(place, Place::Device) {
+            return Ok(None);
+        }
+        if written {
+            return Ok(Some(at));
+        }
+        at.canonicalize().and_then(std::fs::remove_file).map_err(|error| naming(&at, &error))?;
+        Ok(None)
+    }
+}
+
+fn naming(path: &Path, error: &std::io::Error) -> CliError {
+    CliError::failure(format!("{}: {error}", path.display()))
+}
+
+/// Makes the file that grows beside another: `log.jsonl.partial`, or `log.jsonl.partial-2` and so on while an earlier command's is still there.
+fn beside(target: &Path) -> std::io::Result<(File, PathBuf)> {
+    let mut number = 1_u32;
+    loop {
+        let mut name = target.file_name().map_or_else(OsString::new, OsString::from);
+        name.push(".partial");
+        if number > 1 {
+            name.push(format!("-{number}"));
+        }
+        let path = target.with_file_name(name);
+        match File::create_new(&path) {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => number += 1,
+            opened => return opened.map(|file| (file, path)),
+        }
+    }
 }

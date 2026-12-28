@@ -15,6 +15,7 @@ pub mod params;
 pub mod run;
 pub mod search;
 pub mod shard;
+pub mod stream;
 
 /// The share-link encoder, which lives in the core crate so the WebAssembly and Python packages call the same code.
 pub use motes::model::link;

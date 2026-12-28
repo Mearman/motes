@@ -33,7 +33,7 @@ motes link <model> [--param NAME=VALUE ...] [--seed N] [--tick N] [--base-url UR
 motes digest <model> [--param NAME=VALUE ...] [--seed N] [--ticks N]
 ```
 
-`motes <command> --help` prints the flags and examples of one command, and the [Reference](#reference) lists every flag. Standard output carries the result; errors go to standard error and start with `motes: `, and one about a value names its flag, as in `--param size=9999: life.size: 9999 is outside [8, 256]`. A command refuses to write over a file that exists (`--out`, `--snapshot`, `--csv`), before it runs anything; `--force` replaces the file and says `motes: replaced FILE` on standard error. The exit status is 0 on success, 1 when the work failed (a file cannot be read, a log is incomplete, the library refused a run) and 2 when the command line is wrong (an unknown model, a malformed or out-of-range value, a bad shard such as `0/3`, a file to write that exists).
+`motes <command> --help` prints the flags and examples of one command, and the [Reference](#reference) lists every flag. Standard output carries the result; errors go to standard error and start with `motes: `, and one about a value names its flag, as in `--param size=9999: life.size: 9999 is outside [8, 256]`. A command refuses a file it cannot write (`--out`, `--snapshot`, `--csv`) before it runs anything: one in a directory that does not exist, one that is a directory, or one that exists. `--force` replaces a file that exists and says `motes: replaced FILE` on standard error. The exit status is 0 on success, 1 when the work failed (a file cannot be read, a log is incomplete, the library refused a run) and 2 when the command line is wrong (an unknown model, a malformed or out-of-range value, a bad shard such as `0/3`, a file it cannot write).
 
 ## Models
 
@@ -145,7 +145,7 @@ https://mearman.uk/motes/#/run/3.eyJtIjoibGlmZSIsInAiOnsiZGVuc2l0eSI6MC4zLCJzaXp
 The other flags that shape a search are:
 
 - `--budget N` is the most model runs to spend.
-- `--replicates R` runs each candidate R times with seeds shared between candidates. `--aggregate mean`, the default, judges the candidate by the mean of its runs, and `--aggregate worst` by the worst of them.
+- `--replicates R` runs each candidate R times with seeds shared between candidates. `--aggregate mean`, the default, judges the candidate by the mean of its runs, and `--aggregate worst`, which needs two or more, by the worst of them.
 - `--bound METRIC=VALUE` constrains an objective: a candidate above it when minimising, or below it when maximising, is infeasible and ranks after every feasible one. With `--aggregate worst` the bound holds at every seed.
 - `--seed S` seeds the search.
 - `--ticks` sets the length of each run.
@@ -153,6 +153,8 @@ The other flags that shape a search are:
 The tuning flags are `--levels` for grid, `--population` for genetic, nsga2 and cmaes, and `--initial-temperature`, `--final-temperature` and `--step-size` for annealing.
 
 Every model run is one line of JSON with its `index` in the log, its `candidate` and `replicate`, the `seed` the model received, the searched `parameters`, the `metrics` and a `link` that opens the run in the web app. The log is a deterministic function of the flags and does not depend on `--jobs`, the number of worker threads. `--out FILE` writes the log to a file instead of standard output, and `--csv FILE` also writes it as CSV.
+
+Each line is written once its run and every run before it have finished, so the log can be read while the search goes on, and a terminal counts the runs of a log that goes to a file. A search that is stopped or fails leaves the lines it wrote, and [`--resume`](#resuming) carries on from them. With `--force` they grow in `FILE.partial` beside the file they are to replace, which stays whole until the search is done.
 
 ```console
 $ motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --param size=8 --ticks 5 --budget 2 --seed 3
@@ -169,7 +171,7 @@ $ motes search life --searcher genetic --objective density:max --param-range den
 
 ### Observing runs
 
-A metric is read at the end of a run, which cannot tell a population that lasts from one that happens to be alive on the last tick. `--observe FROM:EVERY` also samples each run at tick `FROM` and every `EVERY` ticks after it, and gives every metric statistics over the samples. They are named after the metric, so an objective, a bound or an analysis takes them as it takes a metric:
+A metric is read at the end of a run, which cannot tell a population that lasts from one that happens to be alive on the last tick. `--observe FROM:EVERY` also samples each run at tick `FROM` and every `EVERY` ticks after it, and gives every metric statistics over the samples. At least two ticks must be sampled. The statistics are named after the metric, so an objective, a bound or an analysis takes them as it takes a metric:
 
 | Statistic          | What it is                                                                              |
 | ------------------ | --------------------------------------------------------------------------------------- |
@@ -189,7 +191,7 @@ $ motes search life --searcher grid --objective alive.min:max --bound alive.min=
 
 ### Resuming
 
-`--resume FILE` reads the log of an earlier run with the same flags, which may be cut short anywhere, and evaluates only the runs it lacks; the result is the log an uninterrupted search writes. A log whose records do not match what the new flags would have run (another seed, other ranges, a different batch size) is refused with an error.
+`--resume FILE` reads the log of an earlier run with the same flags, which may be cut short anywhere, in the middle of a line too, and evaluates only the runs it lacks; the result is the log an uninterrupted search writes. To carry on in the same file, name it for both `--resume` and `--out` and add `--force`. A log whose records do not match what the new flags would have run (another seed, other ranges, a different batch size) is refused with an error.
 
 ```console
 $ motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --param size=8 --ticks 5 --budget 10 --out ten.jsonl
@@ -267,9 +269,9 @@ $ motes analyse merge a1.jsonl a2.jsonl --out merged.json
 - `ticks` is the length of a run, the model's baseline when absent, and `observe` samples it as [`--observe`](#observing-runs) does.
 - A criterion has `atLeast`, `atMost` or both, and must hold at every seed, or at the `share` of them it gives.
 - `seed` and `replicates` choose the seeds as a search does.
-- `perturb` also runs the case with each numeric parameter moved down and up by that share of its value, one at a time and within its range, so a behaviour that lies on an edge fails. A parameter at 0 moves by the share of its range. An integer moves to the nearest whole number and is left out when that is where it is, and a choice has no small step, so it is left out too.
+- `perturb` also runs the case with each numeric parameter moved down and up by that share of its value (rounded to 12 significant digits), one at a time and within its range, so a behaviour that lies on an edge fails. A parameter at 0 moves by the share of its range. An integer moves to the nearest whole number and is left out when that is where it is, and a choice has no small step, so it is left out too. `--perturb` gives every case another share, and `--perturb 0` runs the values alone.
 
-Every point prints one line of JSON: the model, the case, the parameter `moved`, whether it `passed`, and for each criterion the number of seeds that `held` and the `lowest`, `mean` and `highest` value. The exit status is 1 when a point fails.
+Every point prints one line of JSON: the model, the case, the parameter `moved`, whether it `passed`, and for each criterion the number of seeds that `held` and the `lowest`, `mean` and `highest` value. The last line, on standard error, says how many points passed, and the exit status is 1 when one fails. Every file is read and every case checked before the first one runs, and an error names the file and the case.
 
 The repository keeps such a file for every shipped model in [`checks`](https://github.com/Mearman/motes/tree/main/checks), and CI runs them all.
 
@@ -340,7 +342,7 @@ Takes the model's id as a positional argument and writes one JSON line per model
 | `--bound`               | `METRIC=VALUE`                 | none, repeat            | A bound on an objective: a candidate beyond it is infeasible.                                                                 |
 | `--budget`              | `N`                            | required                | The most model runs to spend. A candidate costs `--replicates` of them.                                                       |
 | `--replicates`          | `R`                            | `1`                     | Model runs per candidate. Replicate `r` uses the same seed for every candidate.                                               |
-| `--aggregate`           | `mean` or `worst`              | `mean`                  | How the replicates of a candidate become the value of each objective.                                                         |
+| `--aggregate`           | `mean` or `worst`              | `mean`                  | How the replicates of a candidate become the value of each objective. `worst` needs two or more.                              |
 | `--seed`                | `S`                            | `1`                     | The seed of the search.                                                                                                       |
 | `--ticks`               | `N`                            | the model's baseline    | How many ticks each run lasts.                                                                                                |
 | `--observe`             | `FROM:EVERY`                   | none                    | Also samples each run at tick `FROM` and every `EVERY` ticks after it, for the [statistics](#observing-runs) of every metric. |
@@ -404,14 +406,14 @@ Takes the shard logs of one analysis as positional arguments. It reads them, che
 
 Takes check files as positional arguments and prints one JSON line per point of each case. [Checking models](#checking-models) describes the files.
 
-| Flag           | Value        | Default         | What it does                                                                       |
-| -------------- | ------------ | --------------- | ---------------------------------------------------------------------------------- |
-| `--case`       | `NAME`       | every case      | Runs only the case of this name. Repeat for several.                               |
-| `--param`      | `NAME=VALUE` | each case's own | Sets a parameter over every case's own values. Repeat once per parameter.          |
-| `--seed`       | `S`          | each case's own | The seed the replicates' seeds are drawn from.                                     |
-| `--replicates` | `R`          | each case's own | The seeds each point runs with.                                                    |
-| `--perturb`    | `SHARE`      | each case's own | Also runs each case with every numeric parameter moved by this share of its value. |
-| `--jobs`       | `J`          | `1`             | Worker threads. The report is the same whatever the number.                        |
+| Flag           | Value        | Default         | What it does                                                                                                  |
+| -------------- | ------------ | --------------- | ------------------------------------------------------------------------------------------------------------- |
+| `--case`       | `NAME`       | every case      | Runs only the case of this name. Repeat for several.                                                          |
+| `--param`      | `NAME=VALUE` | each case's own | Sets a parameter over every case's own values. Repeat once per parameter.                                     |
+| `--seed`       | `S`          | each case's own | The seed the replicates' seeds are drawn from.                                                                |
+| `--replicates` | `R`          | each case's own | The seeds each point runs with.                                                                               |
+| `--perturb`    | `SHARE`      | each case's own | Also runs each case with every numeric parameter moved by this share of its value. `0` runs the values alone. |
+| `--jobs`       | `J`          | `1`             | Worker threads. The report is the same whatever the number.                                                   |
 
 ### `motes link`
 

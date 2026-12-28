@@ -1,20 +1,21 @@
 //! `motes search`: a parameter search over a model, and the merge of shard logs.
 
 use crate::args::{
-    DEFAULT_FINAL_TEMPERATURE, DEFAULT_INITIAL_TEMPERATURE, DEFAULT_STEP_SIZE, MergeArgs,
-    SearchArgs, SearcherKind,
+    AggregateKind, DEFAULT_FINAL_TEMPERATURE, DEFAULT_INITIAL_TEMPERATURE, DEFAULT_STEP_SIZE,
+    MergeArgs, SearchArgs, SearcherKind,
 };
 use crate::error::{CliError, Result};
-use crate::log::{self, Row};
+use crate::log;
 use crate::output;
 use crate::params::{
-    bounded, check_observation, chosen_values, lookup_model, metric_names, require_metric,
-    search_space,
+    bounded, check_observation, chosen_values, lookup_model, metric_names, observing_flag,
+    require_metric, search_space,
 };
-use crate::shard::{Shard, ShardExecutor, record_index};
+use crate::shard::{Shard, ShardExecutor};
+use crate::stream::{LogWriter, Progress, recorded};
 use motes::js;
 use motes::model::link::RunLinks;
-use motes::model::{ModelDefinition, observe_model};
+use motes::model::observe_model;
 use motes::search::parameter::{ParameterSpace, ParameterSpec, Values};
 use motes::search::run::{
     EvaluationRecord, Executor, Model, SearchOptions, SearcherFactory, SequentialExecutor,
@@ -31,6 +32,7 @@ use motes::search::searchers::nsga2::{Nsga2Options, Nsga2Searcher};
 use motes::search::searchers::random::RandomSearcher;
 use motes::search::searchers::sobol::{SobolOptions, SobolSearcher};
 use motes::search::threaded::ThreadedExecutor;
+use std::io::{IsTerminal, Write, stderr, stdout};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -197,11 +199,26 @@ pub fn executor(jobs: usize) -> Result<Arc<dyn Executor>> {
 fn read_prior(path: Option<&PathBuf>) -> Result<Vec<EvaluationRecord>> {
     path.map_or_else(
         || Ok(Vec::new()),
-        |path| Ok(log::read(path)?.into_iter().map(|(_, row)| row.record()).collect()),
+        |path| {
+            let (rows, cut_short) = log::read_unfinished(path)?;
+            if cut_short {
+                writeln!(
+                    stderr().lock(),
+                    "motes: {}: the last line is cut short, so its run is done again",
+                    path.display()
+                )?;
+            }
+            Ok(rows.into_iter().map(|(_, row)| row.record()).collect())
+        },
     )
 }
 
-fn check_counts(args: &SearchArgs) -> Result<()> {
+/// Checks that the counts of a search go together: a budget that pays for a candidate, objectives the searcher takes and replicates to aggregate.
+///
+/// # Errors
+///
+/// [`CliError::Usage`] naming the flags that do not.
+pub fn check_counts(args: &SearchArgs) -> Result<()> {
     if args.replicates < 1 {
         return Err(CliError::usage("--replicates must be at least 1"));
     }
@@ -215,6 +232,11 @@ fn check_counts(args: &SearchArgs) -> Result<()> {
             "--budget {} cannot pay for one candidate of {} replicates",
             args.budget, args.replicates
         )));
+    }
+    if args.aggregate == AggregateKind::Worst && args.replicates < 2 {
+        return Err(CliError::usage(
+            "--aggregate worst needs --replicates of at least 2: one run is both the worst and the mean",
+        ));
     }
     let single = !matches!(
         args.searcher,
@@ -233,38 +255,20 @@ fn check_counts(args: &SearchArgs) -> Result<()> {
     Ok(())
 }
 
-/// The rows of the shard's records of a log, each with the share link that opens its run, which begins with `base_url` when it is given. The index of a record counts `replicates` per candidate.
-pub(crate) fn build_rows(
-    model: &ModelDefinition,
-    fixed: &Values,
-    log: &[EvaluationRecord],
-    replicates: u32,
-    shard: Shard,
-    base_url: Option<&str>,
-    ticks: u64,
-) -> Result<Vec<Row>> {
-    let mut links = RunLinks::new(model, fixed, ticks, base_url);
-    let mut rows = Vec::new();
-    for record in log {
-        let index = record_index(record.candidate.id, record.replicate, replicates);
-        if !shard.owns(index) {
-            continue;
-        }
-        let link = links.link(&record.candidate.values, record.seed)?;
-        rows.push(Row {
-            index,
-            candidate: record.candidate.id,
-            replicate: record.replicate,
-            seed: record.seed,
-            parameters: record.candidate.values.clone(),
-            metrics: record.metrics.clone(),
-            link,
-        });
-    }
-    Ok(rows)
+/// The runs a search performs at most: those of every candidate its budget pays for, or the shard's when the others can be skipped.
+fn runs_at_most(args: &SearchArgs) -> Result<u64> {
+    let replicates = saturating_count(args.replicates);
+    let runs = u64::try_from(args.budget / replicates * replicates)
+        .map_err(|_| CliError::usage(format!("--budget {} is too many runs", args.budget)))?;
+    let Shard { position, count } = args.shard;
+    Ok(if args.searcher.is_adaptive() {
+        runs
+    } else {
+        runs.saturating_sub(position).div_ceil(count)
+    })
 }
 
-/// Runs a search and writes its log.
+/// Runs a search and writes its log, a row at a time as the runs finish.
 ///
 /// # Errors
 ///
@@ -280,7 +284,7 @@ pub fn search(args: &SearchArgs) -> Result<()> {
     let objectives = bounded(&args.objective, &args.bound)?;
     let known = metric_names(&model, &fixed, args.observe)?;
     for objective in &args.objective {
-        require_metric(&known, &model.id, &objective.name)?;
+        require_metric(&known, &model.id, &objective.name, &observing_flag(ticks))?;
     }
     let candidates = args.budget / saturating_count(args.replicates);
     let derived_levels = grid_levels(&space, candidates);
@@ -318,47 +322,46 @@ pub fn search(args: &SearchArgs) -> Result<()> {
         .map_err(|error| refused(&settings, &context, derived_levels, &error))?;
     let factory: Arc<SearcherFactory> =
         Arc::new(move |context: &SearcherContext| build_searcher(&settings, context));
-    let sharded = ShardExecutor::new(
-        executor(args.jobs)?,
-        args.shard,
-        args.replicates,
-        args.seed,
-        args.objective.iter().map(|objective| objective.name.clone()).collect(),
-        args.searcher.is_adaptive(),
-    );
-    let options = SearchOptions::new(
-        space,
-        objectives,
-        factory,
-        evaluate,
-        args.budget,
-        args.replicates,
-        args.seed,
-    )
-    .with_executor(Arc::new(sharded))
-    .with_batch_size(args.batch_size)
-    .with_aggregate(args.aggregate.into());
-    let result = resume_from(&options, &read_prior(args.resume.as_ref())?)?;
-
-    let rows = build_rows(
-        &model,
-        &fixed,
-        &result.log,
+    let prior = read_prior(args.resume.as_ref())?;
+    // Rows on the terminal show how far the search is, so only a log that goes elsewhere is counted there.
+    let counted = stderr().is_terminal() && (args.out.is_some() || !stdout().is_terminal());
+    let mut log = LogWriter::open(
+        RunLinks::new(&model, &fixed, ticks, args.base_url.as_deref()),
         args.replicates,
         args.shard,
-        args.base_url.as_deref(),
-        ticks,
+        [args.out.as_ref(), args.csv.as_ref()],
+        args.force,
+        Progress::new(counted.then(stderr), runs_at_most(args)?),
     )?;
-    let text: String = rows
-        .iter()
-        .map(|row| serde_json::to_string(row).map(|line| format!("{line}\n")))
-        .collect::<core::result::Result<_, _>>()?;
-    if let Some(path) = &args.csv {
-        output::file(path, log::csv(&rows)?.as_bytes(), args.force)?;
-    }
-    args.out
-        .as_ref()
-        .map_or_else(|| output::text(&text), |path| output::file(path, text.as_bytes(), args.force))
+    let outcome = recorded(
+        executor(args.jobs)?,
+        |executor| {
+            let sharded = ShardExecutor::new(
+                executor,
+                args.shard,
+                args.replicates,
+                args.seed,
+                args.objective.iter().map(|objective| objective.name.clone()).collect(),
+                args.searcher.is_adaptive(),
+            );
+            let options = SearchOptions::new(
+                space,
+                objectives,
+                factory,
+                evaluate,
+                args.budget,
+                args.replicates,
+                args.seed,
+            )
+            .with_executor(Arc::new(sharded))
+            .with_batch_size(args.batch_size)
+            .with_aggregate(args.aggregate.into());
+            resume_from(&options, &prior)?;
+            Ok(())
+        },
+        |record| log.keep(record),
+    );
+    log.close(outcome)
 }
 
 /// Merges shard logs into the unsharded log.
