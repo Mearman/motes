@@ -32,7 +32,9 @@ Each objective names:
 
 A candidate is judged by the mean of its replicates or by its worst one. The worst makes a bound hold at every seed, so one run in which a population dies out rules its candidate out.
 
-A metric is read at the end of a run. "Observe each run on its way" also samples it from a tick on and at every so many ticks after that, and gives every metric statistics over the samples, which the objectives and the sensitivity analysis offer beside the metric: `sheep.min`, `sheep.max`, `sheep.mean`, `sheep.sd`, `sheep.start`, `sheep.drift` (the mean of the later half of the samples less that of the earlier half) and `sheep.crossings` (the passes through the mean, which count the swings of a cycle). They tell a behaviour that lasts from one that happens to show on the last tick. The [command line README](../crates/motes-cli/README.md#observing-runs) describes them under `--observe`.
+A metric is read at the end of a run. "Observe each run on its way" also samples it from a tick on and at every so many ticks after that, and gives every metric statistics over the samples, which the objectives and the sensitivity analysis offer under the metric: `sheep.min`, `sheep.max`, `sheep.mean`, `sheep.sd`, `sheep.start`, `sheep.drift` (the mean of the later half of the samples less that of the earlier half) and `sheep.crossings` (the passes through the mean, which count the swings of a cycle). They tell a behaviour that lasts from one that happens to show on the last tick. The form explains each one.
+
+The window starts after a warm-up, a fifth of the run, since a metric read as a run is set up says how it was set up: a `min` over it can never be more than the starting value. It samples the rest about twenty times, and it follows "Ticks per run" until you change it. A window that samples a run only once is refused, because one sample has no spread, drift or crossings. The [command line README](../crates/motes-cli/README.md#observing-runs) describes them under `--observe`.
 
 The searcher is one of grid, random, Latin hypercube, Sobol sequence, simulated annealing, genetic algorithm, NSGA-II, CMA-ES and Bayesian optimisation. Annealing, the genetic algorithm, CMA-ES and Bayesian optimisation optimise a single objective.
 
@@ -44,7 +46,7 @@ The rest of the form sets how much work the search does:
 - Every replicate index uses the same seed for every candidate (common random numbers).
 - The batch size and the shard (`i` of `n`) are part of what makes the search reproducible, as with `motes search --batch-size` and `--shard`. The shard also applies to the sensitivity analysis, as with `motes analyse --shard`.
 
-Under "The same search on the command line", the page shows the `motes search` command for the experiment. A model that is not the library's has no such command, since the command line searches models by name. The page also names any setting the command line has no flag for, because with one of those the command runs a different search. Those settings are the searcher's other than `--levels`, `--population`, `--initial-temperature`, `--final-temperature` and `--step-size`.
+Under "The same search on the command line", the page shows the `motes search` command for the experiment, with `--base-url` set to the app's address so that its log is the page's download. A model that is not the library's has no such command, since the command line searches models by name. The page also names any setting the command line has no flag for, because with one of those the command runs a different search. Those settings are the searcher's other than `--levels`, `--population`, `--initial-temperature`, `--final-temperature` and `--step-size`.
 
 The command line also has `motes check`, which says whether given values meet criteria at every seed, and at small steps around them. The shipped models' defaults were chosen by searches kept in the repository and are held to such criteria in CI: see [`checks`](../checks/README.md).
 
@@ -89,12 +91,12 @@ With a shard of more than one, "Analyse sensitivity" performs only that shard's 
 
 ## What the page shows
 
-- **Best so far**, for one objective: the best feasible candidate, with a link that opens its first run in the viewer. On a tie the first wins, as `summariseLog` picks it. For two or more objectives, the Pareto front, each member with its link.
+- **Best so far**, for one objective: the best feasible candidate, with a link that opens its run in the viewer. On a tie the first wins, as `summariseLog` picks it. For two or more objectives, the Pareto front, each member with its link. With two or more replicates the panel says whether each value is their mean or the worst of them, and a link says which replicate it opens: the first under the mean, and under the worst each one that decided an objective.
 - **Convergence:** the best value of the first objective against the model runs spent.
 - **Parallel coordinates:** every candidate as a line through its parameters and its objectives. Parameters are drawn on their declared ranges, with log scale respected. Pareto-front candidates are thick solid lines and infeasible ones are dashed.
-- **Pareto front**, for two or more objectives: the feasible candidates in the plane of two chosen objectives. Front members are filled diamonds that link to their runs. The rest are hollow circles.
-- **Replicate summaries**, with two or more replicates: each objective metric's mean, standard deviation and 95% confidence interval per candidate (Student's t up to 30 degrees of freedom), from the library's `summarise`.
-- **Every run:** its position in the log, candidate, replicate, seed, parameters and metrics. Its Open link is a run link holding the model, every parameter, the run's seed and the experiment's tick count. It opens the viewer on exactly that run.
+- **Pareto front**, for two or more objectives: the feasible candidates in the plane of two chosen objectives. Front members are filled diamonds that link to their runs, under the worst replicate the one that decided the first objective. The rest are hollow circles.
+- **Replicate summaries**, with two or more replicates: each objective metric's worst replicate where that is what judges a candidate, and its mean, standard deviation and 95% confidence interval per candidate (Student's t up to 30 degrees of freedom), from the library's `summarise`.
+- **Every run:** its Open link, position in the log, candidate, replicate, seed, parameters and metrics. The link stays in sight as the table scrolls. The statistics of observed runs that no objective reads are shown with "Show every statistic". The Open link is a run link holding the model, every parameter, the run's seed and the experiment's tick count. It opens the viewer on exactly that run.
 - **Sensitivity:** a Morris (mu\* and sigma) or Sobol (first-order and total-effect indices with bootstrap intervals) analysis of one metric over the varied parameters. It runs on the same workers.
 
 Each chart is a `role="img"` with a title and description for assistive technology, and uses shape and line style as well as colour. Each has the same numbers as a table under "The numbers as a table". The charts are drawn by the page's own SVG code, as the viewer's metric plot is, with no charting dependency.
@@ -109,6 +111,6 @@ The command line's own test, `crates/motes-cli/tests/cli/app_logs.rs`, keeps the
 
 The page ships three worked examples in `app/src/experiments/presets.json`. Each opens filled in and runnable with one click:
 
-- **Predator and prey:** which sheep and wolf reproduction rates keep both populations alive. It is a Latin hypercube with both populations maximised and bounded below by one, drawn as a Pareto front.
+- **Predator and prey:** which sheep and wolf reproduction rates keep both populations alive. It is a Latin hypercube that maximises the smallest number of each ever sampled, at the worse of two seeds, bounded below by one, drawn as a Pareto front. The same Rust test checks that the bound holds in every run of every candidate it keeps.
 - **Sandpile:** a grid over the pile's size and how it is fed, showing where toppling starts.
 - **Reservoir valley:** a grid over every whole dam height for the flooded area downstream. The lowest dam with no flood is height 4. A Rust test, `crates/motes-host/tests/app_presets.rs`, checks that the preset's search finds it.

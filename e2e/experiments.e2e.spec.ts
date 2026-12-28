@@ -406,8 +406,16 @@ test("a predator-prey example draws its Pareto front with links to each member",
   // The example's question has an answer: some candidates keep both populations alive and form a front, each with a link to its run.
   await expect(page.getByRole("heading", { name: /Pareto front \([1-9]\d*\)/u })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /^Open candidate \d+ in the viewer$/u }).first(),
+    page
+      .getByRole("link", { name: /^Open candidate \d+ in the viewer \(replicate \d+, the worst /u })
+      .first(),
   ).toBeVisible();
+  // The link of each run stays in sight however far its wide table is scrolled.
+  const runs = page.getByRole("region", { name: "Every run" });
+  const lastColumn = runs.getByRole("columnheader").last();
+  await lastColumn.scrollIntoViewIfNeeded();
+  await expect(lastColumn).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Open run 0/0 in the viewer" })).toBeInViewport();
   await expectReadableCharts(page);
   await expectShortNumbers(page);
   await expectWholeWords(page);

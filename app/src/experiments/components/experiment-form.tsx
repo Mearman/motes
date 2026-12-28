@@ -4,6 +4,7 @@ import {
   Checkbox,
   Fieldset,
   Group,
+  List,
   NativeSelect,
   NumberInput,
   Paper,
@@ -13,18 +14,22 @@ import {
   Title,
 } from "@mantine/core";
 import IconPlus from "@tabler/icons-react/icons/IconPlus";
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import type { ReactElement } from "react";
 import type {
   ObjectiveSpec,
+  Observation,
   ParameterSpec,
   ParameterValue,
   RangeSpec,
   SearcherSpec,
 } from "@mearman/motes-wasm";
+import { suggestedObservation } from "@mearman/motes-wasm";
 import { parseSearcher } from "../codec.ts";
 import { fullRange, SEARCHERS, singleObjective } from "../experiment.ts";
 import type { Experiment } from "../experiment.ts";
+import { metricGroups, samplesOf, STATISTICS, suggested, withTicks } from "../observation.ts";
+import type { MetricGroup } from "../observation.ts";
 import type { Target } from "../target.ts";
 import { form, pairGrid, panel, row, variedFieldset } from "./experiments.css.ts";
 
@@ -32,7 +37,7 @@ import { form, pairGrid, panel, row, variedFieldset } from "./experiments.css.ts
 interface ExperimentFormProps {
   readonly experiment: Experiment;
   readonly model: Target;
-  /** The metrics the model reports, in order. */
+  /** The metrics the model reports at the end of a run, in order. */
   readonly metrics: readonly string[];
   readonly onChange: (experiment: Experiment) => void;
   /** Whether a search is running, while the settings are locked. */
@@ -53,7 +58,7 @@ function without<V>(record: Readonly<Record<string, V>>, key: string): Record<st
   return Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
 }
 
-/** A labelled number input that reports only finite numbers, so a half-typed value never reaches the experiment. */
+/** A labelled number input that reports only finite numbers, whole ones where it takes whole ones, so a half-typed value never reaches the experiment. */
 function NumberField(props: {
   readonly label: string;
   readonly value: number | undefined;
@@ -70,6 +75,7 @@ function NumberField(props: {
   return (
     <NumberInput
       allowDecimal={step !== 1}
+      allowNegative={min === undefined || min < 0}
       clampBehavior="none"
       description={hint}
       label={label}
@@ -79,7 +85,10 @@ function NumberField(props: {
 
           return;
         }
-        if (typeof next === "number" && Number.isFinite(next)) {
+        if (
+          typeof next === "number" &&
+          (step === 1 ? Number.isSafeInteger(next) : Number.isFinite(next))
+        ) {
           onChange(next);
         }
       }}
@@ -263,34 +272,64 @@ function ChoiceField(props: {
   );
 }
 
+/** A choice of a metric: each metric of an observed run heads its statistics, so the list stays short to read. */
+function MetricSelect(props: {
+  readonly groups: readonly MetricGroup[];
+  readonly value: string;
+  readonly onChange: (name: string) => void;
+}): ReactElement {
+  const { groups, onChange, value } = props;
+  const known = groups.some((group) => group.choices.some((choice) => choice.name === value));
+  const options = (group: MetricGroup): ReactElement[] =>
+    group.choices.map((choice) => (
+      <option key={choice.name} value={choice.name}>
+        {choice.label}
+      </option>
+    ));
+
+  return (
+    <NativeSelect
+      label="Metric"
+      onChange={(event) => {
+        onChange(event.target.value);
+      }}
+      size="xs"
+      value={value}
+    >
+      {known ? undefined : <option value={value}>{value}</option>}
+      {groups.map((group) =>
+        group.choices.length > 1 ? (
+          <optgroup key={group.metric} label={group.metric}>
+            {options(group)}
+          </optgroup>
+        ) : (
+          options(group)
+        ),
+      )}
+    </NativeSelect>
+  );
+}
+
 function ObjectiveRow(props: {
   readonly objective: ObjectiveSpec;
-  readonly metrics: readonly string[];
+  readonly groups: readonly MetricGroup[];
   readonly position: number;
   /** How the replicates count, as the hint of a bound says it: "mean" or "worst replicate". */
   readonly judged: string;
   readonly onChange: (objective: ObjectiveSpec | undefined) => void;
 }): ReactElement {
-  const { judged, metrics, objective, onChange, position } = props;
-  const options = metrics.includes(objective.name) ? metrics : [objective.name, ...metrics];
+  const { groups, judged, objective, onChange, position } = props;
 
   return (
     <Fieldset className={row} legend={`Objective ${String(position + 1)}`}>
       <SimpleGrid className={pairGrid} cols={2} spacing="xs">
-        <NativeSelect
-          label="Metric"
-          onChange={(event) => {
-            onChange({ ...objective, name: event.target.value });
+        <MetricSelect
+          groups={groups}
+          onChange={(name) => {
+            onChange({ ...objective, name });
           }}
-          size="xs"
           value={objective.name}
-        >
-          {options.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </NativeSelect>
+        />
         <NativeSelect
           label="Direction"
           onChange={(event) => {
@@ -331,8 +370,25 @@ function ObjectiveRow(props: {
   );
 }
 
-/** The samples a new observation takes of a run. */
-const NEW_SAMPLES = 20;
+/** How many samples an observation takes and when; nothing for one the form refuses. */
+function SampleNote(props: {
+  readonly observe: Observation;
+  readonly ticks: number;
+}): ReactElement | undefined {
+  const { observe, ticks } = props;
+  if (observe.every < 1 || observe.from > ticks) {
+    return undefined;
+  }
+  const { count, last } = samplesOf(observe, ticks);
+
+  return (
+    <Text size="xs">
+      {count === 1 ? "1 sample" : `${String(count)} samples`} of each run, from tick {observe.from}{" "}
+      to tick {last}.
+      {suggested(observe, ticks) ? " These follow the ticks per run until you change them." : ""}
+    </Text>
+  );
+}
 
 /** Whether the runs are also sampled on their way, and when. */
 function ObservationFields(props: {
@@ -348,38 +404,55 @@ function ObservationFields(props: {
         checked={observe !== undefined}
         label="Observe each run on its way"
         onChange={(event) => {
-          const every = Math.max(1, Math.floor(experiment.ticks / NEW_SAMPLES));
-          onChange(event.currentTarget.checked ? { ...rest, observe: { every, from: 0 } } : rest);
+          onChange(
+            event.currentTarget.checked
+              ? { ...rest, observe: suggestedObservation(experiment.ticks) }
+              : rest,
+          );
         }}
         size="xs"
       />
       <Text c="dimmed" size="xs">
-        Gives every metric its min, max, mean, sd, start, drift and crossings over the samples.
+        Samples each run after a warm-up, so an objective can ask what a metric does all along, not
+        only where it ends.
       </Text>
       {observe === undefined ? undefined : (
-        <SimpleGrid className={pairGrid} cols={2} spacing="sm">
-          <NumberField
-            label="From tick"
-            max={experiment.ticks}
-            min={0}
-            onChange={(from) => {
-              if (from !== undefined) {
-                onChange({ ...rest, observe: { ...observe, from } });
-              }
-            }}
-            value={observe.from}
-          />
-          <NumberField
-            label="Every ticks"
-            min={1}
-            onChange={(every) => {
-              if (every !== undefined) {
-                onChange({ ...rest, observe: { ...observe, every } });
-              }
-            }}
-            value={observe.every}
-          />
-        </SimpleGrid>
+        <>
+          <SimpleGrid className={pairGrid} cols={2} spacing="sm">
+            <NumberField
+              label="First tick sampled"
+              max={experiment.ticks}
+              min={0}
+              onChange={(from) => {
+                if (from !== undefined) {
+                  onChange({ ...rest, observe: { ...observe, from } });
+                }
+              }}
+              value={observe.from}
+            />
+            <NumberField
+              label="Ticks between samples"
+              min={1}
+              onChange={(every) => {
+                if (every !== undefined) {
+                  onChange({ ...rest, observe: { ...observe, every } });
+                }
+              }}
+              value={observe.every}
+            />
+          </SimpleGrid>
+          <SampleNote observe={observe} ticks={experiment.ticks} />
+          <Text c="dimmed" size="xs">
+            Each metric then also has, over its samples:
+          </Text>
+          <List size="xs">
+            {Object.entries(STATISTICS).map(([name, { meaning }]) => (
+              <List.Item key={name}>
+                <strong>{name}</strong>: {meaning}
+              </List.Item>
+            ))}
+          </List>
+        </>
       )}
     </Stack>
   );
@@ -438,6 +511,8 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
   const set = (change: Partial<Experiment>): void => {
     onChange({ ...experiment, ...change });
   };
+  const observed = experiment.observe !== undefined;
+  const groups = useMemo(() => metricGroups(metrics, observed), [metrics, observed]);
   const { method } = experiment.sensitivity;
   const variedCount = Object.keys(experiment.ranges).length;
 
@@ -496,9 +571,9 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
         </Group>
         {experiment.objectives.map((objective, position) => (
           <ObjectiveRow
+            groups={groups}
             judged={aggregate === "worst" ? "worst replicate" : "mean"}
             key={objective.name}
-            metrics={metrics}
             objective={objective}
             onChange={(next) => {
               set({
@@ -603,7 +678,11 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
           </Text>
         </Stack>
         <NativeSelect
-          description="The worst replicate makes a bound hold at every seed."
+          description={
+            experiment.replicates > 1
+              ? "The worst replicate makes a bound hold at every seed."
+              : "With 1 replicate both are the same run; set 2 or more for this to matter."
+          }
           label="Judge a candidate by"
           onChange={(event) => {
             onChange(
@@ -649,7 +728,7 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
           min={0}
           onChange={(ticks) => {
             if (ticks !== undefined) {
-              set({ ticks });
+              onChange(withTicks(experiment, ticks));
             }
           }}
           value={experiment.ticks}
@@ -693,20 +772,13 @@ export function ExperimentForm(props: ExperimentFormProps): ReactElement {
         <Title id={`${searcherId}-sensitivity`} order={2} size="h5">
           Sensitivity analysis
         </Title>
-        <NativeSelect
-          label="Metric"
-          onChange={(event) => {
-            set({ sensitivity: { ...experiment.sensitivity, metric: event.target.value } });
+        <MetricSelect
+          groups={groups}
+          onChange={(metric) => {
+            set({ sensitivity: { ...experiment.sensitivity, metric } });
           }}
-          size="xs"
           value={experiment.sensitivity.metric}
-        >
-          {metrics.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </NativeSelect>
+        />
         <NativeSelect
           label="Method"
           onChange={(event) => {
