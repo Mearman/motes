@@ -4,16 +4,19 @@ import type { Baseline } from "../../test/support/baselines.ts";
 /** Starting Pyodide and installing the engine in a fresh browser downloads and compiles about fourteen megabytes, and the first check of a worker pays for it. */
 export const PYTHON_START_MS = 150_000;
 
-/**
- * The slowest observed Python run of a baseline, in milliseconds: the Python check of the heaviest model (a geodesic planet of well over a million cells, run for the baseline's forty ticks) took about 156 seconds in Firefox on a CI runner, from the click that starts Pyodide to the status that reports the digest. The whole of that time is charged to the run, so the cost per unit below is an upper bound for that case, never a share of it.
- */
-const SLOWEST_OBSERVED_MS = 156_000;
-/** The work of that observation, in cell-ticks and agent-ticks, counted as `pythonWork` counts it: forty ticks over 1,801,528 cells in three tiers and 65 agents. */
-const SLOWEST_OBSERVED_WORK = 72_063_720;
-/** The factor the observation is multiplied by, so a runner twice as slow as the slowest seen still passes. */
-export const PYTHON_RUN_MARGIN = 2;
-/** What one cell or agent costs for one tick in the in-browser Python run, in milliseconds: the slowest observation over its work. */
-export const PYTHON_MS_PER_UNIT = SLOWEST_OBSERVED_MS / SLOWEST_OBSERVED_WORK;
+/** The factor every calibrated count of beats is multiplied by. The counts are the most seen in any engine on otherwise idle CI runners, whose processors differ in make and speed. A wait on a machine whose cores are shared with busy processes takes about as many beats or fewer, since the reference work is slowed with it, so the margin is for a machine whose cores and memory differ in speed by more than the runners' do. */
+export const BEATS_MARGIN = 2;
+/** The most beats a step of the page took: drawing the Blocks view of the heaviest model. */
+const OBSERVED_PAGE_BEATS = 62;
+/** The most beats the Python run of any model but the heaviest took. The cost of a model's Python rules differs between models by far more than their work does, so this is given to every run whatever its work, and it covers the start of Pyodide that a page's first run pays. */
+const OBSERVED_START_BEATS = 116;
+/** The most beats the Python run of the heaviest model took, all of which are charged to its work. */
+export const HEAVIEST_OBSERVED_BEATS = 402;
+/** The work of that run, as `pythonWork` counts it. */
+export const HEAVIEST_OBSERVED_WORK = 72_063_720;
+
+/** How many beats a step of the page may take: opening a model, drawing its stage or showing one of its views. */
+export const PAGE_BEATS = BEATS_MARGIN * OBSERVED_PAGE_BEATS;
 
 /**
  * The work a baseline's Python run does: every tick updates every cell of every tier and moves every agent, so the work is the ticks times the cells and agents. The cell count is read from the registered model's own world, so it follows the model's definition rather than a copy of its size.
@@ -33,10 +36,13 @@ export function pythonWork(id: string, baseline: Baseline): number {
 }
 
 /**
- * How long the in-browser Python check of a model may take, from the click that runs it to its reported digest: the fixed Pyodide start, which a worker's first check pays whatever the model, and the run itself at the slowest observed cost per unit of work with the margin.
+ * How many beats a run of a model may take, from the click that starts it to its reported digest: what the lighter models' runs took whatever their work, and the work at the cost the heaviest model's run had, both with the margin.
  * @param work - The run's work, as `pythonWork` counts it.
- * @returns The budget in milliseconds.
+ * @returns The allowance in beats (`pace.ts`).
  */
-export function pythonBudgetMs(work: number): number {
-  return PYTHON_START_MS + Math.ceil(PYTHON_RUN_MARGIN * PYTHON_MS_PER_UNIT * work);
+export function runBeats(work: number): number {
+  return Math.ceil(
+    BEATS_MARGIN *
+      (OBSERVED_START_BEATS + (HEAVIEST_OBSERVED_BEATS / HEAVIEST_OBSERVED_WORK) * work),
+  );
 }
