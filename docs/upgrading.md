@@ -2,7 +2,11 @@
 
 > What to change in code written against an earlier release. It is for users of the packages. The [GitHub releases](https://github.com/Mearman/motes/releases) list every change.
 
-## To 6.9
+## To 7.0
+
+### The command line keeps a file that exists
+
+`motes run`, `search`, `search merge`, `analyse` and `analyse merge` exit with status 2, before they run anything, when a file named by `--out`, `--csv` or `--snapshot` exists. Add `--force` where a script means to replace it. Mistakes in the flags start with `motes: ` like every other error, no longer with `error: `.
 
 ### Models have new defaults
 
