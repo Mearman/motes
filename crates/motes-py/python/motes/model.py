@@ -30,7 +30,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Literal, NoReturn, TypedDict, TypeVar, overload
+from typing import TYPE_CHECKING, Literal, NoReturn, SupportsFloat, TypedDict, TypeVar, overload
 
 from . import _motes
 
@@ -433,12 +433,22 @@ class _Space:
 class _Sphere:
     frequency: SpaceSize
 
+    @property
+    def sizes(self) -> Sequence[SpaceSize]:
+        """Return every count and length the space is declared with, as it was given."""
+        return (self.frequency,)
+
 
 @dataclass
 class _Hex:
     columns: SpaceSize
     rows: SpaceSize
     wrap: bool | Callable[[], bool]
+
+    @property
+    def sizes(self) -> Sequence[SpaceSize]:
+        """Return every count and length the space is declared with, as it was given."""
+        return (self.columns, self.rows)
 
 
 @dataclass
@@ -448,6 +458,11 @@ class _Continuous:
     bin_size: SpaceSize
     wrap: bool | Callable[[], bool]
 
+    @property
+    def sizes(self) -> Sequence[SpaceSize]:
+        """Return every count and length the space is declared with, as it was given."""
+        return (self.dimensions, self.extent, self.bin_size)
+
 
 @dataclass
 class _SmallWorld:
@@ -455,6 +470,11 @@ class _SmallWorld:
     reach: SpaceSize
     rewiring: SpaceSize
     salt: int
+
+    @property
+    def sizes(self) -> Sequence[SpaceSize]:
+        """Return every count and length the space is declared with, as it was given."""
+        return (self.nodes, self.reach, self.rewiring)
 
 
 @dataclass
@@ -465,6 +485,11 @@ class _Topopolis:
     axial: SpaceSize
     circumferential: SpaceSize
     shells: SpaceSize
+
+    @property
+    def sizes(self) -> Sequence[SpaceSize]:
+        """Return every count and length the space is declared with, as it was given."""
+        return (self.segments, self.axial, self.circumferential, self.shells)
 
 
 class Body(TypedDict):
@@ -3661,16 +3686,69 @@ class Simulation:
 # ----------------------------------------------------------------------------------------------
 
 
-def _check_name(what: str, name: str, allowed: str) -> None:
-    if re.fullmatch(allowed, name) is None:
-        message = f"{what} {name!r} is not an allowed name"
+@dataclass(frozen=True)
+class _NameShape:
+    """The shape of a name, and what it allows in words."""
+
+    pattern: str
+    allowed: str
+
+
+_IDENTIFIER = _NameShape(
+    r"[a-z][a-z0-9_]*",
+    "lower case letters, digits and underscores, starting with a letter",
+)
+# A metric's or a parameter's name, which may be camel case.
+_CAMEL_NAME = _NameShape(
+    r"[a-z][A-Za-z0-9_]*",
+    "letters, digits and underscores, starting with a lower case letter",
+)
+# A constant's name, which may be in capitals too.
+_CONSTANT_NAME = _NameShape(
+    r"[A-Za-z][A-Za-z0-9_]*",
+    "letters, digits and underscores, starting with a letter",
+)
+_MODEL_ID = _NameShape(
+    r"[a-z][a-z0-9_-]*",
+    "lower case letters, digits, hyphens and underscores, starting with a letter",
+)
+
+
+def _check_name(what: str, name: str, shape: _NameShape) -> None:
+    if re.fullmatch(shape.pattern, name) is None:
+        message = f"{what} {name!r} is not an allowed name; use {shape.allowed}"
         raise ValueError(message)
 
 
-_IDENTIFIER = r"[a-z][a-z0-9_]*"
-_METRIC_NAME = r"[a-z][A-Za-z0-9_]*"
-_PARAMETER_NAME = r"[a-z][A-Za-z0-9_]*"
-_MODEL_ID = r"[a-z][a-z0-9_-]*"
+def _is_number(given: object) -> bool:
+    """Whether a value is a number, NumPy's included. A truth value and NaN are none."""
+    return (
+        isinstance(given, SupportsFloat) and not isinstance(given, bool) and not math.isnan(given)
+    )
+
+
+def _check_given(what: str, given: SpaceSize | LayerBound) -> None:
+    """Refuse something given where a declaration takes a number, before a world is built.
+
+    Untyped code can hand a declaration anything, and the build is far from the line at fault.
+
+    Raises:
+        TypeError: When it is not a number, a parameter, a constant or a function.
+
+    """
+    if not (_is_number(given) or isinstance(given, (Parameter, Constant)) or callable(given)):
+        message = (
+            f"{what} is a number, a parameter, a constant or a function of no arguments that "
+            f"works one out, as in lambda: size.value + 2, not {given!r}"
+        )
+        raise TypeError(message)
+
+
+def _check_bounds(bounds: tuple[LayerBound, LayerBound] | None) -> None:
+    """Refuse an end of a layer's range that can be no number."""
+    if bounds is not None:
+        _check_given("the low end of a range", bounds[0])
+        _check_given("the high end of a range", bounds[1])
 
 
 class _TierMembers:
@@ -3692,6 +3770,8 @@ class _TierMembers:
         if tier.space is not None:
             message = f"{tier.name or self._declaration.id} already has a space"
             raise RuntimeError(message)
+        for size in () if isinstance(space, _RingSystem) else space.sizes:
+            _check_given("a size of the space", size)
         tier.space = space
 
     def _space(
@@ -4211,7 +4291,7 @@ class Model(_TierMembers):
 
     def _parameter(self, name: str, spec: ParameterSpec, initial: ParameterValue) -> None:
         declaration = self._declaration
-        _check_name("a parameter", name, _PARAMETER_NAME)
+        _check_name("a parameter", name, _CAMEL_NAME)
         self._check_unused(name)
         _check_value(declaration, name, spec, initial)
         declaration.parameters[name] = spec
@@ -4234,17 +4314,20 @@ class Model(_TierMembers):
         neither the model's definition nor its values list it.
 
         Args:
-            name: A lower-case name with underscores.
+            name: Letters, digits and underscores, starting with a letter, as in `SIDE`,
+                `sideLength` or `side_length`.
             value: The number, a parameter, another constant, or a function of no arguments that
                 reads them and nothing else and gives a number. It is worked out for the world whose
                 callback reads it.
 
         Raises:
             ValueError: For a name a parameter or another constant has.
+            TypeError: For a value that can be no number.
 
         """
-        _check_name("a constant", name, _IDENTIFIER)
+        _check_name("a constant", name, _CONSTANT_NAME)
         self._check_unused(name)
+        _check_given(f"the value of the constant {name}", value)
         self._declaration.constants.add(name)
         return Constant(name, value)
 
@@ -4315,7 +4398,7 @@ class Model(_TierMembers):
 
         Without `run` it returns a decorator, for a metric with a body: `@m.metric("name")`.
         """
-        _check_name("a metric", name, _METRIC_NAME)
+        _check_name("a metric", name, _CAMEL_NAME)
         if name in self._declaration.metrics:
             message = f"{self._declaration.id} already has a metric {name}"
             raise ValueError(message)
@@ -4348,6 +4431,7 @@ class Model(_TierMembers):
             ValueError: When a world is built whose low end is not below its high end.
 
         """
+        _check_bounds(bounds)
         self._declaration.layers.append(
             _DeclaredLayer(field_ref.kind, field_ref.field, label, palette, bounds),
         )
@@ -4401,6 +4485,8 @@ class Model(_TierMembers):
             }
         if "heading" in options:
             layer["heading"] = list(options["heading"])
+        _check_bounds(options.get("colour_range"))
+        _check_bounds(options.get("size_range"))
         self._declaration.agent_layers.append(
             _DeclaredAgentLayer(layer, options.get("colour_range"), options.get("size_range")),
         )

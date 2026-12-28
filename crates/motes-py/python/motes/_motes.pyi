@@ -87,6 +87,7 @@ __all__ = [
     "World",
     "WorldRng",
     "WorldSpec",
+    "__version__",
     "acos",
     "analysis_finish",
     "analysis_runs",
@@ -127,6 +128,7 @@ __all__ = [
     "value_noise",
 ]
 
+__version__: str
 DEFAULT_QUANTUM: float
 MAX_TRIG_ARGUMENT: float
 MAX_CELL_ID: int

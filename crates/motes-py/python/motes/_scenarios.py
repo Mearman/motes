@@ -269,4 +269,3 @@ class Searches:
 
 
 models = Models()
-search = Searches()
