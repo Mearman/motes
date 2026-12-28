@@ -300,6 +300,9 @@ describe("the step API", () => {
         ticks: TICKS,
         values,
       } as const satisfies SearchOptions;
+      expect(() => motes.runSearch({ ...options, replicates: 1 })).toThrow(
+        "aggregate worst needs replicates of at least 2",
+      );
       const { evaluations, log } = motes.runSearch(options);
       const least = log.map(({ candidate, metrics, seed }) => {
         using world = motes.createModelWorld("life", { ...values, ...candidate.values }, seed);

@@ -680,6 +680,19 @@ fn a_request_that_cannot_be_read_names_the_field_and_not_the_text_it_was_sent_as
 }
 
 #[test]
+fn a_search_judged_by_the_worst_of_one_replicate_is_refused_before_a_run() -> Result<()> {
+    let single = LIFE_SEARCH.replace(r#""replicates":2"#, r#""replicates":1"#);
+    let message = refusal(parse::<SearchRequest>(&single).and_then(SteppedSearch::new))?;
+    assert_eq!(
+        message,
+        "aggregate worst needs replicates of at least 2: one run is both the worst and the mean"
+    );
+    let mean = single.replace(r#""worst""#, r#""mean""#);
+    assert_eq!(parse::<SearchRequest>(&mean).and_then(run_model_search)?.log.len(), 4);
+    Ok(())
+}
+
+#[test]
 fn a_metric_no_run_reports_is_refused_with_the_metrics_there_are_or_with_how_to_observe()
 -> Result<()> {
     let unobserved = LIFE_SEARCH.replace(r#""observe":{"from":4,"every":2},"#, "");

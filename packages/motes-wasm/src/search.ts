@@ -104,7 +104,7 @@ export type SearchOptions = Subject & {
   readonly budget: number;
   /** Runs per candidate, each replicate with the same seed for every candidate; one when absent. */
   readonly replicates?: number;
-  /** How the replicates become the value of each objective; their mean when absent. */
+  /** How the replicates become the value of each objective; their mean when absent. The worst needs two replicates or more. */
   readonly aggregate?: Aggregate;
   readonly seed: number;
   /** Candidates asked for at once; part of what makes a search reproducible. */
