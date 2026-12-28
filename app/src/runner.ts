@@ -4,7 +4,7 @@ import type { BuildWorld } from "./runtime/printed-model.ts";
 import { failureOf } from "./runtime/stage-failure.ts";
 import { NOTHING_INSPECTED, traceStep } from "./runtime/trace-step.ts";
 import { travelThrough } from "./runtime/world-travel.ts";
-import { describedLayer, pictureAt, picturesOf } from "./pictures.ts";
+import { describedLayer, groundOf, pictureAt, picturesOf } from "./pictures.ts";
 import type { Drawn, Picture, Pictures } from "./pictures.ts";
 import type {
   AgentLayerSpec,
@@ -586,9 +586,15 @@ export function createRunner(
       }
     }
     const { series, ticks } = sampleHistory(run.history, PLOT_POINTS);
+    // A box shows its cells' own colours, so nothing lies beneath them.
+    const ground =
+      layer === undefined || (mode !== "slice" && mode !== "globe")
+        ? undefined
+        : groundOf(world, layer);
     emit({
       agents,
       depth,
+      ...(ground === undefined ? {} : { ground: pictureValues(world, layout, ground) }),
       strokes: projectStrokes(drawn.view.strokes(), projection),
       digest: fnv1a64(world.serialise()),
       height,

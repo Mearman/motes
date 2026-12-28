@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement, RefObject } from "react";
-import { colourise } from "@mearman/motes/web";
 import type { LayerInfo } from "@mearman/motes/web";
+import { layerPixels } from "../model/layer-pixels.ts";
 import { cellMap, clipOf } from "../model/picture-shape.ts";
 import type { PictureShape } from "../model/picture-shape.ts";
 import { hexCanvas } from "./stage.css.ts";
@@ -13,6 +13,8 @@ const MIN_DENSITY = 2;
 interface HexCanvasProps {
   /** One value per cell, row by row from the top. */
   readonly values: ArrayLike<number>;
+  /** The values of the layer beneath, laid out as `values`, for a layer drawn over another. */
+  readonly ground?: ArrayLike<number> | undefined;
   /** The lattice's columns, which are the values of a row. */
   readonly columns: number;
   /** How the picture draws its cells. */
@@ -33,7 +35,7 @@ interface HexCanvasProps {
  * @returns The canvas.
  */
 export function HexCanvas(props: HexCanvasProps): ReactElement {
-  const { columns, label, layer, ref, shape, shown, values } = props;
+  const { columns, ground, label, layer, ref, shape, shown, values } = props;
   const [size, setSize] = useState({ height: 0, width: 0 });
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export function HexCanvas(props: HexCanvasProps): ReactElement {
 
       return;
     }
-    const colours = new Uint32Array(colourise(values, layer.range, layer.palette).buffer);
+    const colours = new Uint32Array(layerPixels({ ground, layer, values }).buffer);
     const image = new ImageData(size.width, size.height);
     const pixels = new Uint32Array(image.data.buffer);
     for (const [pixel, cell] of cells.entries()) {
@@ -83,7 +85,7 @@ export function HexCanvas(props: HexCanvasProps): ReactElement {
       }
     }
     context.putImageData(image, 0, 0);
-  }, [cells, layer, ref, shown, size, values]);
+  }, [cells, ground, layer, ref, shown, size, values]);
 
   return (
     <canvas

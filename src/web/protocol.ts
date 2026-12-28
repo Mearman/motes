@@ -133,6 +133,8 @@ export type SentRequest = WorkerRequest & {
 export interface LayerInfo {
   /** Present for the bare cells of a tier no cell layer is drawn on, which are drawn under its agents and strokes: every value of its picture is `NaN`, so its palette and range colour nothing. */
   readonly bare?: true | undefined;
+  /** The layer drawn beneath this one in a picture or on a globe, as terrain is beneath water; absent for a layer drawn alone. */
+  readonly ground?: Pick<LayerSpec, "label" | "palette" | "range"> | undefined;
   readonly label: string;
   readonly palette: PaletteName;
   readonly range: LayerSpec["range"];
@@ -216,6 +218,8 @@ export interface FrameResponse {
   readonly height: number;
   /** One value per pixel, row by row from the top. */
   readonly values: Float32Array;
+  /** The values of the layer beneath (`LayerInfo.ground`), laid out as `values`; absent for a layer drawn alone and for a mode that draws none beneath. */
+  readonly ground?: Float32Array | undefined;
   /** The marks of every drawn agent layer, in drawing order. */
   readonly agents: readonly AgentLayerMarks[];
   /** The world's drawing on the view, under the marks; its typed arrays are transferred, not copied. */
@@ -384,6 +388,9 @@ export function transferablesOf(response: WorkerResponse): ArrayBuffer[] {
     return [];
   }
   const buffers: ArrayBufferLike[] = [response.values.buffer, response.ticks.buffer];
+  if (response.ground !== undefined) {
+    buffers.push(response.ground.buffer);
+  }
   for (const { marks } of response.agents) {
     buffers.push(
       marks.x.buffer,
@@ -749,13 +756,22 @@ function isSegmentFrame(value: unknown): value is SegmentFrame {
   );
 }
 
+function isColoured(value: unknown): value is Pick<LayerSpec, "label" | "palette" | "range"> {
+  return (
+    isRecord(value) &&
+    typeof value.label === "string" &&
+    PALETTE_NAMES.includes(value.palette) &&
+    (value.range === "auto" || isRange(value.range))
+  );
+}
+
 function isLayerInfo(value: unknown): value is LayerInfo {
   return (
     isRecord(value) &&
     (value.bare === undefined || value.bare === true) &&
-    typeof value.label === "string" &&
-    PALETTE_NAMES.includes(value.palette) &&
-    (value.range === "auto" || isRange(value.range)) &&
+    (value.ground === undefined || isColoured(value.ground)) &&
+    isColoured(value) &&
+    "space" in value &&
     typeof value.space === "number"
   );
 }
@@ -893,6 +909,7 @@ export function parseResponse(data: unknown): WorkerResponse {
           typeof data.depth === "number" &&
           isViewMode(data.mode) &&
           data.values instanceof Float32Array &&
+          (data.ground === undefined || data.ground instanceof Float32Array) &&
           isMetrics(data.metrics) &&
           data.ticks instanceof Float64Array &&
           isSeries(data.series) &&
@@ -907,6 +924,7 @@ export function parseResponse(data: unknown): WorkerResponse {
             agents: data.agents,
             depth: data.depth,
             digest: data.digest,
+            ...(data.ground === undefined ? {} : { ground: data.ground }),
             height: data.height,
             metrics: data.metrics,
             mode: data.mode,

@@ -7,12 +7,13 @@ import {
 import type { ModelReference, ViewerState, ViewOptions } from "@mearman/motes/web";
 import type { ModelDefinition } from "@mearman/motes-wasm";
 import { withModelWorld } from "./catalogue.ts";
+import { openingLayer } from "./opening-layer.ts";
 
 /** The seed a model starts with when a link does not give one. */
 export const DEFAULT_SEED = 1;
 
 /**
- * The state of a model at its defaults: tick 0, the first layer, the first two axes cut through the middle of the others (the centre of a model of three or four dimensions), and the space's preferred three-dimensional view (a box of a lattice of three or more axes, a globe of a sphere) where it has one.
+ * The state of a model at its defaults: tick 0, the first layer that shows something (`openingLayer`), the first two axes cut through the middle of the others (the centre of a model of three or four dimensions), and the space's preferred three-dimensional view (a box of a lattice of three or more axes, a globe of a sphere) where it has one.
  * @param model - The model.
  * @returns The state.
  */
@@ -31,7 +32,7 @@ export function defaultState(model: ModelDefinition): ViewerState {
         cells: true,
         fixed: slice.fixed,
         hiddenAgents: [],
-        layer: 0,
+        layer: openingLayer(world),
         world: defaultWorldView(spaceShape(world)),
       },
     };

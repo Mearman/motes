@@ -23,8 +23,8 @@ interface LayerPanelProps {
   readonly cells: LayerInfo;
   /** The model's agent layers. */
   readonly agentLayers: readonly AgentLayerSpec[];
-  /** The latest frame, which holds the marks of the drawn agent layers. */
-  readonly frame: Pick<FrameResponse, "agents" | "view"> | undefined;
+  /** The latest frame, which holds the marks of the drawn agent layers and whether the cells are drawn over another layer. */
+  readonly frame: Pick<FrameResponse, "agents" | "ground" | "view"> | undefined;
   /** The values the colours stand for when the layer's range is fitted to the picture: the least and the greatest drawn, or none before a picture is drawn. */
   readonly fitted: readonly [number, number] | undefined;
   /** The view, whose switches the panel reads. */
@@ -137,7 +137,11 @@ export function LayerPanel(props: LayerPanelProps): ReactElement {
       ) : (
         <LayerCard
           checked={view.cells}
-          detail={undefined}
+          detail={
+            cells.ground === undefined || frame?.ground === undefined
+              ? undefined
+              : `Drawn over ${cells.ground.label}`
+          }
           extra={
             cells.palette === "binary" ? (
               <ValueSwatches
