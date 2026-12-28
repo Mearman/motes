@@ -206,6 +206,10 @@ describe("experiments", () => {
     });
     expect(lasting.command).toContain("--observe 100:10 --aggregate worst");
     expect(lasting.unsupported).toEqual([]);
+    // The worst of one run is its mean, which the command line says rather than runs.
+    expect(commandOf({ ...LIFE_LIKE, aggregate: "worst", replicates: 1 }).command).not.toContain(
+      "--aggregate",
+    );
     const genetic = commandOf({
       ...LIFE_LIKE,
       searcher: { eliteCount: 1, name: "genetic", populationSize: TEN },
