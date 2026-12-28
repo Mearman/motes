@@ -1,6 +1,7 @@
 [
   {
     "experiment": {
+      "aggregate": "worst",
       "batchSize": 8,
       "budget": 32,
       "model": "predator-prey",
@@ -8,14 +9,18 @@
         {
           "bound": 1,
           "direction": "maximise",
-          "name": "sheep"
+          "name": "sheep.min"
         },
         {
           "bound": 1,
           "direction": "maximise",
-          "name": "wolves"
+          "name": "wolves.min"
         }
       ],
+      "observe": {
+        "every": 4,
+        "from": 20
+      },
       "ranges": {
         "sheep_reproduction": {
           "max": 0.2,
@@ -37,7 +42,7 @@
           "name": "morris",
           "trajectories": 6
         },
-        "metric": "wolves"
+        "metric": "wolves.min"
       },
       "shard": {
         "count": 1,
@@ -54,7 +59,7 @@
       }
     },
     "id": "predator-prey-coexistence",
-    "question": "Wolves and sheep each reproduce at some rate. Too few births and a population dies out; too many sheep and the wolves boom then starve. This search samples both rates and keeps only the runs where both populations survive (at least one of each), then looks for the trade-off between more sheep and more wolves.",
+    "question": "Wolves and sheep each reproduce at some rate. Too few births and a population dies out; too many sheep and the wolves boom then starve. This search samples both rates and runs each pair at two seeds, watching the populations from tick 20 on. It keeps a pair only when at least one sheep and one wolf are alive at every look in both runs, then looks for the trade-off between how many sheep and how many wolves are left at their lowest.",
     "title": "Predator and prey: which reproduction rates keep both alive?"
   },
   {
