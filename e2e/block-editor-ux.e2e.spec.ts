@@ -199,6 +199,23 @@ async function centreOffset(page: Page): Promise<number> {
   );
 }
 
+/** One turn of the wheel, in pixels. */
+const WHEEL_PX = 100;
+
+/**
+ * How far down the window the highest of the program's blocks starts.
+ * @param page - A page with the blocks drawn.
+ * @returns The distance in whole pixels.
+ */
+async function blocksTop(page: Page): Promise<number> {
+  return Number(
+    await page.evaluate(`(() => {
+      const boxes = [...document.querySelectorAll('section[aria-label="Blocks"] .blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas > .blocklyDraggable')].map((block) => block.getBoundingClientRect().top);
+      return Math.round(Math.min(...boxes));
+    })()`),
+  );
+}
+
 /**
  * How many of the program's blocks show in the workspace.
  * @param page - A page with the blocks drawn.
@@ -247,6 +264,12 @@ test("the zoom buttons scale the blocks both ways and the centre button keeps th
   await expect.poll(async () => centreOffset(page)).toBeLessThanOrEqual(CENTRED_WITHIN_PX);
   // The column of hats is taller than the workspace, so centring it shows those of its middle.
   await expect.poll(async () => blocksInView(page)).toBeGreaterThan(0);
+  // The wheel scrolls the blocks at the size they are, as it does any page.
+  const [size, top] = [await smallestText(page), await blocksTop(page)];
+  await page.mouse.move(background.x, background.y);
+  await page.mouse.wheel(0, WHEEL_PX);
+  await expect.poll(async () => blocksTop(page)).toBe(top - WHEEL_PX);
+  expect(await smallestText(page)).toBe(size);
 });
 
 test("a block dragged from the toolbox lands in the workspace and undo takes it away", async ({

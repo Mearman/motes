@@ -131,7 +131,7 @@ async function press(page: Page, name: string, times: number): Promise<void> {
 }
 
 /**
- * Turns the wheel over the corner of the workspace.
+ * Turns the wheel over the corner of the workspace with Control held, which zooms.
  * @param page - The page.
  * @param by - How far each turn goes, in pixels: up, which zooms in, when negative.
  */
@@ -139,6 +139,7 @@ async function turnWheel(page: Page, by: number): Promise<void> {
   const view = await shown(page);
   const end = by < 0 ? GREATEST_SCALE : LEAST_SCALE;
   await page.mouse.move(view.right - CORNER_PX, view.bottom - CORNER_PX);
+  await page.keyboard.down("Control");
   await repeat(TURNS, async () => {
     const { scale } = await shown(page);
     await page.mouse.wheel(0, by);
@@ -147,6 +148,7 @@ async function turnWheel(page: Page, by: number): Promise<void> {
       await expect.poll(async () => (await shown(page)).scale).not.toBe(scale);
     }
   });
+  await page.keyboard.up("Control");
 }
 
 /**
