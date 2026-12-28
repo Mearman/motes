@@ -17,6 +17,8 @@ const ORIGIN = "http://stall.test";
 /** How long the page's main thread is held in the test, in milliseconds: well past the stall threshold in every engine. */
 const BUSY_MS = 300;
 const STALL_FLOOR_MS = 100;
+/** What a page says on its console just before it hangs. */
+const HANGING = "the page is about to hang";
 
 /**
  * The stall record of a page that answered.
@@ -218,7 +220,12 @@ test("a WebKit page that stops answering without crashing is ended so its stacks
   page,
 }) => {
   await page.goto("/");
-  await page.evaluate("void setTimeout(() => { for (;;); }, 0)");
+  // The hang is a task of the page's own, which a script the harness evaluates can run before, so the page says when it is about to hang and is read only then.
+  const hanging = page.waitForEvent("console", (message) => message.text() === HANGING);
+  await page.evaluate(
+    `void setTimeout(() => { console.log(${JSON.stringify(HANGING)}); for (;;); }, 0)`,
+  );
+  await hanging;
 
   const { abortedForStacks, crashedAfterMs, page: read } = await diagnostics.collect();
 
