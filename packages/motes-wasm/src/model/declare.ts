@@ -1,6 +1,6 @@
 import type { ParameterSpec, ParameterValue } from "../models.ts";
 import { agentLayersOf, checkValue, buildWorld, layersOf } from "./build.ts";
-import { DeclaredConstant } from "./constants.ts";
+import { checkGiven, DeclaredConstant } from "./constants.ts";
 import { checkedCell, current, currentValues, kindOf, spaceOf, spendWork } from "./frame.ts";
 import type {
   CouplingDeclaration,
@@ -26,6 +26,7 @@ import type {
   Parameter,
   PatchKind,
   Projection,
+  SpaceSize,
   Tier,
   TierMembers,
 } from "./types.ts";
@@ -58,22 +59,44 @@ const RESERVED_MEMBERS: ReadonlySet<string> = new Set([
   "within",
 ]);
 
-const IDENTIFIER = /^[a-z][a-z0-9_]*$/u;
-const METRIC_NAME = /^[a-z][A-Za-z0-9_]*$/u;
-const PARAMETER_NAME = /^[a-z][A-Za-z0-9_]*$/u;
-const MODEL_ID = /^[a-z][a-z0-9_-]*$/u;
+/** The shape of a name, and what it allows in words. */
+interface NameShape {
+  readonly allowed: string;
+  readonly pattern: Readonly<RegExp>;
+}
+
+const IDENTIFIER: NameShape = {
+  allowed: "lower case letters, digits and underscores, starting with a letter",
+  pattern: /^[a-z][a-z0-9_]*$/u,
+};
+/** A metric's or a parameter's name, which may be camel case. */
+const CAMEL_NAME: NameShape = {
+  allowed: "letters, digits and underscores, starting with a lower case letter",
+  pattern: /^[a-z][A-Za-z0-9_]*$/u,
+};
+/** A constant's name, which may be in capitals too. */
+const CONSTANT_NAME: NameShape = {
+  allowed: "letters, digits and underscores, starting with a letter",
+  pattern: /^[A-Za-z][A-Za-z0-9_]*$/u,
+};
+const MODEL_ID: NameShape = {
+  allowed: "lower case letters, digits, hyphens and underscores, starting with a letter",
+  pattern: /^[a-z][a-z0-9_-]*$/u,
+};
 const FIRST_PERIOD = 1;
 
 /**
  * Checks a name a user chooses.
  * @param what - What it names.
  * @param name - The name.
- * @param pattern - What the name must match.
+ * @param shape - What the name must match.
  * @throws RangeError when it does not match.
  */
-function checkName(what: string, name: string, pattern: Readonly<RegExp>): void {
-  if (!pattern.test(name)) {
-    throw new RangeError(`${what} ${JSON.stringify(name)} is not an allowed name`);
+function checkName(what: string, name: string, shape: NameShape): void {
+  if (!shape.pattern.test(name)) {
+    throw new RangeError(
+      `${what} ${JSON.stringify(name)} is not an allowed name; use ${shape.allowed}`,
+    );
   }
 }
 
@@ -253,7 +276,7 @@ function declareParameter(
   spec: Readonly<ParameterSpec>,
   initial: ParameterValue,
 ): void {
-  checkName("a parameter", name, PARAMETER_NAME);
+  checkName("a parameter", name, CAMEL_NAME);
   checkUnused(declaration, name);
   checkValue(declaration.id, name, spec, initial);
   declaration.parameters.set(name, spec);
@@ -264,9 +287,43 @@ function declareParameter(
  * A layer's range: both ends, or neither for a range fitted to what is shown.
  * @param bounds - The low and high ends, or `undefined`.
  * @returns The range, its ends not yet evaluated.
+ * @throws RangeError when an end can be no number.
  */
 function rangeOf(bounds: readonly [LayerBound, LayerBound] | undefined): DeclaredRange {
-  return bounds === undefined ? "auto" : [bounds[0], bounds[1]];
+  if (bounds === undefined) {
+    return "auto";
+  }
+  const [low, high] = bounds;
+  checkGiven("the low end of a range", low);
+  checkGiven("the high end of a range", high);
+
+  return [low, high];
+}
+
+/**
+ * Every count and length a space is declared with.
+ * @param space - The space.
+ * @returns What was given for each, not yet evaluated.
+ */
+function sizesOf(space: Readonly<SpaceDeclaration>): readonly SpaceSize[] {
+  switch (space.shape) {
+    case "continuous":
+      return [space.dimensions, space.extent, space.bin];
+    case "hex":
+      return [space.columns, space.rows];
+    case "lattice":
+      return space.sizes;
+    case "ringSystem":
+      return [];
+    case "smallWorld":
+      return [space.nodes, space.reach, space.rewiring];
+    case "sphere":
+      return [space.frequency];
+    case "topopolis":
+      return [space.segments, space.axial, space.circumferential, space.shells];
+    default:
+      throw new Error(`Unknown space ${JSON.stringify(space satisfies never)}`);
+  }
 }
 
 /**
@@ -350,6 +407,9 @@ function tierMembers(
     const found = own();
     if (found.space !== undefined) {
       throw new Error(`${found.name ?? declaration.id} already has a space`);
+    }
+    for (const size of sizesOf(space)) {
+      checkGiven("a size of the space", size);
     }
     found.space = space;
   };
@@ -616,8 +676,9 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
       return new ChoiceParameter(name);
     },
     constant: (name, value) => {
-      checkName("a constant", name, IDENTIFIER);
+      checkName("a constant", name, CONSTANT_NAME);
       checkUnused(declaration, name);
+      checkGiven(`the value of the constant ${name}`, value);
       declaration.constants.add(name);
 
       return new DeclaredConstant(name, value);
@@ -694,7 +755,7 @@ export function model(id: string, options: Readonly<ModelOptions> = {}): Model {
       declaration.projection = projectionDeclared(declaration, view);
     },
     metric: (name, run) => {
-      checkName("a metric", name, METRIC_NAME);
+      checkName("a metric", name, CAMEL_NAME);
       if (declaration.metrics.has(name)) {
         throw new RangeError(`${id} already has a metric ${name}`);
       }

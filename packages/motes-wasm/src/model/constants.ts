@@ -40,3 +40,21 @@ export function numberOf(given: SpaceSize, values: Values): ParameterValue | und
 
   return given instanceof DeclaredConstant ? given.value : values[given.name];
 }
+
+/**
+ * Checks something given where a declaration takes a number, before a world is built: untyped code can hand it anything, as adding two to a parameter gives a text, and the model's build is far from the line at fault.
+ * @param what - What it is given to, for an error.
+ * @param given - What was given.
+ * @throws RangeError when it is not a number, a parameter, a constant or a function.
+ */
+export function checkGiven(what: string, given: unknown): void {
+  const isNumber = typeof given === "number" && !Number.isNaN(given);
+  const isNamed =
+    typeof given === "object" && given !== null && "name" in given && "value" in given;
+  if (!isNumber && !isNamed && typeof given !== "function") {
+    const shown = typeof given === "string" ? JSON.stringify(given) : String(given);
+    throw new RangeError(
+      `${what} is a number, a parameter, a constant or a function of no arguments that works one out, as in () => size.value + 2, not ${shown}`,
+    );
+  }
+}
