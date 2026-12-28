@@ -27,8 +27,8 @@ export const splitter = style({
     "&::after": { content: '""', position: "absolute" },
     "&::before": {
       backgroundClip: "content-box",
+      // Its corners are square: a rounded corner takes no pointer, which would leave less than a whole target.
       backgroundColor: "inherit",
-      borderRadius: HANDLE,
       boxSizing: "border-box",
       content: '""',
       height: HANDLE,

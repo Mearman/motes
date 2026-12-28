@@ -76,15 +76,14 @@ test("every separator of a model's page takes the pointer across a strip at leas
       }),
     ),
   );
-  const grips =
-    await page.evaluate<
-      readonly {
-        readonly grip: number;
-        readonly length: number;
-        readonly middle: number;
-        readonly name: string;
-      }[]
-    >(GRIPS);
+  const grips = await page.evaluate<
+    readonly {
+      readonly grip: number;
+      readonly length: number;
+      readonly middle: number;
+      readonly name: string;
+    }[]
+  >(GRIPS);
   expect(
     grips
       .filter(
