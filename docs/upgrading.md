@@ -16,6 +16,12 @@ A search, a check or a run whose observation samples each run once is refused, i
 
 `Work`, the work an `Executor` is given, now has a lifetime. An executor that spells its `map` with `work: &Work` still compiles; write `&Work<'_>` where the lint `elided_lifetimes_in_paths` is on.
 
+### Declarations are checked where they are written
+
+The model API refuses a constant, a size or an end of a range that is not a number, a parameter, a constant or a function, on the line that declares it. TypeScript throws a `RangeError` and Python raises a `TypeError`. A boolean is refused too: write 0 or 1. The words of a refusal have changed, both here and in the model editor, so match on the type of an error and not on its text.
+
+In Python `motes.search` and `motes.models` are modules, so `from motes.search import run` and `import motes.models` work. Their functions are the same.
+
 ## To 6.9
 
 ### Models have new defaults

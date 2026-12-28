@@ -176,6 +176,50 @@ It prints:
 { runs: 16, identical: true, shardsMerge: true }
 ```
 
+### Observing runs and judging replicates
+
+`observe` samples a run from tick `from` and at every `every` ticks after it, and gives each metric statistics over the samples (`sheep.min`, `sheep.mean`, `sheep.max` and the rest that `observedNames(["sheep"])` lists), which an objective names like any other metric. `aggregate` says how the replicates of a candidate become one value: `"mean"`, or `"worst"` for the least favourable of them. Together they look for a behaviour that lasts under every seed, here sheep that never run low.
+
+Save this as `lasting.ts` and run `node lasting.ts`:
+
+```ts
+import { runSearch } from "@mearman/motes-wasm";
+
+const { log } = runSearch({
+  model: "predator-prey",
+  values: { size: 16 },
+  ranges: { sheep_reproduction: { min: 0.05, max: 0.2 } },
+  ticks: 60,
+  observe: { from: 20, every: 5 },
+  objectives: [{ name: "sheep.min", direction: "maximise" }],
+  searcher: { name: "random" },
+  budget: 8,
+  replicates: 2,
+  aggregate: "worst",
+  seed: 1,
+});
+
+// The fewest sheep each candidate had in any sample, in each of its two runs.
+for (const { candidate, metrics, replicate } of log) {
+  console.log(`candidate ${candidate.id}, run ${replicate}: ${metrics["sheep.min"]}`);
+}
+```
+
+It prints:
+
+```text
+candidate 0, run 0: 6
+candidate 0, run 1: 0
+candidate 1, run 0: 4
+candidate 1, run 1: 2
+candidate 2, run 0: 2
+candidate 2, run 1: 1
+candidate 3, run 0: 0
+candidate 3, run 1: 0
+```
+
+### Options and analyses
+
 `SearchOptions` is the Rust `SearchOptions` as data: a `model` with fixed `values`, narrower `ranges`, `ticks` and when to `observe` a run on its way (or a `space` whose runs the caller evaluates), the `objectives`, the `searcher` by name with its settings (`grid`, `random`, `latin-hypercube`, `sobol`, `annealing`, `genetic`, `nsga2`, `cmaes`, `bayesian`), the `budget`, `replicates` and how they `aggregate`, `seed`, `batchSize` and a `shard` (`{ index, count }`, counted from one, numbered as the command line's `--shard i/n`). `runSearch(options, { evaluate, onBatch })` runs it in this thread, with `evaluate(values, seed)` performing each run when the search is over a space, and `onBatch` receiving the records as they are told.
 
 WebAssembly in a browser runs on one thread, so a search can also be driven a step at a time: `createSearch(options)` hands out runs with `ask(count)`, takes their records back in any order with `tell(records)`, and offers `runBatch()` to perform a batch in place. Each worker of a pool loads the package and performs the runs it is sent with `evaluateRun(options, run)`. The log is the sequential one whatever order the records arrive in, because the engine replays its own search driver over the records it has and hands out the runs of the first batch it cannot complete; each completed batch replays the searcher (not the model) once. `mergeLogs(logs)` joins the logs of every shard into the whole log. `recordLinks(options, log, baseUrl?)` gives the share link of every record, the `link` `motes search` writes in its row, and `recordLink(options, record, baseUrl?)` that of one; `shareLink({ model, values, seed, tick }, baseUrl?)` gives the link of any run of a model, the text `motes link` prints. `summariseLog(options, records)` gives the statistics of the candidates whose replicates are all known, from a finished log or one still growing: each candidate's averaged metrics, the objectives the searcher is told (oriented and penalised for a broken bound), whether it is feasible, its non-dominated front (rank 0 is the Pareto front) and each metric's replicate mean, spread and 95% confidence interval.
