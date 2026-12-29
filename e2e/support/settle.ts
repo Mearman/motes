@@ -97,6 +97,19 @@ export async function settleColoursInPlace(
 /** The page's own function, declared here because the checks are compiled without the DOM's types. */
 declare function requestAnimationFrame(callback: () => void): number;
 
+/**
+ * Waits for the page's next animation frame, by when everything already queued for a frame has run.
+ * @param page - The page.
+ */
+export async function nextFrame(page: Page): Promise<void> {
+  await page.evaluate(
+    async () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(resolve);
+      }),
+  );
+}
+
 /** An element of the page, as far as {@link waitForBox} reads it. */
 interface Boxed {
   readonly getBoundingClientRect: () => {

@@ -100,5 +100,8 @@ test("a bottom panel dragged below the blocks' least height shows the code and a
   await expect(
     editor.locator('section[aria-label="Blocks"] .blocklyDraggable').first(),
   ).toBeVisible();
-  expect(await workspaceHeight(page)).toBeGreaterThanOrEqual(BLOCKS_WORKSPACE_MIN_PX);
+  // The page is still drawing the blocks when the first of them shows, and can take longer to answer than one read waits.
+  await expect
+    .poll(async () => workspaceHeight(page), { timeout: OPEN_MS })
+    .toBeGreaterThanOrEqual(BLOCKS_WORKSPACE_MIN_PX);
 });
