@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { nextFrame } from "./settle.ts";
 
 /** A view of a model's document in the editor. */
 export type View = "Blocks" | "Python" | "TypeScript";
@@ -226,7 +227,7 @@ export async function sidewaysOf(page: Page, view: Exclude<View, "Blocks">): Pro
 }
 
 /**
- * Scrolls a code view sideways to a distance from the start of its lines.
+ * Scrolls a code view sideways to a distance from the start of its lines. CodeMirror scrolls to what was typed in the animation frame after it, which on a busy page can still be to come, so that frame is let pass first.
  * @param page - The model's page, with the view shown.
  * @param view - The view, with a line that reaches past its edge by at least that distance.
  * @param left - The distance in pixels.
@@ -236,6 +237,7 @@ export async function scrollSideways(
   view: Exclude<View, "Blocks">,
   left: number,
 ): Promise<void> {
+  await nextFrame(page);
   await viewFrame(page, view)
     .locator(".cm-scroller")
     .evaluate((scroller: Readonly<Scroller>, to: number) => {
@@ -244,11 +246,12 @@ export async function scrollSideways(
 }
 
 /**
- * Scrolls a code view to the end of its longest line, as reading it does, which takes the start of every line out of sight.
+ * Scrolls a code view to the end of its longest line, as reading it does, which takes the start of every line out of sight. As in {@link scrollSideways}, the frame CodeMirror scrolls in is let pass first.
  * @param page - The model's page, with the view shown.
  * @param view - The view, with a line longer than it is wide.
  */
 export async function scrollToLineEnds(page: Page, view: Exclude<View, "Blocks">): Promise<void> {
+  await nextFrame(page);
   await viewFrame(page, view)
     .locator(".cm-scroller")
     .evaluate((scroller: Readonly<Scroller>) => {
