@@ -991,6 +991,7 @@ impl Pass<'_> {
 pub struct World {
     systems: Vec<SystemSpec>,
     state: State,
+    visits: u64,
 }
 
 impl core::fmt::Debug for World {
@@ -1093,7 +1094,7 @@ impl World {
             delivered_signals: BTreeMap::new(),
             drawing: Drawing::default(),
         };
-        let mut world = Self { systems, state };
+        let mut world = Self { systems, state, visits: 0 };
         if let Some(bytes) = snapshot {
             world.load(bytes)?;
         }
@@ -1272,7 +1273,14 @@ impl World {
         self.state.delivered_signals.clear();
         self.state.current_woken.clear();
         self.state.tick += 1;
+        self.visits += visits;
         Ok(())
+    }
+
+    /// The motes the systems have visited in the steps this world has computed since it was built: the engine's deterministic measure of work. It is not part of a snapshot.
+    #[must_use]
+    pub const fn visits(&self) -> u64 {
+        self.visits
     }
 
     /// Computes several ticks.
