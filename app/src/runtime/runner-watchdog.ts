@@ -147,13 +147,16 @@ export function createRunnerWatchdog(
     if (held || ticks === 0) {
       return;
     }
-    timer = setTimeout(() => {
-      timer = undefined;
-      stalled = true;
-      playing = false;
-      unanswered.clear();
-      onStall();
-    }, Math.min(delay * ticks, LONGEST_TIMER_MS));
+    timer = setTimeout(
+      () => {
+        timer = undefined;
+        stalled = true;
+        playing = false;
+        unanswered.clear();
+        onStall();
+      },
+      Math.min(delay * ticks, LONGEST_TIMER_MS),
+    );
   };
 
   return {
