@@ -339,6 +339,15 @@ export interface TraceResponse {
   readonly trace: Trace;
 }
 
+/** A move to a tick (a build's or a seek's) has not reached it yet: the worker has computed up to `tick` and goes on, and a pause stops it there. A move that ends at once sends none; the frame that ends a longer one follows the last of these. */
+export interface SeekingResponse {
+  readonly type: "seeking";
+  /** The last tick computed. */
+  readonly tick: number;
+  /** The tick being moved to. */
+  readonly target: number;
+}
+
 /** The worker has finished with a request: everything it says to that request came before, except the later frames of a run the request set playing. Every request is answered with exactly one, a request that draws nothing and a build a later one replaced included, so a page knows which of its requests the worker still holds; no other response says which request it belongs to. */
 export interface AnsweredResponse {
   readonly type: "answered";
@@ -356,6 +365,7 @@ export type WorkerResponse =
   | FrameResponse
   | InspectionResponse
   | ReadyResponse
+  | SeekingResponse
   | TraceResponse;
 
 function uniqueArrayBuffers(candidates: readonly ArrayBufferLike[]): ArrayBuffer[] {
@@ -978,6 +988,11 @@ export function parseResponse(data: unknown): WorkerResponse {
       case "trace":
         if (typeof data.key === "number" && isTrace(data.trace)) {
           return { key: data.key, trace: data.trace, type: "trace" };
+        }
+        break;
+      case "seeking":
+        if (typeof data.tick === "number" && typeof data.target === "number") {
+          return { target: data.target, tick: data.tick, type: "seeking" };
         }
         break;
       case "answered":

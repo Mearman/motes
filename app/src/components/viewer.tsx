@@ -182,7 +182,7 @@ export function Viewer(props: ViewerProps): ReactElement {
   const speedNow = useRef<number>(SPEED.default);
   const viewNow = useRef(initial.view);
   const cells = useRef<HTMLCanvasElement>(null);
-  const { error, failure, frame, inspection, ready } = snapshot;
+  const { error, failure, frame, inspection, ready, seeking } = snapshot;
   // What the last system built offers. A rebuild that puts the layer shown on another kind of space, or on another number of lattice axes (a model's dimensions changed in its parameters, or restored by Reset defaults), shows the new space as a link to it opens, not the old space's axes and coordinates clamped into it; the first build keeps the view of the link, unless it named none.
   const [built, setBuilt] = useState<ReadyResponse | undefined>();
   if (ready !== undefined && ready !== built) {
@@ -532,6 +532,9 @@ export function Viewer(props: ViewerProps): ReactElement {
           step: () => {
             send({ type: "step" });
           },
+          stopSeek: () => {
+            send({ type: "pause" });
+          },
           togglePlay,
         }}
         cells={cells}
@@ -550,6 +553,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           playing,
           readout: readoutBelow ? readout : undefined,
           seed,
+          seeking,
           speed,
           startFailed: didNotStart({ error, failure, tick: frame?.tick }),
           stoppedAt: failure?.tick,

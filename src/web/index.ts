@@ -87,6 +87,7 @@ export type {
   TracedStep,
   TracedVisit,
   TraceRequest,
+  SeekingResponse,
   TraceResponse,
   ViewRequest,
   ViewSelection,
