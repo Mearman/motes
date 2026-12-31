@@ -62,8 +62,8 @@ export function stubMatchMedia(matching: readonly string[] = []): void {
  * @returns The element inside a theme provider.
  */
 export function themed(element: ReactElement, scheme: "dark" | "light" = "light"): ReactElement {
-  // The theme draws what opens over the page into an element of index.html, without which it would be drawn nowhere.
-  if (document.getElementById(OVERLAYS_ID) === null) {
+  // The theme draws what opens over the page into an element of index.html, without which it would be drawn nowhere. A test that renders to a string has no document, and a portal draws nothing there.
+  if (typeof document !== "undefined" && document.getElementById(OVERLAYS_ID) === null) {
     const overlays = document.createElement("div");
     overlays.id = OVERLAYS_ID;
     document.body.append(overlays);
