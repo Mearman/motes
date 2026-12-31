@@ -25,12 +25,13 @@ fn the_work_of_a_tick_does_not_grow_with_the_ticks_already_run() -> Result<()> {
     let mut grown = Vec::new();
     for model in &models()? {
         let mut instance = instantiate(model, &Values::new(), 1)?;
-        window(&mut instance, WINDOW)?;
+        // The earlier window starts at the horizon the model declares for its stored results, by which a population that fills its space has done most of its growing.
+        window(&mut instance, model.baseline_ticks.max(WINDOW))?;
         let early = window(&mut instance, WINDOW)?;
         window(&mut instance, WINDOW * GAP)?;
         let late = window(&mut instance, WINDOW)?;
         println!("{} early {early} late {late}", model.id);
-        // A later window may visit half as many again as an earlier one: a population settles within the first window or grows by less than that between the two.
+        // A later window may visit half as many again as an earlier one: what a population still grows by after the model's horizon.
         if late * 2 > early * 3 {
             grown.push(format!("{}: {early} visits, then {late}", model.id));
         }
