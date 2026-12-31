@@ -5,8 +5,10 @@ import {
   Button,
   CloseButton,
   Group,
+  Progress,
   Skeleton,
   Slider,
+  Stack,
   Text,
   Title,
   Tooltip,
@@ -105,6 +107,7 @@ const REBUILD =
 
 const ICON = 18;
 const SMALL_ICON = 14;
+const PERCENT = 100;
 /** The lines the model's summary takes under its name, with a button that shows it whole when they cut it short; the whole of it is also the inspector's first line. */
 const SUMMARY_LINES = 2;
 const PRECISION = 4;
@@ -149,6 +152,8 @@ export interface StageState {
   readonly stoppedAt: number | undefined;
   /** Whether the run can go no further than the tick shown, since it stopped there or was never built. */
   readonly stuck: boolean;
+  /** How far a move to a tick has got, or undefined when none is under way. */
+  readonly seeking: { readonly tick: number; readonly target: number } | undefined;
   /** What the stage waits for before the first frame. */
   readonly waiting: string;
   readonly playing: boolean;
@@ -175,6 +180,8 @@ export interface StageActions {
   readonly step: () => void;
   readonly back: () => void;
   readonly seek: (tick: number) => void;
+  /** Ends a move to a tick where it has got to. */
+  readonly stopSeek: () => void;
   readonly setSpeed: (speed: number) => void;
   readonly setSeed: (seed: number) => void;
   readonly reroll: () => void;
@@ -191,6 +198,38 @@ interface StageProps {
   readonly actions: StageActions;
   /** The cell canvas, which the agent overlay and the pointer read the picture's place from. */
   readonly cells: RefObject<HTMLCanvasElement | null>;
+}
+
+/** What {@link SeekProgress} shows and does. */
+interface SeekProgressProps {
+  readonly seeking: NonNullable<StageState["seeking"]>;
+  readonly onStop: () => void;
+}
+
+/**
+ * How far a long run to a tick has got, and the button that ends it there: a link can open a model at a tick that takes a long time to reach.
+ * @param props - The ticks and what stops the run.
+ * @returns The bar.
+ */
+function SeekProgress(props: SeekProgressProps): ReactElement {
+  const { target, tick } = props.seeking;
+
+  return (
+    <Group data-testid="seek-progress" gap="xs" wrap="nowrap">
+      <Stack flex={1} gap={4} miw={0}>
+        <Text size="sm">
+          Running to tick {target.toLocaleString("en-GB")}: tick {tick.toLocaleString("en-GB")}{" "}
+          reached.
+        </Text>
+        <Progress.Root size="sm">
+          <Progress.Section aria-label="Ticks run" value={(tick / target) * PERCENT} />
+        </Progress.Root>
+      </Stack>
+      <Button onClick={props.onStop} size="xs" variant="default">
+        Stop here
+      </Button>
+    </Group>
+  );
 }
 
 /**
@@ -563,6 +602,9 @@ export function Stage(props: StageProps): ReactElement {
         <Alert data-testid="world-fallback" title="Shown as a slice" variant="light">
           {state.fallback}
         </Alert>
+      )}
+      {state.seeking === undefined ? undefined : (
+        <SeekProgress onStop={actions.stopSeek} seeking={state.seeking} />
       )}
       <div className={stageBody}>
         <div className={stageBodyLayout}>

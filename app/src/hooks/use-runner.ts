@@ -5,6 +5,7 @@ import type {
   FrameResponse,
   InspectionResponse,
   ReadyResponse,
+  SeekingResponse,
   SentRequest,
   Trace,
   TraceResponse,
@@ -36,6 +37,8 @@ export interface RunnerSnapshot {
   readonly failure: StageFailure | undefined;
   /** What the worker last said is at the inspected cell, cleared when a system is built again. */
   readonly inspection: InspectionResponse | undefined;
+  /** How far a move to a tick has got, while it is under way. */
+  readonly seeking: SeekingResponse | undefined;
 }
 
 const NOTHING: RunnerSnapshot = {
@@ -44,6 +47,7 @@ const NOTHING: RunnerSnapshot = {
   frame: undefined,
   inspection: undefined,
   ready: undefined,
+  seeking: undefined,
 };
 
 /**
@@ -117,6 +121,9 @@ export function useRunner(language: CodeLanguage): {
         switch (response.type) {
           case "answered":
             break;
+          case "seeking":
+            setSnapshot((previous) => ({ ...previous, seeking: response }));
+            break;
           case "digest":
             digests.received(response);
             break;
@@ -133,7 +140,7 @@ export function useRunner(language: CodeLanguage): {
             }));
             break;
           case "frame":
-            setSnapshot((previous) => ({ ...previous, frame: response }));
+            setSnapshot((previous) => ({ ...previous, frame: response, seeking: undefined }));
             break;
           case "inspection":
             setSnapshot((previous) => ({ ...previous, inspection: response }));
@@ -143,7 +150,12 @@ export function useRunner(language: CodeLanguage): {
               const { callback, message, offset, tick } = response;
               const failure = { callback, message, offset, source: source.current, tick };
               cancelAsked(message);
-              setSnapshot((previous) => ({ ...previous, error: message, failure }));
+              setSnapshot((previous) => ({
+                ...previous,
+                error: message,
+                failure,
+                seeking: undefined,
+              }));
             }
             break;
         }
@@ -157,6 +169,7 @@ export function useRunner(language: CodeLanguage): {
           ...previous,
           error: RUNNER_FAILED_MESSAGE,
           failure: undefined,
+          seeking: undefined,
         }));
       });
 
@@ -173,6 +186,7 @@ export function useRunner(language: CodeLanguage): {
         error: TICK_STALLED_MESSAGE,
         failure: undefined,
         frame: previous.frame === undefined ? undefined : { ...previous.frame, playing: false },
+        seeking: undefined,
       }));
     }, tickWatchdogMs(language));
     // The first worker is started once its watchdog is in place, which a Python worker's start holds.
@@ -200,6 +214,8 @@ export function useRunner(language: CodeLanguage): {
         countStageBuild();
         // The world asked about makes way for the one this builds.
         cancelAsked(STAGE_REBUILT);
+        // A build ends the move under way, which sends nothing more.
+        setSnapshot((previous) => ({ ...previous, seeking: undefined }));
       }
       post(request);
     },
