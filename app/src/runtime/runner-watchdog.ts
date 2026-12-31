@@ -33,11 +33,14 @@ export function tickWatchdogMs(language: CodeLanguage): number {
   return language === "python" ? TICK_WATCHDOG_MS * PYTHON_SLOWDOWN : TICK_WATCHDOG_MS;
 }
 
+/** The longest delay a timer keeps: a longer one overflows a 32-bit number of milliseconds and fires at once. */
+const LONGEST_TIMER_MS = 2_147_483_647;
+
 /** What a trace takes of the runner: building a world, which counts as a tick, and one tick. */
 const TRACED_TICKS = 2;
 
 /**
- * How many ticks a request makes the runner compute before it answers, which its wait is multiplied by: a build computes up to the tick it opens at (and builds the world, which counts as one more), a seek or a digest at most the tick it goes to, a trace the world it builds and the one tick it computes there, and a frame of a playing run as many as the speed asks for in a frame.
+ * How many ticks a request makes the runner compute before it next says anything, which its wait is multiplied by: a move to a tick that has reported how far it has got reports again within a tick of each slice, and until then a build computes up to the tick it opens at (and builds the world, which counts as one more), a seek or a digest at most the tick it goes to, a trace the world it builds and the one tick it computes there, and a frame of a playing run as many as the speed asks for in a frame.
  * @param request - The request.
  * @returns At least 1.
  */
@@ -52,6 +55,15 @@ function ticksOf(request: WorkerRequest): number {
   return request.type === "play"
     ? Math.max(1, Math.round(request.ticksPerSecond / FRAMES_PER_SECOND))
     : 1;
+}
+
+/**
+ * Whether a request moves the run to a tick it names, which the runner reports on as it goes.
+ * @param request - The request.
+ * @returns True for a build and a seek.
+ */
+function moves(request: WorkerRequest): boolean {
+  return request.type === "init" || request.type === "seek";
 }
 
 /** What the page tells the user when the watchdog stops the runner. */
@@ -107,6 +119,8 @@ export function createRunnerWatchdog(
   let held = false;
   /** The requests not answered yet, by their numbers. */
   const unanswered = new Map<number, WorkerRequest>();
+  /** Whether the move to a tick under way reports how far it has got, so it is waited for a tick at a time. */
+  let reporting = false;
   /** The wait of each frame while playing: the ticks of a frame, set by the play request. */
   let frameTicks = 1;
   const disarm = (): void => {
@@ -119,7 +133,13 @@ export function createRunnerWatchdog(
    * The ticks of the longest request unanswered.
    * @returns 0 when every request is answered.
    */
-  const longest = (): number => Math.max(0, ...Array.from(unanswered.values(), ticksOf));
+  const longest = (): number =>
+    Math.max(
+      0,
+      ...Array.from(unanswered.values(), (request) =>
+        reporting && moves(request) ? 1 : ticksOf(request),
+      ),
+    );
   /** Starts the wait again: for the longest request unanswered, or else for the next frame of a playing run. */
   const wait = (): void => {
     disarm();
@@ -133,7 +153,7 @@ export function createRunnerWatchdog(
       playing = false;
       unanswered.clear();
       onStall();
-    }, delay * ticks);
+    }, Math.min(delay * ticks, LONGEST_TIMER_MS));
   };
 
   return {
@@ -158,7 +178,10 @@ export function createRunnerWatchdog(
             }
           }
         }
+      } else if (response.type === "seeking") {
+        reporting = true;
       } else if (response.type === "frame") {
+        reporting = false;
         playing = response.playing;
       } else if (response.type === "error") {
         playing = false;
@@ -170,6 +193,9 @@ export function createRunnerWatchdog(
       wait();
     },
     sent: (id, request) => {
+      if (moves(request)) {
+        reporting = false;
+      }
       const awaited = longest();
       if (request.type === "init") {
         stalled = false;
