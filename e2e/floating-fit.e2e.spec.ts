@@ -47,7 +47,7 @@ const WORDS_UNDER_THUMB = `(() => {
   if (outlineStyle === "none") return [thumb.getAttribute("aria-label") + ": no focus ring"];
   const reach = parseFloat(outlineOffset) + parseFloat(outlineWidth);
   const box = thumb.getBoundingClientRect();
-  const root = thumb.closest('[role="toolbar"], [role="tabpanel"], [role="dialog"]');
+  const root = thumb.closest('[role="toolbar"], [role="tabpanel"], .mantine-Popover-dropdown');
   if (root === null) return [thumb.getAttribute("aria-label") + ": in no toolbar or panel"];
   const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const under = [];

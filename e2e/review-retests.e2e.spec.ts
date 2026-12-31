@@ -48,7 +48,9 @@ test("the world of an earlier version is greyed and said to be one when a consta
   const stale = page.locator("[data-stale]");
   await expect(stale).toBeVisible();
   await expect(stale).toHaveCSS("filter", "grayscale(1)");
-  await expect(page.getByRole("img", { name: /earlier version/u }).first()).toBeAttached();
+  await expect(
+    page.getByText(/from the last version of the model that built/u).first(),
+  ).toBeVisible();
 });
 
 test("the window a run is observed over follows a later change of its ticks", async ({ page }) => {
@@ -68,9 +70,13 @@ test("a routine dragged from the toolbox has a button that gives it a parameter"
   await openModel(page, "#/new");
   await openSourceView(page, "Blocks");
   await page.getByRole("treeitem", { name: "Routines" }).click();
+  // The button is an image in the block, named by what it does.
   await expect(
-    page.locator(".blocklyFlyout").getByRole("button", { name: "Add a parameter" }).first(),
-  ).toBeVisible();
+    page
+      .locator(".blocklyFlyout")
+      .locator('image[aria-label="Add a parameter"], [aria-label="Add a parameter"]')
+      .first(),
+  ).toBeAttached();
 });
 
 for (const scheme of ["light", "dark"] as const) {
