@@ -32,7 +32,7 @@ async function started(): Promise<(data: unknown) => void> {
     contain(globalThis);
     self.postMessage(RUNNER_STARTED);
 
-    return serveRunner(post, (source) => load(source).build);
+    return serveRunner(post, { load: (source) => load(source).build });
   })());
   // A start that failed, such as a download cut off while offline, is not kept: the next request tries again.
   void starting.catch(() => {

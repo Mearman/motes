@@ -4,6 +4,7 @@ import type { BuildWorld } from "./runtime/printed-model.ts";
 import { failureOf } from "./runtime/stage-failure.ts";
 import { NOTHING_INSPECTED, traceStep } from "./runtime/trace-step.ts";
 import { travelThrough } from "./runtime/world-travel.ts";
+import { createSlicedSeek } from "./runtime/sliced-seek.ts";
 import { describedLayer, groundOf, pictureAt, picturesOf } from "./pictures.ts";
 import type { Drawn, Picture, Pictures } from "./pictures.ts";
 import type {
@@ -66,8 +67,6 @@ const MILLISECONDS_PER_SECOND = 1000;
 /** The most frames drawn per second while playing; faster speeds compute several ticks per frame instead. */
 const MAX_FRAMES_PER_SECOND = 60;
 const HALF = 0.5;
-/** The milliseconds of ticks a move to another tick computes before it says how far it has got and yields, so the page shows the progress of a long one and a pause stops it. It bounds how long a pause waits and decides no state: every tick is computed the same way however the move is cut. */
-const SEEK_SLICE_MS = 100;
 /** The requests that compute ticks, whose failure is a tick's. */
 const TICKS: ReadonlySet<WorkerRequest["type"]> = new Set(["back", "seek", "step"]);
 const XYZ = 3;
@@ -76,6 +75,14 @@ const RED_SHIFT = BITS_PER_BYTE * 2;
 const INSPECT_COORD_PARTS = 4;
 /** The kind of a layer that reads the cells themselves. */
 const CELL_KIND = "cell";
+
+/** What a runner is given in place of its defaults. */
+export interface RunnerOptions {
+  /** Loads the program a build names, in the language of its worker; TypeScript unless given. */
+  readonly load?: LoadBuild | undefined;
+  /** The clock a long move to a tick is cut into slices by, in milliseconds. Unless given it stands still, so every move ends within the request that asks for it; the served worker gives `performance.now`. */
+  readonly now?: (() => number) | undefined;
+}
 
 /** Loads a program the stage runs in place of a registered model and gives the function that builds its world. */
 export type LoadBuild = (source: string) => BuildWorld | Promise<BuildWorld>;
@@ -399,23 +406,19 @@ function fittedTo(state: Running, view: ViewSelection): ViewSelection {
 /**
  * The part of the worker that does not depend on the worker: it takes requests, owns the system (a registered model's world in the WebAssembly engine) and says what to draw. The module worker wires it to `postMessage`, and the tests drive it directly.
  * @param emit - Receives each response.
- * @param load - Loads the program a build names, in the language of its worker; TypeScript unless given.
- * @param now - The clock a long move to a tick is cut into slices by, in milliseconds. Unless given it stands still, so every move ends within the request that asks for it; the served worker gives `performance.now`.
+ * @param options - The program loader and the clock, in place of the defaults.
  * @returns A function that takes one request, and calls `answered` once the runner has finished with it: after everything the request emits, and after its program has loaded when it is a build. It is called exactly once for every request, one that emits nothing included; a caller that does not wait for the runner leaves it out.
  */
 export function createRunner(
   emit: (response: WorkerResponse) => void,
-  load: LoadBuild = loadPrintedModel,
-  now: () => number = () => 0,
+  { load = loadPrintedModel, now = () => 0 }: RunnerOptions = {},
 ): (request: WorkerRequest, answered?: () => void) => void {
   let current: Running | undefined;
   let view: ViewSelection = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 };
   let sliced: Drawing | undefined;
   let layoutKey = "";
   let ticksPerSecond = 1;
-  /** The move to another tick that has yielded and not yet arrived: ends its wait and settles the promise its request is answered by. */
-  let abandonTravel: (() => void) | undefined;
-  /** The timer of the playing run's next tick, or of a move's next slice. */
+  /** The timer of the playing run's next tick. */
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the run plays: set by a play and cleared by whatever stops it, and what every frame reports, so the frame that answers a play says so before the run's first tick is computed. */
   let playing = false;
@@ -442,9 +445,31 @@ export function createRunner(
       timer = undefined;
     }
     // A move that was under way ends where it is, and its request is answered.
-    const abandoned = abandonTravel;
-    abandonTravel = undefined;
-    abandoned?.();
+    moving.abandon();
+  }
+
+  const moving = createSlicedSeek({
+    emit,
+    now,
+    run: () => running().run,
+    compute: computed,
+    arrived: () => {
+      frame();
+    },
+    failed: (error) => {
+      fail(error, { tick: current?.run.tick });
+    },
+  });
+
+  /**
+   * Stops the run and moves it to a tick.
+   * @param target - The tick.
+   * @returns As the move gives.
+   */
+  function travel(target: number): Promise<void> | undefined {
+    stop();
+
+    return moving.to(target);
   }
 
   function frameOrbital(state: Running, drawn: Drawn): void {
@@ -825,70 +850,6 @@ export function createRunner(
   }
 
   /**
-   * Moves the run to a tick and draws it there, or at the last whole tick on the way when one fails. A move that outlasts a slice says how far it has got and goes on in a task of its own, so a pause, or any request that moves the run, ends it where it is.
-   * @param target - The tick.
-   * @returns Settles once the run arrives, fails or is stopped; `undefined` for a move already over.
-   */
-  function travel(target: number): Promise<void> | undefined {
-    stop();
-    let settle: (() => void) | undefined;
-    /**
-     * Computes the ticks of one slice.
-     * @returns Whether the move goes on.
-     */
-    const advance = (): boolean => {
-      const from = now();
-      const arrived = computed((run) => {
-        // The nearest snapshot at or before the target is loaded at once; only the ticks after it are computed a slice at a time.
-        const start = Math.max(...run.snapshotTicks.filter((tick) => tick <= target));
-        if (run.tick > target || run.tick < start) {
-          run.seek(start);
-        }
-        while (run.tick < target) {
-          run.step();
-          if (now() - from >= SEEK_SLICE_MS) {
-            break;
-          }
-        }
-      });
-      if (!arrived) {
-        return false;
-      }
-      const { tick } = running().run;
-      if (tick === target) {
-        frame();
-
-        return false;
-      }
-      emit({ target, tick, type: "seeking" });
-
-      return true;
-    };
-    const next = (): void => {
-      try {
-        if (advance()) {
-          timer = setTimeout(next, 0);
-
-          return;
-        }
-      } catch (error) {
-        fail(error, { tick: current?.run.tick });
-      }
-      abandonTravel = undefined;
-      settle?.();
-    };
-    if (!advance()) {
-      return undefined;
-    }
-
-    return new Promise<void>((resolve) => {
-      settle = resolve;
-      abandonTravel = resolve;
-      timer = setTimeout(next, 0);
-    });
-  }
-
-  /**
    * Plays the run at a speed: the play is answered with a frame at once, and the first tick follows in a task of its own.
    * @param speed - The ticks a second.
    */
@@ -995,7 +956,7 @@ export function createRunner(
         case "view":
           view = current === undefined ? request.view : fittedTo(current, request.view);
           // The page sends its view as it mounts, before it sends the system to build; the build draws it, and a move under way draws it where it arrives, so no frame of a tick on the way is sent.
-          if (current !== undefined && abandonTravel === undefined) {
+          if (current !== undefined && !moving.underWay()) {
             frame();
           }
           break;

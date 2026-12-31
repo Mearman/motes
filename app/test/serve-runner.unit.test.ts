@@ -71,10 +71,12 @@ function served(): {
     (response) => {
       received.push(response);
     },
-    async (source) =>
-      new Promise((resolve, reject) => {
-        loading.set(source, { finish: resolve, refuse: reject });
-      }),
+    {
+      load: async (source) =>
+        new Promise((resolve, reject) => {
+          loading.set(source, { finish: resolve, refuse: reject });
+        }),
+    },
   );
   let numbered = 0;
 
