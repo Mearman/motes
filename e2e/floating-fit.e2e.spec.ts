@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { undersizedTargets } from "./support/axe.ts";
+import { bestPracticeViolationsInPlace, undersizedTargets } from "./support/axe.ts";
 import {
   controlsCovered,
   fadedCount,
@@ -10,7 +10,7 @@ import {
 } from "./support/floating.ts";
 import { POPUPS, TOOLTIP_STATES, TOOLTIPS } from "./support/floating-sites.ts";
 import type { Popup, TooltipName, TooltipState } from "./support/floating-sites.ts";
-import { OPEN, REACH, REST_ON } from "./support/floating-steps.ts";
+import { OPEN, openModel, REACH, REST_ON } from "./support/floating-steps.ts";
 import { hoverUntilShown } from "./support/hover.ts";
 import { textProblems } from "./support/page-contrast.ts";
 import { popupProblems, restingProblems } from "./support/popup-legibility.ts";
@@ -28,6 +28,8 @@ const WINDOWS = {
 } as const;
 /** A phone narrow enough that the speed's value is hidden beside its slider: WCAG 2.2's width for reflow (SC 1.4.10). */
 const SMALLEST_PHONE = { height: 568, width: 320 } as const;
+/** The smallest window of common Android phones. */
+const SMALL_PHONE = { height: 800, width: 360 } as const;
 /** Gives up on tooltips that never stay open to be read, which is a defect worth failing on; it only guards against a hang. */
 const READ_HANG_GUARD_MS = 60_000;
 /** A sideways scroll of the code past the padding before a line's text and short of two letters, in pixels. */
@@ -127,7 +129,10 @@ for (const state of namesOf(TOOLTIP_STATES)) {
         await expect(async () => {
           await tooltipsOutsideWindow(page, {});
           await settleColoursInPlace(page, "allowed");
-          problems = await textProblems(page, "[role=tooltip]");
+          problems = [
+            ...(await textProblems(page, "[role=tooltip]")),
+            ...(await bestPracticeViolationsInPlace(page)).map((violation) => `axe: ${violation}`),
+          ];
           expect(await fadedCount(page, "[role=tooltip]"), "a tooltip faded as it was read").toBe(
             0,
           );
@@ -200,12 +205,27 @@ for (const size of ["phone", "laptop"] as const) {
   });
 }
 
-for (const window of [WINDOWS.laptop, WINDOWS.phone, SMALLEST_PHONE]) {
-  test(`no slider's thumb or focus ring lies over the words beside it at either end of its track in a window ${String(window.width)} wide`, async ({
+/** Every window a slider's thumb and ring are measured in: each window a popup is read in, the narrowest phones, and the narrowest window with docks, since the list of parameters lays its rows out by its own width and not the window's. */
+const SLIDER_WINDOWS = [
+  WINDOWS.phone,
+  WINDOWS.laptop,
+  WINDOWS.desktop,
+  WINDOWS.wide,
+  NARROWEST_DOCKED,
+  SMALL_PHONE,
+  SMALLEST_PHONE,
+] as const;
+/** The models whose sliders are measured: short names, long ones that wrap, and a logarithmic scale with its tag under the track. */
+const SLIDER_MODELS = ["life", "predator-prey"] as const;
+
+for (const window of SLIDER_WINDOWS.flatMap((size) =>
+  SLIDER_MODELS.map((model) => ({ ...size, model })),
+)) {
+  test(`no slider's thumb or focus ring lies over the words beside it at either end of its track in the ${window.model} model in a window ${String(window.width)} wide`, async ({
     page,
   }) => {
     await page.setViewportSize(window);
-    await REACH["a model's world"](page);
+    await openModel(page, `#/model/${window.model}`);
     const sliders = page.getByRole("slider").filter({ visible: true });
     const count = await sliders.count();
     expect(count).toBeGreaterThan(0);

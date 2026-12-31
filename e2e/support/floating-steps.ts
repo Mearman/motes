@@ -313,6 +313,12 @@ export const OPEN: Readonly<Record<OpenedName, (page: Page) => Promise<void>>> =
     await openModel(page, "#/model/life");
     await page.keyboard.press("ControlOrMeta+K");
   },
+  "the command palette, searched": async (page) => {
+    await openModel(page, "#/model/life");
+    await page.keyboard.press("ControlOrMeta+K");
+    // Typed text is marked in the words it matches, in each item's description too.
+    await page.getByRole("textbox", { name: "Search commands and models" }).fill("li");
+  },
   "the deletion of a model": async (page) => {
     await openPage(page, "#/mine", "My models");
     await page.getByRole("button", { name: "Start from Game of Life" }).click();

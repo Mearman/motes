@@ -1,6 +1,11 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { violations, violationsInPlace } from "./axe.ts";
+import {
+  bestPracticeViolations,
+  bestPracticeViolationsInPlace,
+  violations,
+  violationsInPlace,
+} from "./axe.ts";
 import type { ItemsOf, Popup } from "./floating-sites.ts";
 import { CONTRAST_HELPERS, textProblems } from "./page-contrast.ts";
 import { settleColours, settleColoursInPlace } from "./settle.ts";
@@ -62,6 +67,41 @@ function itemsScript(selector: string, items: ItemsOf): string {
 }
 
 /**
+ * Moves the arrow keys on through every item of a popup and reads each while the keys are on it, since what an item holds (a description, a shortcut, a match marked in its words) is drawn in other colours when it is the current one. The walk ends where the keys come back to an item already read, or stay where they are.
+ * @param page - The page, with the popup open and the keys on one item.
+ * @param selector - The popup.
+ * @param items - Its items.
+ * @param first - The items as they stand.
+ * @returns One line for each problem.
+ */
+async function walkedProblems(
+  page: Page,
+  selector: string,
+  items: ItemsOf,
+  first: Items,
+): Promise<readonly string[]> {
+  const read = async (): Promise<Items> => page.evaluate<Items>(itemsScript(selector, items));
+  const step = async (
+    now: Items,
+    visited: ReadonlySet<number>,
+    problems: readonly string[],
+  ): Promise<readonly string[]> => {
+    await page.keyboard.press("ArrowDown");
+    await settleColoursInPlace(page, "allowed");
+    const next = await read();
+    const [place] = next.current;
+    if (place === undefined || visited.has(place) || place === now.current[0]) {
+      return problems;
+    }
+    const found = [...next.problems, ...(await textProblems(page, `${selector} ${items.current}`))];
+
+    return step(next, new Set([...visited, place]), [...problems, ...found]);
+  };
+
+  return step(first, new Set(first.current), []);
+}
+
+/**
  * Puts a popup's items through the arrow key and the pointer, and reads each state.
  * @param page - The page, with the popup open and the pointer off it.
  * @param selector - The popup.
@@ -86,6 +126,8 @@ async function itemProblems(
   const keyed = await read();
   expect(keyed.current, `the arrow key is on one item of ${selector}`).toHaveLength(1);
   const keyedText = await textProblems(page, selector);
+  const axeKeyed = (await violations(page)).map((violation) => `axe: ${violation}`);
+  const walked = await walkedProblems(page, selector, items, keyed);
 
   const other = keyed.current.includes(0) ? 1 : 0;
   let hovered = keyed;
@@ -104,7 +146,10 @@ async function itemProblems(
 
   return [
     ...rest.problems.map((problem) => `at rest: ${problem}`),
-    ...[...keyed.problems, ...keyedText].map((problem) => `after an arrow key: ${problem}`),
+    ...[...keyed.problems, ...keyedText, ...axeKeyed].map(
+      (problem) => `after an arrow key: ${problem}`,
+    ),
+    ...walked.map((problem) => `on a later item: ${problem}`),
     ...[...hovered.problems, ...hoveredText].map((problem) => `under the pointer: ${problem}`),
   ];
 }
@@ -122,6 +167,7 @@ export async function popupProblems(page: Page, popup: Legible): Promise<readonl
   await expect(shown, `${selector} closed before it was read`).toBeVisible();
   const rest = [
     ...(await violations(page)).map((violation) => `axe: ${violation}`),
+    ...(await bestPracticeViolations(page)).map((violation) => `axe: ${violation}`),
     ...(await textProblems(page, selector)).map((problem) => `at rest: ${problem}`),
   ];
   if (items !== undefined) {
@@ -156,6 +202,7 @@ export async function restingProblems(page: Page, selector: string): Promise<rea
   const problems = [
     ...(await textProblems(page, selector)),
     ...(await violationsInPlace(page)).map((violation) => `axe: ${violation}`),
+    ...(await bestPracticeViolationsInPlace(page)).map((violation) => `axe: ${violation}`),
   ];
   // Read again last, and at once, so what was measured is known to have been there throughout.
   expect(
