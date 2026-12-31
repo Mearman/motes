@@ -44,6 +44,24 @@ export function numberOf(given: SpaceSize, values: Values): ParameterValue | und
   return given instanceof DeclaredConstant ? given.value : values[given.name];
 }
 
+/** What JavaScript writes for an object in a text, which is what adding to a parameter or a constant itself leaves in one. */
+const OBJECT_TEXT = String({});
+
+/**
+ * How a value that is no number is said in an error. A text made by adding to a parameter or a constant holds the words JavaScript gives an object, which are not the user's, so it is said as what it is.
+ * @param given - The value.
+ * @returns The words.
+ */
+function shownValue(given: unknown): string {
+  if (typeof given !== "string") {
+    return String(given);
+  }
+
+  return given.includes(OBJECT_TEXT)
+    ? "the text made by adding to a parameter or a constant itself, whose number is its value, as in size.value"
+    : JSON.stringify(given);
+}
+
 /**
  * Checks something given where a declaration takes a number, before a world is built: untyped code can hand it anything, as adding two to a parameter gives a text, and the model's build is far from the line at fault.
  * @param what - What it is given to, for an error.
@@ -55,7 +73,7 @@ export function checkGiven(what: string, given: unknown): void {
   const isNamed =
     typeof given === "object" && given !== null && "name" in given && "value" in given;
   if (!isNumber && !isNamed && typeof given !== "function") {
-    const shown = typeof given === "string" ? JSON.stringify(given) : String(given);
+    const shown = shownValue(given);
     throw new RangeError(
       `${what} is a number, a parameter, a constant or a function of no arguments that works one out, as in () => size.value + 2, not ${shown}`,
     );

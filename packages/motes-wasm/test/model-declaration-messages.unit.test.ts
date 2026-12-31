@@ -83,6 +83,17 @@ describe("a value that is no number", () => {
     }
   });
 
+  test.each([
+    ["a parameter plus a number", (size: unknown): unknown => (size as number) + 2],
+    ["a number plus a parameter", (size: unknown): unknown => 2 + (size as number)],
+  ])("says what %s is without the words JavaScript gives an object", (_, sum) => {
+    const m = model("probe");
+    const size = m.integer("size", { initial: 10, max: 40, min: 4 });
+    const refused = (): unknown => Reflect.apply(m.constant, undefined, ["side", sum(size)]);
+    expect(refused).toThrow(/adding to a parameter or a constant itself.*size\.value$/u);
+    expect(refused).not.toThrow(/object Object/u);
+  });
+
   test("names the constant it was given to", () => {
     expect(() => {
       Reflect.apply(model("probe").constant, undefined, ["side", undefined]);
