@@ -157,11 +157,7 @@ fn neighbour_in_run(stepped: &BTreeSet<u64>, segments: u64, segment: u64, along:
     while stepped.contains(&((end + back) % chunks)) {
         end = (end + back) % chunks;
     }
-    if along {
-        end * SPARSE_CHUNK_SIZE
-    } else {
-        ((end + 1) * SPARSE_CHUNK_SIZE).min(segments) - 1
-    }
+    if along { end * SPARSE_CHUNK_SIZE } else { ((end + 1) * SPARSE_CHUNK_SIZE).min(segments) - 1 }
 }
 
 fn macro_segment_system(topo: Arc<TopopolisSpace>, params: HeavensRiverParameters) -> SystemSpec {
