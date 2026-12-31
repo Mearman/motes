@@ -11,6 +11,8 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Where menus, tooltips, dialogs and notices are drawn: a landmark, so none of them is outside every region of the page. -->
+    <div id="overlays" role="region" aria-label="Menus and notices"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

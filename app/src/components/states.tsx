@@ -6,9 +6,18 @@ import { Component } from "react";
 import type { ReactElement, ReactNode } from "react";
 import type { WayBack } from "../open.ts";
 import { log } from "../workbench/output-log.ts";
-import { centred, documentPage, skeletonFill, skeletonPage } from "./pages.css.ts";
+import {
+  centred,
+  documentPage,
+  skeletonFill,
+  skeletonPage,
+  wrappingButton,
+  wrappingLabel,
+} from "./pages.css.ts";
 
 const ICON = 18;
+/** The classes of a button of a problem's ways on. */
+const WRAPPING = { label: wrappingLabel, root: wrappingButton };
 
 /** The properties of a line that says what loads. */
 interface LoadingStateProps {
@@ -131,6 +140,7 @@ export function ProblemState(props: ProblemStateProps): ReactElement {
         color="red"
         icon={<IconAlertTriangle aria-hidden size={ICON} />}
         maw="36rem"
+        miw={0}
         role="alert"
         title={
           <Title order={1} size="h5">
@@ -143,17 +153,18 @@ export function ProblemState(props: ProblemStateProps): ReactElement {
         <Text size="sm">{props.message}</Text>
         <Group gap="xs" mt="md">
           {props.onRetry === undefined ? undefined : (
-            <Button onClick={props.onRetry} size="xs">
+            <Button classNames={WRAPPING} onClick={props.onRetry} size="xs">
               Try again
             </Button>
           )}
           {props.instead === undefined ? undefined : (
-            <Button component="a" href={props.instead.href} size="xs">
+            <Button classNames={WRAPPING} component="a" href={props.instead.href} size="xs">
               {props.instead.label}
             </Button>
           )}
           {props.help === undefined ? undefined : (
             <Button
+              classNames={WRAPPING}
               component="a"
               href={props.help.href}
               rel="noopener noreferrer"
@@ -166,6 +177,7 @@ export function ProblemState(props: ProblemStateProps): ReactElement {
             </Button>
           )}
           <Button
+            classNames={WRAPPING}
             component="a"
             href={back.href}
             leftSection={<IconArrowLeft aria-hidden size={ICON} />}

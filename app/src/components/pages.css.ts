@@ -208,6 +208,18 @@ export const centred = style({
   padding: vars.spacing.xl,
 });
 
+/** A button whose words name what it opens, a model's title among them: they wrap where the window is narrower than they are, since a button otherwise keeps them on one line and cuts them off. */
+export const wrappingButton = style({
+  // The doubled class outranks the fixed height and the one line Mantine gives a button.
+  selectors: {
+    "&&": { height: "auto", maxWidth: "100%", minHeight: "var(--button-height)" },
+  },
+});
+
+export const wrappingLabel = style({
+  selectors: { "&&": { overflowWrap: "anywhere", whiteSpace: "normal" } },
+});
+
 /** What a program said of its failure, its lines kept and a long one broken, so a trace never widens the page. */
 export const failureText = style({ overflowWrap: "anywhere", whiteSpace: "pre-wrap" });
 

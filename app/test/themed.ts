@@ -2,7 +2,7 @@ import { MantineProvider } from "@mantine/core";
 import { createElement } from "react";
 import type { ReactElement } from "react";
 import { vi } from "vitest";
-import { resolver, theme } from "../src/theme/theme.ts";
+import { OVERLAYS_ID, resolver, theme } from "../src/theme/theme.ts";
 
 /** A `ResizeObserver` that never reports, since jsdom lays nothing out. */
 class StillResizeObserver {
@@ -62,6 +62,13 @@ export function stubMatchMedia(matching: readonly string[] = []): void {
  * @returns The element inside a theme provider.
  */
 export function themed(element: ReactElement, scheme: "dark" | "light" = "light"): ReactElement {
+  // The theme draws what opens over the page into an element of index.html, without which it would be drawn nowhere.
+  if (document.getElementById(OVERLAYS_ID) === null) {
+    const overlays = document.createElement("div");
+    overlays.id = OVERLAYS_ID;
+    document.body.append(overlays);
+  }
+
   return createElement(
     MantineProvider,
     { cssVariablesResolver: resolver, forceColorScheme: scheme, theme },

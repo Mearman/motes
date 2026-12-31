@@ -18,6 +18,11 @@ export const CURRENT_ITEM = {
 /** An option of a select's list. */
 export const option = style({ selectors: { "&&[data-combobox-selected]": CURRENT_ITEM } });
 
+/** An action of the command palette. Mantine fades the description and the shortcut of the selected one, on its filled background, below the contrast words are read at. */
+export const paletteAction = style({
+  selectors: { "&&[data-selected]": { vars: { "--action-description-opacity": "1" } } },
+});
+
 /** An item of a menu. The one that has the keyboard's focus is marked, and the pointer gives it the focus, so an item the pointer was left on is not marked beside the one the keys have moved to. */
 export const menuItem = style({
   selectors: {

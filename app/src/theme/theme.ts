@@ -3,6 +3,7 @@ import {
   createTheme,
   darken,
   localStorageColorSchemeManager,
+  Portal,
   rem,
 } from "@mantine/core";
 import type { CSSVariablesResolver, MantineColorScheme, MantineTheme } from "@mantine/core";
@@ -10,7 +11,7 @@ import type { MouseEvent } from "react";
 import { themeToVars } from "@mantine/vanilla-extract";
 import { COLOR_SCHEME_KEY, DEFAULT_COLOR_SCHEME } from "./color-scheme.ts";
 import { closeTarget, selectedSegment } from "./controls.css.ts";
-import { menuItem, option, sliderLabel, tooltip } from "./floating.css.ts";
+import { menuItem, option, paletteAction, sliderLabel, tooltip } from "./floating.css.ts";
 import {
   forcedBar,
   forcedIndicator,
@@ -34,13 +35,16 @@ import { touchHeight, touchRow, touchSlider } from "./touch-targets.css.ts";
 /** The shade of the primary colour used for fills in each scheme: white text on it passes AA, and it stands out from the white and the charcoal bodies alike. */
 const PRIMARY_SHADE = { dark: 7, light: 7 } as const;
 /** The diameter of a slider's thumb, in pixels: the WCAG 2.2 least target size, so a thumb is easy to take by touch and never too close to a neighbouring control. */
-const SLIDER_THUMB_PX = 24;
+export const SLIDER_THUMB_PX = 24;
 /** The height a select's list of options scrolls beyond, in pixels: Mantine's own. */
 const OPTIONS_MAX_PX = 220;
 /** The icon button sizes Mantine draws under the least target size. */
 const UNDERSIZED = new Set<unknown>(["xs", "sm"]);
 /** How long a pointer must rest on a control before its tooltip shows, in milliseconds. */
 const TOOLTIP_DELAY_MS = 400;
+
+/** The id of the element of `index.html` that everything drawn over the page is drawn into. */
+export const OVERLAYS_ID = "overlays";
 
 /** The system interface face, so the app feels native on every platform and loads no font; the block editor sets its blocks in it too. */
 export const SANS =
@@ -104,6 +108,8 @@ export const theme = createTheme({
       defaultProps: { withScrollArea: false },
       styles: { options: { maxHeight: rem(OPTIONS_MAX_PX), overflowY: "auto" } },
     },
+    // Mantine draws what opens over the page at the end of the body, outside every landmark.
+    Portal: Portal.extend({ defaultProps: { target: `#${OVERLAYS_ID}` } }),
     Slider: {
       classNames: {
         bar: forcedBar,
@@ -114,6 +120,7 @@ export const theme = createTheme({
       },
       defaultProps: { thumbSize: SLIDER_THUMB_PX },
     },
+    Spotlight: { classNames: { action: paletteAction } },
     Tabs: { classNames: { tab: `${forcedTab} ${touchHeight}` } },
     Tooltip: {
       classNames: { tooltip },
