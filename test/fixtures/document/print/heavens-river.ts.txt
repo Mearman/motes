@@ -163,6 +163,41 @@ function diaphragm_elsewhere(seg: number, axial: number, circ: number, shell: nu
 function erosion_elsewhere(seg: number, axial: number, circ: number, shell: number): number {
   return segment.at(seg).erosion;
 }
+function stepped(cell: number): boolean {
+  let chunk = floor(cell / 64);
+  let found = 0;
+  for (const offset of range(9)) {
+    found = floor((focus_segment() + segments.value + offset - 4) % segments.value / 64) === chunk ? 1 : found;
+  }
+  for (const dock of range(9)) {
+    found = floor(dock_segment(dock) / 64) === chunk ? 1 : found;
+  }
+  return found === 1;
+}
+function run_start(cell: number): number {
+  let chunks = floor((segments.value + 63) / 64);
+  let chunk = floor(cell / 64);
+  for (const link of range(11)) {
+    chunk = stepped((chunk + (chunks - 1)) % chunks * 64) ? (chunk + (chunks - 1)) % chunks : chunk;
+  }
+  return chunk * 64;
+}
+function run_end(cell: number): number {
+  let chunks = floor((segments.value + 63) / 64);
+  let chunk = floor(cell / 64);
+  for (const link of range(11)) {
+    chunk = stepped((chunk + 1) % chunks * 64) ? (chunk + 1) % chunks : chunk;
+  }
+  return min((chunk + 1) * 64, segments.value) - 1;
+}
+function along_run(cell: number): number {
+  let next = (cell + 1) % segments.value;
+  return stepped(next) ? next : run_start(cell);
+}
+function against_run(cell: number): number {
+  let next = (cell + segments.value - 1) % segments.value;
+  return stepped(next) ? next : run_end(cell);
+}
 // The star holds the system's heat, the sectors and docks are populated, and a Boojum patrols from each dock.
 orbital.setup(0x48520001, () => {
   for (const b of body.all()) {
@@ -260,9 +295,12 @@ orbital.rule("boojum-patrol", boojum, "sequential", (me) => {
   }
 });
 
-// Water flows downstream and heat upstream, technology drifts under surveillance, the iris closes under alert, and alerts and monorail loads travel as signals.
+// Water flows downstream and heat upstream, technology drifts under surveillance, the iris closes under alert, and alerts and monorail loads travel as signals. Only the chunks of the ring that hold the focus window or a dock are stepped; the rest stands as it was generated. Each run of those chunks closes its flows on itself.
 macro.rule("segment-dynamics", segment, { mode: "synchronous", halo: 1 }, (me) => {
   let slot = cellIndex(me);
+  if (!stepped(slot)) {
+    return;
+  }
   let phase = day_phase(slot, tick());
   let comms = 0;
   for (const value of received(5)) {
@@ -274,8 +312,8 @@ macro.rule("segment-dynamics", segment, { mode: "synchronous", halo: 1 }, (me) =
   }
   let flux = nearest(0.125 * riverFlow.value * me.diaphragm / 0.0625) * 0.0625;
   if (flux > 0) {
-    transfer(segment.water, me, segment.at((slot + 1) % segments.value), flux);
-    transfer(segment.heat, me, segment.at(slot === 0 ? segments.value - 1 : slot - 1), 0.0625);
+    transfer(segment.water, me, segment.at(along_run(slot)), flux);
+    transfer(segment.heat, me, segment.at(against_run(slot)), 0.0625);
   }
   let tech = me.tech;
   let alert = me.alert;

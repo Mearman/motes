@@ -136,7 +136,8 @@ fn a_search_that_is_stopped_keeps_the_runs_it_finished_and_carries_on_from_them(
     assert_eq!(read(&directory, "log.jsonl")?, whole);
     assert_eq!(listed(&directory)?, ["log.csv.partial", "log.jsonl"]);
     // The same file can be read and then replaced, which is how a search goes on in place.
-    let in_place = [&budget[..], &["--resume", "log.jsonl", "--out", "log.jsonl", "--force"]].concat();
+    let in_place =
+        [&budget[..], &["--resume", "log.jsonl", "--out", "log.jsonl", "--force"]].concat();
     motes_ok_in(&directory, &words(SEARCH, &in_place))?;
     assert_eq!(read(&directory, "log.jsonl")?, whole);
     Ok(())

@@ -135,6 +135,32 @@ def diaphragm_elsewhere(seg: float, axial: float, circ: float, shell: float) -> 
     return 0.25 if segment.at(seg).alert > 0.72 else 1.0
 def erosion_elsewhere(seg: float, axial: float, circ: float, shell: float) -> float:
     return segment.at(seg).erosion
+def stepped(cell: float) -> bool:
+    chunk = floor(divide(cell, 64.0))
+    found = 0.0
+    for offset in upto(9.0):
+        found = 1.0 if floor(divide(fmod(focus_segment() + segments.value + offset - 4.0, segments.value), 64.0)) == chunk else found
+    for dock in upto(9.0):
+        found = 1.0 if floor(divide(dock_segment(dock), 64.0)) == chunk else found
+    return found == 1.0
+def run_start(cell: float) -> float:
+    chunks = floor(divide(segments.value + 63.0, 64.0))
+    chunk = floor(divide(cell, 64.0))
+    for link in upto(11.0):
+        chunk = fmod(chunk + (chunks - 1.0), chunks) if stepped(fmod(chunk + (chunks - 1.0), chunks) * 64.0) else chunk
+    return chunk * 64.0
+def run_end(cell: float) -> float:
+    chunks = floor(divide(segments.value + 63.0, 64.0))
+    chunk = floor(divide(cell, 64.0))
+    for link in upto(11.0):
+        chunk = fmod(chunk + 1.0, chunks) if stepped(fmod(chunk + 1.0, chunks) * 64.0) else chunk
+    return minimum((chunk + 1.0) * 64.0, segments.value) - 1.0
+def along_run(cell: float) -> float:
+    next = fmod(cell + 1.0, segments.value)
+    return next if stepped(next) else run_start(cell)
+def against_run(cell: float) -> float:
+    next = fmod(cell + segments.value - 1.0, segments.value)
+    return next if stepped(next) else run_end(cell)
 # The star holds the system's heat, the sectors and docks are populated, and a Boojum patrols from each dock.
 @orbital.setup(0x48520001)
 def setup():
@@ -217,10 +243,12 @@ def boojum_patrol_rule(me):
     if alert > 0.5 and fmod(tick(), 8.0) == 0.0:
         emit(channel=5.0, kind=2.0, source=2.0, target=dock, arrives=tick() + light_delay(2.0, dock), value=alert)
 
-# Water flows downstream and heat upstream, technology drifts under surveillance, the iris closes under alert, and alerts and monorail loads travel as signals.
+# Water flows downstream and heat upstream, technology drifts under surveillance, the iris closes under alert, and alerts and monorail loads travel as signals. Only the chunks of the ring that hold the focus window or a dock are stepped; the rest stands as it was generated. Each run of those chunks closes its flows on itself.
 @macro.rule("segment-dynamics", segment, "synchronous", halo=1)
 def segment_dynamics_rule(me):
     slot = cell_index(me)
+    if not stepped(slot):
+        return
     phase = day_phase(slot, tick())
     comms = 0.0
     for value in received(5.0):
@@ -230,8 +258,8 @@ def segment_dynamics_rule(me):
         transit += value
     flux = nearest(divide(0.125 * riverFlow.value * me.diaphragm, 0.0625)) * 0.0625
     if flux > 0.0:
-        transfer(segment.water, me, segment.at(fmod(slot + 1.0, segments.value)), flux)
-        transfer(segment.heat, me, segment.at(segments.value - 1.0 if slot == 0.0 else slot - 1.0), 0.0625)
+        transfer(segment.water, me, segment.at(along_run(slot)), flux)
+        transfer(segment.heat, me, segment.at(against_run(slot)), 0.0625)
     tech = me.tech
     alert = me.alert
     resistance = me.resistance

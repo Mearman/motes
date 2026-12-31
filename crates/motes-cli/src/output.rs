@@ -273,8 +273,8 @@ fn remove_superseded(target: &Path) -> Result<()> {
     let Some(parent) = target.parent() else { return Ok(()) };
     let prefix = format!("{name}.partial");
     // A bare file name has an empty parent, which is the working directory.
-    let entries = std::fs::read_dir(Path::new(".").join(parent))
-        .map_err(|error| naming(target, &error))?;
+    let entries =
+        std::fs::read_dir(Path::new(".").join(parent)).map_err(|error| naming(target, &error))?;
     for entry in entries {
         let entry = entry.map_err(|error| naming(target, &error))?;
         let left = entry.file_name();
