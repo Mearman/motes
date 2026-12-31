@@ -10,3 +10,10 @@ allowBuilds:
 # ExaDev packages are first-party, so the release-age delay does not apply to them. CI reads no global pnpm configuration, so the exemption has to be declared here.
 minimumReleaseAgeExclude:
   - "@exadev/*"
+
+# Each override lifts a transitive dependency past a security advisory that no release of its parent picks up yet. Remove one when the parent's own range accepts a fixed version.
+overrides:
+  "workbox-build>glob": "^14.0.9"
+  "eslint-plugin-tsdoc>@typescript-eslint/utils": "8.74.0"
+  "micromark-extension-math>katex": "^0.18.2"
+  "@vanilla-extract/css>css-what": "^8.1.0"
