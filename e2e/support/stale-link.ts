@@ -28,7 +28,7 @@ export async function staleLink(): Promise<string> {
     {
       engine: ENGINE_MAJOR_VERSION,
       model: {
-        document: { ...template, title: `${template.title} edited` },
+        document: { ...template, title: "An edited model" },
         id: MODEL,
         kind: "document",
       },
