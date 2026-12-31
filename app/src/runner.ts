@@ -411,13 +411,27 @@ function fittedTo(state: Running, view: ViewSelection): ViewSelection {
  */
 export function createRunner(
   emit: (response: WorkerResponse) => void,
-  { load = loadPrintedModel, now = () => 0 }: RunnerOptions = {},
+  options: RunnerOptions = {},
 ): (request: WorkerRequest, answered?: () => void) => void {
+  const { load = loadPrintedModel, now = () => 0 } = options;
   let current: Running | undefined;
   let view: ViewSelection = { axes: [0, 1], cells: true, fixed: [], hiddenAgents: [], layer: 0 };
   let sliced: Drawing | undefined;
   let layoutKey = "";
   let ticksPerSecond = 1;
+  /** The moves to a tick, of which at most one is under way. */
+  const moving = createSlicedSeek({
+    emit,
+    now,
+    run: () => running().run,
+    compute: computed,
+    arrived: () => {
+      frame();
+    },
+    failed: (error) => {
+      fail(error, { tick: current?.run.tick });
+    },
+  });
   /** The timer of the playing run's next tick. */
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the run plays: set by a play and cleared by whatever stops it, and what every frame reports, so the frame that answers a play says so before the run's first tick is computed. */
@@ -448,18 +462,6 @@ export function createRunner(
     moving.abandon();
   }
 
-  const moving = createSlicedSeek({
-    emit,
-    now,
-    run: () => running().run,
-    compute: computed,
-    arrived: () => {
-      frame();
-    },
-    failed: (error) => {
-      fail(error, { tick: current?.run.tick });
-    },
-  });
 
   /**
    * Stops the run and moves it to a tick.

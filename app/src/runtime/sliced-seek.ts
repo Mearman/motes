@@ -105,7 +105,7 @@ export function createSlicedSeek(host: SlicedSeekHost): SlicedSeek {
         settle();
       }
     },
-    to: (target) => {
+    to: (target): Promise<void> | undefined => {
       if (!advance(target)) {
         return undefined;
       }
