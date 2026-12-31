@@ -2847,12 +2847,7 @@
         {
           "k": "let",
           "name": "found",
-          "value": {
-            "a": 0,
-            "b": 1,
-            "k": "cmp",
-            "op": "=="
-          }
+          "value": 0
         },
         {
           "body": [
@@ -2860,11 +2855,13 @@
               "k": "assign",
               "name": "found",
               "value": {
-                "a": {
+                "k": "cond",
+                "otherwise": {
                   "k": "local",
                   "name": "found"
                 },
-                "b": {
+                "then": 1,
+                "when": {
                   "a": {
                     "fn": "floor",
                     "k": "math",
@@ -2913,8 +2910,7 @@
                   },
                   "k": "cmp",
                   "op": "=="
-                },
-                "k": "or"
+                }
               }
             }
           ],
@@ -2928,11 +2924,13 @@
               "k": "assign",
               "name": "found",
               "value": {
-                "a": {
+                "k": "cond",
+                "otherwise": {
                   "k": "local",
                   "name": "found"
                 },
-                "b": {
+                "then": 1,
+                "when": {
                   "a": {
                     "fn": "floor",
                     "k": "math",
@@ -2958,8 +2956,7 @@
                   },
                   "k": "cmp",
                   "op": "=="
-                },
-                "k": "or"
+                }
               }
             }
           ],
@@ -2969,8 +2966,13 @@
         }
       ],
       "e": {
-        "k": "local",
-        "name": "found"
+        "a": {
+          "k": "local",
+          "name": "found"
+        },
+        "b": 1,
+        "k": "cmp",
+        "op": "=="
       },
       "gives": "condition",
       "id": "stepped",
@@ -3030,6 +3032,34 @@
               "name": "chunk",
               "value": {
                 "k": "cond",
+                "otherwise": {
+                  "k": "local",
+                  "name": "chunk"
+                },
+                "then": {
+                  "a": {
+                    "a": {
+                      "k": "local",
+                      "name": "chunk"
+                    },
+                    "b": {
+                      "a": {
+                        "k": "local",
+                        "name": "chunks"
+                      },
+                      "b": 1,
+                      "k": "arith",
+                      "op": "-"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "chunks"
+                  },
+                  "k": "rem"
+                },
                 "when": {
                   "args": [
                     {
@@ -3064,41 +3094,13 @@
                   ],
                   "k": "call",
                   "name": "stepped"
-                },
-                "then": {
-                  "a": {
-                    "a": {
-                      "k": "local",
-                      "name": "chunk"
-                    },
-                    "b": {
-                      "a": {
-                        "k": "local",
-                        "name": "chunks"
-                      },
-                      "b": 1,
-                      "k": "arith",
-                      "op": "-"
-                    },
-                    "k": "arith",
-                    "op": "+"
-                  },
-                  "b": {
-                    "k": "local",
-                    "name": "chunks"
-                  },
-                  "k": "rem"
-                },
-                "otherwise": {
-                  "k": "local",
-                  "name": "chunk"
                 }
               }
             }
           ],
           "count": 11,
           "k": "repeat",
-          "var": "pass"
+          "var": "link"
         }
       ],
       "e": {
@@ -3168,6 +3170,26 @@
               "name": "chunk",
               "value": {
                 "k": "cond",
+                "otherwise": {
+                  "k": "local",
+                  "name": "chunk"
+                },
+                "then": {
+                  "a": {
+                    "a": {
+                      "k": "local",
+                      "name": "chunk"
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "+"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "chunks"
+                  },
+                  "k": "rem"
+                },
                 "when": {
                   "args": [
                     {
@@ -3194,33 +3216,13 @@
                   ],
                   "k": "call",
                   "name": "stepped"
-                },
-                "then": {
-                  "a": {
-                    "a": {
-                      "k": "local",
-                      "name": "chunk"
-                    },
-                    "b": 1,
-                    "k": "arith",
-                    "op": "+"
-                  },
-                  "b": {
-                    "k": "local",
-                    "name": "chunks"
-                  },
-                  "k": "rem"
-                },
-                "otherwise": {
-                  "k": "local",
-                  "name": "chunk"
                 }
               }
             }
           ],
           "count": 11,
           "k": "repeat",
-          "var": "pass"
+          "var": "link"
         }
       ],
       "e": {
@@ -3285,20 +3287,6 @@
       ],
       "e": {
         "k": "cond",
-        "when": {
-          "args": [
-            {
-              "k": "local",
-              "name": "next"
-            }
-          ],
-          "k": "call",
-          "name": "stepped"
-        },
-        "then": {
-          "k": "local",
-          "name": "next"
-        },
         "otherwise": {
           "args": [
             {
@@ -3308,6 +3296,20 @@
           ],
           "k": "call",
           "name": "run_start"
+        },
+        "then": {
+          "k": "local",
+          "name": "next"
+        },
+        "when": {
+          "args": [
+            {
+              "k": "local",
+              "name": "next"
+            }
+          ],
+          "k": "call",
+          "name": "stepped"
         }
       },
       "gives": "number",
@@ -3353,20 +3355,6 @@
       ],
       "e": {
         "k": "cond",
-        "when": {
-          "args": [
-            {
-              "k": "local",
-              "name": "next"
-            }
-          ],
-          "k": "call",
-          "name": "stepped"
-        },
-        "then": {
-          "k": "local",
-          "name": "next"
-        },
         "otherwise": {
           "args": [
             {
@@ -3376,6 +3364,20 @@
           ],
           "k": "call",
           "name": "run_end"
+        },
+        "then": {
+          "k": "local",
+          "name": "next"
+        },
+        "when": {
+          "args": [
+            {
+              "k": "local",
+              "name": "next"
+            }
+          ],
+          "k": "call",
+          "name": "stepped"
         }
       },
       "gives": "number",

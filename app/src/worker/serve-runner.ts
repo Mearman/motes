@@ -12,8 +12,9 @@ import { requestIdOf } from "../runtime/request-id.ts";
  */
 export function serveRunner(
   post: (response: WorkerResponse, transfer: readonly Transferable[]) => void,
-  { load, now = () => performance.now() }: RunnerOptions = {},
+  options: RunnerOptions = {},
 ): (data: unknown) => void {
+  const { load, now = () => performance.now() } = options;
   const respond = (response: WorkerResponse): void => {
     post(response, transferablesOf(response));
   };

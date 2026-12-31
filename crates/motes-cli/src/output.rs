@@ -270,9 +270,10 @@ fn beside(target: &Path) -> std::io::Result<(File, PathBuf)> {
 fn remove_superseded(target: &Path) -> Result<()> {
     let whole = std::fs::read(target).map_err(|error| naming(target, &error))?;
     let Some(name) = target.file_name().and_then(std::ffi::OsStr::to_str) else { return Ok(()) };
-    let folder = target.parent().filter(|parent| !parent.as_os_str().is_empty());
+    let Some(parent) = target.parent() else { return Ok(()) };
     let prefix = format!("{name}.partial");
-    let entries = std::fs::read_dir(folder.unwrap_or_else(|| Path::new(".")))
+    // A bare file name has an empty parent, which is the working directory.
+    let entries = std::fs::read_dir(Path::new(".").join(parent))
         .map_err(|error| naming(target, &error))?;
     for entry in entries {
         let entry = entry.map_err(|error| naming(target, &error))?;

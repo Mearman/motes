@@ -45,7 +45,7 @@ export function numberOf(given: SpaceSize, values: Values): ParameterValue | und
 }
 
 /** What JavaScript writes for an object in a text, which is what adding to a parameter or a constant itself leaves in one. */
-const OBJECT_TEXT = String({});
+const OBJECT_TEXT = "[object Object]";
 
 /**
  * How a value that is no number is said in an error. A text made by adding to a parameter or a constant holds the words JavaScript gives an object, which are not the user's, so it is said as what it is.
