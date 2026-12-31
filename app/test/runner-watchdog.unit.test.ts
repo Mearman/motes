@@ -160,6 +160,25 @@ describe("the runner's watchdog", () => {
     },
   );
 
+  it("waits a tick at a time for a move that says how far it has got", () => {
+    const stalled = vi.fn<() => void>();
+    const watchdog = createRunnerWatchdog(stalled);
+    watchdog.sent(FIRST, { ...INIT, tick: BUILD_TICK });
+    watchdog.received({ target: BUILD_TICK, tick: 1, type: "seeking" });
+    vi.advanceTimersByTime(JUST_UNDER);
+    expect(stalled).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(stalled).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for a tick far off without its timer overflowing", () => {
+    const stalled = vi.fn<() => void>();
+    const watchdog = createRunnerWatchdog(stalled);
+    watchdog.sent(FIRST, { tick: Number.MAX_SAFE_INTEGER, type: "seek" });
+    vi.advanceTimersByTime(TICK_WATCHDOG_MS);
+    expect(stalled).not.toHaveBeenCalled();
+  });
+
   it("says the model did not finish a tick", () => {
     expect(TICK_STALLED_MESSAGE).toContain("did not finish a tick");
   });
