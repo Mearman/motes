@@ -215,8 +215,8 @@ const SLIDER_WINDOWS = [
   SMALL_PHONE,
   SMALLEST_PHONE,
 ] as const;
-/** The models whose sliders are measured: short names, long ones that wrap, and a logarithmic scale with its tag under the track. */
-const SLIDER_MODELS = ["life", "predator-prey"] as const;
+/** The models whose sliders are measured: short names, long ones that wrap under a logarithmic scale's tag, and a fourth axis with a slider of its own. */
+const SLIDER_MODELS = ["life", "predator-prey", "life-hypercubic"] as const;
 
 for (const window of SLIDER_WINDOWS.flatMap((size) =>
   SLIDER_MODELS.map((model) => ({ ...size, model })),

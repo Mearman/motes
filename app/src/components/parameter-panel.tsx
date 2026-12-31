@@ -31,7 +31,9 @@ import {
   panelHeader,
   parameterLabel,
   parameterList,
+  PARAMETER_GAP_PX,
   parameterRow,
+  parameterSlider,
 } from "./parameter-panel.css.ts";
 
 /** The properties of the parameter panel. */
@@ -166,7 +168,7 @@ function NumberControl(
   const axis = sliderAxis(spec);
 
   return (
-    <Stack gap={2}>
+    <Stack gap={PARAMETER_GAP_PX}>
       {/* Every value sits beside its name or every value sits under it, by the width of the list (`parameterRow`), never by its own name. Keep `<Text data-parameter-label>` directly inside the row `<div>` directly inside `<Stack>` so geometry checks remain exact. */}
       <div className={parameterRow}>
         <Text
@@ -211,6 +213,7 @@ function NumberControl(
         ) : undefined}
       </div>
       <Slider
+        className={parameterSlider}
         label={() => text}
         largeStep={axis.largeStep}
         max={axis.max}

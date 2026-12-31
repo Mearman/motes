@@ -19,6 +19,20 @@ export const AXIS_TITLE_GAP = 32;
 /** How far below the plot the end labels of an axis sit. */
 export const TICK_LABEL_DROP = 18;
 
+/** The width a chart is drawn at until its card is measured. */
+const UNMEASURED_WIDTH = 640;
+/** The narrowest a chart is drawn: the room its labels take either side and as much again for the plot between them. */
+const LEAST_WIDTH = (LEFT + RIGHT) * 2;
+
+/**
+ * The width to draw a chart at, from its card's measured width. A card is measured narrower than its labels while a resized window is still being laid out, and a plot as wide as what is left would be of negative width; a drawing wider than its card is scaled into it by its view box.
+ * @param measured - The card's width in pixels, 0 until it is measured.
+ * @returns The width in pixels.
+ */
+export function drawnWidth(measured: number): number {
+  return measured === 0 ? UNMEASURED_WIDTH : Math.max(measured, LEAST_WIDTH);
+}
+
 /** Where a chart's plot lies in its drawing, in pixels. */
 export interface Plot {
   readonly left: number;

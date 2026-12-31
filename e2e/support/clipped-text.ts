@@ -1,10 +1,11 @@
 import type { Page } from "@playwright/test";
 
 /**
- * Run in the page: each run of text that is cut off sideways, past the edge of the window or of an ancestor that hides what overflows it, or that can only be read by scrolling sideways a box that is no scroller by design (code, a table, a row of tabs, the block workspace or a named scroll region). Text a box ends with an ellipsis is shortened on purpose, and text clipped away for assistive technology alone is not drawn. Page script, as text: the checks are compiled without the DOM's types.
+ * Run in the page: each run of text that is cut off sideways, past the edge of the window or of an ancestor that hides what overflows it, or that can only be read by scrolling sideways a box that is no scroller by design (code, a table, a row of tabs or a named scroll region that scrolls). The block workspace is panned, so its words are its own checks'. Text a box ends with an ellipsis is shortened on purpose, and text clipped away for assistive technology alone is not drawn. Page script, as text: the checks are compiled without the DOM's types.
  */
 const CLIPPED = `(() => {
-  const SCROLLERS = ".cm-scroller, pre, table, [role=tablist], [role=region][aria-label], .blocklySvg, .injectionDiv, .mantine-Table-scrollContainer, input, textarea, select";
+  const SCROLLERS = ".cm-scroller, pre, table, [role=tablist], [role=region][aria-label], .mantine-Table-scrollContainer";
+  const PANNED = ".injectionDiv, input, textarea, select";
   const EDGE = 1;
   const found = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -18,7 +19,8 @@ const CLIPPED = `(() => {
     for (let holder = element; holder !== null && holder !== document.documentElement; holder = holder.parentElement) {
       const style = getComputedStyle(holder);
       const box = holder.getBoundingClientRect();
-      if (style.textOverflow === "ellipsis" || box.width <= 1 || holder.matches(SCROLLERS)) { deliberate = true; break; }
+      const scrolls = (style.overflowX === "auto" || style.overflowX === "scroll") && holder.matches(SCROLLERS);
+      if (style.textOverflow === "ellipsis" || box.width <= 1 || scrolls || holder.matches(PANNED)) { deliberate = true; break; }
       if (style.overflowX !== "visible") {
         left = Math.max(left, box.left);
         right = Math.min(right, box.right);

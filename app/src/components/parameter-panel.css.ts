@@ -1,6 +1,6 @@
 import { rem } from "@mantine/core";
 import { style } from "@vanilla-extract/css";
-import { vars, workbench } from "../theme/theme.ts";
+import { SLIDER_THUMB_PX, vars, workbench } from "../theme/theme.ts";
 
 /** The width of a parameter's number field, in pixels: room for a value and its unit. */
 const FIELD_PX = 84;
@@ -87,4 +87,14 @@ export const numberField = style({
   minWidth: rem(FIELD_MIN_PX),
   fontFamily: vars.fontFamilyMonospace,
   fontVariantNumeric: "tabular-nums",
+});
+
+/** The room between a parameter's parts, in pixels. */
+export const PARAMETER_GAP_PX = 2;
+/** How far the focus ring reaches past what it is drawn round, in pixels: Mantine's outline of 2 pixels, 2 pixels off the element. */
+const FOCUS_RING_PX = 4;
+
+/** A parameter's slider, kept far enough from what stands above and below it that neither the thumb, which is taller than the band that holds the track, nor the ring round it lies over their words. */
+export const parameterSlider = style({
+  marginBlock: `calc((${rem(SLIDER_THUMB_PX)} - var(--slider-size) * 2) / 2 + ${rem(FOCUS_RING_PX - PARAMETER_GAP_PX)})`,
 });

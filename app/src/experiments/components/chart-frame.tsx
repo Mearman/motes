@@ -7,6 +7,7 @@ import { formatNumber } from "../chart-data.ts";
 import {
   AXIS_TITLE_GAP,
   BOTTOM,
+  drawnWidth,
   GRID_FRACTIONS,
   LABEL_GAP,
   TICK_LABEL_DROP,
@@ -20,9 +21,6 @@ import {
   chartText,
   plotFrame,
 } from "./experiments.css.ts";
-
-/** The width a chart is drawn at until its card is measured. */
-const UNMEASURED_WIDTH = 640;
 
 /** What a chart draws in its card: its plot, the drawing's height, and the marks over the plot. */
 export interface Drawing {
@@ -55,7 +53,7 @@ export function Figure(props: FigureProps): ReactElement {
   const titleId = useId();
   const descriptionId = useId();
   const { ref, width: measured } = useElementSize<HTMLDivElement>();
-  const width = measured === 0 ? UNMEASURED_WIDTH : measured;
+  const width = drawnWidth(measured);
   const { drawn, plot, height = plot.bottom + BOTTOM } = children(width);
 
   return (

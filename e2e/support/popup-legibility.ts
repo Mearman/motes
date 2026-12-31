@@ -27,6 +27,8 @@ interface Items {
   readonly current: readonly number[];
   /** How many items are drawn. */
   readonly drawn: number;
+  /** What each drawn item is made of, in order: the elements it holds and their classes, which decide the colours it is drawn in. */
+  readonly makes: readonly string[];
   /** One line for each thing about them that cannot be told apart by sight. */
   readonly problems: readonly string[];
 }
@@ -62,12 +64,13 @@ function itemsScript(selector: string, items: ItemsOf): string {
       const found = Number.parseFloat(style.borderBottomWidth) > 0 ? ratio(rgba(style.borderBottomColor), behind(tick.parentElement)) : 1;
       if (found < ${String(NON_TEXT_MIN)}) problems.push("the tick of the chosen item is " + found.toFixed(2) + " under ${String(NON_TEXT_MIN)}");
     }
-    return { current, drawn: drawnItems.length, problems };
+    const makes = drawnItems.map((item) => [...item.querySelectorAll("*")].map((held) => held.tagName + "." + (held.getAttribute("class") ?? "")).join(" "));
+    return { current, drawn: drawnItems.length, makes, problems };
   })()`;
 }
 
 /**
- * Moves the arrow keys on through every item of a popup and reads each while the keys are on it, since what an item holds (a description, a shortcut, a match marked in its words) is drawn in other colours when it is the current one. The walk ends where the keys come back to an item already read, or stay where they are.
+ * Moves the arrow keys on through a popup's items until one of each make has been the current one, and reads each new make while the keys are on it, since what an item holds (a description, a shortcut, a match marked in its words) is drawn in other colours when it is the current one. Items of one make are drawn alike, so a long list of them costs no more than a short one. The walk also ends where the keys come back to an item already passed, or stay where they are.
  * @param page - The page, with the popup open and the keys on one item.
  * @param selector - The popup.
  * @param items - Its items.
@@ -81,21 +84,36 @@ async function walkedProblems(
   first: Items,
 ): Promise<readonly string[]> {
   const read = async (): Promise<Items> => page.evaluate<Items>(itemsScript(selector, items));
+  const unread = new Set(first.makes);
+  for (const place of first.current) {
+    unread.delete(first.makes[place] ?? "");
+  }
   const step = async (
     now: Items,
-    visited: ReadonlySet<number>,
+    passed: ReadonlySet<number>,
     problems: readonly string[],
   ): Promise<readonly string[]> => {
-    await page.keyboard.press("ArrowDown");
-    await settleColoursInPlace(page, "allowed");
-    const next = await read();
-    const [place] = next.current;
-    if (place === undefined || visited.has(place) || place === now.current[0]) {
+    if (unread.size === 0) {
       return problems;
     }
-    const found = [...next.problems, ...(await textProblems(page, `${selector} ${items.current}`))];
+    await page.keyboard.press("ArrowDown");
+    const next = await read();
+    const [place] = next.current;
+    if (place === undefined || passed.has(place) || place === now.current[0]) {
+      return problems;
+    }
+    const through = new Set([...passed, place]);
+    if (!unread.delete(next.makes[place] ?? "")) {
+      return step(next, through, problems);
+    }
+    await settleColoursInPlace(page, "allowed");
+    const settled = await read();
+    const found = [
+      ...settled.problems,
+      ...(await textProblems(page, `${selector} ${items.current}`)),
+    ];
 
-    return step(next, new Set([...visited, place]), [...problems, ...found]);
+    return step(next, through, [...problems, ...found]);
   };
 
   return step(first, new Set(first.current), []);
