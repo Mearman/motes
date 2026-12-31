@@ -68,6 +68,17 @@ export async function bestPracticeViolations(page: Page): Promise<string[]> {
   return found(page, ["best-practice"]);
 }
 
+/**
+ * What {@link bestPracticeViolations} finds, read without leaving the page, for what shows only while the pointer rests or a control has the focus (see {@link violationsInPlace}).
+ * @param page - The page.
+ * @returns One line for each violating element: the rule and the start of its markup.
+ */
+export async function bestPracticeViolationsInPlace(page: Page): Promise<string[]> {
+  return linesOf(
+    await new AxeBuilder({ page }).withTags(["best-practice"]).setLegacyMode().analyze(),
+  );
+}
+
 /** How many characters of the reasons axe gives a finding shows. */
 const REASON_SHOWN = 240;
 

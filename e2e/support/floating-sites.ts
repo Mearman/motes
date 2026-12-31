@@ -219,6 +219,12 @@ export const POPUPS = {
     site: { file: "workbench/command-palette.tsx", opens: "<Spotlight" },
     windows: EVERY_WINDOW,
   },
+  "the command palette, searched": {
+    items: { current: "[data-selected]", each: "[data-action]" },
+    opening: "asked",
+    selector: ".mantine-Spotlight-content",
+    windows: EVERY_WINDOW,
+  },
   "the deletion of a model": {
     opening: "asked",
     selector: DIALOG,
