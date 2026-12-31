@@ -144,7 +144,8 @@ async function itemProblems(
   const keyed = await read();
   expect(keyed.current, `the arrow key is on one item of ${selector}`).toHaveLength(1);
   const keyedText = await textProblems(page, selector);
-  const axeKeyed = (await violations(page)).map((violation) => `axe: ${violation}`);
+  // Read without leaving the page, as the popups that close when the pointer leaves are: axe's second page takes Firefox's pointer and focus off the page and has hung with a list open.
+  const axeKeyed = (await violationsInPlace(page)).map((violation) => `axe: ${violation}`);
   const walked = await walkedProblems(page, selector, items, keyed);
 
   const other = keyed.current.includes(0) ? 1 : 0;

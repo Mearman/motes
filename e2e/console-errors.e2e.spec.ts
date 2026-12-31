@@ -15,6 +15,9 @@ const NARROWED = [
 /** Opening a page on a loaded machine; this only guards against a hang. */
 const OPEN_MS = 60_000;
 
+/** The message a browser reports when a resize observer's callback changes what it observes: the specification names it a loop completed with notifications left for the next frame, not a fault, and WebKit alone writes it to the console as an error. */
+const OBSERVER_LOOP = /^ResizeObserver loop completed with undelivered notifications\.?$/u;
+
 /**
  * Collects the errors the page reports.
  * @param page - The page, before it navigates.
@@ -23,10 +26,12 @@ const OPEN_MS = 60_000;
 function errorsOf(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (error) => {
-    errors.push(error.message);
+    if (!OBSERVER_LOOP.test(error.message)) {
+      errors.push(error.message);
+    }
   });
   page.on("console", (message) => {
-    if (message.type() === "error") {
+    if (message.type() === "error" && !OBSERVER_LOOP.test(message.text())) {
       errors.push(message.text());
     }
   });
