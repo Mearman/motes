@@ -259,7 +259,20 @@ export const stageBody = style({
   flex: 1,
   minHeight: 0,
   minWidth: 0,
+  position: "relative",
   "@media": { [NARROW]: { containerType: "normal", flex: "none" } },
+});
+
+/** How far a long run to a tick has got, laid over the top of the stage below its run controls rather than in its column: the stage's box is the same with it shown or hidden, so appearing and going never resizes what the world and its readouts watch (WebKit reports that as a ResizeObserver loop while the page settles). */
+export const seekProgress = style({
+  backgroundColor: workbench.panel,
+  border: `${rem(1)} solid ${workbench.divider}`,
+  borderRadius: vars.radius.md,
+  insetBlockStart: 0,
+  insetInline: 0,
+  padding: vars.spacing.xs,
+  position: "absolute",
+  zIndex: 1,
 });
 
 /** Where the stage below its run controls is wider than tall, the world and its readouts side by side, so the height goes to the world. */
