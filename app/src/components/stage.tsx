@@ -66,6 +66,7 @@ import {
   readoutLine,
   readoutMark,
   seedField,
+  seekProgress,
   speedGroup,
   speedSlider,
   speedValue,
@@ -215,7 +216,7 @@ function SeekProgress(props: SeekProgressProps): ReactElement {
   const { target, tick } = props.seeking;
 
   return (
-    <Group data-testid="seek-progress" gap="xs" wrap="nowrap">
+    <Group className={seekProgress} data-testid="seek-progress" gap="xs" wrap="nowrap">
       <Stack flex={1} gap={4} miw={0}>
         <Text size="sm">
           Running to tick {target.toLocaleString("en-GB")}: tick {tick.toLocaleString("en-GB")}{" "}
@@ -603,10 +604,10 @@ export function Stage(props: StageProps): ReactElement {
           {state.fallback}
         </Alert>
       )}
-      {state.seeking === undefined ? undefined : (
-        <SeekProgress onStop={actions.stopSeek} seeking={state.seeking} />
-      )}
-      <div className={stageBody}>
+      <div className={stageBody} data-testid="stage-body">
+        {state.seeking === undefined ? undefined : (
+          <SeekProgress onStop={actions.stopSeek} seeking={state.seeking} />
+        )}
         <div className={stageBodyLayout}>
           <div
             className={state.worldView === undefined ? canvasArea : worldArea}

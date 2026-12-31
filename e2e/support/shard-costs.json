@@ -3924,6 +3924,11 @@
     "firefox": 5.4,
     "webkit": 6.3
   },
+  "seek-progress.e2e.spec.ts › the progress of a long run to a link's tick is laid over the stage, which keeps its box whether it shows or not, and its button stops the run": {
+    "chromium": 6,
+    "firefox": 8,
+    "webkit": 10
+  },
   "settle.e2e.spec.ts › the box guard gives up on a page that never holds still once it has seen its limit of frames": {
     "chromium": 0.2,
     "firefox": 0.6,
