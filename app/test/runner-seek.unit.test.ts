@@ -19,16 +19,17 @@ function runner(slice: "every tick" | "never"): {
     (response) => {
       received.push(response);
     },
-    undefined,
-    () => {
-      time += slice === "never" ? 0 : LONGER_THAN_A_SLICE;
+    {
+      now: () => {
+        time += slice === "never" ? 0 : LONGER_THAN_A_SLICE;
 
-      return time;
+        return time;
+      },
     },
   );
 
   return {
-    ask: (request) =>
+    ask: async (request) =>
       new Promise((resolve) => {
         handle(request, resolve);
       }),

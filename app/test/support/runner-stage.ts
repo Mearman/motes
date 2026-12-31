@@ -64,7 +64,7 @@ export async function staged(
         answered();
       }
     },
-    () => build,
+    { load: () => build },
   );
   handle({
     model: "tiers",
