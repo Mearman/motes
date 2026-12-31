@@ -89,6 +89,8 @@ describe("a long move to a tick", () => {
     await built;
 
     const [frame] = frames(received);
-    expect(received.flatMap((r) => (r.type === "digest" ? [r.digest] : []))).toEqual([frame?.digest]);
+    expect(received.flatMap((r) => (r.type === "digest" ? [r.digest] : []))).toEqual([
+      frame?.digest,
+    ]);
   });
 });

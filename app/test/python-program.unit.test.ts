@@ -49,12 +49,15 @@ async function answers(
 ): Promise<readonly WorkerResponse[]> {
   const received: WorkerResponse[] = [];
   let answered: () => void = () => undefined;
-  const handle = createRunner((response) => {
-    received.push(response);
-    if (response.type !== "ready") {
-      answered();
-    }
-  }, { load });
+  const handle = createRunner(
+    (response) => {
+      received.push(response);
+      if (response.type !== "ready") {
+        answered();
+      }
+    },
+    { load },
+  );
   await requests.reduce(
     async (earlier, request) =>
       earlier.then(
