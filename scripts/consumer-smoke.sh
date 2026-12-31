@@ -114,6 +114,10 @@ cp "$repo/scripts/consumer-smoke/main.rs" "$work/rust/src/main.rs"
   bash -euo pipefail install-peers.sh
   cp "$repo/scripts/consumer-smoke/imports.ts" .
   node imports.ts
+  # The declarations of every subpath type check as a strict NodeNext project reads them, its libraries' declarations included.
+  npm install --no-audit --no-fund --silent --no-save @types/node
+  npx --no-install tsc --noEmit --strict --module nodenext --target es2024 --lib es2024,dom --types node declared.ts
+  rm declared.ts
 )
 # Every program the documentation shows, saved, run and compared as its page says: in the project both npm packages are installed in, in the wheel's environment, and in a new Cargo project.
 mkdir -p "$work/rust-example/src"
