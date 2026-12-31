@@ -2847,7 +2847,12 @@
         {
           "k": "let",
           "name": "found",
-          "value": false
+          "value": {
+            "a": 0,
+            "b": 1,
+            "k": "cmp",
+            "op": "=="
+          }
         },
         {
           "body": [
