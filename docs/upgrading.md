@@ -16,7 +16,7 @@ The [releases](https://github.com/Mearman/motes/releases) are listed with their 
 
 ## Heaven's River steps its focus window and docks
 
-The ring's tier of `heavens-river` now steps only the chunks of segments that hold the focus window or a dock, and the rest of the ring stands as it was generated. It used to take in a chunk more beside each of them at every tick, so the cost of a tick grew with the ticks run. A world whose ring is covered by those chunks, as the ring of 360 segments is, is unchanged. On a longer ring, segments away from the focus and the docks no longer change, a signal that reaches one is lost, and a snapshot saved by an earlier release carries on under the new rule.
+The ring's tier of `heavens-river` now steps only the chunks of segments that hold the focus window or a dock, each run of them closing its river and heat flows on itself, and the rest of the ring stands as it was generated. It used to take in a chunk more beside each of them at every tick, so the cost of a tick grew with the ticks run. A world whose ring is covered by those chunks, as the ring of 360 segments is, is unchanged. On a longer ring, segments away from the focus and the docks no longer change, a signal that reaches one is lost, and a snapshot saved by an earlier release carries on under the new rule.
 
 ## To 8.0
 
