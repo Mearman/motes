@@ -145,6 +145,25 @@ fn stepped_chunks(topo: &TopopolisSpace, segments: u64, focus: u64) -> BTreeSet<
     around.chain(docks).map(|segment| segment / SPARSE_CHUNK_SIZE).collect()
 }
 
+/// The next segment along the ring from `segment`, or back against it, within the run of stepped chunks that holds `segment`: each run closes on itself, so what flows out of one end comes in at the other. On a ring whose chunks are all stepped that is the ring.
+fn neighbour_in_run(stepped: &BTreeSet<u64>, segments: u64, segment: u64, along: bool) -> u64 {
+    let next = if along { (segment + 1) % segments } else { (segment + segments - 1) % segments };
+    if stepped.contains(&(next / SPARSE_CHUNK_SIZE)) {
+        return next;
+    }
+    let chunks = segments.div_ceil(SPARSE_CHUNK_SIZE);
+    let back = if along { chunks - 1 } else { 1 };
+    let mut end = segment / SPARSE_CHUNK_SIZE;
+    while stepped.contains(&((end + back) % chunks)) {
+        end = (end + back) % chunks;
+    }
+    if along {
+        end * SPARSE_CHUNK_SIZE
+    } else {
+        ((end + 1) * SPARSE_CHUNK_SIZE).min(segments) - 1
+    }
+}
+
 fn macro_segment_system(topo: Arc<TopopolisSpace>, params: HeavensRiverParameters) -> SystemSpec {
     let segments = params.segments;
     let river_flow = params.river_flow;
@@ -172,8 +191,8 @@ fn macro_segment_system(topo: Arc<TopopolisSpace>, params: HeavensRiverParameter
             }
         }
 
-        let next_seg = (slot + 1) % segments;
-        let prev_seg = if slot == 0 { segments - 1 } else { slot - 1 };
+        let next_seg = neighbour_in_run(&stepped, segments, slot, true);
+        let prev_seg = neighbour_in_run(&stepped, segments, slot, false);
         let flux_amount = js::round((0.125 * river_flow * diaphragm) / QUANTUM) * QUANTUM;
         if flux_amount > 0.0 {
             mote.transfer(WATER, slot, next_seg, flux_amount)?;

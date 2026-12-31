@@ -2976,6 +2976,412 @@
         }
       ],
       "t": "reporter"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "chunks",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "a": {
+                  "k": "param",
+                  "name": "segments"
+                },
+                "b": 63,
+                "k": "arith",
+                "op": "+"
+              },
+              "b": 64,
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "chunk",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "cell"
+              },
+              "b": 64,
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "assign",
+              "name": "chunk",
+              "value": {
+                "k": "cond",
+                "when": {
+                  "args": [
+                    {
+                      "a": {
+                        "a": {
+                          "a": {
+                            "k": "local",
+                            "name": "chunk"
+                          },
+                          "b": {
+                            "a": {
+                              "k": "local",
+                              "name": "chunks"
+                            },
+                            "b": 1,
+                            "k": "arith",
+                            "op": "-"
+                          },
+                          "k": "arith",
+                          "op": "+"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "chunks"
+                        },
+                        "k": "rem"
+                      },
+                      "b": 64,
+                      "k": "arith",
+                      "op": "*"
+                    }
+                  ],
+                  "k": "call",
+                  "name": "stepped"
+                },
+                "then": {
+                  "a": {
+                    "a": {
+                      "k": "local",
+                      "name": "chunk"
+                    },
+                    "b": {
+                      "a": {
+                        "k": "local",
+                        "name": "chunks"
+                      },
+                      "b": 1,
+                      "k": "arith",
+                      "op": "-"
+                    },
+                    "k": "arith",
+                    "op": "+"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "chunks"
+                  },
+                  "k": "rem"
+                },
+                "otherwise": {
+                  "k": "local",
+                  "name": "chunk"
+                }
+              }
+            }
+          ],
+          "count": 11,
+          "k": "repeat",
+          "var": "pass"
+        }
+      ],
+      "e": {
+        "a": {
+          "k": "local",
+          "name": "chunk"
+        },
+        "b": 64,
+        "k": "arith",
+        "op": "*"
+      },
+      "gives": "number",
+      "id": "run_start",
+      "params": [
+        {
+          "name": "cell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "chunks",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "a": {
+                  "k": "param",
+                  "name": "segments"
+                },
+                "b": 63,
+                "k": "arith",
+                "op": "+"
+              },
+              "b": 64,
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "chunk",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "cell"
+              },
+              "b": 64,
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "assign",
+              "name": "chunk",
+              "value": {
+                "k": "cond",
+                "when": {
+                  "args": [
+                    {
+                      "a": {
+                        "a": {
+                          "a": {
+                            "k": "local",
+                            "name": "chunk"
+                          },
+                          "b": 1,
+                          "k": "arith",
+                          "op": "+"
+                        },
+                        "b": {
+                          "k": "local",
+                          "name": "chunks"
+                        },
+                        "k": "rem"
+                      },
+                      "b": 64,
+                      "k": "arith",
+                      "op": "*"
+                    }
+                  ],
+                  "k": "call",
+                  "name": "stepped"
+                },
+                "then": {
+                  "a": {
+                    "a": {
+                      "k": "local",
+                      "name": "chunk"
+                    },
+                    "b": 1,
+                    "k": "arith",
+                    "op": "+"
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "chunks"
+                  },
+                  "k": "rem"
+                },
+                "otherwise": {
+                  "k": "local",
+                  "name": "chunk"
+                }
+              }
+            }
+          ],
+          "count": 11,
+          "k": "repeat",
+          "var": "pass"
+        }
+      ],
+      "e": {
+        "a": {
+          "fn": "min",
+          "k": "math",
+          "x": {
+            "a": {
+              "a": {
+                "k": "local",
+                "name": "chunk"
+              },
+              "b": 1,
+              "k": "arith",
+              "op": "+"
+            },
+            "b": 64,
+            "k": "arith",
+            "op": "*"
+          },
+          "y": {
+            "k": "param",
+            "name": "segments"
+          }
+        },
+        "b": 1,
+        "k": "arith",
+        "op": "-"
+      },
+      "gives": "number",
+      "id": "run_end",
+      "params": [
+        {
+          "name": "cell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "next",
+          "value": {
+            "a": {
+              "a": {
+                "k": "local",
+                "name": "cell"
+              },
+              "b": 1,
+              "k": "arith",
+              "op": "+"
+            },
+            "b": {
+              "k": "param",
+              "name": "segments"
+            },
+            "k": "rem"
+          }
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "when": {
+          "args": [
+            {
+              "k": "local",
+              "name": "next"
+            }
+          ],
+          "k": "call",
+          "name": "stepped"
+        },
+        "then": {
+          "k": "local",
+          "name": "next"
+        },
+        "otherwise": {
+          "args": [
+            {
+              "k": "local",
+              "name": "cell"
+            }
+          ],
+          "k": "call",
+          "name": "run_start"
+        }
+      },
+      "gives": "number",
+      "id": "along_run",
+      "params": [
+        {
+          "name": "cell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "next",
+          "value": {
+            "a": {
+              "a": {
+                "a": {
+                  "k": "local",
+                  "name": "cell"
+                },
+                "b": {
+                  "k": "param",
+                  "name": "segments"
+                },
+                "k": "arith",
+                "op": "+"
+              },
+              "b": 1,
+              "k": "arith",
+              "op": "-"
+            },
+            "b": {
+              "k": "param",
+              "name": "segments"
+            },
+            "k": "rem"
+          }
+        }
+      ],
+      "e": {
+        "k": "cond",
+        "when": {
+          "args": [
+            {
+              "k": "local",
+              "name": "next"
+            }
+          ],
+          "k": "call",
+          "name": "stepped"
+        },
+        "then": {
+          "k": "local",
+          "name": "next"
+        },
+        "otherwise": {
+          "args": [
+            {
+              "k": "local",
+              "name": "cell"
+            }
+          ],
+          "k": "call",
+          "name": "run_end"
+        }
+      },
+      "gives": "number",
+      "id": "against_run",
+      "params": [
+        {
+          "name": "cell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
     }
   ],
   "rules": [
@@ -4530,20 +4936,14 @@
                         "k": "moteAt",
                         "kind": "segment",
                         "slot": {
-                          "a": {
-                            "a": {
+                          "args": [
+                            {
                               "k": "local",
                               "name": "slot"
-                            },
-                            "b": 1,
-                            "k": "arith",
-                            "op": "+"
-                          },
-                          "b": {
-                            "k": "param",
-                            "name": "segments"
-                          },
-                          "k": "rem"
+                            }
+                          ],
+                          "k": "call",
+                          "name": "along_run"
                         }
                       }
                     },
@@ -4559,34 +4959,14 @@
                         "k": "moteAt",
                         "kind": "segment",
                         "slot": {
-                          "k": "cond",
-                          "otherwise": {
-                            "a": {
+                          "args": [
+                            {
                               "k": "local",
                               "name": "slot"
-                            },
-                            "b": 1,
-                            "k": "arith",
-                            "op": "-"
-                          },
-                          "then": {
-                            "a": {
-                              "k": "param",
-                              "name": "segments"
-                            },
-                            "b": 1,
-                            "k": "arith",
-                            "op": "-"
-                          },
-                          "when": {
-                            "a": {
-                              "k": "local",
-                              "name": "slot"
-                            },
-                            "b": 0,
-                            "k": "cmp",
-                            "op": "=="
-                          }
+                            }
+                          ],
+                          "k": "call",
+                          "name": "against_run"
                         }
                       }
                     }
@@ -5318,7 +5698,7 @@
           "trivia": {
             "b": 1,
             "c": [
-              "Water flows downstream and heat upstream, technology drifts under surveillance, the iris closes under alert, and alerts and monorail loads travel as signals. Only the chunks of the ring that hold the focus window or a dock are stepped; the rest stands as it was generated."
+              "Water flows downstream and heat upstream, technology drifts under surveillance, the iris closes under alert, and alerts and monorail loads travel as signals. Only the chunks of the ring that hold the focus window or a dock are stepped; the rest stands as it was generated. Each run of those chunks closes its flows on itself."
             ]
           }
         }

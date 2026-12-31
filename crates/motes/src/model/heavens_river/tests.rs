@@ -119,6 +119,29 @@ fn erosion_and_population_settle_inside_their_ranges() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn the_focus_window_keeps_its_river_and_heat_however_long_the_ring_runs() -> TestResult {
+    // The focus window of this ring lies inside one stepped chunk with unstepped ones on both sides, so what it holds stays only if the chunk's flows close on themselves.
+    let model = heavens_river()?;
+    let chosen = Values::new().with("segments", 3600.0).with("focusSegment", 1800.0);
+    let mut instance = instantiate(&model, &chosen, 1)?;
+    let chunk = (1792_u64..1856).collect::<Vec<_>>();
+    let held = |ring: &World, field: &str| -> Result<f64> {
+        chunk.iter().try_fold(0.0, |sum, &segment| Ok(sum + ring.read(SEGMENT, segment, field)?))
+    };
+    let water = held(instance.tier(1)?, WATER)?;
+    let heat = held(instance.tier(1)?, HEAT)?;
+    instance.run(1500)?;
+    let ring = instance.tier(1)?;
+    assert_eq!(held(ring, WATER)?.to_bits(), water.to_bits());
+    assert_eq!(held(ring, HEAT)?.to_bits(), heat.to_bits());
+    for segment in 1796..=1804 {
+        let level = ring.read(SEGMENT, segment, WATER)?;
+        assert!(level > 1.0, "segment {segment} holds {level}");
+    }
+    Ok(())
+}
+
 /// The smallest ring, whose dock segments and focus window are woken from the start.
 fn small_ring() -> Values {
     Values::new().with("segments", 360.0).with("focusSegment", 180.0)
