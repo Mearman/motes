@@ -54,7 +54,7 @@ async function answers(
     if (response.type !== "ready") {
       answered();
     }
-  }, load);
+  }, { load });
   await requests.reduce(
     async (earlier, request) =>
       earlier.then(
