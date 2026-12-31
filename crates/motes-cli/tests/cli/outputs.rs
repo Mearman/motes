@@ -118,20 +118,27 @@ fn stop_part_way(mut search: Child, log: &Path) -> TestResult<usize> {
 fn a_search_that_is_stopped_keeps_the_runs_it_finished_and_carries_on_from_them() -> TestResult {
     let directory = scratch("stopped")?;
     let search = start(&directory, &["--out", "log.jsonl", "--csv", "log.csv"])?;
-    let kept = stop_part_way(search, &directory.join("log.jsonl"))?;
+    let kept = stop_part_way(search, &directory.join("log.jsonl.partial"))?;
     assert!(kept < MANY.parse::<usize>()?, "the search was stopped after its last run");
-    assert!(read(&directory, "log.csv")?.starts_with("index,candidate,replicate,seed,"));
+    // Neither file takes its name before it is whole.
+    assert_eq!(listed(&directory)?, ["log.csv.partial", "log.jsonl.partial"]);
+    assert!(read(&directory, "log.csv.partial")?.starts_with("index,candidate,replicate,seed,"));
     let longer = (kept + 5).to_string();
     let budget = ["--budget", longer.as_str()];
     let whole = motes_ok_in(&directory, &words(SEARCH, &budget))?;
-    assert!(whole.starts_with(&read(&directory, "log.jsonl")?), "the log is not the search's own");
-    let resumed = [&budget[..], &["--resume", "log.jsonl"]].concat();
+    let left = read(&directory, "log.jsonl.partial")?;
+    assert!(whole.starts_with(&left), "the log is not the search's own");
+    let resumed = [&budget[..], &["--resume", "log.jsonl.partial"]].concat();
     assert_eq!(motes_ok_in(&directory, &words(SEARCH, &resumed))?, whole);
+    // The name is still free, and the finished log takes the place of what the stopped search left of it.
+    let finished = [&resumed[..], &["--out", "log.jsonl"]].concat();
+    motes_ok_in(&directory, &words(SEARCH, &finished))?;
+    assert_eq!(read(&directory, "log.jsonl")?, whole);
+    assert_eq!(listed(&directory)?, ["log.csv.partial", "log.jsonl"]);
     // The same file can be read and then replaced, which is how a search goes on in place.
-    let in_place = [&resumed[..], &["--out", "log.jsonl", "--force"]].concat();
+    let in_place = [&budget[..], &["--resume", "log.jsonl", "--out", "log.jsonl", "--force"]].concat();
     motes_ok_in(&directory, &words(SEARCH, &in_place))?;
     assert_eq!(read(&directory, "log.jsonl")?, whole);
-    assert_eq!(listed(&directory)?, ["log.csv", "log.jsonl"]);
     Ok(())
 }
 
@@ -147,11 +154,12 @@ fn a_search_that_is_stopped_leaves_the_file_it_was_to_replace_whole() -> TestRes
     let whole = motes_ok_in(&directory, &words(SEARCH, &flags))?;
     let resumed = [&flags[..], &["--resume", "log.jsonl.partial"]].concat();
     assert_eq!(motes_ok_in(&directory, &words(SEARCH, &resumed))?, whole);
-    // What an earlier search left is another search's to keep.
+    // What holds other rows than the finished log is kept, and what the finished log holds every row of goes.
+    std::fs::write(directory.join("log.jsonl.partial-2"), "another search's rows")?;
     let again = [&flags[..], &["--out", "log.jsonl", "--force"]].concat();
     motes_ok_in(&directory, &words(SEARCH, &again))?;
     assert_eq!(read(&directory, "log.jsonl")?, whole);
-    assert_eq!(listed(&directory)?, ["log.jsonl", "log.jsonl.partial"]);
+    assert_eq!(listed(&directory)?, ["log.jsonl", "log.jsonl.partial-2"]);
     Ok(())
 }
 
@@ -179,7 +187,7 @@ fn a_search_that_fails_says_where_its_finished_runs_are() -> TestResult {
     std::fs::write(directory.join("old.jsonl"), "from another day")?;
     let first_four: String = whole.split_inclusive('\n').take(4).collect();
     for (out, force, held) in
-        [("new.jsonl", "", "new.jsonl"), ("old.jsonl", " --force", "old.jsonl.partial")]
+        [("new.jsonl", "", "new.jsonl.partial"), ("old.jsonl", " --force", "old.jsonl.partial")]
     {
         let failed = in_directory(
             &directory,
