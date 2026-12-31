@@ -1,4 +1,4 @@
-//! Tier 1 sparse 1,800,000-segment topopolis ring: zero-RAM untouched chunks, active focus + dock scoping, alternating day/night baffle cycles, sparse conserved transfers, iris diaphragms, and physical light-speed signals.
+//! Tier 1 sparse 1,800,000-segment topopolis ring: zero-RAM untouched chunks, stepping scoped to the chunks of the focus window and the docks, alternating day/night baffle cycles, sparse conserved transfers, iris diaphragms, and physical light-speed signals.
 
 use crate::error::Result;
 use crate::js;
@@ -13,6 +13,7 @@ use crate::topopolis::{
     TopopolisSpec,
 };
 use crate::world::{Signal, SystemSpec, UpdateMode, World, WorldSpec};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// Baseline quantum-aligned heat per segment.
@@ -20,6 +21,8 @@ pub const BASE_SEGMENT_HEAT: f64 = 288.0;
 /// Baseline quantum-aligned river water per segment.
 pub const BASE_SEGMENT_WATER: f64 = 4.0;
 const SEGMENT_SALT_OFFSET: u32 = 0x1010;
+/// The segments on each side of the focus that its focus region holds.
+const FOCUS_RADIUS: u32 = 4;
 
 /// Procedural baseline generator for any segment `0..segments-1` (zero mutation on `&self` reads).
 #[must_use]
@@ -123,7 +126,7 @@ pub fn build_macro_tier(
         systems: vec![macro_system],
     })?;
 
-    world.add_focus(0, params.effective_focus, 4)?;
+    world.add_focus(0, params.effective_focus, FOCUS_RADIUS)?;
     for dock in 0..DOCK_COUNT {
         let seg = topo.dock_segment(dock);
         world.add_focus(dock + 1, seg, 0)?;
@@ -132,14 +135,28 @@ pub fn build_macro_tier(
     Ok((topo, world))
 }
 
+/// The chunks of the ring that are stepped: those holding a segment of the focus region or a dock.
+///
+/// The engine visits every cell of a materialised chunk and its neighbours, so a rule that wrote in each cell visited would materialise a chunk more at every tick and the cost of a tick would grow with the ticks run. Outside these chunks the rule does nothing, which bounds what a tick visits whatever the tick, and the ring stands there as it was generated.
+fn stepped_chunks(topo: &TopopolisSpace, segments: u64, focus: u64) -> BTreeSet<u64> {
+    let radius = u64::from(FOCUS_RADIUS);
+    let around = (0..=radius * 2).map(|offset| (focus + segments + offset - radius) % segments);
+    let docks = (0..DOCK_COUNT).map(|dock| topo.dock_segment(dock));
+    around.chain(docks).map(|segment| segment / SPARSE_CHUNK_SIZE).collect()
+}
+
 fn macro_segment_system(topo: Arc<TopopolisSpace>, params: HeavensRiverParameters) -> SystemSpec {
     let segments = params.segments;
     let river_flow = params.river_flow;
     let tech_drift = params.tech_drift;
     let surv_rate = params.surveillance;
+    let stepped = stepped_chunks(&topo, segments, params.effective_focus);
 
     SystemSpec::active("segment_dynamics", SEGMENT, UpdateMode::Synchronous, 1, move |mote| {
         let slot = mote.slot();
+        if !stepped.contains(&(slot / SPARSE_CHUNK_SIZE)) {
+            return Ok(());
+        }
         let tick = mote.tick();
         let phase = day_phase(slot, tick);
         let diaphragm = mote.get(DIAPHRAGM)?;

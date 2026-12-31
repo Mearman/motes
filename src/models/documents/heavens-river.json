@@ -2824,6 +2824,158 @@
         }
       ],
       "t": "reporter"
+    },
+    {
+      "body": [
+        {
+          "k": "let",
+          "name": "chunk",
+          "value": {
+            "fn": "floor",
+            "k": "math",
+            "x": {
+              "a": {
+                "k": "local",
+                "name": "cell"
+              },
+              "b": 64,
+              "k": "arith",
+              "op": "/"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "found",
+          "value": false
+        },
+        {
+          "body": [
+            {
+              "k": "assign",
+              "name": "found",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "found"
+                },
+                "b": {
+                  "a": {
+                    "fn": "floor",
+                    "k": "math",
+                    "x": {
+                      "a": {
+                        "a": {
+                          "a": {
+                            "a": {
+                              "a": {
+                                "args": [],
+                                "k": "call",
+                                "name": "focus_segment"
+                              },
+                              "b": {
+                                "k": "param",
+                                "name": "segments"
+                              },
+                              "k": "arith",
+                              "op": "+"
+                            },
+                            "b": {
+                              "k": "local",
+                              "name": "offset"
+                            },
+                            "k": "arith",
+                            "op": "+"
+                          },
+                          "b": 4,
+                          "k": "arith",
+                          "op": "-"
+                        },
+                        "b": {
+                          "k": "param",
+                          "name": "segments"
+                        },
+                        "k": "rem"
+                      },
+                      "b": 64,
+                      "k": "arith",
+                      "op": "/"
+                    }
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "chunk"
+                  },
+                  "k": "cmp",
+                  "op": "=="
+                },
+                "k": "or"
+              }
+            }
+          ],
+          "count": 9,
+          "k": "repeat",
+          "var": "offset"
+        },
+        {
+          "body": [
+            {
+              "k": "assign",
+              "name": "found",
+              "value": {
+                "a": {
+                  "k": "local",
+                  "name": "found"
+                },
+                "b": {
+                  "a": {
+                    "fn": "floor",
+                    "k": "math",
+                    "x": {
+                      "a": {
+                        "args": [
+                          {
+                            "k": "local",
+                            "name": "dock"
+                          }
+                        ],
+                        "k": "call",
+                        "name": "dock_segment"
+                      },
+                      "b": 64,
+                      "k": "arith",
+                      "op": "/"
+                    }
+                  },
+                  "b": {
+                    "k": "local",
+                    "name": "chunk"
+                  },
+                  "k": "cmp",
+                  "op": "=="
+                },
+                "k": "or"
+              }
+            }
+          ],
+          "count": 9,
+          "k": "repeat",
+          "var": "dock"
+        }
+      ],
+      "e": {
+        "k": "local",
+        "name": "found"
+      },
+      "gives": "condition",
+      "id": "stepped",
+      "params": [
+        {
+          "name": "cell",
+          "t": "number"
+        }
+      ],
+      "t": "reporter"
     }
   ],
   "rules": [
@@ -4233,6 +4385,32 @@
               }
             },
             {
+              "clauses": [
+                {
+                  "body": [
+                    {
+                      "k": "stop"
+                    }
+                  ],
+                  "when": {
+                    "a": {
+                      "args": [
+                        {
+                          "k": "local",
+                          "name": "slot"
+                        }
+                      ],
+                      "k": "call",
+                      "name": "stepped"
+                    },
+                    "k": "not"
+                  }
+                }
+              ],
+              "k": "if",
+              "otherwise": []
+            },
+            {
               "k": "let",
               "name": "phase",
               "value": {
@@ -5140,7 +5318,7 @@
           "trivia": {
             "b": 1,
             "c": [
-              "Water flows downstream and heat upstream, technology drifts under surveillance, the iris closes under alert, and alerts and monorail loads travel as signals."
+              "Water flows downstream and heat upstream, technology drifts under surveillance, the iris closes under alert, and alerts and monorail loads travel as signals. Only the chunks of the ring that hold the focus window or a dock are stepped; the rest stands as it was generated."
             ]
           }
         }
