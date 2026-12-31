@@ -132,17 +132,15 @@ pub fn file(path: &Path, contents: &[u8], force: bool) -> Result<()> {
 
 /// Where the text of a [`Growing`] file goes.
 enum Place {
-    /// The file itself, which was not there.
-    Made,
     /// A device, which holds nothing to keep or remove.
     Device,
-    /// A file beside the one it replaces once it is whole.
-    Beside { target: PathBuf },
+    /// A file beside the one it becomes once it is whole.
+    Beside { target: PathBuf, replaces: bool },
 }
 
 /// A file written a piece at a time while a command works, so whatever stops the command leaves what was written.
 ///
-/// A new file is written in its place. One that replaces a file grows beside it, under its name and `.partial`, and takes its place only when it is finished, so the file it replaces stays whole until then.
+/// It grows beside the file it is to be, under that name and `.partial`, and takes the name only when it is finished, so a file of the name asked for is always whole and one it replaces stays until then.
 pub struct Growing {
     file: File,
     /// The file the text goes to.
@@ -159,22 +157,25 @@ impl Growing {
     /// [`CliError::Failure`] naming the file when it is there without `force`, or cannot be opened.
     pub fn create(path: &Path, force: bool) -> Result<Self> {
         let failed = |error: std::io::Error| naming(path, &error);
-        if path.is_file() {
-            if !force {
-                return Err(CliError::failure(exists(path)));
-            }
-            // Renaming over a link would replace the link and not the file it leads to.
-            let target =
-                if path.is_symlink() { path.canonicalize().map_err(failed)? } else { path.into() };
-            let (file, at) = beside(&target).map_err(failed)?;
-            return Ok(Self { file, at, place: Place::Beside { target }, written: false });
+        let replaces = path.is_file();
+        if replaces && !force {
+            return Err(CliError::failure(exists(path)));
         }
-        let (file, place) = if path.exists() {
-            (File::options().write(true).open(path).map_err(failed)?, Place::Device)
+        if !replaces && path.exists() {
+            let file = File::options().write(true).open(path).map_err(failed)?;
+            return Ok(Self { file, at: path.into(), place: Place::Device, written: false });
+        }
+        // Renaming over a link would replace the link and not the file it leads to, one that is not there yet included.
+        let target = if !path.is_symlink() {
+            path.into()
+        } else if replaces {
+            path.canonicalize().map_err(failed)?
         } else {
-            (open_new(path).map_err(failed)?, Place::Made)
+            let led = std::fs::read_link(path).map_err(failed)?;
+            path.parent().map_or_else(|| led.clone(), |parent| parent.join(&led))
         };
-        Ok(Self { file, at: path.into(), place, written: false })
+        let (file, at) = beside(&target).map_err(failed)?;
+        Ok(Self { file, at, place: Place::Beside { target, replaces }, written: false })
     }
 
     /// Adds text to the end of the file.
@@ -188,22 +189,32 @@ impl Growing {
         Ok(())
     }
 
-    /// Puts the finished file in its place, saying so on standard error when it replaces one.
+    /// Puts the finished file in its place, saying so on standard error when it replaces one, and removes what stopped commands left beside it of which it holds every byte.
     ///
     /// # Errors
     ///
-    /// [`CliError::Failure`] naming the file when it cannot take the place of the other, or when standard error cannot be written.
+    /// [`CliError::Failure`] naming the file when it cannot take its place, when one was made there since the command began and it may not be replaced, or when standard error cannot be written.
     pub fn finish(self) -> Result<()> {
         let Self { file, at, place, .. } = self;
-        let Place::Beside { target } = place else { return Ok(()) };
+        let Place::Beside { target, replaces } = place else { return Ok(()) };
         // Some systems move no file that is open.
         drop(file);
-        std::fs::metadata(&target)
-            .and_then(|replaced| std::fs::set_permissions(&at, replaced.permissions()))
-            .and_then(|()| std::fs::rename(&at, &target))
-            .map_err(|error| naming(&at, &error))?;
-        writeln!(std::io::stderr().lock(), "motes: replaced {}", target.display())?;
-        Ok(())
+        if replaces {
+            std::fs::metadata(&target)
+                .and_then(|replaced| std::fs::set_permissions(&at, replaced.permissions()))
+                .map_err(|error| naming(&at, &error))?;
+        } else if target.is_file() {
+            return Err(CliError::failure(format!(
+                "{}; {} holds what this command wrote",
+                exists(&target),
+                at.display()
+            )));
+        }
+        std::fs::rename(&at, &target).map_err(|error| naming(&at, &error))?;
+        if replaces {
+            writeln!(std::io::stderr().lock(), "motes: replaced {}", target.display())?;
+        }
+        remove_superseded(&target)
     }
 
     /// Leaves the file as far as it got and returns where it is, or removes one that holds nothing.
@@ -220,7 +231,7 @@ impl Growing {
         if written {
             return Ok(Some(at));
         }
-        at.canonicalize().and_then(std::fs::remove_file).map_err(|error| naming(&at, &error))?;
+        std::fs::remove_file(&at).map_err(|error| naming(&at, &error))?;
         Ok(None)
     }
 }
@@ -229,19 +240,63 @@ fn naming(path: &Path, error: &std::io::Error) -> CliError {
     CliError::failure(format!("{}: {error}", path.display()))
 }
 
-/// Makes the file that grows beside another: `log.jsonl.partial`, or `log.jsonl.partial-2` and so on while an earlier command's is still there.
+/// The names a file grows under beside `target`: `log.jsonl.partial`, then `log.jsonl.partial-2` and so on.
+fn partial(target: &Path, number: u32) -> PathBuf {
+    let mut name = target.file_name().map_or_else(OsString::new, OsString::from);
+    name.push(".partial");
+    if number > 1 {
+        name.push(format!("-{number}"));
+    }
+    target.with_file_name(name)
+}
+
+/// Makes the file that grows beside another, under the first of its names that no earlier command's file still has.
 fn beside(target: &Path) -> std::io::Result<(File, PathBuf)> {
     let mut number = 1_u32;
     loop {
-        let mut name = target.file_name().map_or_else(OsString::new, OsString::from);
-        name.push(".partial");
-        if number > 1 {
-            name.push(format!("-{number}"));
-        }
-        let path = target.with_file_name(name);
+        let path = partial(target, number);
         match File::create_new(&path) {
             Err(error) if error.kind() == ErrorKind::AlreadyExists => number += 1,
             opened => return opened.map(|file| (file, path)),
         }
     }
+}
+
+/// Removes the files stopped commands left beside `target` whose every byte `target` now begins with, as the log of a stopped run of the same command does, and says so. One that holds anything else is kept.
+///
+/// # Errors
+///
+/// [`CliError::Failure`] naming a file that cannot be read or removed, or when standard error cannot be written.
+fn remove_superseded(target: &Path) -> Result<()> {
+    let whole = std::fs::read(target).map_err(|error| naming(target, &error))?;
+    let Some(name) = target.file_name().and_then(std::ffi::OsStr::to_str) else { return Ok(()) };
+    let folder = target.parent().filter(|parent| !parent.as_os_str().is_empty());
+    let prefix = format!("{name}.partial");
+    let entries = std::fs::read_dir(folder.unwrap_or_else(|| Path::new(".")))
+        .map_err(|error| naming(target, &error))?;
+    for entry in entries {
+        let entry = entry.map_err(|error| naming(target, &error))?;
+        let left = entry.file_name();
+        let Some(rest) = left.to_str().and_then(|left| left.strip_prefix(&prefix)) else {
+            continue;
+        };
+        let numbered = rest.strip_prefix('-').is_some_and(|number| number.parse::<u32>().is_ok());
+        if !(rest.is_empty() || numbered) {
+            continue;
+        }
+        let path = target.with_file_name(entry.file_name());
+        let held = std::fs::read(&path).map_err(|error| naming(&path, &error))?;
+        // An empty one can be a command that has only begun.
+        if held.is_empty() || !whole.starts_with(&held) {
+            continue;
+        }
+        std::fs::remove_file(&path).map_err(|error| naming(&path, &error))?;
+        writeln!(
+            std::io::stderr().lock(),
+            "motes: removed {}, whose rows {} holds",
+            path.display(),
+            target.display()
+        )?;
+    }
+    Ok(())
 }

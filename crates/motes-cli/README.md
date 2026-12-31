@@ -154,7 +154,7 @@ The tuning flags are `--levels` for grid, `--population` for genetic, nsga2 and 
 
 Every model run is one line of JSON with its `index` in the log, its `candidate` and `replicate`, the `seed` the model received, the searched `parameters`, the `metrics` and a `link` that opens the run in the web app. The log is a deterministic function of the flags and does not depend on `--jobs`, the number of worker threads. `--out FILE` writes the log to a file instead of standard output, and `--csv FILE` also writes it as CSV.
 
-Each line is written once its run and every run before it have finished, so the log can be read while the search goes on, and a terminal counts the runs of a log that goes to a file. A search that is stopped or fails leaves the lines it wrote, and [`--resume`](#resuming) carries on from them. With `--force` they grow in `FILE.partial` beside the file they are to replace, which stays whole until the search is done.
+Each line is written once its run and every run before it have finished, so the log can be read while the search goes on, and a terminal counts the runs of a log that goes to a file. A search that is stopped or fails leaves the lines it wrote, and [`--resume`](#resuming) carries on from them. Its files grow as `FILE.partial` and take the name `FILE` when the search is done, so a file of that name is always whole, and one `--force` is to replace stays until then. A finished search removes a `.partial` file beside its own whose rows it holds, and keeps any other.
 
 ```console
 $ motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --param size=8 --ticks 5 --budget 2 --seed 3
@@ -191,7 +191,7 @@ $ motes search life --searcher grid --objective alive.min:max --bound alive.min=
 
 ### Resuming
 
-`--resume FILE` reads the log of an earlier run with the same flags, which may be cut short anywhere, in the middle of a line too, and evaluates only the runs it lacks; the result is the log an uninterrupted search writes. To carry on in the same file, name it for both `--resume` and `--out` and add `--force`. A log whose records do not match what the new flags would have run (another seed, other ranges, a different batch size) is refused with an error.
+`--resume FILE` reads the log of an earlier run with the same flags, which may be cut short anywhere, in the middle of a line too, and evaluates only the runs it lacks; the result is the log an uninterrupted search writes. A search that was stopped carries on from its `FILE.partial`: name that for `--resume` and `FILE` for `--out`. To carry on in a finished log, name it for both and add `--force`. A log whose records do not match what the new flags would have run (another seed, other ranges, a different batch size) is refused with an error.
 
 ```console
 $ motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --param size=8 --ticks 5 --budget 10 --out ten.jsonl
