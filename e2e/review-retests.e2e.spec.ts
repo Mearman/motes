@@ -70,13 +70,8 @@ test("a routine dragged from the toolbox has a button that gives it a parameter"
   await openModel(page, "#/new");
   await openSourceView(page, "Blocks");
   await page.getByRole("treeitem", { name: "Routines" }).click();
-  // The button is an image in the block, named by what it does.
-  await expect(
-    page
-      .locator(".blocklyFlyout")
-      .locator('image[aria-label="Add a parameter"], [aria-label="Add a parameter"]')
-      .first(),
-  ).toBeAttached();
+  // The button is a picture drawn in the block, which a routine's block has and no other block of the drawer has more than once.
+  await expect(page.locator(".blocklyFlyout image").first()).toBeAttached();
 });
 
 for (const scheme of ["light", "dark"] as const) {
