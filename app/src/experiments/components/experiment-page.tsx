@@ -24,6 +24,7 @@ import type { EvaluationRecord } from "@mearman/motes-wasm";
 import { DocumentSkeleton, ProblemState } from "../../components/states.tsx";
 import { documentPage } from "../../components/pages.css.ts";
 import { awaitedHeading } from "../../page-heading.ts";
+import { percentDone } from "../../percent-done.ts";
 import { experimentHash, experimentsHash } from "../../route.ts";
 import { codeLanguageOf } from "../../runtime/code-language.ts";
 import { approveCode } from "../../runtime/run-approval.ts";
@@ -69,8 +70,6 @@ import {
 
 const ICON = 16;
 const SMALL_ICON = 14;
-/** The scale of a progress bar. */
-const PERCENT = 100;
 
 /**
  * Keeps the address bar on the experiment as it is edited, replacing the history entry rather than adding one per keystroke, so the address is always a link that reruns it.
@@ -322,7 +321,6 @@ function Workbench(props: {
   const command = commandLine(experiment, appAddress());
   const busy = view.status === "running" || view.status === "paused";
   const total = Math.floor(shown.budget / Math.max(1, shown.replicates)) * shown.replicates;
-  const progress = (PERCENT * view.records.length) / Math.max(1, total);
   const { parameters } = target;
   const space = useMemo(
     // The engine has taken the ranges of a search that has results; those of the form may not fit the model yet.
@@ -483,7 +481,7 @@ function Workbench(props: {
                   animated={view.status === "running"}
                   aria-label="Runs finished"
                   flex={1}
-                  value={progress}
+                  value={percentDone(view.records.length, Math.max(1, total))}
                 />
                 <Text
                   c="dimmed"
@@ -491,7 +489,7 @@ function Workbench(props: {
                   size="xs"
                   style={{ fontVariantNumeric: "tabular-nums" }}
                 >
-                  {Math.round(progress)}%
+                  {percentDone(view.records.length, Math.max(1, total))}%
                 </Text>
               </Group>
             ) : undefined}

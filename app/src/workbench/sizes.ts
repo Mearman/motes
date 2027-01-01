@@ -71,10 +71,6 @@ export const BLOCKS_WORKSPACE_MIN_PX = 240;
 const BLOCKS_CHROME_PX = 36;
 /** The least height of the area the editor's views are drawn in for the blocks to have {@link BLOCKS_WORKSPACE_MIN_PX}, in pixels. */
 export const BLOCKS_PANE_MIN_PX = BLOCKS_WORKSPACE_MIN_PX + BLOCKS_CHROME_PX;
-/** The height the Source view of a phone takes above and below the editor's views, in pixels: the source's header, a touch target high, with the space under it, and the panel's padding, and a margin so that a wider font does not take the blocks below their least height. */
-const PHONE_SOURCE_CHROME_PX = 104;
-/** The least height of a phone's Source view, in pixels, for its blocks to be usable. */
-export const PHONE_BLOCKS_SOURCE_PX = BLOCKS_PANE_MIN_PX + PHONE_SOURCE_CHROME_PX;
 /** The height the bottom panel takes above the editor's views with the source docked in it, in pixels: the panel's tabs, the source header and the source panel's padding, and a margin so that a late font or a wrapped header does not take the blocks below their least height. */
 const BOTTOM_SOURCE_CHROME_PX = 120;
 /** The height the bottom panel is given for the source's blocks, in pixels: when the source is docked there and when the panel is enlarged for them, which a first visit leaves to the user so that the world keeps its share of the stage. */

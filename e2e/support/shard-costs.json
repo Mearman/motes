@@ -139,6 +139,11 @@
     "firefox": 5.2,
     "webkit": 8.5
   },
+  "blocks-drawing.e2e.spec.ts › blocks whose view is resized while they are drawn are all drawn in the end": {
+    "chromium": 24.3,
+    "firefox": 75.1,
+    "webkit": 41.8
+  },
   "blocks-drawing.e2e.spec.ts › the blocks workspace says it is being drawn exactly while it is hidden and inert, and is whole once it says it is not": {
     "chromium": 4.3,
     "firefox": 3.8,
@@ -528,6 +533,26 @@
     "chromium": 1.9,
     "firefox": 3.9,
     "webkit": 4.7
+  },
+  "chosen-view.e2e.spec.ts › a view that cannot be shown in a low window is said, with no button where nothing can make room": {
+    "chromium": 1.6,
+    "firefox": 2.7,
+    "webkit": 3.3
+  },
+  "chosen-view.e2e.spec.ts › every view chosen is shown at 320x568": {
+    "chromium": 2,
+    "firefox": 27.7,
+    "webkit": 15.9
+  },
+  "chosen-view.e2e.spec.ts › every view chosen is shown at 360x640": {
+    "chromium": 2,
+    "firefox": 5.3,
+    "webkit": 5.9
+  },
+  "chosen-view.e2e.spec.ts › every view chosen is shown at 375x667": {
+    "chromium": 2.6,
+    "firefox": 6.6,
+    "webkit": 4
   },
   "chrome-ux.e2e.spec.ts › a model page opens on a phone with no error shown and its panel tabs where they stay": {
     "chromium": 1.6,
@@ -4359,10 +4384,25 @@
     "firefox": 3.1,
     "webkit": 4.8
   },
+  "seek-progress.e2e.spec.ts › a run that ends while its button has the focus says it got there and gives the focus to Play": {
+    "chromium": 50.3,
+    "firefox": 74.4,
+    "webkit": 68.1
+  },
+  "seek-progress.e2e.spec.ts › stopping a run by keyboard says where it stopped and gives the focus to Play": {
+    "chromium": 2.2,
+    "firefox": 42.5,
+    "webkit": 3
+  },
   "seek-progress.e2e.spec.ts › the progress of a long run to a link's tick is laid over the stage, which keeps its box whether it shows or not, and its button stops the run": {
     "chromium": 6,
     "firefox": 8,
     "webkit": 10
+  },
+  "seek-progress.e2e.spec.ts › while a link's run to its tick goes on, the page says it is running, at the tick it has reached, and the bar says a whole percentage": {
+    "chromium": 2.3,
+    "firefox": 4.1,
+    "webkit": 3.4
   },
   "settle.e2e.spec.ts › the box guard gives up on a page that never holds still once it has seen its limit of frames": {
     "chromium": 0.2,
@@ -6998,5 +7038,10 @@
     "chromium": 1.6,
     "firefox": 3.6,
     "webkit": 4
+  },
+  "wrapped-buttons.e2e.spec.ts › a button whose words wrap on the narrowest phone has room above and below them": {
+    "chromium": 1.1,
+    "firefox": 2.2,
+    "webkit": 13
   }
 }

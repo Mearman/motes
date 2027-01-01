@@ -235,20 +235,21 @@ export function useRunner(language: CodeLanguage): {
   );
 
   // The workbench's status bar and command palette read the simulation through the status store, since the viewer that owns this hook is one component among the panes.
-  const { error, failure, frame } = snapshot;
+  const { error, failure, frame, seeking } = snapshot;
   useEffect(() => {
     setRunState(
       {
         error,
         failure,
         playing: frame?.playing === true && error === undefined,
+        reached: seeking?.tick,
         seed,
         tick: frame?.tick,
         values,
       },
       { digestAt: digests.at, send },
     );
-  }, [digests, error, failure, frame, seed, send, values]);
+  }, [digests, error, failure, frame, seed, seeking, send, values]);
   useEffect(
     () => () => {
       setRunState(undefined, undefined);

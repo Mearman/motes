@@ -208,11 +208,19 @@ export const centred = style({
   padding: vars.spacing.xl,
 });
 
-/** A button whose words name what it opens, a model's title among them: they wrap where the window is narrower than they are, since a button otherwise keeps them on one line and cuts them off. */
+/** The space above and below the words of a button that wraps them, in pixels. */
+const WRAPPED_PADDING_PX = 4;
+
+/** A button whose words name what it opens, a model's title among them: they wrap where the window is narrower than they are, since a button otherwise keeps them on one line and cuts them off. Wrapped words fill the button's fixed height, so the padding keeps them off its edges. */
 export const wrappingButton = style({
   // The doubled class outranks the fixed height and the one line Mantine gives a button.
   selectors: {
-    "&&": { height: "auto", maxWidth: "100%", minHeight: "var(--button-height)" },
+    "&&": {
+      height: "auto",
+      maxWidth: "100%",
+      minHeight: "var(--button-height)",
+      paddingBlock: rem(WRAPPED_PADDING_PX),
+    },
   },
 });
 

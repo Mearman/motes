@@ -1,6 +1,8 @@
 import { rem } from "@mantine/core";
 import { style } from "@vanilla-extract/css";
 import { SELECTED_EDGE } from "../theme/controls.css.ts";
+import { PHONE_QUERY } from "../theme/touch-targets.css.ts";
+import { BLOCKS_PANE_MIN_PX } from "../workbench/sizes.ts";
 import { vars, workbench } from "../theme/theme.ts";
 
 /** The editor fills its box: the bar of view toggles above the views, measured by its own width. */
@@ -12,6 +14,8 @@ export const documentEditor = style({
   isolation: "isolate",
   minHeight: 0,
   minWidth: 0,
+  // A phone's editor is never shorter than what it holds: see `paneRowForBlocks`.
+  "@media": { [PHONE_QUERY]: { minHeight: "auto" } },
 });
 
 /** The bar above the views: the toggles, or the switcher when only one view fits. */
@@ -69,6 +73,11 @@ export const paneRow = style({
   display: "flex",
   flex: 1,
   minHeight: 0,
+});
+
+/** The row of an editor whose blocks need height, beside {@link paneRow}. A phone has no panel to enlarge, so there the row keeps the blocks' height itself, whatever the header above it takes, and the page's column scrolls. The size containment keeps a long program out of the least height of everything around the row, which would otherwise grow to hold it whole instead of letting the code view scroll. */
+export const paneRowForBlocks = style({
+  "@media": { [PHONE_QUERY]: { contain: "size", minHeight: rem(BLOCKS_PANE_MIN_PX) } },
 });
 
 /** What a view says under itself, whole however long. */

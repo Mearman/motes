@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
+import { nextFrame } from "./support/settle.ts";
 
 /** Run before the page's own scripts: records, at every change of the blocks workspace's host, whether it says it is being drawn and whether it is hidden or inert, so a check reads every state the draw passed through and not only the last. */
 const RECORD_HOST_STATES = `
@@ -71,4 +72,32 @@ test("the blocks workspace says it is being drawn exactly while it is hidden and
   await expect(
     host.locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas .blocklyBlock").first(),
   ).toBeVisible();
+});
+
+/** A model whose blocks take seconds to draw, so a window resized while they are drawn takes the view down part way. */
+const LARGE_MODEL = "#/model/heavens-river";
+/** The window's widths a reader turns through, which take the blocks view down and put it up again. */
+const RESIZES = [{ height: 667, width: 375 }, WINDOW, { height: 568, width: 320 }, WINDOW] as const;
+
+test("blocks whose view is resized while they are drawn are all drawn in the end", async ({
+  page,
+}) => {
+  await page.setViewportSize(WINDOW);
+  await page.goto(`/${LARGE_MODEL}`);
+  const host = page.locator('div[role="region"][aria-label="Block workspace"]');
+  const blocks = page.locator(".blocklyDraggable");
+  await expect(host).toHaveAttribute("data-drawing", "false", { timeout: PAGE_OPEN_MS });
+  const whole = await blocks.count();
+  await page.reload();
+  await expect(host).toHaveAttribute("data-drawing", /^(?:true|rest)$/u, { timeout: PAGE_OPEN_MS });
+  await RESIZES.reduce<Promise<void>>(async (previous, size) => {
+    await previous;
+    await page.setViewportSize(size);
+    // Two frames at each size, which is what lays the page out there.
+    await nextFrame(page);
+    await nextFrame(page);
+  }, Promise.resolve());
+  // A count read before the workspace says it is whole is of a draw still under way.
+  await expect(host).toHaveAttribute("data-drawing", "false", { timeout: PAGE_OPEN_MS });
+  await expect(blocks).toHaveCount(whole);
 });

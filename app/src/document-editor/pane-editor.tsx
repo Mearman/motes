@@ -23,6 +23,7 @@ import {
   paneBar,
   paneFrame,
   paneRow,
+  paneRowForBlocks,
   splitButton,
   viewToggle,
   viewToggles,
@@ -433,8 +434,16 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
       </Button>
     </Tooltip>
   );
-  const enlarge =
-    blocksHeld && chosen.includes("blocks") && onEnlarge !== undefined ? (
+  // A view chosen and not shown is always said, with the button that makes room where the editor's place can grow.
+  let enlarge: ReactNode;
+  if (blocksHeld && chosen.includes("blocks") && onEnlarge === undefined) {
+    enlarge = (
+      <Text c="dimmed" role="status" size="xs">
+        The blocks need a taller window.
+      </Text>
+    );
+  } else if (blocksHeld && chosen.includes("blocks") && onEnlarge !== undefined) {
+    enlarge = (
       <Button
         leftSection={<IconArrowsVertical aria-hidden size={BUTTON_ICON} />}
         onClick={() => {
@@ -445,7 +454,8 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
       >
         Enlarge the panel for the blocks
       </Button>
-    ) : undefined;
+    );
+  }
   const bar = (
     <>
       {control}
@@ -466,7 +476,7 @@ export function PaneEditor(props: PaneEditorProps): ReactElement {
       role="region"
     >
       {renderBar === undefined ? <div className={paneBar}>{bar}</div> : renderBar(bar)}
-      <div className={paneRow} ref={ref}>
+      <div className={blocksNeedHeight ? `${paneRow} ${paneRowForBlocks}` : paneRow} ref={ref}>
         {drawn.map((pane, index) => {
           const next = drawn[index + 1];
 

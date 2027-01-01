@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { BLOCKLY_MEDIA_DIRECTORY } from "../offline/paths.ts";
+import { percentDone } from "../percent-done.ts";
 import { BLOCKS_THEMES } from "../theme/blockly-theme.ts";
 import {
   blocksView,
@@ -217,7 +218,6 @@ const TOOL_ACTIONS: Readonly<Record<ToolAction, (session: DocumentSession) => vo
 
 /** The width of the bar that shows the share of the hats drawn above the words that say so, in pixels. A bar that only fills, never animates, costs the draw nothing: a spinner or a pulsing skeleton repaints every frame of a draw that blocks the page. */
 const BAR_WIDTH_PX = 160;
-const PERCENT = 100;
 /** What the workspace says while its blocks are drawn. */
 const DRAWING_WORDS = "Drawing the blocks";
 
@@ -900,7 +900,7 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
             <Progress
               aria-hidden
               size="sm"
-              value={(progress.done / progress.total) * PERCENT}
+              value={percentDone(progress.done, progress.total)}
               {...(progress.shown
                 ? { className: drawingRestBar, radius: 0, w: "100%" }
                 : { w: BAR_WIDTH_PX })}

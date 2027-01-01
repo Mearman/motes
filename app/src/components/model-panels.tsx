@@ -201,6 +201,8 @@ export function LayersPanel(props: LayersPanelProps): ReactElement {
 interface InspectorPanelProps {
   readonly model: ViewedModel;
   readonly frame: FrameResponse | undefined;
+  /** The tick a move under way has reached, said in place of the frame's until there is a frame. */
+  readonly reached?: number | undefined;
   /** What the world's space is, once the system is built. */
   readonly space: SpaceKind | undefined;
   readonly seed: number;
@@ -277,6 +279,7 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
     model,
     onClearReadout,
     onPickCell,
+    reached,
     readout,
     renderWork,
     seed,
@@ -289,11 +292,13 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
   const metrics = Object.entries(frame?.metrics ?? {}).map(
     ([name, value]) => [name, formatMetric(value)] as const,
   );
+  // What stands for a reading the first frame brings.
+  const waiting = reached === undefined ? "Building" : "Running";
   const worldRows: (readonly [string, ReactNode])[] = [
     ["Model", model.title],
-    ["Tick", frame === undefined ? "Building" : String(frame.tick)],
+    ["Tick", String(frame?.tick ?? reached ?? waiting)],
     ["Seed", String(seed)],
-    ["Space", space === undefined ? "Building" : spaceName(space)],
+    ["Space", space === undefined ? waiting : spaceName(space)],
     ...(topopolis === undefined
       ? []
       : ([["Segments", topopolis.segments.toLocaleString("en-GB")]] as const)),
@@ -303,7 +308,7 @@ export function InspectorPanel(props: InspectorPanelProps): ReactElement {
     [
       "Digest",
       frame === undefined ? (
-        "Building"
+        waiting
       ) : (
         <Group align="center" gap={4} wrap="nowrap">
           <Code className={inspectorDigest}>{frame.digest}</Code>

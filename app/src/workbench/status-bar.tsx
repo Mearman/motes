@@ -46,7 +46,7 @@ function describeRun(run: RunState | undefined): string {
   }
   // A run has a tick once its first frame is drawn: until then its model is being built, and there is nothing to have paused.
   if (run.tick === undefined) {
-    return "Building";
+    return run.reached === undefined ? "Building" : "Running to tick";
   }
 
   return run.playing ? "Playing" : "Paused";
@@ -64,6 +64,8 @@ export function StatusBar(): ReactElement {
   const scheme = useComputedColorScheme("dark");
   const other = scheme === "dark" ? "light" : "dark";
   const runText = describeRun(run);
+  // Before the first frame the only tick there is is the one a move to a later tick has reached.
+  const tick = run?.tick ?? run?.reached;
   // What the bar says of the model, from what a reader needs most to what they need least: the last goes first where the bar runs short.
   const facts = [
     { name: "model", text: model?.title },
@@ -71,9 +73,9 @@ export function StatusBar(): ReactElement {
       name: "tick",
       // The tick of an earlier version of a model that did not start is no tick of this one.
       text:
-        run?.tick === undefined || didNotStart(run)
+        run === undefined || tick === undefined || didNotStart(run)
           ? undefined
-          : `Tick ${run.tick.toLocaleString("en-GB")}`,
+          : `Tick ${tick.toLocaleString("en-GB")}`,
     },
     { name: "seed", text: run?.seed === undefined ? undefined : `Seed ${String(run.seed)}` },
     { name: "engine", text: model === undefined ? undefined : `Engine v${String(model.engine)}` },
