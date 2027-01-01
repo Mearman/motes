@@ -2,7 +2,7 @@ name: CI
 
 # Every check, the GitHub Pages deployment, the release and the publishing of every package, in one workflow: the registries' trusted publishers name this file.
 #
-# A pull request runs the checks and builds and smoke-tests every package at a stand-in version, publishing nothing. A push to main runs the checks, deploys the app to Pages and, when the eligibility job allows (a releasable conventional commit since the last release and the minimum interval since it, which keeps releases below crates.io's per-crate daily cap), lets semantic-release cut the next tag and GitHub Release from the conventional commits since the last tag. A scheduled run does the same as a best-effort catch-up and never waits; GitHub may delay or drop it, so nothing depends on it. When a run cuts a tag, the same run builds every package from that tag, smoke-tests the packed artefacts and publishes them: the crate `motes` then the command line `motes-cli` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` then `@mearman/motes` to npm. A tag pushed with GITHUB_TOKEN starts no workflow, which is why the publishing runs here rather than on the tag.
+# A pull request runs the checks and builds and smoke-tests every package at a stand-in version, publishing nothing. A push to main runs the checks, deploys the app to Pages and, when the eligibility job allows (a releasable conventional commit since the last release and the minimum interval since it, which keeps releases below crates.io's per-crate daily cap), lets semantic-release cut the next tag and GitHub Release from the conventional commits since the last tag. A scheduled run does the same as a best-effort catch-up and never waits; GitHub may delay or drop it, so nothing depends on it. When a run cuts a tag, the same run builds every package from that tag, smoke-tests the packed artefacts and publishes them: the crate `motes` then the command line `motes-cli` to crates.io, the wheels and sdist of `motes` to PyPI, and `@mearman/motes-wasm` then `@mearman/motes` to npm, and attaches the command line binaries to the GitHub release. A tag pushed with GITHUB_TOKEN starts no workflow, which is why the publishing runs here rather than on the tag.
 #
 # A manual run (`gh workflow run ci.yml --ref main -f tag=v1.2.3`) builds and publishes that existing tag again and skips the checks and the release, which already passed for it; each publish skips a version its registry already holds, so the run finishes what an earlier one left unpublished. A manual run with no tag runs the checks and the release as a push to main would, then publishes whatever tag the release cuts. Nothing is committed back: the tag is the version.
 
@@ -1151,10 +1151,73 @@ jobs:
           path: ${{ runner.temp }}/facade/*.tgz
           if-no-files-found: error
 
+  # The command line as a binary for the GitHub release, built on each system it is for, so nobody needs a Rust toolchain to try it. The Linux binaries are linked statically against musl and the Windows one against its C runtime, so each runs on its system as it is. Every binary prints the digests of two worlds, which the smoke test holds to be the same.
+  cli-binaries:
+    name: Command line binary (${{ matrix.target }})
+    needs: version
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-15-intel }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.ref }}
+      - run: rustup toolchain install && rustup target add "$TARGET"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: cli-${{ matrix.target }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: node scripts/stamp-version.ts "$TAG"
+      - run: cargo build --release --locked --package motes-cli --target "$TARGET"
+        env:
+          RUSTFLAGS: ${{ contains(matrix.target, 'windows') && '-C target-feature=+crt-static' || '' }}
+      - name: Check the binary and take its digests
+        run: |
+          binary="target/$TARGET/release/motes"
+          test "$("$binary" --version)" = "motes ${TAG#v}"
+          mkdir -p dist digests
+          { "$binary" digest life; "$binary" digest heavens-river --ticks 20; } | tr -d '\r' > "digests/$TARGET.txt"
+      - name: Pack the binary with the licence
+        run: |
+          name="motes-$TAG-$TARGET"
+          mkdir "$name"
+          cp LICENSE crates/motes-cli/README.md "$name/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "target/$TARGET/release/motes.exe" "$name/"
+            7z a "dist/$name.zip" "$name" > /dev/null
+          else
+            cp "target/$TARGET/release/motes" "$name/"
+            tar --create --gzip --file "dist/$name.tar.gz" "$name"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-cli-${{ matrix.target }}
+          path: |
+            dist/*
+            digests/*
+          if-no-files-found: error
+
   # The built release artefacts, installed into clean projects as a user would, must agree before any is published.
   release-smoke:
     name: Release clean-consumer smoke test
-    needs: [version, crate, wheels, sdist, npm, facade]
+    needs: [version, crate, wheels, sdist, npm, facade, cli-binaries]
     if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -1183,6 +1246,37 @@ jobs:
           name: release-wheel-linux-x86_64
           path: ${{ runner.temp }}/wheels
       - run: scripts/consumer-smoke.sh "$RUNNER_TEMP"/npm/*.tgz "$RUNNER_TEMP"/facade/*.tgz "$RUNNER_TEMP/wheels"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-cli-*
+          path: ${{ runner.temp }}/cli
+          merge-multiple: true
+      - name: Check every command line binary computes the same worlds
+        run: |
+          cd "$RUNNER_TEMP/cli/digests"
+          test "$(cat ./*.txt | sort -u | wc -l)" -eq 2 || { tail -n +1 ./*.txt; exit 1; }
+
+  # Attaches the command line binaries and their checksums to the GitHub release the tag has. A run on a tag published before replaces the assets with the ones it built.
+  publish-cli-binaries:
+    name: Attach the command line binaries to the release
+    needs: [version, release-smoke]
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-cli-*
+          path: cli
+          merge-multiple: true
+      - run: sha256sum -- * > SHA256SUMS
+        working-directory: cli/dist
+      - run: gh release upload "$TAG" cli/dist/* --clobber --repo "$GITHUB_REPOSITORY"
 
   # Each publish job skips a version its registry already holds, so a manual run on an existing tag publishes only what an earlier run left unpublished.
   publish-crate:
