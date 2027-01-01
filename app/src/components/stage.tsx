@@ -50,6 +50,8 @@ import { plotHeight, STAGE_PLOT_CHROME_PX } from "./plot-sizes.ts";
 import { HexCanvas } from "./hex-canvas.tsx";
 import { PixelCanvas } from "./pixel-canvas.tsx";
 import { LoadingLabel } from "./states.tsx";
+import { advanceRun, runWords } from "../run-said.ts";
+import type { RunSaid } from "../run-said.ts";
 import { readoutText } from "./world-view/view-model.ts";
 import type { Readout } from "./world-view/view-model.ts";
 import {
@@ -208,22 +210,13 @@ interface StageProps {
  * @returns The words, empty before any run.
  */
 function useRunSaid(seeking: StageState["seeking"], tick: number | undefined): string {
-  const [run, setRun] = useState<{ readonly target: number; readonly ended?: number }>();
-  if (seeking !== undefined) {
-    if (run?.target !== seeking.target || run.ended !== undefined) {
-      setRun({ target: seeking.target });
-    }
-  } else if (run !== undefined && run.ended === undefined && tick !== undefined) {
-    setRun({ ended: tick, target: run.target });
-  }
-  if (run === undefined) {
-    return "";
-  }
-  if (run.ended === undefined) {
-    return `Running to tick ${run.target.toLocaleString("en-GB")}.`;
+  const [run, setRun] = useState<RunSaid>();
+  const next = advanceRun(run, seeking, tick);
+  if (next !== run) {
+    setRun(next);
   }
 
-  return `${run.ended === run.target ? "Reached" : "Stopped at"} tick ${run.ended.toLocaleString("en-GB")}.`;
+  return runWords(next);
 }
 
 /** What {@link SeekProgress} shows and does. */
@@ -759,7 +752,13 @@ export function Stage(props: StageProps): ReactElement {
               <Text component="p" data-testid="metrics" role="status" size="sm">
                 <span className={metricPill}>
                   <span className={metricKey}>Tick</span>{" "}
-                  <span className={metricVal}>{reached}</span>
+                  {/* The ticks a run to a tick passes are left out of what is read, as of the bar, so the strip is not read out at every report. */}
+                  <span
+                    aria-hidden={state.seeking === undefined ? undefined : true}
+                    className={metricVal}
+                  >
+                    {reached}
+                  </span>
                 </span>
                 {Object.entries(frame?.metrics ?? {}).map(([name, value]) => (
                   <span className={metricPill} key={name}>

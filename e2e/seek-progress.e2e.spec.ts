@@ -73,6 +73,10 @@ test("while a link's run to its tick goes on, the page says it is running, at th
     "Running to tick",
   );
   await expect(page.getByText(/Building/u)).toHaveCount(0);
+  // The strip of metrics is a live region, so the tick it shows is kept from what is read while the run reports it at every step.
+  await expect(page.getByTestId("metrics").locator('[aria-hidden="true"]')).toHaveText(
+    /^[1-9]\d*$/u,
+  );
   const bar = progress.getByRole("progressbar");
   await expect(bar).toHaveAttribute("aria-valuenow", /^\d+$/u);
   await expect(bar).toHaveAttribute("aria-valuetext", /^\d+%$/u);
@@ -85,6 +89,7 @@ test("stopping a run by keyboard says where it stopped and gives the focus to Pl
   await progress.getByRole("button", { name: "Stop here" }).press("Enter");
   await expect(progress).toBeHidden({ timeout: SHOWN_MS });
   await expect(page.getByTestId("run-said")).toHaveText(/^Stopped at tick [\d,]+\.$/u);
+  await expect(page.getByTestId("metrics").locator('[aria-hidden="true"]')).toHaveCount(0);
   await expect(page.getByRole("button", { exact: true, name: "Play" })).toBeFocused();
 });
 
