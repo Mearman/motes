@@ -451,12 +451,17 @@ class DocumentSession {
       this.onProgress?.({ done: drawing.done, shown: !this.hidden, total: drawing.total });
     };
     progress();
+    // Reporting progress and framing flush React, which commits whatever else is pending: a window resized meanwhile can take this view down in the middle of a step, and a dropped drawing must not be drawn into the workspace it disposed.
+    const dropped = (): boolean => this.pending?.drawing !== drawing;
     const run = (): void => {
       const started = performance.now();
       drawing.step();
       if (drawing.whole) {
         // React takes the progress away in a task after this one, so until then it says that every hat is drawn, not all but the last.
         progress();
+        if (dropped()) {
+          return;
+        }
         this.completed(document);
 
         return;
@@ -465,6 +470,9 @@ class DocumentSession {
         this.show();
       }
       progress();
+      if (dropped()) {
+        return;
+      }
       this.cancelStep =
         performance.now() - started > PAINT_AFTER_STEP_MS
           ? afterPaint(run)
