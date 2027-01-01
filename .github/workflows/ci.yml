@@ -1273,6 +1273,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    # Two runs on one tag take their turns, so one never deletes the checksums the other has just put back.
+    concurrency:
+      group: cli-binaries-${{ needs.version.outputs.tag }}
+      cancel-in-progress: false
     env:
       TAG: ${{ needs.version.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
@@ -1282,10 +1286,11 @@ jobs:
           pattern: release-cli-*
           path: cli
           merge-multiple: true
-      # The checksums are taken away first and put back last, so a run cut short leaves no manifest, which a downloader sees, and never one that names other archives than the release holds.
+      # The checksums are taken away first and put back last, so a run cut short leaves no manifest, which a downloader sees, and never one that names other archives than the release holds. A release that cannot be read stops the job before anything is uploaded: only a list without the checksums in it means there is nothing to take away.
       - name: Take away the checksums of the archives being replaced
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx SHA256SUMS; then
+          assets="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          if grep -qx SHA256SUMS <<< "$assets"; then
             gh release delete-asset "$TAG" SHA256SUMS --yes --repo "$GITHUB_REPOSITORY"
           fi
       - run: gh release upload "$TAG" cli/dist/* --clobber --repo "$GITHUB_REPOSITORY"
