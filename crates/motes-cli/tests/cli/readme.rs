@@ -132,7 +132,9 @@ fn every_flag_of_every_command_is_in_its_readme_reference_table() {
 
 /// The version a token names when it is a release tag such as `v1.2.3`.
 fn tag(token: &str) -> Option<[u64; 3]> {
-    let mut parts = token.strip_prefix('v')?.split('.').map(str::parse::<u64>);
+    // A tag that ends a sentence has its full stop after it.
+    let mut parts =
+        token.trim_end_matches('.').strip_prefix('v')?.split('.').map(str::parse::<u64>);
     let version = [parts.next()?.ok()?, parts.next()?.ok()?, parts.next()?.ok()?];
     parts.next().is_none().then_some(version)
 }
@@ -159,4 +161,11 @@ fn the_install_section_names_no_release_that_has_no_binaries() -> TestResult {
         .collect();
     assert!(early.is_empty(), "{early:?} names a release with no binaries");
     Ok(())
+}
+
+#[test]
+fn a_tag_is_read_through_the_full_stop_that_ends_its_sentence() {
+    assert_eq!(tag("v1.2.3."), Some([1, 2, 3]));
+    assert_eq!(tag("v1.2.3"), Some([1, 2, 3]));
+    assert_eq!(tag("v1.2"), None);
 }

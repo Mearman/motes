@@ -8,8 +8,16 @@ const ALWAYS = "Opening a link another release made";
 const RELEASE = /^To (\d+\.\d+)$/u;
 /** The release a change came with, which its heading ends with. */
 const CAME_WITH = /\((\d+\.\d+)\.\d+\)$/u;
-/** The sections written before headings named their release, which keep the headings they have. */
-const BEFORE_HEADINGS_NAMED_RELEASES: ReadonlySet<string> = new Set(["7.0", "6.2", "6.0"]);
+/** The headings written before headings named their release, which keep what they say: a heading added since names its release. */
+const BEFORE_HEADINGS_NAMED_RELEASES: ReadonlySet<string> = new Set([
+  "The command line keeps a file that exists",
+  "Models have new defaults",
+  "Four models follow other rules",
+  "Links",
+  "The validator refuses more documents the engine could not run",
+  "Python 3.9 is no longer supported",
+  "Worlds built with the model API, coming from 5.12 or earlier",
+]);
 
 const notes = readFileSync(join(import.meta.dirname, "..", "docs", "upgrading.md"), "utf8");
 
@@ -31,9 +39,12 @@ test("every note of a change names its release, under the section of that releas
   }
   const unnamed = headings.filter(
     ({ section: within, title }) =>
-      within !== "" && !BEFORE_HEADINGS_NAMED_RELEASES.has(within) && !CAME_WITH.test(title),
+      within !== "" && !BEFORE_HEADINGS_NAMED_RELEASES.has(title) && !CAME_WITH.test(title),
   );
   expect(unnamed.map(({ title }) => title)).toEqual([]);
+  // A heading that is named there and is gone or has been given its release is a name left in the list.
+  const titles = new Set(headings.map(({ title }) => title));
+  expect([...BEFORE_HEADINGS_NAMED_RELEASES].filter((title) => !titles.has(title))).toEqual([]);
   for (const { section: within, title } of headings) {
     const named = CAME_WITH.exec(title)?.[1];
     expect(named === undefined || named === within, title).toBe(true);

@@ -25,8 +25,10 @@ describe("the command line binaries attached to a release", () => {
       .filter((line) => line.includes("gh release view"));
 
     expect(lookups).toHaveLength(1);
-    // A lookup in a condition or a pipeline has its failure read as an answer, so only an assignment, which the shell's `-e` stops on, is one.
-    expect(lookups[0]?.trim()).toMatch(/^[a-z]+="\$\(gh release view /u);
+    // A lookup in a condition or a pipeline, or followed by anything that keeps it from failing, has its failure read as an answer, so only a bare assignment, which the shell's `-e` stops on, is one.
+    expect(lookups[0]?.trim()).toMatch(/^[a-z]+="\$\(gh release view [^|;&]*\)"$/u);
+    const step = commands().find((command) => command.includes("gh release view")) ?? "";
+    expect(step).not.toMatch(/\|\||set \+e/u);
   });
 
   it("puts the checksums back last, after every archive", () => {
