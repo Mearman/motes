@@ -39,7 +39,9 @@ test("every note of a change names its release, under the section of that releas
   }
   const unnamed = headings.filter(
     ({ section: within, title }) =>
-      within !== "" && !BEFORE_HEADINGS_NAMED_RELEASES.has(`${within}|${title}`) && !CAME_WITH.test(title),
+      within !== "" &&
+      !BEFORE_HEADINGS_NAMED_RELEASES.has(`${within}|${title}`) &&
+      !CAME_WITH.test(title),
   );
   expect(unnamed.map(({ title }) => title)).toEqual([]);
   // A heading that is named there and is gone or has been given its release is a name left in the list.
