@@ -65,7 +65,7 @@ impl Row {
 ///
 /// [`CliError::Failure`] when the file cannot be read or a line is not a row, naming the line.
 pub fn read(path: &Path) -> Result<Vec<(String, Row)>> {
-    rows(path, &load(path)?)
+    rows(path, decoded(path, &load(path)?)?)
 }
 
 /// What every row begins with, which tells a row cut short from a file that is no log.
@@ -77,17 +77,24 @@ const ROW_START: &str = "{\"index\":";
 ///
 /// As [`read`], except for a last line cut short.
 pub fn read_unfinished(path: &Path) -> Result<(Vec<(String, Row)>, bool)> {
-    let text = load(path)?;
-    let ends = text.rfind('\n').map_or(0, |at| at + 1);
-    let (whole, last) = text.split_at(ends);
+    let bytes = load(path)?;
+    // The cut can fall inside a character, so only what precedes the last line is decoded before it is known to be cut short.
+    let ends = bytes.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
+    let (whole, last) = bytes.split_at(ends);
+    let start = ROW_START.as_bytes();
     let cut_short = !last.is_empty()
-        && (last.starts_with(ROW_START) || ROW_START.starts_with(last))
-        && serde_json::from_str::<Row>(last).is_err();
-    Ok((rows(path, if cut_short { whole } else { &text })?, cut_short))
+        && (last.starts_with(start) || start.starts_with(last))
+        && !std::str::from_utf8(last).is_ok_and(|text| serde_json::from_str::<Row>(text).is_ok());
+    let kept = if cut_short { whole } else { &bytes[..] };
+    Ok((rows(path, decoded(path, kept)?)?, cut_short))
 }
 
-fn load(path: &Path) -> Result<String> {
-    std::fs::read_to_string(path)
+fn load(path: &Path) -> Result<Vec<u8>> {
+    std::fs::read(path).map_err(|error| CliError::failure(format!("{}: {error}", path.display())))
+}
+
+fn decoded<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str> {
+    std::str::from_utf8(bytes)
         .map_err(|error| CliError::failure(format!("{}: {error}", path.display())))
 }
 

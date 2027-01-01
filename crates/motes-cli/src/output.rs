@@ -1,7 +1,9 @@
 //! Writing what a command gives: every command prints and saves through here, so a closed pipe is reported as an error instead of a panic, and no file is replaced unless `--force` says to.
 
 use crate::error::{CliError, Result};
+use crate::run::fnv1a64;
 use serde::Serialize;
+use std::borrow::Cow;
 use std::ffi::OsString;
 use std::fs::File;
 use std::io::{ErrorKind, Write};
@@ -146,6 +148,39 @@ struct Behind {
     matched: usize,
 }
 
+/// How far the growing file has got in holding all of what a stopped command left.
+enum Progress {
+    /// It holds something else, so the stopped command's rows are another search's.
+    Diverged,
+    /// It holds the start of them only.
+    Short,
+    /// It holds every one of them.
+    Whole,
+}
+
+impl Behind {
+    /// Takes in the text the growing file was given since the last call, or all it holds at the first.
+    fn advance(&mut self, text: &[u8]) -> Progress {
+        let Some(rest) = self.held.get(self.matched..) else { return Progress::Diverged };
+        let shared = rest.len().min(text.len());
+        if rest.get(..shared) != text.get(..shared) {
+            return Progress::Diverged;
+        }
+        self.matched += shared;
+        if self.matched < self.held.len() { Progress::Short } else { Progress::Whole }
+    }
+}
+
+/// What a growing file has yet to do about the stopped command's file under the first of its names.
+enum Follow {
+    /// Nothing: it has the first name, or holds other rows than the file under it.
+    Done,
+    /// That name is held by a command that is running, or holds nothing, so it is looked at again with each row.
+    Waiting(PathBuf),
+    /// That name holds the rows of a stopped command, which the growing file has yet to hold all of.
+    Behind(Behind),
+}
+
 /// A growing file that took the name an earlier one left, having come to hold all of it.
 pub struct Renamed {
     from: PathBuf,
@@ -172,7 +207,7 @@ pub struct Growing {
     at: PathBuf,
     place: Place,
     written: bool,
-    behind: Option<Behind>,
+    follow: Follow,
 }
 
 impl Growing {
@@ -194,7 +229,7 @@ impl Growing {
                 at: path.into(),
                 place: Place::Device,
                 written: false,
-                behind: None,
+                follow: Follow::Done,
             });
         }
         // Renaming over a link would replace the link and not the file it leads to, one that is not there yet included.
@@ -208,8 +243,12 @@ impl Growing {
         };
         let (file, at) = beside(&target).map_err(failed)?;
         let first = partial(&target, 1);
-        let behind = (at != first).then(|| left_under(first)).flatten();
-        Ok(Self { file, at, place: Place::Beside { target, replaces }, written: false, behind })
+        let follow = if at == first {
+            Follow::Done
+        } else {
+            left_under(first.clone()).map_or(Follow::Waiting(first), Follow::Behind)
+        };
+        Ok(Self { file, at, place: Place::Beside { target, replaces }, written: false, follow })
     }
 
     /// Where the text goes until the file is finished, and the name it takes then; undefined for a device.
@@ -229,24 +268,39 @@ impl Growing {
     pub fn write(&mut self, text: &str) -> Result<Option<Renamed>> {
         self.file.write_all(text.as_bytes()).map_err(|error| naming(&self.at, &error))?;
         self.written = true;
-        let Some(behind) = &mut self.behind else { return Ok(None) };
-        let Some(rest) = behind.held.get(behind.matched..) else { return Ok(None) };
-        let shared = rest.len().min(text.len());
-        if rest.get(..shared) != text.as_bytes().get(..shared) {
-            self.behind = None;
-            return Ok(None);
+        let (mut behind, fresh) = match std::mem::replace(&mut self.follow, Follow::Done) {
+            Follow::Done => return Ok(None),
+            Follow::Behind(behind) => (behind, Cow::Borrowed(text.as_bytes())),
+            Follow::Waiting(first) => {
+                // A command that held the name may have stopped since, and what this file holds is then what it has to match.
+                let Some(behind) = left_under(first.clone()) else {
+                    self.follow = Follow::Waiting(first);
+                    return Ok(None);
+                };
+                let own = std::fs::read(&self.at).map_err(|error| naming(&self.at, &error))?;
+                (behind, Cow::Owned(own))
+            }
+        };
+        match behind.advance(&fresh) {
+            Progress::Diverged => Ok(None),
+            Progress::Short => {
+                self.follow = Follow::Behind(behind);
+                Ok(None)
+            }
+            Progress::Whole => self.take_name(behind),
         }
-        behind.matched += shared;
-        if behind.matched < behind.held.len() {
-            return Ok(None);
-        }
-        let Some(Behind { path, held, .. }) = self.behind.take() else { return Ok(None) };
-        // One that another command took since, or cannot be told apart from one in use, is left as it is.
+    }
+
+    /// Takes the name of the file a stopped command left, whose every byte this file holds.
+    fn take_name(&mut self, behind: Behind) -> Result<Option<Renamed>> {
+        let Behind { path, held, .. } = behind;
+        // One that another command took since, or cannot be told apart from one in use, is left as it is. The claim is kept until the name is taken, so no other command takes it between.
         let Ok(Some(claimed)) = claim(&path) else { return Ok(None) };
         if std::fs::read(&path).ok().as_ref() != Some(&held) {
             return Ok(None);
         }
-        replace(&self.at, &path, claimed).map_err(|error| naming(&self.at, &error))?;
+        std::fs::rename(&self.at, &path).map_err(|error| naming(&self.at, &error))?;
+        drop(claimed);
         Ok(Some(Renamed { from: std::mem::replace(&mut self.at, path.clone()), to: path }))
     }
 
@@ -262,15 +316,18 @@ impl Growing {
         if replaces {
             std::fs::metadata(&target)
                 .and_then(|replaced| std::fs::set_permissions(&at, replaced.permissions()))
+                .and_then(|()| std::fs::rename(&at, &target))
                 .map_err(|error| naming(&at, &error))?;
-        } else if target.is_file() {
-            return Err(CliError::failure(format!(
-                "{}; {} holds what this command wrote",
-                exists(&target),
-                at.display()
-            )));
+        } else {
+            publish(&at, &target).map_err(|error| match error.kind() {
+                ErrorKind::AlreadyExists => CliError::failure(format!(
+                    "{}; {} holds what this command wrote",
+                    exists(&target),
+                    at.display()
+                )),
+                _ => naming(&at, &error),
+            })?;
         }
-        std::fs::rename(&at, &target).map_err(|error| naming(&at, &error))?;
         drop(file);
         if replaces {
             writeln!(std::io::stderr().lock(), "motes: replaced {}", target.display())?;
@@ -308,7 +365,7 @@ fn left_under(path: PathBuf) -> Option<Behind> {
     Some(Behind { path, held, matched: 0 })
 }
 
-/// The names a file grows under beside `target`: `log.jsonl.partial`, then `log.jsonl.partial-2` and so on. Where the file system takes no name that long, the end of the target's name makes way for the suffix.
+/// The names a file grows under beside `target`: `log.jsonl.partial`, then `log.jsonl.partial-2` and so on. Where the file system takes no name that long, the end of the target's name makes way for a hash of it and the suffix.
 #[must_use]
 pub fn partial(target: &Path, number: u32) -> PathBuf {
     let suffix = if number > 1 { format!(".partial-{number}") } else { ".partial".to_owned() };
@@ -321,9 +378,11 @@ pub fn partial(target: &Path, number: u32) -> PathBuf {
     else {
         return whole;
     };
-    // The suffix is ASCII, so dropping as many characters as it has leaves a name no longer than the target's, however the file system counts.
-    let kept = name.chars().count().saturating_sub(suffix.len());
-    let short: String = name.chars().take(kept).chain(suffix.chars()).collect();
+    // What is dropped is made up for by a hash of the whole name, so that no other target's name shortens to this one, and what is added is ASCII, so the name is no longer than the target's, however the file system counts.
+    let hash = fnv1a64(name.as_bytes());
+    let kept = name.chars().count().saturating_sub(suffix.len() + 1 + hash.len());
+    let short: String =
+        name.chars().take(kept).chain(['-']).chain(hash.chars()).chain(suffix.chars()).collect();
     target.with_file_name(short)
 }
 
@@ -333,10 +392,6 @@ fn beside(target: &Path) -> std::io::Result<(File, PathBuf)> {
     loop {
         let path = partial(target, number);
         number += 1;
-        // A shortened name can be the target's own.
-        if path == target {
-            continue;
-        }
         let mut options = File::options();
         options.write(true).create_new(true);
         // Windows holds the file by how it is opened, the others by a lock taken on it.
@@ -401,25 +456,30 @@ fn claim(path: &Path) -> std::io::Result<Option<File>> {
 fn claim(path: &Path) -> std::io::Result<Option<File>> {
     /// `ERROR_SHARING_VIOLATION`.
     const IN_USE: i32 = 32;
-    match File::options().write(true).open(path) {
+    let mut options = File::options();
+    options.write(true);
+    // Shared as the growing file is, so that two commands cannot both hold one.
+    keep_others_from_writing(&mut options);
+    match options.open(path) {
         Err(error) if error.raw_os_error() == Some(IN_USE) => Ok(None),
         opened => opened.map(Some),
     }
 }
 
-/// Gives the file at `from` the name of a claimed one, which is held until it is replaced.
-#[cfg(unix)]
-fn replace(from: &Path, to: &Path, claimed: File) -> std::io::Result<()> {
-    let renamed = std::fs::rename(from, to);
-    drop(claimed);
-    renamed
+/// Gives the finished file at `at` the name `target` that nothing has, and fails with [`ErrorKind::AlreadyExists`] when something has, whatever another command did since it looked. A hard link takes the name or fails in one step, where a rename would replace what another command put there between looking and renaming, and the file has its whole contents under both names until `at` is removed.
+fn publish(at: &Path, target: &Path) -> std::io::Result<()> {
+    match std::fs::hard_link(at, target) {
+        Ok(()) => std::fs::remove_file(at),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(error),
+        // A file system without hard links, such as exFAT, refuses the link.
+        Err(_) => rename_to_a_name_taken_first(at, target),
+    }
 }
 
-/// Windows does not replace an open file everywhere, so the claim is given up first.
-#[cfg(windows)]
-fn replace(from: &Path, to: &Path, claimed: File) -> std::io::Result<()> {
-    drop(claimed);
-    std::fs::rename(from, to)
+/// As [`publish`], for a file system without hard links: the name is taken by making an empty file of it, which fails when something has it, and the finished file is renamed over that. A command stopped between the two leaves the name empty and the rows at `at`.
+fn rename_to_a_name_taken_first(at: &Path, target: &Path) -> std::io::Result<()> {
+    drop(File::options().write(true).create_new(true).open(target)?);
+    std::fs::rename(at, target)
 }
 
 /// Removes the files stopped commands left beside `target` whose every byte `target` now begins with, as the log of a stopped run of the same command does, and says so. One that holds anything else, or that a command is still writing, is kept.
@@ -493,4 +553,53 @@ fn remove_if_held_by(path: &Path, whole: &[u8]) -> std::io::Result<bool> {
     }
     std::fs::remove_file(path)?;
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ErrorKind, claim, publish, rename_to_a_name_taken_first};
+    use std::path::{Path, PathBuf};
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+    type Publish = fn(&Path, &Path) -> std::io::Result<()>;
+
+    fn scratch(name: &str) -> std::io::Result<PathBuf> {
+        let directory =
+            std::env::temp_dir().join(format!("motes-output-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&directory)?;
+        Ok(directory)
+    }
+
+    #[test]
+    fn a_name_another_command_took_is_not_replaced_by_publishing() -> TestResult {
+        let ways: [(&str, Publish); 2] =
+            [("link", publish), ("reserve", rename_to_a_name_taken_first)];
+        for (way, take) in ways {
+            let directory = scratch(way)?;
+            let (at, target) = (directory.join("log.partial"), directory.join("log"));
+            std::fs::write(&at, "mine")?;
+            std::fs::write(&target, "theirs")?;
+            let refused = take(&at, &target).err().ok_or("a taken name was replaced")?;
+            assert_eq!(refused.kind(), ErrorKind::AlreadyExists, "{way}");
+            assert_eq!(std::fs::read_to_string(&target)?, "theirs", "{way}");
+            assert_eq!(std::fs::read_to_string(&at)?, "mine", "{way}");
+            std::fs::remove_file(&target)?;
+            take(&at, &target)?;
+            assert_eq!(std::fs::read_to_string(&target)?, "mine", "{way}");
+            assert!(!at.exists(), "{way}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_is_held_by_one_command_at_a_time() -> TestResult {
+        let directory = scratch("claim")?;
+        let path = directory.join("log.partial");
+        std::fs::write(&path, "rows")?;
+        let first = claim(&path)?.ok_or("a file nobody holds was in use")?;
+        assert!(claim(&path)?.is_none(), "a file was held by two commands");
+        drop(first);
+        assert!(claim(&path)?.is_some(), "a file was in use after its holder let go");
+        Ok(())
+    }
 }

@@ -150,7 +150,11 @@ impl<'a, W: Write> LogWriter<'a, W> {
         let out = out.map(create).transpose()?;
         let csv = csv.map(create).transpose()?.map(|file| (file, Csv::default()));
         // A command that is stopped says nothing more, so where its rows go is said before it starts.
-        if let Some((at, target)) = out.as_ref().and_then(Growing::growing) {
+        for (at, target) in [out.as_ref(), csv.as_ref().map(|(file, _)| file)]
+            .into_iter()
+            .flatten()
+            .filter_map(Growing::growing)
+        {
             writeln!(
                 std::io::stderr().lock(),
                 "motes: rows go to {}, which becomes {} when the search is done",
