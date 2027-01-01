@@ -20,7 +20,7 @@ Every [GitHub release](https://github.com/Mearman/motes/releases/latest) after 8
 | macOS, Intel         | `motes-TAG-x86_64-apple-darwin.tar.gz`        |
 | Windows, x86-64      | `motes-TAG-x86_64-pc-windows-msvc.zip`        |
 
-`TAG` is the release's tag, such as `v1.2.3`. Unpack the archive and run the `motes` inside it, or move it to a directory on your `PATH`. On Linux or macOS, with the [GitHub CLI](https://cli.github.com/) installed and signed in (`gh auth login`):
+`TAG` is the release's tag, which its page names. Unpack the archive and run the `motes` inside it, or move it to a directory on your `PATH`. On Linux or macOS, with the [GitHub CLI](https://cli.github.com/) installed and signed in (`gh auth login`):
 
 ```sh
 gh release download --repo Mearman/motes --pattern "*-$(uname -m | sed 's/arm64/aarch64/')-$([ "$(uname)" = Darwin ] && echo apple-darwin || echo unknown-linux-musl).tar.gz"

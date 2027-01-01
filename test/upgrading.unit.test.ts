@@ -6,13 +6,10 @@ import { expect, test } from "vitest";
 const ALWAYS = "Opening a link another release made";
 /** A section of changes, named by the release that brought them. */
 const RELEASE = /^To (\d+\.\d+)$/u;
-/** A note of a change that came with a patch release, which its heading names. */
-const PATCH = /\((\d+\.\d+)\.[1-9]\d*\)$/u;
-/** The changes known to have come with a patch release, by the start of their headings, and the release each came with. */
-const IN_PATCH_RELEASES: readonly (readonly [string, string])[] = [
-  ["Heaven's River steps its focus window and docks", "8.0.1"],
-  ["A stopped search leaves its rows in `FILE.partial`", "8.0.1"],
-];
+/** The release a change came with, which its heading ends with. */
+const CAME_WITH = /\((\d+\.\d+)\.\d+\)$/u;
+/** The sections written before headings named their release, which keep the headings they have. */
+const BEFORE_HEADINGS_NAMED_RELEASES: ReadonlySet<string> = new Set(["7.0", "6.2", "6.0"]);
 
 const notes = readFileSync(join(import.meta.dirname, "..", "docs", "upgrading.md"), "utf8");
 
@@ -22,7 +19,7 @@ test("every section of the upgrade notes says which release its changes came wit
   expect(sections.filter((title) => title !== ALWAYS && !RELEASE.test(title))).toEqual([]);
 });
 
-test("a note of a change that came with a patch release names it, under the section of its release", () => {
+test("every note of a change names its release, under the section of that release", () => {
   let section = "";
   const headings: { readonly section: string; readonly title: string }[] = [];
   for (const [, marks, title] of notes.matchAll(/^(##+) (.+)$/gmu)) {
@@ -32,12 +29,13 @@ test("a note of a change that came with a patch release names it, under the sect
       headings.push({ section, title: String(title) });
     }
   }
+  const unnamed = headings.filter(
+    ({ section: within, title }) =>
+      within !== "" && !BEFORE_HEADINGS_NAMED_RELEASES.has(within) && !CAME_WITH.test(title),
+  );
+  expect(unnamed.map(({ title }) => title)).toEqual([]);
   for (const { section: within, title } of headings) {
-    const named = PATCH.exec(title)?.[1];
+    const named = CAME_WITH.exec(title)?.[1];
     expect(named === undefined || named === within, title).toBe(true);
-  }
-  for (const [start, release] of IN_PATCH_RELEASES) {
-    const heading = headings.find(({ title }) => title.startsWith(start));
-    expect(heading?.title, start).toBe(`${start} (${release})`);
   }
 });

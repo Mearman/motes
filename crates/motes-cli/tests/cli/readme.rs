@@ -129,3 +129,34 @@ fn every_flag_of_every_command_is_in_its_readme_reference_table() {
     }
     assert!(missing.is_empty(), "the README reference lacks:\n{}", missing.join("\n"));
 }
+
+/// The version a token names when it is a release tag such as `v1.2.3`.
+fn tag(token: &str) -> Option<[u64; 3]> {
+    let mut parts = token.strip_prefix('v')?.split('.').map(str::parse::<u64>);
+    let version = [parts.next()?.ok()?, parts.next()?.ok()?, parts.next()?.ok()?];
+    parts.next().is_none().then_some(version)
+}
+
+#[test]
+fn the_install_section_names_no_release_that_has_no_binaries() -> TestResult {
+    let start = README.find("\n## Install\n").ok_or("no Install section")?;
+    let rest = &README[start + 1..];
+    let text = rest[3..].find("\n## ").map_or(rest, |end| &rest[..end + 3]);
+    let tokens: Vec<&str> = text
+        .split(|character: char| !(character.is_ascii_alphanumeric() || character == '.'))
+        .collect();
+    // The section says after which release the binaries are attached, and every release it names as an example is a later one.
+    let after = tokens
+        .iter()
+        .position(|token| *token == "after")
+        .and_then(|at| tokens.get(at + 1))
+        .and_then(|version| tag(&format!("v{version}")))
+        .ok_or("the Install section does not say after which release the binaries are attached")?;
+    let early: Vec<&str> = tokens
+        .iter()
+        .copied()
+        .filter(|token| tag(token).is_some_and(|named| named <= after))
+        .collect();
+    assert!(early.is_empty(), "{early:?} names a release with no binaries");
+    Ok(())
+}
