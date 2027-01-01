@@ -1,6 +1,8 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import { nextFrame } from "./support/settle.ts";
+import { documentToState } from "../app/src/blocks/document-state.ts";
+import { templateOf } from "../test/support/documents.ts";
 
 /** Run before the page's own scripts: records, at every change of the blocks workspace's host, whether it says it is being drawn and whether it is hidden or inert, so a check reads every state the draw passed through and not only the last. */
 const RECORD_HOST_STATES = `
@@ -82,22 +84,31 @@ const RESIZES = [{ height: 667, width: 375 }, WINDOW, { height: 568, width: 320 
 test("blocks whose view is resized while they are drawn are all drawn in the end", async ({
   page,
 }) => {
+  // Every hat of the document, as its own count and not as a first draw drew them: a draw that dropped its last batch and said it was whole is the fault.
+  const hats = documentToState(templateOf("heavens-river")).blocks.blocks.length;
   await page.setViewportSize(WINDOW);
   await page.goto(`/${LARGE_MODEL}`);
   const host = page.locator('div[role="region"][aria-label="Block workspace"]');
-  const blocks = page.locator(".blocklyDraggable");
-  await expect(host).toHaveAttribute("data-drawing", "false", { timeout: PAGE_OPEN_MS });
-  const whole = await blocks.count();
-  await page.reload();
   await expect(host).toHaveAttribute("data-drawing", /^(?:true|rest)$/u, { timeout: PAGE_OPEN_MS });
+  // What the workspace said at each size, read as the window took it.
+  const said: unknown[] = [];
   await RESIZES.reduce<Promise<void>>(async (previous, size) => {
     await previous;
     await page.setViewportSize(size);
     // Two frames at each size, which is what lays the page out there.
     await nextFrame(page);
     await nextFrame(page);
+    said.push(
+      await page.evaluate(
+        `document.querySelector('div[role="region"][aria-label="Block workspace"]')?.getAttribute("data-drawing") ?? null`,
+      ),
+    );
   }, Promise.resolve());
+  // The window was resized while the blocks were being drawn, which is the case under test.
+  expect(said.some((drawing) => drawing === "true" || drawing === "rest")).toBe(true);
   // A count read before the workspace says it is whole is of a draw still under way.
   await expect(host).toHaveAttribute("data-drawing", "false", { timeout: PAGE_OPEN_MS });
-  await expect(blocks).toHaveCount(whole);
+  await expect(
+    host.locator(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas > .blocklyDraggable"),
+  ).toHaveCount(hats);
 });
