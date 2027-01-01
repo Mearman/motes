@@ -3814,20 +3814,20 @@
     "firefox": 3.6,
     "webkit": 4.2
   },
-  "review-retests.e2e.spec.ts › a routine dragged from the toolbox has a button that gives it a parameter": {
-    "chromium": 63.8,
-    "firefox": 65.4,
-    "webkit": 64.8
-  },
-  "review-retests.e2e.spec.ts › every closed choice of the new model's page contrasts with its background in the dark scheme": {
+  "review-retests.e2e.spec.ts › a closed choice of a model's parameters and the words around it contrast with their background in the dark scheme": {
     "chromium": 1.8,
     "firefox": 3.1,
     "webkit": 3.2
   },
-  "review-retests.e2e.spec.ts › every closed choice of the new model's page contrasts with its background in the light scheme": {
+  "review-retests.e2e.spec.ts › a closed choice of a model's parameters and the words around it contrast with their background in the light scheme": {
     "chromium": 1.5,
     "firefox": 6,
     "webkit": 3.6
+  },
+  "review-retests.e2e.spec.ts › the button on a routine's block gives it a parameter": {
+    "chromium": 1.8,
+    "firefox": 4.3,
+    "webkit": 5.4
   },
   "review-retests.e2e.spec.ts › the window a run is observed over follows a later change of its ticks": {
     "chromium": 1.5,

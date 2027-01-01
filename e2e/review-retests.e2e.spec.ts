@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { printTypeScript } from "../src/document/index.ts";
 import { diskTemplates } from "../test/support/documents.ts";
+import { failingModel } from "../test/support/failing-models.ts";
 import { test } from "./support/stall-diagnostics.ts";
 import { codeLink } from "./support/code-links.ts";
 import { openModel, openSourceView } from "./support/floating-steps.ts";
@@ -64,25 +65,25 @@ test("the window a run is observed over follows a later change of its ticks", as
   await expect(between).not.toHaveValue(suggested);
 });
 
-test("a routine dragged from the toolbox has a button that gives it a parameter", async ({
-  page,
-}) => {
-  await openModel(page, "#/new");
+test("the button on a routine's block gives it a parameter", async ({ page }) => {
+  await openModel(page, await codeLink("typescript", { source: failingModel("routine") }));
   await openSourceView(page, "Blocks");
-  await page.getByRole("treeitem", { name: "Routines" }).click();
-  // The button is a picture drawn in the block, which a routine's block has and no other block of the drawer has more than once.
-  await expect(page.locator(".blocklyFlyout image").first()).toBeAttached();
+  const routine = page.locator('[data-id="b/routines/0"]');
+  await expect(routine).toBeVisible({ timeout: OPEN_MS });
+  // A parameter is drawn as the word "input" and its name, and the model's routine starts with none.
+  await expect(routine).not.toContainText("input");
+  await routine.locator(":scope > .blocklyImageField, :scope > g > .blocklyImageField").first().click();
+  await expect(routine).toContainText("input");
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`every closed choice of the new model's page contrasts with its background in the ${scheme} scheme`, async ({
+  test(`a closed choice of a model's parameters and the words around it contrast with their background in the ${scheme} scheme`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await openModel(page, "#/new");
+    await openModel(page, "#/model/forest-fire");
+    await expect(page.getByRole("combobox", { name: "neighbourhood" })).toBeVisible();
     await settleColours(page);
-    const count = await page.getByRole("combobox").filter({ visible: true }).count();
-    test.info().annotations.push({ description: String(count), type: "comboboxes" });
     expect(await textProblems(page)).toEqual([]);
   });
 }
