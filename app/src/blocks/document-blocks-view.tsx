@@ -763,11 +763,16 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
     // Scrolling, zooming and editing each change what lies past the edge, and so does a new size.
     workspace.addChangeListener(cue);
     cue();
+    // Answered in the next frame, not in the observer's callback: `settle` flushes React, which commits whatever else the resize set pending (the editor dropping to one view), and a layout changed while the observer delivers is what WebKit reports as a ResizeObserver loop.
+    let resized: number | undefined;
     const resize = new ResizeObserver(() => {
-      settle();
-      current.frame();
-      current.revealWaiting();
-      cue();
+      resized ??= requestAnimationFrame(() => {
+        resized = undefined;
+        settle();
+        current.frame();
+        current.revealWaiting();
+        cue();
+      });
     });
     resize.observe(parent);
     const complete = (): void => {
@@ -788,6 +793,9 @@ export function DocumentBlocksView(props: DocumentBlocksViewProps): ReactElement
       clearTimeout(timer);
       current.stop();
       resize.disconnect();
+      if (resized !== undefined) {
+        cancelAnimationFrame(resized);
+      }
       leaveMenus();
       workspace.dispose();
       session.current = null;
