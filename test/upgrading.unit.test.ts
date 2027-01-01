@@ -45,7 +45,10 @@ test("every note of a change names its release, under the section of that releas
   );
   expect(unnamed.map(({ title }) => title)).toEqual([]);
   // A heading that is named there and is gone or has been given its release is a name left in the list.
-  const titles = new Set(headings.map(({ section: within, title }) => `${within}|${title}`));
+  const keys = headings.map(({ section: within, title }) => `${within}|${title}`);
+  // A heading twice in a section would be exempt twice for one entry.
+  expect(keys.filter((key, at) => keys.indexOf(key) !== at)).toEqual([]);
+  const titles = new Set(keys);
   expect([...BEFORE_HEADINGS_NAMED_RELEASES].filter((title) => !titles.has(title))).toEqual([]);
   for (const { section: within, title } of headings) {
     const named = CAME_WITH.exec(title)?.[1];

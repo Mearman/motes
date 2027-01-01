@@ -27,7 +27,12 @@ describe("the command line binaries attached to a release", () => {
 
     // A lookup in a condition, a pipeline or a block has its failure read as an answer, and one after `set +e` or an `||` is never looked at, so the lookup is the step's first command, a bare assignment, which the shell's `-e` stops on.
     expect(lines[0]?.trim()).toMatch(/^[a-z]+="\$\(gh release view [^|;&]*\)"$/u);
-    expect(step.match(/gh release view/gu)).toHaveLength(1);
+    // Any other lookup, in this step or another, is one whose failure nothing stops.
+    expect(
+      commands()
+        .join("\n")
+        .match(/gh release view/gu),
+    ).toHaveLength(1);
     expect(step).not.toMatch(/\|\||set\s+\+|errexit|\bif\b[^\n]*\n?[^\n]*gh release view/u);
   });
 
