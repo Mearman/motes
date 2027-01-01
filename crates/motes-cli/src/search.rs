@@ -200,7 +200,16 @@ fn read_prior(path: Option<&PathBuf>) -> Result<Vec<EvaluationRecord>> {
     path.map_or_else(
         || Ok(Vec::new()),
         |path| {
-            let (rows, cut_short) = log::read_unfinished(path)?;
+            let (rows, cut_short) = log::read_unfinished(path).map_err(|error| {
+                let left = output::partial(path, 1);
+                if path.exists() || !left.exists() {
+                    return error;
+                }
+                let left = left.display();
+                error.followed_by(&format!(
+                    "; {left} holds the rows of a search that did not finish: --resume {left}"
+                ))
+            })?;
             if cut_short {
                 writeln!(
                     stderr().lock(),

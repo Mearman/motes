@@ -1,6 +1,8 @@
 //! Every subcommand, determinism, resumption, sharding and the error cases.
 
-use crate::common::{TestResult, at, motes, motes_fails, motes_in, motes_ok_in, scratch};
+use crate::common::{
+    TestResult, at, motes, motes_fails, motes_in, motes_ok_in, rows_go_to, scratch,
+};
 use motes_cli::run::fnv1a64;
 use serde_json::Value;
 
@@ -1090,8 +1092,10 @@ fn a_file_that_exists_is_replaced_only_with_force_which_says_so_on_standard_erro
             &["whole.json"][..],
         ),
     ] {
+        // Only a search says anything before it runs.
+        let starting = if arguments == log { rows_go_to("log.jsonl") } else { String::new() };
         let first = motes_in(&directory, &arguments)?;
-        assert_eq!((first.status, first.stderr.as_str()), (Some(0), ""), "{arguments:?}");
+        assert_eq!((first.status, &first.stderr), (Some(0), &starting), "{arguments:?}");
         for file in files {
             let kept = std::fs::read(directory.join(file))?;
             let refused = motes_in(&directory, &arguments)?;
@@ -1104,8 +1108,8 @@ fn a_file_that_exists_is_replaced_only_with_force_which_says_so_on_standard_erro
             assert_eq!(std::fs::read(directory.join(file))?, kept, "{arguments:?}: {file}");
         }
         let again = motes_in(&directory, &[&arguments[..], &["--force"]].concat())?;
-        let said: String =
-            files.iter().map(|file| ["motes: replaced ", file, "\n"].concat()).collect();
+        let replaced = files.iter().map(|file| ["motes: replaced ", file, "\n"].concat());
+        let said: String = std::iter::once(starting).chain(replaced).collect();
         assert_eq!((again.status, again.stderr), (Some(0), said), "{arguments:?}");
     }
     Ok(())

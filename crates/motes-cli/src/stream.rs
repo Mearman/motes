@@ -2,7 +2,7 @@
 
 use crate::error::{CliError, Result};
 use crate::log::{Csv, Row};
-use crate::output::{self, Growing};
+use crate::output::{self, Growing, Renamed};
 use crate::shard::{Shard, record_index};
 use motes::Error;
 use motes::model::link::RunLinks;
@@ -109,6 +109,14 @@ impl<W: Write> Progress<W> {
     }
 }
 
+/// Says on standard error that a growing file took another name, on a line clear of the count of runs.
+fn say<W: Write>(progress: &mut Progress<W>, renamed: Option<Renamed>) -> Result<()> {
+    let Some(renamed) = renamed else { return Ok(()) };
+    progress.clear()?;
+    writeln!(std::io::stderr().lock(), "{renamed}")?;
+    Ok(())
+}
+
 /// Writes the log of a search as its runs finish: each row once every row before it is written, so the log is a prefix of the whole one at every moment, whatever order the runs finish in.
 pub struct LogWriter<'a, W> {
     links: RunLinks<'a>,
@@ -139,6 +147,17 @@ impl<'a, W: Write> LogWriter<'a, W> {
         progress: Progress<W>,
     ) -> Result<Self> {
         let create = |path: &PathBuf| Growing::create(path, force);
+        let out = out.map(create).transpose()?;
+        let csv = csv.map(create).transpose()?.map(|file| (file, Csv::default()));
+        // A command that is stopped says nothing more, so where its rows go is said before it starts.
+        if let Some((at, target)) = out.as_ref().and_then(Growing::growing) {
+            writeln!(
+                std::io::stderr().lock(),
+                "motes: rows go to {}, which becomes {} when the search is done",
+                at.display(),
+                target.display()
+            )?;
+        }
         Ok(Self {
             links,
             replicates,
@@ -146,8 +165,8 @@ impl<'a, W: Write> LogWriter<'a, W> {
             next: shard.position,
             waiting: BTreeMap::new(),
             written: 0,
-            out: out.map(create).transpose()?,
-            csv: csv.map(create).transpose()?.map(|file| (file, Csv::default())),
+            out,
+            csv,
             progress,
         })
     }
@@ -165,11 +184,15 @@ impl<'a, W: Write> LogWriter<'a, W> {
         while let Some(record) = self.waiting.remove(&self.next) {
             let row = Row::of(record, self.replicates, &mut self.links)?;
             if let Some((file, csv)) = &mut self.csv {
-                file.write(&csv.add(&row)?)?;
+                let renamed = file.write(&csv.add(&row)?)?;
+                say(&mut self.progress, renamed)?;
             }
             let line = format!("{}\n", serde_json::to_string(&row)?);
             match &mut self.out {
-                Some(file) => file.write(&line)?,
+                Some(file) => {
+                    let renamed = file.write(&line)?;
+                    say(&mut self.progress, renamed)?;
+                }
                 None => output::text(&line)?,
             }
             self.written += 1;

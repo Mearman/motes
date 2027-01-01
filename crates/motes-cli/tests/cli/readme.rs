@@ -1,6 +1,6 @@
 //! The examples in README.md run: every `$ motes ...` line of a `console` block is executed in a scratch directory (one per block, the lines of a block in order) and must succeed, and the lines printed below it, when there are any, must be exactly what it prints.
 
-use crate::common::{TestResult, motes_in, scratch};
+use crate::common::{TestResult, motes_in, rows_go_to, scratch};
 use clap::{Command, CommandFactory};
 use motes_cli::args::{AnalyseMergeArgs, Cli, MergeArgs};
 
@@ -44,7 +44,16 @@ fn every_example_in_the_readme_runs_and_prints_what_it_shows() -> TestResult {
             let arguments: Vec<&str> = step.arguments.iter().map(String::as_str).collect();
             let run = motes_in(&directory, &arguments)?;
             assert_eq!(run.status, Some(0), "{arguments:?}: {}", run.stderr);
-            assert_eq!(run.stderr, "", "{arguments:?}");
+            // A search that writes a file says where its rows go until it is done, and nothing else writes to standard error.
+            let searches =
+                arguments.first() == Some(&"search") && arguments.get(1) != Some(&"merge");
+            let said = arguments
+                .iter()
+                .position(|argument| *argument == "--out")
+                .filter(|_| searches)
+                .and_then(|flag| arguments.get(flag + 1))
+                .map_or_else(String::new, |out| rows_go_to(out));
+            assert_eq!(run.stderr, said, "{arguments:?}");
             if !step.expected.is_empty() {
                 assert_eq!(run.stdout, format!("{}\n", step.expected.join("\n")), "{arguments:?}");
             }

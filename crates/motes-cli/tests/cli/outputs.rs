@@ -1,6 +1,6 @@
 //! The files a command writes: one it could not write is refused before any work, and a search keeps every run as it finishes, so one that stops loses none of them and carries on from its log.
 
-use crate::common::{Failure, Run, TestResult, motes_in, motes_ok_in, scratch};
+use crate::common::{Failure, Run, TestResult, motes_in, motes_ok_in, rows_go_to, scratch};
 use motes_cli::stream::Progress;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -164,6 +164,135 @@ fn a_search_that_is_stopped_leaves_the_file_it_was_to_replace_whole() -> TestRes
     Ok(())
 }
 
+/// Runs a search to its end in a directory and returns what it said on standard error.
+fn finished(directory: &Path, more: &[&str]) -> TestResult<String> {
+    let run = motes_in(directory, &words(SEARCH, more))?;
+    assert_eq!(run.status, Some(0), "{more:?}: {}", run.stderr);
+    Ok(run.stderr)
+}
+
+#[test]
+fn a_finished_search_leaves_the_log_a_running_search_is_writing() -> TestResult {
+    let directory = scratch("running")?;
+    let mut running = start(&directory, &["--out", "log.jsonl"])?;
+    let partial = directory.join("log.jsonl.partial");
+    while std::fs::read_to_string(&partial).map_or(0, |text| text.matches('\n').count()) < 3 {
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    // Its rows are the first of the running search's, which is when they were taken for a stopped one's.
+    let said = finished(&directory, &["--budget", "2", "--out", "log.jsonl"])?;
+    assert!(said.contains("rows go to log.jsonl.partial-2, which becomes log.jsonl"), "{said}");
+    assert!(!said.contains("removed"), "{said}");
+    assert!(running.try_wait()?.is_none(), "the running search ended");
+    assert_eq!(listed(&directory)?, ["log.jsonl", "log.jsonl.partial"]);
+    // The rows it has made since are in the file of that name, not in one that is gone.
+    let before = read(&directory, "log.jsonl.partial")?.len();
+    while read(&directory, "log.jsonl.partial")?.len() == before {
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    running.kill()?;
+    running.wait()?;
+    Ok(())
+}
+
+#[test]
+fn the_first_partial_file_is_the_one_that_got_furthest() -> TestResult {
+    let directory = scratch("twice")?;
+    let search = start(&directory, &["--out", "log.jsonl"])?;
+    let first = stop_part_way(search, &directory.join("log.jsonl.partial"))?;
+    let rows = || {
+        std::fs::read_to_string(directory.join("log.jsonl.partial"))
+            .map_or(0, |text| text.matches('\n').count())
+    };
+    let mut resumed = start(&directory, &["--resume", "log.jsonl.partial", "--out", "log.jsonl"])?;
+    while rows() <= first + 3 {
+        assert!(resumed.try_wait()?.is_none(), "the resumed search ended");
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    resumed.kill()?;
+    resumed.wait()?;
+    assert_eq!(listed(&directory)?, ["log.jsonl.partial"]);
+    // One stopped before it got as far leaves the further one its name.
+    let further = read(&directory, "log.jsonl.partial")?;
+    let spoilt = format!("{}\n", further.lines().next().ok_or("no rows")?);
+    std::fs::write(directory.join("one.jsonl"), &spoilt)?;
+    let failed = in_directory(
+        &directory,
+        &format!("{SEARCH} --budget 1 --resume one.jsonl --out log.jsonl --csv log.csv"),
+    )?;
+    assert_eq!(failed.status, Some(0), "{}", failed.stderr);
+    assert_eq!(read(&directory, "log.jsonl.partial")?, further);
+    Ok(())
+}
+
+#[test]
+fn a_resume_from_the_name_a_stopped_search_never_took_names_the_file_it_left() -> TestResult {
+    let directory = scratch("habit")?;
+    let search = start(&directory, &["--out", "log.jsonl"])?;
+    stop_part_way(search, &directory.join("log.jsonl.partial"))?;
+    let run = in_directory(
+        &directory,
+        &format!("{SEARCH} --budget 4 --resume log.jsonl --out log.jsonl --force"),
+    )?;
+    assert_eq!(run.status, Some(1), "{}", run.stderr);
+    assert!(run.stderr.contains("--resume log.jsonl.partial"), "{}", run.stderr);
+    Ok(())
+}
+
+#[test]
+fn the_help_says_where_the_rows_of_a_stopped_search_are() -> TestResult {
+    let help = motes_ok_in(Path::new(env!("CARGO_TARGET_TMPDIR")), &["search", "--help"])?;
+    assert!(help.matches("FILE.partial").count() >= 3, "{help}");
+    Ok(())
+}
+
+/// A name this many bytes long is one every common file system takes, with no room for a suffix.
+#[cfg(unix)]
+const LONG_NAME: usize = 250;
+
+#[cfg(unix)]
+#[test]
+fn a_name_with_no_room_for_a_suffix_is_written_stopped_and_resumed() -> TestResult {
+    let directory = scratch("long")?;
+    let name = "n".repeat(LONG_NAME);
+    finished(&directory, &["--budget", "2", "--out", &name])?;
+    assert_eq!(listed(&directory)?, [name.as_str()]);
+    std::fs::remove_file(directory.join(&name))?;
+    let left = format!("{}.partial", "n".repeat(LONG_NAME - ".partial".len()));
+    let search = start(&directory, &["--out", &name])?;
+    let kept = stop_part_way(search, &directory.join(&left))?;
+    let budget = (kept + 5).to_string();
+    finished(&directory, &["--budget", &budget, "--resume", &left, "--out", &name])?;
+    assert_eq!(listed(&directory)?, [name.as_str()]);
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn what_cannot_be_cleared_away_beside_a_finished_log_is_said_and_no_failure() -> TestResult {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |path: &Path, mode: u32| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+    };
+    let directory = scratch("uncleared")?;
+    // A partial file nobody may read.
+    std::fs::write(directory.join("log.jsonl.partial"), "rows")?;
+    mode(&directory.join("log.jsonl.partial"), 0o000)?;
+    let said = finished(&directory, &["--budget", "2", "--out", "log.jsonl"])?;
+    assert!(said.contains("motes: kept log.jsonl.partial: "), "{said}");
+    mode(&directory.join("log.jsonl.partial"), 0o600)?;
+    // A directory that takes files and does not list them.
+    let unlisted = directory.join("unlisted");
+    std::fs::create_dir(&unlisted)?;
+    mode(&unlisted, 0o300)?;
+    let said = finished(&directory, &["--budget", "2", "--out", "unlisted/log.jsonl"]);
+    mode(&unlisted, 0o700)?;
+    let said = said?;
+    assert!(said.contains("was not looked for"), "{said}");
+    assert_eq!(listed(&unlisted)?, ["log.jsonl"]);
+    Ok(())
+}
+
 /// Changes the seed a row of a log records, so a search that resumes from the log stops there.
 fn spoilt(log: &str, spoil: usize) -> TestResult<String> {
     let mut text = String::new();
@@ -198,8 +327,9 @@ fn a_search_that_fails_says_where_its_finished_runs_are() -> TestResult {
         let told = format!(
             "; {held} holds the 4 runs that finished, and --resume {held} carries on from them\n"
         );
+        assert!(failed.stderr.starts_with(&rows_go_to(out)), "{}", failed.stderr);
         assert!(failed.stderr.ends_with(&told), "{}", failed.stderr);
-        assert_eq!(failed.stderr.lines().count(), 1, "{}", failed.stderr);
+        assert_eq!(failed.stderr.lines().count(), 2, "{}", failed.stderr);
         assert_eq!(read(&directory, held)?, first_four);
     }
     assert_eq!(read(&directory, "old.jsonl")?, "from another day");
@@ -211,7 +341,8 @@ fn a_search_that_fails_says_where_its_finished_runs_are() -> TestResult {
         &format!("{SEARCH} --budget 6 --resume spoilt.jsonl --out none.jsonl --csv none.csv"),
     )?;
     assert_eq!(failed.status, Some(1), "{}", failed.stderr);
-    assert!(!failed.stderr.contains("none.jsonl"), "{}", failed.stderr);
+    let error = failed.stderr.strip_prefix(&rows_go_to("none.jsonl"));
+    assert!(error.is_some_and(|error| !error.contains("none.")), "{}", failed.stderr);
     assert_eq!(listed(&directory)?, before);
     Ok(())
 }
