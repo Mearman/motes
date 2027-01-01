@@ -258,7 +258,10 @@ fn a_name_with_no_room_for_a_suffix_is_written_stopped_and_resumed() -> TestResu
     finished(&directory, &["--budget", "2", "--out", &name])?;
     assert_eq!(listed(&directory)?, [name.as_str()]);
     std::fs::remove_file(directory.join(&name))?;
-    let left = format!("{}.partial", "n".repeat(LONG_NAME - ".partial".len()));
+    // The name the rows are under, which has no room for the whole of the target's.
+    let left = motes_cli::output::partial(&directory.join(&name), 1);
+    let left = left.file_name().and_then(std::ffi::OsStr::to_str).ok_or("no name")?.to_owned();
+    assert!(left.ends_with(".partial") && left.len() <= LONG_NAME, "{left}");
     let search = start(&directory, &["--out", &name])?;
     let kept = stop_part_way(search, &directory.join(&left))?;
     let budget = (kept + 5).to_string();
@@ -341,7 +344,8 @@ fn a_search_that_fails_says_where_its_finished_runs_are() -> TestResult {
         &format!("{SEARCH} --budget 6 --resume spoilt.jsonl --out none.jsonl --csv none.csv"),
     )?;
     assert_eq!(failed.status, Some(1), "{}", failed.stderr);
-    let error = failed.stderr.strip_prefix(&rows_go_to("none.jsonl"));
+    let starting = rows_go_to("none.jsonl") + &rows_go_to("none.csv");
+    let error = failed.stderr.strip_prefix(&starting);
     assert!(error.is_some_and(|error| !error.contains("none.")), "{}", failed.stderr);
     assert_eq!(listed(&directory)?, before);
     Ok(())
@@ -386,5 +390,115 @@ fn a_count_of_runs_is_drawn_once_a_moment_and_wiped() -> TestResult {
     progress.clear()?;
     let drawn = "1 of up to 12 runs";
     assert_eq!(String::from_utf8(line)?, format!("\r{drawn}\r{}\r", " ".repeat(drawn.len())));
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn a_name_shortened_to_make_room_for_a_suffix_is_never_the_log_of_another_search() -> TestResult {
+    let directory = scratch("shortened")?;
+    // The name the first search asked for is the one the second search's partial file would be shortened to, were the shortening only a cut.
+    let prefix = "n".repeat(LONG_NAME - ".partial".len());
+    let first = format!("{prefix}.partial");
+    let second = format!("{prefix}zzzzzzzz");
+    finished(&directory, &["--budget", "2", "--out", &first])?;
+    let kept = read(&directory, &first)?;
+    // Its rows are the first rows of the longer search, which is when they were taken for a stopped search's.
+    let said = finished(&directory, &["--budget", "5", "--out", &second])?;
+    assert!(!said.contains("removed") && !said.contains("takes its name"), "{said}");
+    assert_eq!(read(&directory, &first)?, kept);
+    let mut names = [first, second];
+    names.sort();
+    assert_eq!(listed(&directory)?, names);
+    Ok(())
+}
+
+#[test]
+fn a_search_that_got_further_takes_the_first_name_once_the_search_that_held_it_has_stopped()
+-> TestResult {
+    let directory = scratch("overtaken")?;
+    let held = directory.join("log.jsonl.partial");
+    let mut earlier = start(&directory, &["--out", "log.jsonl"])?;
+    while std::fs::read_to_string(&held).map_or(0, |text| text.matches('\n').count()) < 3 {
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    let mut later = start(&directory, &["--out", "log.jsonl"])?;
+    let second = directory.join("log.jsonl.partial-2");
+    while !second.exists() {
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    earlier.kill()?;
+    earlier.wait()?;
+    // The later search takes the name once it holds every row the earlier one left, and its own name is then gone.
+    while second.exists() {
+        assert!(later.try_wait()?.is_none(), "the later search ended");
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    assert!(later.try_wait()?.is_none(), "the later search ended");
+    later.kill()?;
+    later.wait()?;
+    assert_eq!(listed(&directory)?, ["log.jsonl.partial"]);
+    Ok(())
+}
+
+#[test]
+fn a_search_that_writes_only_a_csv_says_where_its_rows_go() -> TestResult {
+    let directory = scratch("csv-only")?;
+    let run = motes_in(&directory, &words(SEARCH, &["--budget", "2", "--csv", "log.csv"]))?;
+    assert_eq!(run.status, Some(0), "{}", run.stderr);
+    assert!(run.stderr.starts_with(&rows_go_to("log.csv")), "{}", run.stderr);
+    Ok(())
+}
+
+#[test]
+fn a_log_whose_last_line_was_cut_inside_a_character_is_resumed() -> TestResult {
+    let directory = scratch("torn-character")?;
+    let base = ["--base-url", "https://example.com/\u{e9}/"];
+    let whole = motes_ok_in(&directory, &words(SEARCH, &["--budget", "4", base[0], base[1]]))?;
+    let mut lines: Vec<&str> = whole.lines().collect();
+    let last = lines.pop().ok_or("no rows")?;
+    // The first byte of the two that make the character is all the last line has of it.
+    let cut = last.find('\u{e9}').ok_or("no character in the link")? + 1;
+    let mut torn = format!("{}\n", lines.join("\n")).into_bytes();
+    torn.extend_from_slice(last.as_bytes().get(..cut).ok_or("the line is shorter than the cut")?);
+    assert!(std::str::from_utf8(&torn).is_err());
+    std::fs::write(directory.join("torn.jsonl"), torn)?;
+    let resumed = in_directory(
+        &directory,
+        &format!("{SEARCH} --budget 4 --base-url https://example.com/\u{e9}/ --resume torn.jsonl"),
+    )?;
+    assert_eq!((resumed.status, resumed.stdout), (Some(0), whole), "{}", resumed.stderr);
+    assert!(resumed.stderr.contains("the last line is cut short"), "{}", resumed.stderr);
+    Ok(())
+}
+
+/// Sends a signal to a process the test started.
+#[cfg(unix)]
+fn signal(child: &Child, name: &str) -> TestResult {
+    let status = Command::new("kill").arg(name).arg(child.id().to_string()).status()?;
+    assert!(status.success(), "kill {name} failed");
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn a_finished_search_leaves_a_log_only_the_lock_protects() -> TestResult {
+    let directory = scratch("paused")?;
+    let mut running = start(&directory, &["--out", "log.jsonl"])?;
+    let partial = directory.join("log.jsonl.partial");
+    while !std::fs::read_to_string(&partial).is_ok_and(|text| text.contains('\n')) {
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    // Paused, the running search writes no more, so what its log holds is a prefix of the finished search's whole log, which only the lock keeps from being taken for a stopped search's.
+    signal(&running, "-STOP")?;
+    let held = read(&directory, "log.jsonl.partial")?;
+    let rows = held.matches('\n').count() + 2;
+    let said = finished(&directory, &["--budget", &rows.to_string(), "--out", "log.jsonl"])?;
+    signal(&running, "-CONT")?;
+    assert!(!said.contains("removed"), "{said}");
+    assert!(read(&directory, "log.jsonl")?.starts_with(&held));
+    assert_eq!(listed(&directory)?, ["log.jsonl", "log.jsonl.partial"]);
+    running.kill()?;
+    running.wait()?;
     Ok(())
 }

@@ -1093,7 +1093,11 @@ fn a_file_that_exists_is_replaced_only_with_force_which_says_so_on_standard_erro
         ),
     ] {
         // Only a search says anything before it runs.
-        let starting = if arguments == log { rows_go_to("log.jsonl") } else { String::new() };
+        let starting = if arguments == log {
+            rows_go_to("log.jsonl") + &rows_go_to("log.csv")
+        } else {
+            String::new()
+        };
         let first = motes_in(&directory, &arguments)?;
         assert_eq!((first.status, &first.stderr), (Some(0), &starting), "{arguments:?}");
         for file in files {
