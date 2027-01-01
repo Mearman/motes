@@ -8,15 +8,15 @@ const ALWAYS = "Opening a link another release made";
 const RELEASE = /^To (\d+\.\d+)$/u;
 /** The release a change came with, which its heading ends with. */
 const CAME_WITH = /\((\d+\.\d+)\.\d+\)$/u;
-/** The headings written before headings named their release, which keep what they say: a heading added since names its release. */
+/** The headings written before headings named their release, by the section they sit in and what they say: a heading added since names its release, and one copied into another section is not exempt. */
 const BEFORE_HEADINGS_NAMED_RELEASES: ReadonlySet<string> = new Set([
-  "The command line keeps a file that exists",
-  "Models have new defaults",
-  "Four models follow other rules",
-  "Links",
-  "The validator refuses more documents the engine could not run",
-  "Python 3.9 is no longer supported",
-  "Worlds built with the model API, coming from 5.12 or earlier",
+  "7.0|The command line keeps a file that exists",
+  "7.0|Models have new defaults",
+  "7.0|Four models follow other rules",
+  "7.0|Links",
+  "6.2|The validator refuses more documents the engine could not run",
+  "6.0|Python 3.9 is no longer supported",
+  "6.0|Worlds built with the model API, coming from 5.12 or earlier",
 ]);
 
 const notes = readFileSync(join(import.meta.dirname, "..", "docs", "upgrading.md"), "utf8");
@@ -39,11 +39,11 @@ test("every note of a change names its release, under the section of that releas
   }
   const unnamed = headings.filter(
     ({ section: within, title }) =>
-      within !== "" && !BEFORE_HEADINGS_NAMED_RELEASES.has(title) && !CAME_WITH.test(title),
+      within !== "" && !BEFORE_HEADINGS_NAMED_RELEASES.has(`${within}|${title}`) && !CAME_WITH.test(title),
   );
   expect(unnamed.map(({ title }) => title)).toEqual([]);
   // A heading that is named there and is gone or has been given its release is a name left in the list.
-  const titles = new Set(headings.map(({ title }) => title));
+  const titles = new Set(headings.map(({ section: within, title }) => `${within}|${title}`));
   expect([...BEFORE_HEADINGS_NAMED_RELEASES].filter((title) => !titles.has(title))).toEqual([]);
   for (const { section: within, title } of headings) {
     const named = CAME_WITH.exec(title)?.[1];

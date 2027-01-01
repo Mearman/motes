@@ -20,15 +20,13 @@ describe("the command line binaries attached to a release", () => {
   });
 
   it("stops when the release cannot be read, and never takes that for a release without checksums", () => {
-    const lookups = commands()
-      .flatMap((command) => command.split("\n"))
-      .filter((line) => line.includes("gh release view"));
-
-    expect(lookups).toHaveLength(1);
-    // A lookup in a condition or a pipeline, or followed by anything that keeps it from failing, has its failure read as an answer, so only a bare assignment, which the shell's `-e` stops on, is one.
-    expect(lookups[0]?.trim()).toMatch(/^[a-z]+="\$\(gh release view [^|;&]*\)"$/u);
     const step = commands().find((command) => command.includes("gh release view")) ?? "";
-    expect(step).not.toMatch(/\|\||set \+e/u);
+    const lines = step.split("\n").filter((line) => line.trim() !== "" && !line.trim().startsWith("#"));
+
+    // A lookup in a condition, a pipeline or a block has its failure read as an answer, and one after `set +e` or an `||` is never looked at, so the lookup is the step's first command, a bare assignment, which the shell's `-e` stops on.
+    expect(lines[0]?.trim()).toMatch(/^[a-z]+="\$\(gh release view [^|;&]*\)"$/u);
+    expect(step.match(/gh release view/gu)).toHaveLength(1);
+    expect(step).not.toMatch(/\|\||set\s+\+|errexit|\bif\b[^\n]*\n?[^\n]*gh release view/u);
   });
 
   it("puts the checksums back last, after every archive", () => {
