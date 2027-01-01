@@ -48,17 +48,20 @@ export function numberOf(given: SpaceSize, values: Values): ParameterValue | und
 const OBJECT_TEXT = "[object Object]";
 
 /**
- * How a value that is no number is said in an error. A text made by adding to a parameter or a constant holds the words JavaScript gives an object, which are not the user's, so it is said as what it is.
+ * How a value that is no number is said in an error. Arithmetic on a parameter or a constant itself, in place of its value, makes a text holding the words JavaScript gives an object, or NaN, neither of which the user wrote, so each is said as what made it.
  * @param given - The value.
- * @returns The words.
+ * @returns The words. They advise nothing: the refusal itself gives the one form that is accepted.
  */
 function shownValue(given: unknown): string {
+  if (typeof given === "number" && Number.isNaN(given)) {
+    return "NaN, as arithmetic other than adding makes of a parameter or a constant itself";
+  }
   if (typeof given !== "string") {
     return String(given);
   }
 
   return given.includes(OBJECT_TEXT)
-    ? "the text made by adding to a parameter or a constant itself, whose number is its value, as in size.value"
+    ? "the text made by adding to a parameter or a constant itself"
     : JSON.stringify(given);
 }
 
