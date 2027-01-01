@@ -449,13 +449,13 @@ pub struct SearchArgs {
     /// Keep the records of shard i of n: i/n, with 1 <= i <= n.
     #[arg(long, value_name = "i/n", value_parser = Shard::parse, default_value = "1/1", allow_hyphen_values = true)]
     pub shard: Shard,
-    /// Write the log here instead of to standard output. An existing file is refused unless --force is given.
+    /// Write the log here instead of to standard output. The rows go to FILE.partial as runs finish, which becomes FILE when the search is done, so a search that is stopped leaves them in FILE.partial. An existing file is refused unless --force is given.
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
-    /// Continue from the log of an earlier run with the same flags, whole or cut short; only the runs it lacks are evaluated.
+    /// Continue from the log of an earlier run with the same flags, whole or cut short; only the runs it lacks are evaluated. Name the FILE.partial of a search that was stopped.
     #[arg(long, value_name = "FILE")]
     pub resume: Option<PathBuf>,
-    /// Also write the log to this file as CSV. An existing file is refused unless --force is given.
+    /// Also write the log to this file as CSV, which grows as FILE.partial in the same way. An existing file is refused unless --force is given.
     #[arg(long, value_name = "FILE")]
     pub csv: Option<PathBuf>,
     /// Replace the files the command writes when they exist.

@@ -138,15 +138,41 @@ enum Place {
     Beside { target: PathBuf, replaces: bool },
 }
 
+/// What a stopped command left under the first of the names a file grows under, while the file growing now has yet to hold all of it.
+struct Behind {
+    path: PathBuf,
+    held: Vec<u8>,
+    /// How many of its bytes the growing file has matched.
+    matched: usize,
+}
+
+/// A growing file that took the name an earlier one left, having come to hold all of it.
+pub struct Renamed {
+    from: PathBuf,
+    to: PathBuf,
+}
+
+impl std::fmt::Display for Renamed {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            out,
+            "motes: {} holds every row of {} and takes its name",
+            self.from.display(),
+            self.to.display()
+        )
+    }
+}
+
 /// A file written a piece at a time while a command works, so whatever stops the command leaves what was written.
 ///
-/// It grows beside the file it is to be, under that name and `.partial`, and takes the name only when it is finished, so a file of the name asked for is always whole and one it replaces stays until then.
+/// It grows beside the file it is to be, under that name and `.partial`, and takes the name only when it is finished, so a file of the name asked for is always whole and one it replaces stays until then. It is held for as long as it grows, so no other command removes or replaces it. A later number (`.partial-2`) is taken when the first is there already, and the file takes the first name once it holds all of what is under it, so the file of that name is the one that got furthest.
 pub struct Growing {
     file: File,
     /// The file the text goes to.
     at: PathBuf,
     place: Place,
     written: bool,
+    behind: Option<Behind>,
 }
 
 impl Growing {
@@ -163,7 +189,13 @@ impl Growing {
         }
         if !replaces && path.exists() {
             let file = File::options().write(true).open(path).map_err(failed)?;
-            return Ok(Self { file, at: path.into(), place: Place::Device, written: false });
+            return Ok(Self {
+                file,
+                at: path.into(),
+                place: Place::Device,
+                written: false,
+                behind: None,
+            });
         }
         // Renaming over a link would replace the link and not the file it leads to, one that is not there yet included.
         let target = if !path.is_symlink() {
@@ -175,30 +207,58 @@ impl Growing {
             path.parent().map_or_else(|| led.clone(), |parent| parent.join(&led))
         };
         let (file, at) = beside(&target).map_err(failed)?;
-        Ok(Self { file, at, place: Place::Beside { target, replaces }, written: false })
+        let first = partial(&target, 1);
+        let behind = (at != first).then(|| left_under(first)).flatten();
+        Ok(Self { file, at, place: Place::Beside { target, replaces }, written: false, behind })
     }
 
-    /// Adds text to the end of the file.
+    /// Where the text goes until the file is finished, and the name it takes then; undefined for a device.
+    #[must_use]
+    pub fn growing(&self) -> Option<(&Path, &Path)> {
+        match &self.place {
+            Place::Device => None,
+            Place::Beside { target, .. } => Some((&self.at, target)),
+        }
+    }
+
+    /// Adds text to the end of the file, and says so when the file thereby takes the first of its names.
     ///
     /// # Errors
     ///
-    /// [`CliError::Failure`] naming the file when it cannot be written.
-    pub fn write(&mut self, text: &str) -> Result<()> {
+    /// [`CliError::Failure`] naming the file when it cannot be written or renamed.
+    pub fn write(&mut self, text: &str) -> Result<Option<Renamed>> {
         self.file.write_all(text.as_bytes()).map_err(|error| naming(&self.at, &error))?;
         self.written = true;
-        Ok(())
+        let Some(behind) = &mut self.behind else { return Ok(None) };
+        let rest = behind.held.get(behind.matched..).unwrap_or_default();
+        let shared = rest.len().min(text.len());
+        if rest.get(..shared) != text.as_bytes().get(..shared) {
+            self.behind = None;
+            return Ok(None);
+        }
+        behind.matched += shared;
+        if behind.matched < behind.held.len() {
+            return Ok(None);
+        }
+        let Some(Behind { path, held, .. }) = self.behind.take() else { return Ok(None) };
+        // One that another command took since, or cannot be told apart from one in use, is left as it is.
+        let Ok(Some(claimed)) = claim(&path) else { return Ok(None) };
+        if std::fs::read(&path).ok().as_ref() != Some(&held) {
+            return Ok(None);
+        }
+        replace(&self.at, &path, claimed).map_err(|error| naming(&self.at, &error))?;
+        Ok(Some(Renamed { from: std::mem::replace(&mut self.at, path.clone()), to: path }))
     }
 
     /// Puts the finished file in its place, saying so on standard error when it replaces one, and removes what stopped commands left beside it of which it holds every byte.
     ///
     /// # Errors
     ///
-    /// [`CliError::Failure`] naming the file when it cannot take its place, when one was made there since the command began and it may not be replaced, or when standard error cannot be written.
+    /// [`CliError::Failure`] naming the file when it cannot take its place, when one was made there since the command began and it may not be replaced, or when standard error cannot be written. What cannot be cleared away beside a file that took its place is said on standard error and is no error.
     pub fn finish(self) -> Result<()> {
+        // The file stays open, and so held, until it has its new name.
         let Self { file, at, place, .. } = self;
         let Place::Beside { target, replaces } = place else { return Ok(()) };
-        // Some systems move no file that is open.
-        drop(file);
         if replaces {
             std::fs::metadata(&target)
                 .and_then(|replaced| std::fs::set_permissions(&at, replaced.permissions()))
@@ -211,6 +271,7 @@ impl Growing {
             )));
         }
         std::fs::rename(&at, &target).map_err(|error| naming(&at, &error))?;
+        drop(file);
         if replaces {
             writeln!(std::io::stderr().lock(), "motes: replaced {}", target.display())?;
         }
@@ -223,8 +284,7 @@ impl Growing {
     ///
     /// [`CliError::Failure`] naming the file when it cannot be removed.
     pub fn stop(self) -> Result<Option<PathBuf>> {
-        let Self { file, at, place, written } = self;
-        drop(file);
+        let Self { file, at, place, written, .. } = self;
         if matches!(place, Place::Device) {
             return Ok(None);
         }
@@ -232,6 +292,7 @@ impl Growing {
             return Ok(Some(at));
         }
         std::fs::remove_file(&at).map_err(|error| naming(&at, &error))?;
+        drop(file);
         Ok(None)
     }
 }
@@ -240,64 +301,196 @@ fn naming(path: &Path, error: &std::io::Error) -> CliError {
     CliError::failure(format!("{}: {error}", path.display()))
 }
 
-/// The names a file grows under beside `target`: `log.jsonl.partial`, then `log.jsonl.partial-2` and so on.
-fn partial(target: &Path, number: u32) -> PathBuf {
-    let mut name = target.file_name().map_or_else(OsString::new, OsString::from);
-    name.push(".partial");
-    if number > 1 {
-        name.push(format!("-{number}"));
-    }
-    target.with_file_name(name)
+/// What is under a name a file grows under, when a command that has since stopped left it there. One that holds nothing can be a command that has only begun, so it counts for nothing, as does one that cannot be read.
+fn left_under(path: PathBuf) -> Option<Behind> {
+    let _claimed = claim(&path).ok().flatten()?;
+    let held = std::fs::read(&path).ok().filter(|held| !held.is_empty())?;
+    Some(Behind { path, held, matched: 0 })
 }
 
-/// Makes the file that grows beside another, under the first of its names that no earlier command's file still has.
+/// The names a file grows under beside `target`: `log.jsonl.partial`, then `log.jsonl.partial-2` and so on. Where the file system takes no name that long, the end of the target's name makes way for the suffix.
+#[must_use]
+pub fn partial(target: &Path, number: u32) -> PathBuf {
+    let suffix = if number > 1 { format!(".partial-{number}") } else { ".partial".to_owned() };
+    let mut name = target.file_name().map_or_else(OsString::new, OsString::from);
+    name.push(&suffix);
+    let whole = target.with_file_name(name);
+    let too_long = std::fs::symlink_metadata(&whole)
+        .is_err_and(|error| error.kind() == ErrorKind::InvalidFilename);
+    let Some(name) = target.file_name().and_then(std::ffi::OsStr::to_str).filter(|_| too_long)
+    else {
+        return whole;
+    };
+    // The suffix is ASCII, so dropping as many characters as it has leaves a name no longer than the target's, however the file system counts.
+    let kept = name.chars().count().saturating_sub(suffix.len());
+    let short: String = name.chars().take(kept).chain(suffix.chars()).collect();
+    target.with_file_name(short)
+}
+
+/// Makes the file that grows beside another, under the first of its names that no earlier command's file still has, and holds it.
 fn beside(target: &Path) -> std::io::Result<(File, PathBuf)> {
     let mut number = 1_u32;
     loop {
         let path = partial(target, number);
-        match File::create_new(&path) {
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => number += 1,
-            opened => return opened.map(|file| (file, path)),
+        number += 1;
+        // A shortened name can be the target's own.
+        if path == target {
+            continue;
+        }
+        let mut options = File::options();
+        options.write(true).create_new(true);
+        // Windows holds the file by how it is opened, the others by a lock taken on it.
+        #[cfg(windows)]
+        keep_others_from_writing(&mut options);
+        match options.open(&path) {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+            opened => {
+                let file = opened?;
+                #[cfg(unix)]
+                hold(&file)?;
+                return Ok((file, path));
+            }
         }
     }
 }
 
-/// Removes the files stopped commands left beside `target` whose every byte `target` now begins with, as the log of a stopped run of the same command does, and says so. One that holds anything else is kept.
+/// Windows refuses to open a file for writing while a handle that does not share it for writing is open, which is how [`claim`] learns that a file is still growing. Reading it, and renaming or removing it through another handle, stay possible.
+#[cfg(windows)]
+fn keep_others_from_writing(options: &mut std::fs::OpenOptions) {
+    use std::os::windows::fs::OpenOptionsExt;
+    /// `FILE_SHARE_READ` and `FILE_SHARE_DELETE`.
+    const SHARE_READ_AND_DELETE: u32 = 0x1 | 0x4;
+    options.share_mode(SHARE_READ_AND_DELETE);
+}
+
+/// Holds a growing file until it is closed, which a killed process does too.
+#[cfg(unix)]
+fn hold(file: &File) -> std::io::Result<()> {
+    match file.lock() {
+        // A file system that locks nothing leaves every file on it where it is, as `claim` fails there too.
+        Err(error) if error.kind() == ErrorKind::Unsupported => Ok(()),
+        locked => locked,
+    }
+}
+
+/// Takes hold of a file that grew beside another, so that it can be removed or replaced: nothing when a command is still writing it.
 ///
 /// # Errors
 ///
-/// [`CliError::Failure`] naming a file that cannot be read or removed, or when standard error cannot be written.
+/// Why it cannot be told whether the file is in use.
+#[cfg(unix)]
+fn claim(path: &Path) -> std::io::Result<Option<File>> {
+    use std::os::unix::fs::MetadataExt;
+    let file = File::open(path)?;
+    match file.try_lock() {
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => return Ok(None),
+        Err(std::fs::TryLockError::Error(error)) => return Err(error),
+    }
+    // The name may have passed to another file since this one was opened.
+    let (held, named) = (file.metadata()?, std::fs::metadata(path)?);
+    Ok(((held.dev(), held.ino()) == (named.dev(), named.ino())).then_some(file))
+}
+
+/// Takes hold of a file that grew beside another, so that it can be removed or replaced: nothing when a command is still writing it.
+///
+/// # Errors
+///
+/// Why it cannot be told whether the file is in use.
+#[cfg(windows)]
+fn claim(path: &Path) -> std::io::Result<Option<File>> {
+    /// `ERROR_SHARING_VIOLATION`.
+    const IN_USE: i32 = 32;
+    match File::options().write(true).open(path) {
+        Err(error) if error.raw_os_error() == Some(IN_USE) => Ok(None),
+        opened => opened.map(Some),
+    }
+}
+
+/// Gives the file at `from` the name of a claimed one, which is held until it is replaced.
+#[cfg(unix)]
+fn replace(from: &Path, to: &Path, claimed: File) -> std::io::Result<()> {
+    let renamed = std::fs::rename(from, to);
+    drop(claimed);
+    renamed
+}
+
+/// Windows does not replace an open file everywhere, so the claim is given up first.
+#[cfg(windows)]
+fn replace(from: &Path, to: &Path, claimed: File) -> std::io::Result<()> {
+    drop(claimed);
+    std::fs::rename(from, to)
+}
+
+/// Removes the files stopped commands left beside `target` whose every byte `target` now begins with, as the log of a stopped run of the same command does, and says so. One that holds anything else, or that a command is still writing, is kept.
+///
+/// `target` is whole by now, so what cannot be looked at or removed is said on standard error and stays.
+///
+/// # Errors
+///
+/// [`CliError::Failure`] when standard error cannot be written.
 fn remove_superseded(target: &Path) -> Result<()> {
-    let whole = std::fs::read(target).map_err(|error| naming(target, &error))?;
-    let Some(name) = target.file_name().and_then(std::ffi::OsStr::to_str) else { return Ok(()) };
-    let Some(parent) = target.parent() else { return Ok(()) };
-    let prefix = format!("{name}.partial");
-    // A bare file name has an empty parent, which is the working directory.
-    let entries =
-        std::fs::read_dir(Path::new(".").join(parent)).map_err(|error| naming(target, &error))?;
-    for entry in entries {
-        let entry = entry.map_err(|error| naming(target, &error))?;
-        let left = entry.file_name();
-        let Some(rest) = left.to_str().and_then(|left| left.strip_prefix(&prefix)) else {
-            continue;
-        };
-        let numbered = rest.strip_prefix('-').is_some_and(|number| number.parse::<u32>().is_ok());
-        if !(rest.is_empty() || numbered) {
-            continue;
-        }
-        let path = target.with_file_name(entry.file_name());
-        let held = std::fs::read(&path).map_err(|error| naming(&path, &error))?;
-        // An empty one can be a command that has only begun.
-        if held.is_empty() || !whole.starts_with(&held) {
-            continue;
-        }
-        std::fs::remove_file(&path).map_err(|error| naming(&path, &error))?;
+    let unlooked = |error: std::io::Error| {
         writeln!(
             std::io::stderr().lock(),
-            "motes: removed {}, whose rows {} holds",
-            path.display(),
+            "motes: {} is written, but what stopped commands left beside it was not looked for: {error}",
             target.display()
-        )?;
+        )
+    };
+    let Some(parent) = target.parent() else { return Ok(()) };
+    // A bare file name has an empty parent, which is the working directory.
+    let looked = std::fs::read(target).and_then(|whole| {
+        let entries = std::fs::read_dir(Path::new(".").join(parent))?;
+        Ok((whole, entries.collect::<std::io::Result<Vec<_>>>()?))
+    });
+    let (whole, entries) = match looked {
+        Ok(looked) => looked,
+        Err(error) => return Ok(unlooked(error)?),
+    };
+    for entry in entries {
+        let left = entry.file_name();
+        let Some(number) = left.to_str().and_then(partial_number) else { continue };
+        let path = target.with_file_name(&left);
+        if path == target || partial(target, number) != path {
+            continue;
+        }
+        match remove_if_held_by(&path, &whole) {
+            Ok(false) => {}
+            Ok(true) => {
+                writeln!(
+                    std::io::stderr().lock(),
+                    "motes: removed {}, whose rows {} holds",
+                    path.display(),
+                    target.display()
+                )?;
+            }
+            // Another command cleared it first.
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => {
+                writeln!(std::io::stderr().lock(), "motes: kept {}: {error}", path.display())?;
+            }
+        }
     }
     Ok(())
+}
+
+/// The number of a name a file grows under, or nothing for any other name.
+fn partial_number(name: &str) -> Option<u32> {
+    let (_, rest) = name.rsplit_once(".partial")?;
+    if rest.is_empty() {
+        return Some(1);
+    }
+    rest.strip_prefix('-').and_then(|number| number.parse().ok()).filter(|number| *number > 1)
+}
+
+/// Removes a file a stopped command left when `whole` begins with all of it, and says whether it did.
+fn remove_if_held_by(path: &Path, whole: &[u8]) -> std::io::Result<bool> {
+    let Some(_claimed) = claim(path)? else { return Ok(false) };
+    let held = std::fs::read(path)?;
+    // An empty one can be a command that has only begun.
+    if held.is_empty() || !whole.starts_with(&held) {
+        return Ok(false);
+    }
+    std::fs::remove_file(path)?;
+    Ok(true)
 }

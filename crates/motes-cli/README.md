@@ -10,13 +10,33 @@ Contents: [Install](#install), [Synopsis](#synopsis), [Models](#models), [Runnin
 
 ## Install
 
-Install Rust and cargo with [rustup](https://rustup.rs/). The crate needs Rust 1.99 or later, so run `rustup update` when `rustc --version` reports an older version. Then build the `motes` binary from source:
+Each [GitHub release](https://github.com/Mearman/motes/releases/latest) attaches the `motes` binary for these systems, with their checksums in `SHA256SUMS`:
+
+| System               | Archive                                       |
+| -------------------- | --------------------------------------------- |
+| Linux, x86-64        | `motes-TAG-x86_64-unknown-linux-musl.tar.gz`  |
+| Linux, Arm           | `motes-TAG-aarch64-unknown-linux-musl.tar.gz` |
+| macOS, Apple silicon | `motes-TAG-aarch64-apple-darwin.tar.gz`       |
+| macOS, Intel         | `motes-TAG-x86_64-apple-darwin.tar.gz`        |
+| Windows, x86-64      | `motes-TAG-x86_64-pc-windows-msvc.zip`        |
+
+`TAG` is the release's tag, such as `v8.0.4`. Unpack the archive and run the `motes` inside it, or move it to a directory on your `PATH`. On Linux or macOS, with the [GitHub CLI](https://cli.github.com/) installed and signed in (`gh auth login`):
+
+```sh
+gh release download --repo Mearman/motes --pattern "*-$(uname -m | sed 's/arm64/aarch64/')-$([ "$(uname)" = Darwin ] && echo apple-darwin || echo unknown-linux-musl).tar.gz"
+tar -xzf motes-*.tar.gz
+./motes-*/motes --version
+```
+
+The binaries are not signed, so macOS refuses one downloaded with a browser until `xattr -d com.apple.quarantine motes` removes the mark the browser set.
+
+To build from source instead, install Rust and cargo with [rustup](https://rustup.rs/). The crate needs Rust 1.99 or later, so run `rustup update` when `rustc --version` reports an older version. Then build the `motes` binary from source:
 
 ```sh
 cargo install motes-cli
 ```
 
-Releases publish no prebuilt binaries. Check the install with `motes --version`, then try `motes models list`.
+Check either install with `motes --version`, then try `motes models list`.
 
 ## Synopsis
 
@@ -81,6 +101,8 @@ $ motes run life --seed 7 --ticks 15 --snapshot half.bin
 $ motes run life --seed 7 --ticks 15 --resume half.bin
 {"tick":30,"metrics":{"alive":372.0,"density":0.16145833333333334}}
 ```
+
+Some models, `heavens-river` among them, simulate one world at more than one scale. Each scale is a tier with a grid of its own, numbered from 0: in `heavens-river` tier 0 is the star system, tier 1 is the whole ring of its habitat and tier 2 is a few of the ring's segments in full detail. That habitat is a topopolis, one very long tube wound round the star, and it is divided along its length into numbered segments. A segment template is one of twelve starting patterns of heat, water, people and technology, and a segment takes the pattern numbered by the remainder its own number leaves when divided by 12.
 
 For multi-tier models such as `heavens-river`, `--tier N` validates the tier index and includes a `tierSpace` summary in the final line, and `--segment S` performs a pure projection of segment `S` on the first model layer and includes `segmentFrame` without mutating simulation state or snapshots. A model that declares no segment templates, climate zones or day phase has no `templateId`, `climateZone` or `dayPhase` key in `segmentFrame`: the key is left out, not set to `null`.
 
@@ -154,7 +176,9 @@ The tuning flags are `--levels` for grid, `--population` for genetic, nsga2 and 
 
 Every model run is one line of JSON with its `index` in the log, its `candidate` and `replicate`, the `seed` the model received, the searched `parameters`, the `metrics` and a `link` that opens the run in the web app. The log is a deterministic function of the flags and does not depend on `--jobs`, the number of worker threads. `--out FILE` writes the log to a file instead of standard output, and `--csv FILE` also writes it as CSV.
 
-Each line is written once its run and every run before it have finished, so the log can be read while the search goes on, and a terminal counts the runs of a log that goes to a file. A search that is stopped or fails leaves the lines it wrote, and [`--resume`](#resuming) carries on from them. Its files grow as `FILE.partial` and take the name `FILE` when the search is done, so a file of that name is always whole, and one `--force` is to replace stays until then. A finished search removes a `.partial` file beside its own whose rows it holds, and keeps any other.
+Each line is written once its run and every run before it have finished, and a terminal counts the runs of a log that goes to a file. With `--out FILE` the lines go to `FILE.partial`, which can be read while the search goes on and takes the name `FILE` when the search is done. A file of that name is therefore always whole, and one `--force` is to replace stays until then. The command says on standard error where the rows go, and a search that is stopped or fails leaves them there for [`--resume`](#resuming) to carry on from. The CSV grows in the same way.
+
+A search whose `FILE.partial` is there already, from a search that was stopped or one still running, grows as `FILE.partial-2`, and takes the name `FILE.partial` once it holds everything in a stopped one. `FILE.partial` is therefore always the one to resume from. A finished search removes a stopped search's file beside its own whose rows it holds, and keeps any other, including every file a running search is writing.
 
 ```console
 $ motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --param size=8 --ticks 5 --budget 2 --seed 3
@@ -191,7 +215,7 @@ $ motes search life --searcher grid --objective alive.min:max --bound alive.min=
 
 ### Resuming
 
-`--resume FILE` reads the log of an earlier run with the same flags, which may be cut short anywhere, in the middle of a line too, and evaluates only the runs it lacks; the result is the log an uninterrupted search writes. A search that was stopped carries on from its `FILE.partial`: name that for `--resume` and `FILE` for `--out`. To carry on in a finished log, name it for both and add `--force`. A log whose records do not match what the new flags would have run (another seed, other ranges, a different batch size) is refused with an error.
+`--resume FILE` reads the log of an earlier run with the same flags, which may be cut short anywhere, in the middle of a line too, and evaluates only the runs it lacks; the result is the log an uninterrupted search writes. A search that was stopped carries on from its `FILE.partial`: name that for `--resume` and `FILE` for `--out`, as `FILE` is not there yet. To carry on in a finished log, name it for both and add `--force`. A log whose records do not match what the new flags would have run (another seed, other ranges, a different batch size) is refused with an error.
 
 ```console
 $ motes search life --searcher random --objective density:max --param-range density=0.1:0.6 --param size=8 --ticks 5 --budget 10 --out ten.jsonl

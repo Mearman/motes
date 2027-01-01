@@ -53,6 +53,11 @@ pub fn motes_ok_in(directory: &Path, arguments: &[&str]) -> TestResult<String> {
     Ok(run.stdout)
 }
 
+/// What a search says on standard error before it starts, of the file its `--out` names.
+pub fn rows_go_to(out: &str) -> String {
+    format!("motes: rows go to {out}.partial, which becomes {out} when the search is done\n")
+}
+
 /// A fresh empty directory for one test.
 pub fn scratch(name: &str) -> TestResult<PathBuf> {
     let directory = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
