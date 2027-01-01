@@ -552,7 +552,7 @@
   "chosen-view.e2e.spec.ts › every view chosen is shown at 375x667": {
     "chromium": 3.2,
     "firefox": 3.3,
-    "webkit": 6.0
+    "webkit": 6
   },
   "chrome-ux.e2e.spec.ts › a model page opens on a phone with no error shown and its panel tabs where they stay": {
     "chromium": 1.6,
@@ -4386,12 +4386,12 @@
   },
   "seek-progress.e2e.spec.ts › a run that ends while its button has the focus says it got there and gives the focus to Play": {
     "chromium": 14.2,
-    "firefox": 25.0,
+    "firefox": 25,
     "webkit": 16.5
   },
   "seek-progress.e2e.spec.ts › stopping a run by keyboard says where it stopped and gives the focus to Play": {
     "chromium": 1.6,
-    "firefox": 3.0,
+    "firefox": 3,
     "webkit": 4.4
   },
   "seek-progress.e2e.spec.ts › the progress of a long run to a link's tick is laid over the stage, which keeps its box whether it shows or not, and its button stops the run": {
