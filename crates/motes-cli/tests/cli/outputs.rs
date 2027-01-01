@@ -393,23 +393,40 @@ fn a_count_of_runs_is_drawn_once_a_moment_and_wiped() -> TestResult {
     Ok(())
 }
 
-#[cfg(unix)]
 #[test]
-fn a_name_shortened_to_make_room_for_a_suffix_is_never_the_log_of_another_search() -> TestResult {
-    let directory = scratch("shortened")?;
-    // The name the first search asked for is the one the second search's partial file would be shortened to, were the shortening only a cut.
-    let prefix = "n".repeat(LONG_NAME - ".partial".len());
-    let first = format!("{prefix}.partial");
-    let second = format!("{prefix}zzzzzzzz");
-    finished(&directory, &["--budget", "2", "--out", &first])?;
-    let kept = read(&directory, &first)?;
-    // Its rows are the first rows of the longer search, which is when they were taken for a stopped search's.
-    let said = finished(&directory, &["--budget", "5", "--out", &second])?;
-    assert!(!said.contains("removed") && !said.contains("takes its name"), "{said}");
-    assert_eq!(read(&directory, &first)?, kept);
-    let mut names = [first, second];
-    names.sort();
-    assert_eq!(listed(&directory)?, names);
+fn an_output_cannot_be_named_as_a_file_a_search_grows_under() -> TestResult {
+    let directory = scratch("reserved")?;
+    let mut names = vec!["log.jsonl.partial".to_owned(), "log.jsonl.partial-2".to_owned()];
+    names.push("log.jsonl.partial-publishing".to_owned());
+    // The name a longer target's file grows under is a name the longer search would take over, when another search finished its output there.
+    #[cfg(unix)]
+    {
+        let prefix = "n".repeat(LONG_NAME - ".partial".len());
+        let (first, second) = (
+            directory.join(format!("{prefix}aaaaaaaa")),
+            directory.join(format!("{prefix}zzzzzzzz")),
+        );
+        let grown = |target: &Path, number| -> TestResult<String> {
+            let path = motes_cli::output::partial(target, number);
+            Ok(path.file_name().and_then(std::ffi::OsStr::to_str).ok_or("no name")?.to_owned())
+        };
+        // A shortened name carries a hash of the whole name, so two targets that share their start do not share a file.
+        assert_ne!(grown(&first, 1)?, grown(&second, 1)?);
+        names.extend([grown(&second, 1)?, grown(&second, 2)?]);
+    }
+    for name in &names {
+        for flag in ["--out", "--csv"] {
+            let run = motes_in(&directory, &words(SEARCH, &["--budget", "2", flag, name]))?;
+            assert_eq!(
+                (run.status, run.stdout.as_str()),
+                (Some(2), ""),
+                "{flag} {name}: {}",
+                run.stderr
+            );
+            assert!(run.stderr.contains("grows"), "{flag} {name}: {}", run.stderr);
+        }
+    }
+    assert_eq!(listed(&directory)?, Vec::<String>::new());
     Ok(())
 }
 
@@ -472,6 +489,48 @@ fn a_log_whose_last_line_was_cut_inside_a_character_is_resumed() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn a_missing_log_is_pointed_to_the_file_a_stopped_search_got_furthest_in() -> TestResult {
+    let directory = scratch("furthest")?;
+    let whole = motes_ok_in(&directory, &words(SEARCH, &["--budget", "4"]))?;
+    let lines: Vec<&str> = whole.lines().collect();
+    let rows = |count: usize| {
+        format!("{}\n", lines.iter().take(count).copied().collect::<Vec<_>>().join("\n"))
+    };
+    // The later search stops first and the earlier one next, so the furthest file is the one with the later number, and then the one with the earlier.
+    for (shorter, longer) in
+        [("log.jsonl.partial", "log.jsonl.partial-2"), ("log.jsonl.partial-2", "log.jsonl.partial")]
+    {
+        std::fs::write(directory.join(shorter), rows(1))?;
+        std::fs::write(directory.join(longer), rows(3))?;
+        let refused = in_directory(&directory, &format!("{SEARCH} --budget 4 --resume log.jsonl"))?;
+        assert_eq!(refused.status, Some(1), "{}", refused.stderr);
+        let pointed = refused.stderr.rsplit("--resume ").next().map(str::trim_end);
+        assert_eq!(pointed, Some(longer), "{shorter} is the shorter: {}", refused.stderr);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_log_whose_last_line_holds_a_byte_no_character_has_is_refused() -> TestResult {
+    let directory = scratch("malformed-character")?;
+    let whole = motes_ok_in(&directory, &words(SEARCH, &["--budget", "4"]))?;
+    let mut lines: Vec<&str> = whole.lines().collect();
+    let last = lines.pop().ok_or("no rows")?;
+    // A byte that starts no character, with more of the line after it: the line is not cut short, it is corrupt.
+    let at = last.len() / 2;
+    let mut corrupt = format!("{}\n", lines.join("\n")).into_bytes();
+    corrupt.extend_from_slice(last.as_bytes().get(..at).ok_or("the line is too short")?);
+    corrupt.push(0xff);
+    corrupt.extend_from_slice(last.as_bytes().get(at..).ok_or("the line is too short")?);
+    std::fs::write(directory.join("corrupt.jsonl"), corrupt)?;
+    let refused = in_directory(&directory, &format!("{SEARCH} --budget 4 --resume corrupt.jsonl"))?;
+    assert_eq!((refused.status, refused.stdout.as_str()), (Some(1), ""), "{}", refused.stderr);
+    assert!(refused.stderr.contains("corrupt.jsonl"), "{}", refused.stderr);
+    assert!(!refused.stderr.contains("cut short"), "{}", refused.stderr);
+    Ok(())
+}
+
 /// Sends a signal to a process the test started.
 #[cfg(unix)]
 fn signal(child: &Child, name: &str) -> TestResult {
@@ -480,25 +539,35 @@ fn signal(child: &Child, name: &str) -> TestResult {
     Ok(())
 }
 
+/// A search a test paused, which is killed and reaped when the test ends, however it does.
+#[cfg(unix)]
+struct Paused(Child);
+
+#[cfg(unix)]
+impl Drop for Paused {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn a_finished_search_leaves_a_log_only_the_lock_protects() -> TestResult {
     let directory = scratch("paused")?;
-    let mut running = start(&directory, &["--out", "log.jsonl"])?;
+    let running = Paused(start(&directory, &["--out", "log.jsonl"])?);
     let partial = directory.join("log.jsonl.partial");
     while !std::fs::read_to_string(&partial).is_ok_and(|text| text.contains('\n')) {
         std::thread::sleep(LOOK_AGAIN);
     }
     // Paused, the running search writes no more, so what its log holds is a prefix of the finished search's whole log, which only the lock keeps from being taken for a stopped search's.
-    signal(&running, "-STOP")?;
+    signal(&running.0, "-STOP")?;
     let held = read(&directory, "log.jsonl.partial")?;
     let rows = held.matches('\n').count() + 2;
     let said = finished(&directory, &["--budget", &rows.to_string(), "--out", "log.jsonl"])?;
-    signal(&running, "-CONT")?;
+    signal(&running.0, "-CONT")?;
     assert!(!said.contains("removed"), "{said}");
     assert!(read(&directory, "log.jsonl")?.starts_with(&held));
     assert_eq!(listed(&directory)?, ["log.jsonl", "log.jsonl.partial"]);
-    running.kill()?;
-    running.wait()?;
     Ok(())
 }

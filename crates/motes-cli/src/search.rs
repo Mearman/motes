@@ -201,10 +201,10 @@ fn read_prior(path: Option<&PathBuf>) -> Result<Vec<EvaluationRecord>> {
         || Ok(Vec::new()),
         |path| {
             let (rows, cut_short) = log::read_unfinished(path).map_err(|error| {
-                let left = output::partial(path, 1);
-                if path.exists() || !left.exists() {
+                // Of the files stopped searches left, the one that holds the most rows is the one to go on from.
+                let Some(left) = output::furthest_left(path).filter(|_| !path.exists()) else {
                     return error;
-                }
+                };
                 let left = left.display();
                 error.followed_by(&format!(
                     "; {left} holds the rows of a search that did not finish: --resume {left}"

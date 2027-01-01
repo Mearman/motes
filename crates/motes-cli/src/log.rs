@@ -82,9 +82,16 @@ pub fn read_unfinished(path: &Path) -> Result<(Vec<(String, Row)>, bool)> {
     let ends = bytes.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
     let (whole, last) = bytes.split_at(ends);
     let start = ROW_START.as_bytes();
-    let cut_short = !last.is_empty()
-        && (last.starts_with(start) || start.starts_with(last))
-        && !std::str::from_utf8(last).is_ok_and(|text| serde_json::from_str::<Row>(text).is_ok());
+    let begins_a_row = !last.is_empty() && (last.starts_with(start) || start.starts_with(last));
+    let cut_short = begins_a_row
+        && match std::str::from_utf8(last) {
+            Ok(text) => serde_json::from_str::<Row>(text).is_err(),
+            // A character cut at the end of the file is a write that stopped, and a byte no character has, with more after it, is a file that is corrupt.
+            Err(error) if error.error_len().is_none() => true,
+            Err(error) => {
+                return Err(CliError::failure(format!("{}: {error}", path.display())));
+            }
+        };
     let kept = if cut_short { whole } else { &bytes[..] };
     Ok((rows(path, decoded(path, kept)?)?, cut_short))
 }

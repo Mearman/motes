@@ -218,6 +218,7 @@ impl Growing {
     /// [`CliError::Failure`] naming the file when it is there without `force`, or cannot be opened.
     pub fn create(path: &Path, force: bool) -> Result<Self> {
         let failed = |error: std::io::Error| naming(path, &error);
+        refuse_reserved(path)?;
         let replaces = path.is_file();
         if replaces && !force {
             return Err(CliError::failure(exists(path)));
@@ -241,6 +242,7 @@ impl Growing {
             let led = std::fs::read_link(path).map_err(failed)?;
             path.parent().map_or_else(|| led.clone(), |parent| parent.join(&led))
         };
+        refuse_reserved(&target)?;
         let (file, at) = beside(&target).map_err(failed)?;
         let first = partial(&target, 1);
         let follow = if at == first {
@@ -293,15 +295,23 @@ impl Growing {
 
     /// Takes the name of the file a stopped command left, whose every byte this file holds.
     fn take_name(&mut self, behind: Behind) -> Result<Option<Renamed>> {
-        let Behind { path, held, .. } = behind;
-        // One that another command took since, or cannot be told apart from one in use, is left as it is. The claim is kept until the name is taken, so no other command takes it between.
-        let Ok(Some(claimed)) = claim(&path) else { return Ok(None) };
-        if std::fs::read(&path).ok().as_ref() != Some(&held) {
-            return Ok(None);
+        match promote(&self.at, &behind, |from, to| std::fs::rename(from, to)) {
+            Promotion::Taken => Ok(Some(Renamed {
+                from: std::mem::replace(&mut self.at, behind.path.clone()),
+                to: behind.path,
+            })),
+            Promotion::Left => Ok(None),
+            // A file system that keeps a name from being replaced while it is held leaves this file growing where it is, as it would had no command held the name.
+            Promotion::Refused(error) => {
+                writeln!(
+                    std::io::stderr().lock(),
+                    "motes: {} could not take the name {}, so the rows stay in it: {error}",
+                    self.at.display(),
+                    behind.path.display()
+                )?;
+                Ok(None)
+            }
         }
-        std::fs::rename(&self.at, &path).map_err(|error| naming(&self.at, &error))?;
-        drop(claimed);
-        Ok(Some(Renamed { from: std::mem::replace(&mut self.at, path.clone()), to: path }))
     }
 
     /// Puts the finished file in its place, saying so on standard error when it replaces one, and removes what stopped commands left beside it of which it holds every byte.
@@ -356,6 +366,54 @@ impl Growing {
 
 fn naming(path: &Path, error: &std::io::Error) -> CliError {
     CliError::failure(format!("{}: {error}", path.display()))
+}
+
+/// Ends the name of the file that holds a name while a finished file takes it on a file system without hard links.
+const PUBLISHING: &str = ".partial-publishing";
+
+/// Whether a name is one the command makes for its own files: where a file grows (`.partial`, `.partial-2`, and such a name shortened) and where one is published.
+fn reserved(name: &str) -> bool {
+    partial_number(name).is_some() || name.ends_with(PUBLISHING)
+}
+
+/// Refuses an output named as the command names its own files, which is what keeps a file a search finished from being taken for the log of another search, whatever the name of its target.
+///
+/// # Errors
+///
+/// [`CliError::Usage`] naming the file when its name is reserved.
+fn refuse_reserved(path: &Path) -> Result<()> {
+    match path.file_name().and_then(std::ffi::OsStr::to_str) {
+        Some(name) if reserved(name) => Err(CliError::usage(format!(
+            "{}: a file grows under a name ending in .partial or .partial-N until it is finished, so no output has one",
+            path.display()
+        ))),
+        _ => Ok(()),
+    }
+}
+
+/// What came of a growing file taking the name of the file a stopped command left.
+enum Promotion {
+    Taken,
+    /// Another command took the name since, or it cannot be told apart from one in use.
+    Left,
+    /// The name is held and the file system does not rename over it.
+    Refused(std::io::Error),
+}
+
+/// Renames the file at `at` to the name `behind` left, when it still holds every byte `behind` read. The claim is kept until the name is taken, so no other command takes it between.
+fn promote(
+    at: &Path,
+    behind: &Behind,
+    rename: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+) -> Promotion {
+    let Ok(Some(_claimed)) = claim(&behind.path) else { return Promotion::Left };
+    if std::fs::read(&behind.path).ok().as_ref() != Some(&behind.held) {
+        return Promotion::Left;
+    }
+    match rename(at, &behind.path) {
+        Ok(()) => Promotion::Taken,
+        Err(error) => Promotion::Refused(error),
+    }
 }
 
 /// What is under a name a file grows under, when a command that has since stopped left it there. One that holds nothing can be a command that has only begun, so it counts for nothing, as does one that cannot be read.
@@ -468,18 +526,45 @@ fn claim(path: &Path) -> std::io::Result<Option<File>> {
 
 /// Gives the finished file at `at` the name `target` that nothing has, and fails with [`ErrorKind::AlreadyExists`] when something has, whatever another command did since it looked. A hard link takes the name or fails in one step, where a rename would replace what another command put there between looking and renaming, and the file has its whole contents under both names until `at` is removed.
 fn publish(at: &Path, target: &Path) -> std::io::Result<()> {
-    match std::fs::hard_link(at, target) {
+    publish_by(|from, to| std::fs::hard_link(from, to), at, target)
+}
+
+/// As [`publish`], with the way the name is taken given, and a file system that refuses it (such as exFAT, which has no hard links) sent to [`rename_under_a_held_name`].
+fn publish_by(
+    link: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+    at: &Path,
+    target: &Path,
+) -> std::io::Result<()> {
+    match link(at, target) {
         Ok(()) => std::fs::remove_file(at),
         Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(error),
-        // A file system without hard links, such as exFAT, refuses the link.
-        Err(_) => rename_to_a_name_taken_first(at, target),
+        Err(_) => rename_under_a_held_name(at, target),
     }
 }
 
-/// As [`publish`], for a file system without hard links: the name is taken by making an empty file of it, which fails when something has it, and the finished file is renamed over that. A command stopped between the two leaves the name empty and the rows at `at`.
-fn rename_to_a_name_taken_first(at: &Path, target: &Path) -> std::io::Result<()> {
-    drop(File::options().write(true).create_new(true).open(target)?);
-    std::fs::rename(at, target)
+/// Renames the finished file to `target`, which it leaves alone when something has the name, for a file system that cannot link. The name is held by the lock on a file beside it, which another command cannot take meanwhile and which a command that stops lets go of, so a command stopped half way leaves no file of the name asked for and the next finds it free.
+fn rename_under_a_held_name(at: &Path, target: &Path) -> std::io::Result<()> {
+    let mut name = target.file_name().map_or_else(OsString::new, OsString::from);
+    name.push(PUBLISHING);
+    let holder = target.with_file_name(name);
+    let held = File::options().write(true).create(true).truncate(false).open(&holder)?;
+    match held.try_lock() {
+        Ok(()) => {}
+        // A file system that locks nothing has no other command to keep out, as for [`claim`].
+        Err(std::fs::TryLockError::Error(error)) if error.kind() == ErrorKind::Unsupported => {}
+        // Another command is taking the name, and the file is its to remove.
+        Err(std::fs::TryLockError::WouldBlock) => return Err(ErrorKind::AlreadyExists.into()),
+        Err(std::fs::TryLockError::Error(error)) => return Err(error),
+    }
+    let published = if std::fs::symlink_metadata(target).is_ok() {
+        Err(ErrorKind::AlreadyExists.into())
+    } else {
+        std::fs::rename(at, target)
+    };
+    // The file goes before the lock does, so a command that locked it meanwhile finds the name taken when it looks.
+    let cleared = std::fs::remove_file(&holder);
+    drop(held);
+    published.and(cleared)
 }
 
 /// Removes the files stopped commands left beside `target` whose every byte `target` now begins with, as the log of a stopped run of the same command does, and says so. One that holds anything else, or that a command is still writing, is kept.
@@ -497,23 +582,12 @@ fn remove_superseded(target: &Path) -> Result<()> {
             target.display()
         )
     };
-    let Some(parent) = target.parent() else { return Ok(()) };
-    // A bare file name has an empty parent, which is the working directory.
-    let looked = std::fs::read(target).and_then(|whole| {
-        let entries = std::fs::read_dir(Path::new(".").join(parent))?;
-        Ok((whole, entries.collect::<std::io::Result<Vec<_>>>()?))
-    });
-    let (whole, entries) = match looked {
+    let looked = std::fs::read(target).and_then(|whole| Ok((whole, left_beside(target)?)));
+    let (whole, left) = match looked {
         Ok(looked) => looked,
         Err(error) => return Ok(unlooked(error)?),
     };
-    for entry in entries {
-        let left = entry.file_name();
-        let Some(number) = left.to_str().and_then(partial_number) else { continue };
-        let path = target.with_file_name(&left);
-        if path == target || partial(target, number) != path {
-            continue;
-        }
+    for (_, path) in left {
         match remove_if_held_by(&path, &whole) {
             Ok(false) => {}
             Ok(true) => {
@@ -532,6 +606,36 @@ fn remove_superseded(target: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The files stopped commands left beside `target`, each with its number: those under a name `target` grows under.
+fn left_beside(target: &Path) -> std::io::Result<Vec<(u32, PathBuf)>> {
+    let Some(parent) = target.parent() else { return Ok(Vec::new()) };
+    let mut found = Vec::new();
+    // A bare file name has an empty parent, which is the working directory.
+    for entry in std::fs::read_dir(Path::new(".").join(parent))? {
+        let left = entry?.file_name();
+        let Some(number) = left.to_str().and_then(partial_number) else { continue };
+        let path = target.with_file_name(&left);
+        if path != target && partial(target, number) == path {
+            found.push((number, path));
+        }
+    }
+    Ok(found)
+}
+
+/// The file beside `target` that a stopped command got furthest in, or nothing when there is none: the one that holds the most, the earlier of any that hold as much.
+#[must_use]
+pub fn furthest_left(target: &Path) -> Option<PathBuf> {
+    // A directory that cannot be read has nothing to point to, and whatever made the caller look is what it reports.
+    let Ok(left) = left_beside(target) else { return None };
+    left.into_iter()
+        .filter_map(|(number, path)| {
+            let size = std::fs::metadata(&path).ok()?.len();
+            Some((size, std::cmp::Reverse(number), path))
+        })
+        .max()
+        .map(|(_, _, path)| path)
 }
 
 /// The number of a name a file grows under, or nothing for any other name.
@@ -557,11 +661,15 @@ fn remove_if_held_by(path: &Path, whole: &[u8]) -> std::io::Result<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ErrorKind, claim, publish, rename_to_a_name_taken_first};
+    use super::{
+        Behind, ErrorKind, Promotion, claim, promote, publish, publish_by,
+        rename_under_a_held_name, reserved,
+    };
+    use std::cell::Cell;
     use std::path::{Path, PathBuf};
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
-    type Publish = fn(&Path, &Path) -> std::io::Result<()>;
+    type Take = fn(&Path, &Path) -> std::io::Result<()>;
 
     fn scratch(name: &str) -> std::io::Result<PathBuf> {
         let directory =
@@ -570,10 +678,17 @@ mod tests {
         Ok(directory)
     }
 
+    fn unlinkable(_: &Path, _: &Path) -> std::io::Result<()> {
+        Err(ErrorKind::Unsupported.into())
+    }
+
     #[test]
     fn a_name_another_command_took_is_not_replaced_by_publishing() -> TestResult {
-        let ways: [(&str, Publish); 2] =
-            [("link", publish), ("reserve", rename_to_a_name_taken_first)];
+        let ways: [(&str, Take); 3] = [
+            ("link", publish),
+            ("reserve", rename_under_a_held_name),
+            ("no links", |at, target| publish_by(unlinkable, at, target)),
+        ];
         for (way, take) in ways {
             let directory = scratch(way)?;
             let (at, target) = (directory.join("log.partial"), directory.join("log"));
@@ -592,6 +707,61 @@ mod tests {
     }
 
     #[test]
+    fn a_file_system_that_cannot_link_is_sent_to_the_rename_and_one_that_can_is_not() -> TestResult
+    {
+        let directory = scratch("dispatch")?;
+        let (at, target) = (directory.join("log.partial"), directory.join("log"));
+        std::fs::write(&at, "mine")?;
+        // A refusal that is no taken name is a file system without links: the file is renamed, and the name the lock was held by is gone.
+        publish_by(unlinkable, &at, &target)?;
+        assert_eq!(std::fs::read_to_string(&target)?, "mine");
+        assert_eq!(std::fs::read_dir(&directory)?.count(), 1);
+        // A rename that fails leaves the name free, where a name reserved first would stay empty and keep the next command from it.
+        let (missing, free) = (directory.join("nothing.partial"), directory.join("free"));
+        let failed =
+            publish_by(unlinkable, &missing, &free).err().ok_or("a missing file was published")?;
+        assert_eq!(failed.kind(), ErrorKind::NotFound);
+        assert!(!free.exists());
+        // A name that is taken is left alone whatever the fallback would do.
+        std::fs::write(&at, "again")?;
+        let refused = publish_by(|_, _| Err(ErrorKind::AlreadyExists.into()), &at, &target)
+            .err()
+            .ok_or("a taken name was replaced")?;
+        assert_eq!(refused.kind(), ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read_to_string(&target)?, "mine");
+        Ok(())
+    }
+
+    #[test]
+    fn a_command_stopped_while_it_took_a_name_leaves_no_file_of_it() -> TestResult {
+        let directory = scratch("stopped")?;
+        let (at, target) = (directory.join("log.partial"), directory.join("log"));
+        let holder = directory.join("log.partial-publishing");
+        // A rename that fails leaves the name free, and nothing of the command behind.
+        let failed =
+            rename_under_a_held_name(&at, &target).err().ok_or("a missing file was renamed")?;
+        assert_eq!(failed.kind(), ErrorKind::NotFound);
+        assert!(!target.exists() && !holder.exists());
+        // The file a killed command left, holding no lock, does not keep the next from taking the name.
+        std::fs::write(&holder, "")?;
+        std::fs::write(&at, "rows")?;
+        rename_under_a_held_name(&at, &target)?;
+        assert_eq!(std::fs::read_to_string(&target)?, "rows");
+        assert!(!holder.exists());
+        // A command still taking the name keeps another from it, and leaves the file to it.
+        std::fs::remove_file(&target)?;
+        std::fs::write(&at, "rows")?;
+        let taking =
+            std::fs::File::options().write(true).create(true).truncate(false).open(&holder)?;
+        taking.lock()?;
+        let refused =
+            rename_under_a_held_name(&at, &target).err().ok_or("a held name was taken")?;
+        assert_eq!(refused.kind(), ErrorKind::AlreadyExists);
+        assert!(!target.exists() && at.exists() && holder.exists());
+        Ok(())
+    }
+
+    #[test]
     fn a_file_is_held_by_one_command_at_a_time() -> TestResult {
         let directory = scratch("claim")?;
         let path = directory.join("log.partial");
@@ -601,5 +771,47 @@ mod tests {
         drop(first);
         assert!(claim(&path)?.is_some(), "a file was in use after its holder let go");
         Ok(())
+    }
+
+    #[test]
+    fn a_name_is_taken_while_it_is_held_and_a_refusal_does_not_end_the_search() -> TestResult {
+        let directory = scratch("promote")?;
+        let (at, left) = (directory.join("log.partial-2"), directory.join("log.partial"));
+        std::fs::write(&at, "rows and more")?;
+        std::fs::write(&left, "rows")?;
+        let behind = || Behind { path: left.clone(), held: b"rows".to_vec(), matched: 4 };
+        // A file system that refuses to rename over a held name leaves both files as they are.
+        let refused = promote(&at, &behind(), |_, _| Err(ErrorKind::PermissionDenied.into()));
+        assert!(matches!(refused, Promotion::Refused(_)));
+        assert_eq!(std::fs::read_to_string(&at)?, "rows and more");
+        assert_eq!(std::fs::read_to_string(&left)?, "rows");
+        // The name is held while it is renamed over, so no other command takes it between.
+        let held = Cell::new(false);
+        let taken = promote(&at, &behind(), |from, to| {
+            held.set(claim(to)?.is_none());
+            std::fs::rename(from, to)
+        });
+        assert!(matches!(taken, Promotion::Taken));
+        assert!(held.get(), "the name was not held while it was taken");
+        assert_eq!(std::fs::read_to_string(&left)?, "rows and more");
+        // A name another command wrote other rows to since is not taken.
+        std::fs::write(&at, "rows and more")?;
+        std::fs::write(&left, "others")?;
+        assert!(matches!(
+            promote(&at, &behind(), |from, to| std::fs::rename(from, to)),
+            Promotion::Left
+        ));
+        assert_eq!(std::fs::read_to_string(&left)?, "others");
+        Ok(())
+    }
+
+    #[test]
+    fn the_names_the_command_makes_for_its_files_are_reserved() {
+        for name in ["a.partial", "a.partial-2", "a.partial-17", "a.partial-publishing"] {
+            assert!(reserved(name), "{name}");
+        }
+        for name in ["a", "a.partial-1", "a.partial-x", "a.partials", "partial"] {
+            assert!(!reserved(name), "{name}");
+        }
     }
 }
