@@ -90,7 +90,7 @@ fn resolved(path: &Path) -> Result<PathBuf> {
 ///
 /// A command that cannot keep what it makes is so refused before it does the work. It opens each file to be sure, and leaves every one as it was.
 ///
-/// No output is given a name a search grows a file under (see [`reserved`]), whichever command writes it and through whichever link it is reached. The check is made again where each file is made, as a link can have been changed since.
+/// No output is given a name a search grows a file under (ending in `.partial` or `.partial-N`, in any capitals), whichever command writes it and through whichever link it is reached. The check is made again where each file is made, as a link can have been changed since.
 ///
 /// # Errors
 ///
