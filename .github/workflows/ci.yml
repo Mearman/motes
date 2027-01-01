@@ -1252,9 +1252,17 @@ jobs:
           path: ${{ runner.temp }}/cli
           merge-multiple: true
       - name: Check every command line binary computes the same worlds
+        env:
+          TARGETS: x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-msvc
         run: |
           cd "$RUNNER_TEMP/cli/digests"
-          test "$(cat ./*.txt | sort -u | wc -l)" -eq 2 || { tail -n +1 ./*.txt; exit 1; }
+          # Each target's two digests, in order, are the first target's: a sum or a sort would let one system's worlds be swapped for another's.
+          first="${TARGETS%% *}"
+          for target in $TARGETS; do
+            test "$(wc -l < "$target.txt")" -eq 2 || { echo "$target does not have two digests"; exit 1; }
+            cmp "$target.txt" "$first.txt" || { tail -n +1 ./*.txt; exit 1; }
+          done
+          test "$(ls | wc -l)" -eq "$(echo $TARGETS | wc -w)" || { echo "a binary was built for no target listed"; ls; exit 1; }
 
   # Attaches the command line binaries and their checksums to the GitHub release the tag has. A run on a tag published before replaces the assets with the ones it built.
   publish-cli-binaries:
@@ -1274,9 +1282,16 @@ jobs:
           pattern: release-cli-*
           path: cli
           merge-multiple: true
-      - run: sha256sum -- * > SHA256SUMS
-        working-directory: cli/dist
+      # The checksums are taken away first and put back last, so a run cut short leaves no manifest, which a downloader sees, and never one that names other archives than the release holds.
+      - name: Take away the checksums of the archives being replaced
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx SHA256SUMS; then
+            gh release delete-asset "$TAG" SHA256SUMS --yes --repo "$GITHUB_REPOSITORY"
+          fi
       - run: gh release upload "$TAG" cli/dist/* --clobber --repo "$GITHUB_REPOSITORY"
+      - run: sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS"
+        working-directory: cli/dist
+      - run: gh release upload "$TAG" "$RUNNER_TEMP/SHA256SUMS" --repo "$GITHUB_REPOSITORY"
 
   # Each publish job skips a version its registry already holds, so a manual run on an existing tag publishes only what an earlier run left unpublished.
   publish-crate:
