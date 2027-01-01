@@ -24,15 +24,15 @@ The ring's tier of `heavens-river` now steps only the chunks of segments that ho
 
 `motes search --out FILE` used to write `FILE` as its runs finished, so a search that was stopped left its rows in `FILE`. It now writes them to `FILE.partial`, which becomes `FILE` when the search is done. Resume a stopped search with `--resume FILE.partial --out FILE`, without `--force`: a script that ran `--resume FILE --out FILE --force` finds no `FILE` to read. The same holds of `--csv`.
 
-### An observation needs two samples
+### An observation needs two samples (8.0.0)
 
 A search, a check or a run whose observation samples each run once is refused, in every package and in the command line: the spread, the drift and the crossings of one sample are 0, which reads as a metric that stands still. Start the observation earlier or sample more often.
 
-### Judging by the worst needs two replicates
+### Judging by the worst needs two replicates (8.0.0)
 
 A search that judges its candidates by the worst replicate (`--aggregate worst`, or `aggregate` in Python, npm and Rust) is refused when `replicates` is 1, as one run is both the worst and the mean. Run two replicates or more, or leave the setting out, which gives the same results as before.
 
-### Rust: a search and a check are made with `new`
+### Rust: a search and a check are made with `new` (8.0.0)
 
 `SearchOptions` gained `aggregate`, how a candidate's replicates become the value of each objective, and is now `#[non_exhaustive]`, so a later setting breaks no program. A program that writes one as a literal (`SearchOptions { .. }`) no longer compiles: call `SearchOptions::new` and set the rest with `with_executor`, `with_batch_size` and `with_aggregate`, or through the fields. `aggregate` starts as the mean, which is how every search judged a candidate before.
 
@@ -40,7 +40,7 @@ A search that judges its candidates by the worst replicate (`--aggregate worst`,
 
 `Work`, the work an `Executor` is given, now has a lifetime. An executor that spells its `map` with `work: &Work` still compiles; write `&Work<'_>` where the lint `elided_lifetimes_in_paths` is on.
 
-### Declarations are checked where they are written
+### Declarations are checked where they are written (8.0.0)
 
 The model API refuses a constant, a size or an end of a range that is not a number, a parameter, a constant or a function, on the line that declares it. TypeScript throws a `RangeError` and Python raises a `TypeError`. A boolean is refused too: write 0 or 1. The words of a refusal have changed, both here and in the model editor, so match on the type of an error and not on its text.
 
@@ -48,7 +48,7 @@ The `ModelCallback` that `callbackOf` gives in TypeScript has three more roles, 
 
 In Python `motes.search` is a module, so `import motes.search` and `from motes.search import run` work. Its functions are the same.
 
-### Links to a slice
+### Links to a slice (8.0.0)
 
 A link to a model that opens in three dimensions now names the slice when the slice is shown. An older link names nothing, so one to the slice a model of a cube or a sphere opens with opens as the box or the globe; choose Slice to see it as before. One to another plane of a cube still opens on that plane.
 
