@@ -28,13 +28,13 @@ The "My models" button above the list of models opens the models you make, which
 
 ## Requirements
 
-| Part                        | Supported                                                                                                        |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Node (npm packages)         | 24 or later                                                                                                      |
-| Python (`motes`)            | 3.10 or later, wheels for Linux (x86_64 and aarch64), macOS (universal2) and Windows (x64)                       |
-| Rust (`motes`, `motes-cli`) | 1.99 or later: the `rust-version` in `Cargo.toml`, and CI builds with the 1.99.1 pinned in `rust-toolchain.toml` |
-| Browsers (app and wasm)     | Chromium, Firefox and WebKit, the three engines CI tests                                                         |
-| Command line                | Built from source with `cargo install motes-cli`; releases publish no prebuilt binaries                          |
+| Part                        | Supported                                                                                                         |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Node (npm packages)         | 24 or later                                                                                                       |
+| Python (`motes`)            | 3.10 or later, wheels for Linux (x86_64 and aarch64), macOS (universal2) and Windows (x64)                        |
+| Rust (`motes`, `motes-cli`) | 1.99 or later: the `rust-version` in `Cargo.toml`, and CI builds with the 1.99.1 pinned in `rust-toolchain.toml`  |
+| Browsers (app and wasm)     | Chromium, Firefox and WebKit, the three engines CI tests                                                          |
+| Command line                | A binary for Linux, macOS and Windows on each GitHub release, or built from source with `cargo install motes-cli` |
 
 ## Install a package
 
@@ -136,7 +136,9 @@ fn main() -> motes::Result<()> {
 
 ### Command line
 
-Before you start: install Rust and cargo with [rustup](https://rustup.rs/). The crates need Rust 1.99 or later, so run `rustup update` if `rustc --version` reports an older one. Then `cargo install motes-cli` builds the `motes` binary from source and puts it in `~/.cargo/bin`, which rustup adds to your `PATH`. If your shell says `motes` is not found, open a new shell so it picks up that `PATH`.
+To try it without compiling, download the binary for your system from the [latest release](https://github.com/Mearman/motes/releases/latest), as [the command line's install section](crates/motes-cli/README.md#install) describes.
+
+To build it instead, install Rust and cargo with [rustup](https://rustup.rs/). The crates need Rust 1.99 or later, so run `rustup update` if `rustc --version` reports an older one. Then `cargo install motes-cli` builds the `motes` binary from source and puts it in `~/.cargo/bin`, which rustup adds to your `PATH`. If your shell says `motes` is not found, open a new shell so it picks up that `PATH`.
 
 ```sh
 motes models list

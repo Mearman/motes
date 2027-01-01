@@ -8,6 +8,8 @@ Every package is published at the version of each release tag:
 - The Python package `motes` on PyPI. It has abi3 wheels for Linux x86_64 and aarch64, macOS universal2 and Windows x64, plus an sdist.
 - `@mearman/motes-wasm` and `@mearman/motes` on npm.
 
+Each GitHub release also carries the `motes` command line as a binary for Linux x86_64 and aarch64 (statically linked against musl), macOS aarch64 and x86_64, and Windows x64, with their checksums in `SHA256SUMS`. The `cli-binaries` job builds each on its own system, the smoke test holds their world digests to be the same, and `publish-cli-binaries` attaches them to the release.
+
 ## The release workflow
 
 Everything happens in the one workflow, `.github/workflows/ci.yml`.
@@ -39,6 +41,8 @@ A pull request runs the checks. It also builds, dry-runs and smoke-tests every p
 ## Order and reruns
 
 `@mearman/motes` is the TypeScript layer over `@mearman/motes-wasm` and pins it at its own version. Its publish job, `publish-facade`, needs the job that publishes `@mearman/motes-wasm`, `publish-npm`. It also waits until the registry serves `@mearman/motes-wasm` at the tag's version. A consumer can therefore never install a version of `@mearman/motes` whose engine is not yet on the registry.
+
+A run for a tag that already has binaries on its release replaces them with the ones it built, since `publish-cli-binaries` uploads with `--clobber`.
 
 When a publish job fails, re-run the failed jobs of the same run:
 
