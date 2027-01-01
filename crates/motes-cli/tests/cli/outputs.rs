@@ -570,6 +570,38 @@ fn a_log_whose_last_line_holds_a_byte_no_character_has_is_refused() -> TestResul
     Ok(())
 }
 
+#[cfg(unix)]
+#[test]
+fn a_pipe_beside_a_missing_log_is_not_opened_to_look_at() -> TestResult {
+    let directory = scratch("pipe")?;
+    std::fs::write(directory.join("log.jsonl.partial"), "")?;
+    let made = Command::new("mkfifo").arg(directory.join("log.jsonl.partial-2")).status()?;
+    assert!(made.success(), "mkfifo failed");
+    let mut resume = Command::new(env!("CARGO_BIN_EXE_motes"))
+        .args(words(SEARCH, &["--budget", "4", "--resume", "log.jsonl"]))
+        .current_dir(&directory)
+        .stdout(Stdio::null())
+        .stderr(std::fs::File::create(directory.join("said"))?)
+        .spawn()?;
+    // Opening the pipe to read it waits for a writer that never comes, so the command is still there when the wait ends.
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let status = loop {
+        if let Some(status) = resume.try_wait()? {
+            break Some(status);
+        }
+        if std::time::Instant::now() > deadline {
+            resume.kill()?;
+            resume.wait()?;
+            break None;
+        }
+        std::thread::sleep(LOOK_AGAIN);
+    };
+    let said = read(&directory, "said")?;
+    assert_eq!(status.and_then(|status| status.code()), Some(1), "{said}");
+    assert!(said.contains("--resume log.jsonl.partial"), "{said}");
+    Ok(())
+}
+
 /// Sends a signal to a process the test started.
 #[cfg(unix)]
 fn signal(child: &Child, name: &str) -> TestResult {
