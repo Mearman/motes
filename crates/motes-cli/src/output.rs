@@ -42,66 +42,38 @@ pub fn text(text: &str) -> Result<()> {
     Ok(())
 }
 
-/// The most links followed to the file a name leads to, which the operating system itself stops at.
-const MAX_LINKS: usize = 40;
-
-/// Whether a file name is one a search grows a file under, which is the invariant that keeps a finished file from being taken for the log of a stopped search and removed: no output is given such a name, by any command, whatever path reaches it.
+/// Whether a file name is one a search grows a file under (`.partial`, `.partial-N`), which is refused as an output so that the file a command finishes is never taken for the log of a stopped search.
 ///
-/// Names are compared as bytes with ASCII capitals folded, so a file system that ignores case, or a name that is no text, is no way round it. Windows drops the dots and spaces that end a name, so `windows` folds those away too.
-fn reserved(name: Option<&OsStr>, windows: bool) -> bool {
+/// The threat is a name chosen by mistake, not a link changed while a command runs, so only the name given is looked at: its bytes, with ASCII capitals folded (a file system that ignores case, or a name that is no text, is no way round it) and the dots and spaces Windows drops from the end of a name folded away on every system, so that a script means the same on each. A file that is a prefix of another search's log cannot be told from the log of a stopped search by what it holds, which is why the name is what is refused.
+fn reserved(name: Option<&OsStr>) -> bool {
     let Some(name) = name else { return false };
     let folded = name.to_ascii_lowercase();
     let bytes = folded.as_encoded_bytes();
-    let end = if windows {
-        bytes.iter().rposition(|byte| !matches!(byte, b'.' | b' ')).map_or(0, |at| at + 1)
-    } else {
-        bytes.len()
-    };
+    let end = bytes.iter().rposition(|byte| !matches!(byte, b'.' | b' ')).map_or(0, |at| at + 1);
     bytes.get(..end).and_then(number_in).is_some()
-}
-
-/// The file an output is written to, when it is named `path`: what the chain of links from it leads to, which is `path` itself when it is no link, and a file that is not there yet when the last link leads nowhere.
-///
-/// Every command that makes an output goes through this function at the moment it makes it, so a link that was changed since the command began is followed as it is now.
-///
-/// # Errors
-///
-/// [`CliError::Usage`] when `path`, or a name on the way to the file, is one a search grows a file under, or the links lead round in a circle; [`CliError::Failure`] when a link cannot be read.
-fn resolved(path: &Path) -> Result<PathBuf> {
-    let mut at = path.to_path_buf();
-    for _ in 0..=MAX_LINKS {
-        if reserved(at.file_name(), cfg!(windows)) {
-            return Err(CliError::usage(format!(
-                "{}: a file grows under a name ending in .partial or .partial-N until it is finished, so no output has one",
-                at.display()
-            )));
-        }
-        if !at.is_symlink() {
-            return Ok(at);
-        }
-        let led = std::fs::read_link(&at).map_err(|error| naming(&at, &error))?;
-        // A bare file name has an empty parent, and a link to an absolute path replaces the parent.
-        at = at.parent().map_or_else(|| led.clone(), |parent| parent.join(&led));
-    }
-    Err(CliError::usage(format!("{}: too many links lead from it", path.display())))
 }
 
 /// Checks the files a command is asked to write, each given with its flag.
 ///
 /// A command that cannot keep what it makes is so refused before it does the work. It opens each file to be sure, and leaves every one as it was.
 ///
-/// No output is given a name a search grows a file under (ending in `.partial` or `.partial-N`, in any capitals), whichever command writes it and through whichever link it is reached. The check is made again where each file is made, as a link can have been changed since.
+/// No output is given a name a search grows a file under (ending in `.partial` or `.partial-N`, in any capitals), whichever command writes it.
 ///
 /// # Errors
 ///
-/// [`CliError::Usage`] naming the flag of a file that is there already unless `force` is set, of one that cannot be written, or the two flags that name one file.
+/// [`CliError::Usage`] naming the flag of a file that is there already unless `force` is set, of one that cannot be written, of one named as a search grows a file, or the two flags that name one file.
 pub fn check(files: &[(&str, Option<&PathBuf>)], force: bool) -> Result<()> {
     let mut seen: Vec<(&str, PathBuf)> = Vec::new();
     for (flag, path) in files {
         let Some(path) = path else { continue };
         let refused =
             |reason: String| CliError::usage(format!("{flag} {}: {reason}", path.display()));
-        resolved(path)?;
+        if reserved(path.file_name()) {
+            return Err(refused(
+                "a file grows under a name ending in .partial or .partial-N until it is finished, so no output has one"
+                    .to_owned(),
+            ));
+        }
         if path.is_dir() {
             return Err(refused("it is a directory, not a file".to_owned()));
         }
@@ -163,17 +135,16 @@ fn exists(path: &Path) -> String {
 ///
 /// # Errors
 ///
-/// [`CliError::Usage`] when the name is one a search grows a file under; [`CliError::Failure`] naming the file when it is there without `force`, or cannot be written, or when standard error cannot.
+/// [`CliError::Failure`] naming the file when it is there without `force`, or cannot be written, or when standard error cannot.
 pub fn file(path: &Path, contents: &[u8], force: bool) -> Result<()> {
-    let target = resolved(path)?;
     let failed = |error: std::io::Error| naming(path, &error);
     // Only a regular file holds contents to lose: a device such as /dev/null does not.
-    let replaces = target.is_file();
+    let replaces = path.is_file();
     // The file can have been made since the command began.
     if replaces && !force {
         return Err(CliError::failure(exists(path)));
     }
-    std::fs::write(&target, contents).map_err(failed)?;
+    std::fs::write(path, contents).map_err(failed)?;
     if replaces {
         writeln!(std::io::stderr().lock(), "motes: replaced {}", path.display())?;
     }
@@ -263,11 +234,9 @@ impl Growing {
     ///
     /// # Errors
     ///
-    /// [`CliError::Usage`] when the name is one a search grows a file under; [`CliError::Failure`] naming the file when it is there without `force`, or cannot be opened.
+    /// [`CliError::Failure`] naming the file when it is there without `force`, or cannot be opened.
     pub fn create(path: &Path, force: bool) -> Result<Self> {
         let failed = |error: std::io::Error| naming(path, &error);
-        // Renaming over a link would replace the link and not the file it leads to, one that is not there yet included.
-        let target = resolved(path)?;
         let replaces = path.is_file();
         if replaces && !force {
             return Err(CliError::failure(exists(path)));
@@ -282,6 +251,15 @@ impl Growing {
                 follow: Follow::Done,
             });
         }
+        // Renaming over a link would replace the link and not the file it leads to, one that is not there yet included.
+        let target = if !path.is_symlink() {
+            path.into()
+        } else if replaces {
+            path.canonicalize().map_err(failed)?
+        } else {
+            let led = std::fs::read_link(path).map_err(failed)?;
+            path.parent().map_or_else(|| led.clone(), |parent| parent.join(&led))
+        };
         let (file, at) = beside(&target).map_err(failed)?;
         let first = partial(&target, 1);
         let follow = if at == first {
@@ -481,6 +459,18 @@ fn shortened(name: &str, suffix: &str) -> String {
 
 /// Makes the file that grows beside another, under the first of its names that no earlier command's file still has, and holds it.
 fn beside(target: &Path) -> std::io::Result<(File, PathBuf)> {
+    #[cfg(unix)]
+    return beside_holding(target, hold);
+    // Windows holds the file by how it was opened.
+    #[cfg(not(unix))]
+    return beside_holding(target, |_| Ok(()));
+}
+
+/// As [`beside`], with how the file is held given. A file that cannot be held is removed, so that no file of this run is left when it fails.
+fn beside_holding(
+    target: &Path,
+    hold: impl Fn(&File) -> std::io::Result<()>,
+) -> std::io::Result<(File, PathBuf)> {
     let mut number = 1_u32;
     loop {
         let path = partial(target, number);
@@ -494,8 +484,15 @@ fn beside(target: &Path) -> std::io::Result<(File, PathBuf)> {
             Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
             opened => {
                 let file = opened?;
-                #[cfg(unix)]
-                hold(&file)?;
+                if let Err(error) = hold(&file) {
+                    return Err(match std::fs::remove_file(&path) {
+                        Ok(()) => error,
+                        Err(left) => std::io::Error::new(
+                            error.kind(),
+                            format!("{error}; {} was not removed: {left}", path.display()),
+                        ),
+                    });
+                }
                 return Ok((file, path));
             }
         }
@@ -712,8 +709,8 @@ fn remove_if_held_by(path: &Path, whole: &[u8]) -> std::io::Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Behind, ErrorKind, Growing, Promotion, cannot_take, claim, create_both, finish_all,
-        furthest_left, partial_number, promote, reserved, shortened,
+        Behind, ErrorKind, Growing, Promotion, beside_holding, cannot_take, claim, create_both,
+        finish_all, furthest_left, partial_number, promote, reserved, shortened,
     };
     use std::cell::Cell;
     use std::ffi::OsStr;
@@ -857,18 +854,23 @@ mod tests {
     }
 
     #[test]
-    fn a_name_windows_reads_as_a_name_a_file_grows_under_is_reserved_there_only() {
-        for name in
-            ["log.partial.", "log.partial ", "LOG.PARTIAL. .", "log.partial-2.", "log.partial"]
-        {
-            assert!(reserved(Some(OsStr::new(name)), true), "{name}");
+    fn a_name_a_file_grows_under_is_told_by_its_bytes_whatever_the_capitals_and_the_ending() {
+        for name in [
+            "log.partial",
+            "LOG.PARTIAL",
+            "log.partial-2",
+            "a.Partial-17",
+            "log.partial.",
+            "log.partial ",
+            "LOG.PARTIAL. .",
+            "log.partial-2.",
+        ] {
+            assert!(reserved(Some(OsStr::new(name))), "{name}");
         }
-        // On another system the dot is part of the name, and so it is another name.
-        assert!(!reserved(Some(OsStr::new("log.partial.")), false));
-        assert!(!reserved(Some(OsStr::new("log.partial ")), false));
-        assert!(reserved(Some(OsStr::new("log.PARTIAL")), false));
-        assert!(!reserved(Some(OsStr::new("...")), true));
-        assert!(!reserved(None, true));
+        for name in ["log", "log.partial-1", "log.partialx", "log.partial-2x", "..."] {
+            assert!(!reserved(Some(OsStr::new(name))), "{name}");
+        }
+        assert!(!reserved(None));
     }
 
     #[test]
@@ -881,51 +883,6 @@ mod tests {
             assert_ne!(short, beside);
         }
         assert_ne!(shortened(&long, ".partial"), shortened(&long, ".partial-2"));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_chain_of_links_to_a_name_a_file_grows_under_is_followed_to_its_end() -> TestResult {
-        use super::{file, resolved};
-        use std::os::unix::fs::symlink;
-        let directory = scratch("chain")?;
-        let (alias, hop) = (directory.join("alias"), directory.join("hop"));
-        symlink("hop", &alias)?;
-        // The last link leads to a file that is not there, as the one a snapshot is about to make.
-        symlink("log.partial", &hop)?;
-        for path in [&alias, &hop] {
-            let refused = resolved(path).err().ok_or("a link to a reserved name was followed")?;
-            assert!(refused.to_string().contains("grows"), "{refused}");
-            let refused = file(path, b"rows", true).err().ok_or("a reserved name was written")?;
-            assert!(refused.to_string().contains("grows"), "{refused}");
-        }
-        assert!(!directory.join("log.partial").exists());
-        // A chain that goes round is refused, not followed for ever.
-        let (a, b) = (directory.join("a"), directory.join("b"));
-        symlink("b", &a)?;
-        symlink("a", &b)?;
-        assert!(resolved(&a).is_err());
-        Ok(())
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_link_changed_after_the_check_is_followed_where_the_file_is_made() -> TestResult {
-        use super::file;
-        use std::os::unix::fs::symlink;
-        let directory = scratch("retarget")?;
-        let (link, fine) = (directory.join("out"), directory.join("fine"));
-        symlink("fine", &link)?;
-        let files = [("--snapshot", Some(&link))];
-        let files: Vec<(&str, Option<&PathBuf>)> = files.into_iter().collect();
-        super::check(&files, false)?;
-        // The link is led somewhere else between the check and the write.
-        std::fs::remove_file(&link)?;
-        symlink("log.partial", &link)?;
-        assert!(file(&link, b"rows", false).is_err());
-        assert!(Growing::create(&link, false).is_err());
-        assert!(!directory.join("log.partial").exists() && !fine.exists());
-        Ok(())
     }
 
     #[test]
@@ -951,6 +908,25 @@ mod tests {
         let (log, csv) = (directory.join("log.jsonl"), directory.join("missing").join("log.csv"));
         assert!(create_both(Some(&log), Some(&csv), false).is_err());
         assert_eq!(std::fs::read_dir(&directory)?.count(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_held_is_not_left_behind() -> TestResult {
+        let directory = scratch("unheld")?;
+        let target = directory.join("log");
+        let refused = beside_holding(&target, |_| Err(ErrorKind::PermissionDenied.into()))
+            .err()
+            .ok_or("a file that could not be held was kept")?;
+        assert_eq!(refused.kind(), ErrorKind::PermissionDenied);
+        assert_eq!(std::fs::read_dir(&directory)?.count(), 0);
+        // A file that can be held is the first name, then the next.
+        let (_held, first) = beside_holding(&target, |_| Ok(()))?;
+        let (_next, second) = beside_holding(&target, |_| Ok(()))?;
+        assert_eq!(
+            (first, second),
+            (directory.join("log.partial"), directory.join("log.partial-2"))
+        );
         Ok(())
     }
 }

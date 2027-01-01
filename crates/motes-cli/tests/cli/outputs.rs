@@ -570,6 +570,73 @@ fn a_log_whose_last_line_holds_a_byte_no_character_has_is_refused() -> TestResul
     Ok(())
 }
 
+/// What a finished file holds that no search left, at the names a search grows under.
+#[test]
+fn a_file_that_is_no_log_a_search_left_is_never_taken_replaced_or_removed() -> TestResult {
+    let directory = scratch("not-a-log")?;
+    let csv = "index,candidate\n0,0\n";
+    std::fs::write(directory.join("log.jsonl.partial"), csv)?;
+    // The log of another search, finished, which a link leads to from a name a search grows under.
+    let other = directory.join("other.jsonl");
+    finished(&directory, &["--budget", "3", "--seed", "99", "--out", "other.jsonl"])?;
+    let kept = std::fs::read_to_string(&other)?;
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("other.jsonl", directory.join("log.jsonl.partial-2"))?;
+    let said = finished(&directory, &["--budget", "5", "--out", "log.jsonl"])?;
+    assert!(!said.contains("removed") && !said.contains("takes its name"), "{said}");
+    assert_eq!(read(&directory, "log.jsonl.partial")?, csv);
+    assert_eq!(std::fs::read_to_string(&other)?, kept);
+    assert_eq!(read(&directory, "log.jsonl")?.lines().count(), 5);
+    Ok(())
+}
+
+/// A device reached through a link is no file to replace or name, whatever the link leads to.
+#[cfg(unix)]
+#[test]
+fn a_snapshot_goes_to_a_standard_output_that_is_a_pipe() -> TestResult {
+    let directory = scratch("stdout")?;
+    let run = Command::new(env!("CARGO_BIN_EXE_motes"))
+        .args(["run", "life", "--param", "size=8", "--ticks", "2", "--snapshot", "/dev/stdout"])
+        .current_dir(&directory)
+        .output()?;
+    assert_eq!(run.status.code(), Some(0), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!run.stdout.is_empty(), "nothing was written to standard output");
+    Ok(())
+}
+
+/// Where a csv that cannot take its name is said, beside a log that does.
+#[cfg(unix)]
+#[test]
+fn a_csv_that_cannot_take_its_name_does_not_keep_the_log_from_its_own() -> TestResult {
+    let directory = scratch("two-outputs")?;
+    let mut running = Paused(
+        Command::new(env!("CARGO_BIN_EXE_motes"))
+            .args(words(
+                SEARCH,
+                &["--budget", "20000", "--jobs", "2", "--out", "log.jsonl", "--csv", "log.csv"],
+            ))
+            .current_dir(&directory)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?,
+    );
+    let partial = directory.join("log.jsonl.partial");
+    while !std::fs::read_to_string(&partial).is_ok_and(|text| text.contains('\n')) {
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    signal(&running.0, "-STOP")?;
+    assert!(!directory.join("log.jsonl").exists(), "the search finished before it was stopped");
+    // Another command made the csv since this one began.
+    std::fs::write(directory.join("log.csv"), "theirs")?;
+    signal(&running.0, "-CONT")?;
+    let status = running.0.wait()?;
+    assert_eq!(status.code(), Some(1));
+    assert_eq!(read(&directory, "log.csv")?, "theirs");
+    assert!(directory.join("log.csv.partial").is_file());
+    assert!(directory.join("log.jsonl").is_file() && !partial.exists());
+    Ok(())
+}
+
 #[cfg(unix)]
 #[test]
 fn a_pipe_beside_a_missing_log_is_not_opened_to_look_at() -> TestResult {
