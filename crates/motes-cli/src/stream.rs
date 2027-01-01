@@ -146,9 +146,9 @@ impl<'a, W: Write> LogWriter<'a, W> {
         force: bool,
         progress: Progress<W>,
     ) -> Result<Self> {
-        let create = |path: &PathBuf| Growing::create(path, force);
-        let out = out.map(create).transpose()?;
-        let csv = csv.map(create).transpose()?.map(|file| (file, Csv::default()));
+        let [out, csv] =
+            output::create_both(out.map(PathBuf::as_path), csv.map(PathBuf::as_path), force)?;
+        let csv = csv.map(|file| (file, Csv::default()));
         // A command that is stopped says nothing more, so where its rows go is said before it starts.
         for (at, target) in [out.as_ref(), csv.as_ref().map(|(file, _)| file)]
             .into_iter()
@@ -214,7 +214,7 @@ impl<'a, W: Write> LogWriter<'a, W> {
         self.progress.clear()?;
         let csv = self.csv.map(|(file, _)| file);
         let Err(error) = outcome else {
-            return csv.into_iter().chain(self.out).try_for_each(Growing::finish);
+            return output::finish_all(csv.into_iter().chain(self.out));
         };
         csv.map(Growing::stop).transpose()?;
         let Some(path) = self.out.map(Growing::stop).transpose()?.flatten() else {
