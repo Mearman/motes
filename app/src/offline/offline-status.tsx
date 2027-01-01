@@ -17,10 +17,10 @@ import {
 } from "../workbench/workbench.css.ts";
 import { STATUS_ICON_PX } from "../workbench/sizes.ts";
 import type { OfflineState } from "./offline-cache.ts";
+import { percentDone } from "../percent-done.ts";
 import { startOffline, useOfflineState } from "./offline-store.ts";
 
 const BYTES_PER_MEGABYTE = 1_000_000;
-const PERCENT = 100;
 /** The width of the progress bar in the status bar, in pixels. */
 const PROGRESS_WIDTH = 56;
 /** The words of the states that carry nothing to show. */
@@ -46,7 +46,7 @@ function megabytes(bytes: number): string {
  */
 export function offlineText(state: OfflineState): string {
   if (state.kind === "caching") {
-    return `Saving for offline use: ${String(Math.floor((state.done / state.total) * PERCENT))}%.`;
+    return `Saving for offline use: ${String(percentDone(state.done, state.total))}%.`;
   }
   if (state.kind === "ready") {
     return state.stored === undefined
@@ -81,7 +81,7 @@ const COMPACT_LABELS: Readonly<
 
 function compactOfflineLabel(state: OfflineState): string {
   if (state.kind === "caching") {
-    return `Saving ${String(Math.floor((state.done / state.total) * PERCENT))}%`;
+    return `Saving ${String(percentDone(state.done, state.total))}%`;
   }
   if (state.kind === "retrying") {
     return `Retrying ${String(state.attempt + 1)}/${String(state.attempts)}`;
@@ -169,7 +169,7 @@ export function OfflineStatus(): ReactElement {
         <Progress.Root w={PROGRESS_WIDTH}>
           <Progress.Section
             aria-label="Saved for offline use"
-            value={(state.done / state.total) * PERCENT}
+            value={percentDone(state.done, state.total)}
           />
         </Progress.Root>
       ) : undefined}

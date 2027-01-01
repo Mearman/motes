@@ -22,6 +22,8 @@ export type StageFailure = Omit<ErrorResponse, "type"> & {
 export interface RunState {
   /** The tick drawn last, or undefined before the first frame. */
   readonly tick: number | undefined;
+  /** The tick a move under way has reached, or undefined when none is: before the first frame it is the only tick there is. */
+  readonly reached?: number | undefined;
   /** Whether the simulation is playing. */
   readonly playing: boolean;
   /** The seed of the system built last, or undefined before the first build. */

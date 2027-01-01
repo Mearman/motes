@@ -26,7 +26,7 @@ import IconPlayerSkipBack from "@tabler/icons-react/icons/IconPlayerSkipBack";
 import IconPlayerTrackNext from "@tabler/icons-react/icons/IconPlayerTrackNext";
 import IconPlayerTrackPrev from "@tabler/icons-react/icons/IconPlayerTrackPrev";
 import { useElementSize } from "@mantine/hooks";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactElement, ReactNode, RefObject } from "react";
 import type { AgentLayerSpec } from "@mearman/motes-wasm";
 import type { ViewedModel } from "../runtime/printed.ts";
@@ -34,6 +34,7 @@ import type { FrameResponse, LayerInfo, ViewOptions } from "@mearman/motes/web";
 import { overlayLabel } from "../agent-summary.ts";
 import { hexShape, squareShape } from "../model/picture-shape.ts";
 import { SEED_LIMITS } from "../number-entry.ts";
+import { percentDone } from "../percent-done.ts";
 import { useLayout } from "../workbench/layout.tsx";
 import { copyText } from "../workbench/copy-text.ts";
 import { InSlot, RUN_SLOT } from "../workbench/slots.tsx";
@@ -108,7 +109,6 @@ const REBUILD =
 
 const ICON = 18;
 const SMALL_ICON = 14;
-const PERCENT = 100;
 /** The lines the model's summary takes under its name, with a button that shows it whole when they cut it short; the whole of it is also the inspector's first line. */
 const SUMMARY_LINES = 2;
 const PRECISION = 4;
@@ -201,10 +201,37 @@ interface StageProps {
   readonly cells: RefObject<HTMLCanvasElement | null>;
 }
 
+/**
+ * What a screen reader is told of a long run to a tick: that it is under way and, once, how it ended. The ticks between are left to the bar, which would otherwise be read out at every report.
+ * @param seeking - The run under way, or undefined.
+ * @param tick - The tick drawn, or undefined before the first frame.
+ * @returns The words, empty before any run.
+ */
+function useRunSaid(seeking: StageState["seeking"], tick: number | undefined): string {
+  const [run, setRun] = useState<{ readonly target: number; readonly ended?: number }>();
+  if (seeking !== undefined) {
+    if (run?.target !== seeking.target || run.ended !== undefined) {
+      setRun({ target: seeking.target });
+    }
+  } else if (run !== undefined && run.ended === undefined && tick !== undefined) {
+    setRun({ ended: tick, target: run.target });
+  }
+  if (run === undefined) {
+    return "";
+  }
+  if (run.ended === undefined) {
+    return `Running to tick ${run.target.toLocaleString("en-GB")}.`;
+  }
+
+  return `${run.ended === run.target ? "Reached" : "Stopped at"} tick ${run.ended.toLocaleString("en-GB")}.`;
+}
+
 /** What {@link SeekProgress} shows and does. */
 interface SeekProgressProps {
   readonly seeking: NonNullable<StageState["seeking"]>;
   readonly onStop: () => void;
+  /** Set when the progress goes while its button has the focus, which then needs another place. */
+  readonly focusLost: RefObject<boolean>;
 }
 
 /**
@@ -214,6 +241,16 @@ interface SeekProgressProps {
  */
 function SeekProgress(props: SeekProgressProps): ReactElement {
   const { target, tick } = props.seeking;
+  const { focusLost } = props;
+  const stop = useRef<HTMLButtonElement>(null);
+  // Read before the button leaves the page, whether it was pressed or the run ended by itself: once it has left, the focus is on the body.
+  useLayoutEffect(() => {
+    const button = stop.current;
+
+    return () => {
+      focusLost.current = button === document.activeElement;
+    };
+  }, [focusLost]);
 
   return (
     <Group className={seekProgress} data-testid="seek-progress" gap="xs" wrap="nowrap">
@@ -223,10 +260,10 @@ function SeekProgress(props: SeekProgressProps): ReactElement {
           reached.
         </Text>
         <Progress.Root size="sm">
-          <Progress.Section aria-label="Ticks run" value={(tick / target) * PERCENT} />
+          <Progress.Section aria-label="Ticks run" value={percentDone(tick, target)} />
         </Progress.Root>
       </Stack>
-      <Button onClick={props.onStop} size="xs" variant="default">
+      <Button onClick={props.onStop} ref={stop} size="xs" variant="default">
         Stop here
       </Button>
     </Group>
@@ -238,9 +275,12 @@ function SeekProgress(props: SeekProgressProps): ReactElement {
  * @param props - The stage's state and actions.
  * @returns The toolbar.
  */
-function RunControls(props: Omit<StageProps, "cells">): ReactElement {
-  const { actions, state } = props;
-  const tick = state.frame?.tick ?? 0;
+function RunControls(
+  props: Omit<StageProps, "cells"> & { readonly ref: RefObject<HTMLDivElement | null> },
+): ReactElement {
+  const { actions, ref, state } = props;
+  // Before the first frame the only tick there is is the one a run to a later tick has reached.
+  const tick = state.frame?.tick ?? state.seeking?.tick ?? 0;
   const furthest = Math.max(state.frame?.ticks.at(-1) ?? 0, tick, 1);
   // Until the worker has sent the first frame there is no model to play, step or seek, and a click goes to a worker that drops it: the controls that act on the model are disabled and say why, rather than looking usable.
   const idle = state.frame === undefined;
@@ -254,11 +294,14 @@ function RunControls(props: Omit<StageProps, "cells">): ReactElement {
       ? `The run controls are unavailable because the model did not start. ${REBUILD}`
       : `The model stopped at this tick and cannot go on. ${REBUILD}`;
   } else if (idle) {
-    reason = "The run controls are unavailable until the model is built.";
+    reason =
+      state.seeking === undefined
+        ? "The run controls are unavailable until the model is built."
+        : "The run controls are unavailable until the run to the tick ends or is stopped.";
   }
 
   return (
-    <div aria-label="Run controls" className={toolbar} role="toolbar">
+    <div aria-label="Run controls" className={toolbar} ref={ref} role="toolbar">
       {reason === undefined ? undefined : <VisuallyHidden id={reasonId}>{reason}</VisuallyHidden>}
       <Group className={transport} gap={4} wrap="nowrap">
         <Button
@@ -542,6 +585,17 @@ export function Stage(props: StageProps): ReactElement {
   const stale = state.startFailed && frame !== undefined;
   const columns = frame?.width;
   const rows = frame?.height;
+  const reached = frame?.tick ?? state.seeking?.tick ?? 0;
+  const said = useRunSaid(state.seeking, frame?.tick);
+  const controls = useRef<HTMLDivElement>(null);
+  const focusLost = useRef(false);
+  // The first control that can be pressed takes the focus the progress took with it: Play, once there is a world.
+  useEffect(() => {
+    if (state.seeking === undefined && focusLost.current) {
+      focusLost.current = false;
+      controls.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    }
+  }, [state.seeking]);
   const shape = useMemo(() => {
     if (columns === undefined || rows === undefined) {
       return undefined;
@@ -562,8 +616,12 @@ export function Stage(props: StageProps): ReactElement {
           {/* Keyed by the model, so another model's summary is measured and cut afresh. */}
           <ModelSummary key={model.id} text={model.summary} />
         </header>
-        <RunControls actions={actions} state={state} />
+        <RunControls actions={actions} ref={controls} state={state} />
       </InSlot>
+      {/* There before it has anything to say, as a region is only read out when what it holds changes. */}
+      <VisuallyHidden data-testid="run-said" role="status">
+        {said}
+      </VisuallyHidden>
       {state.error === undefined ? undefined : (
         <Alert
           color="red"
@@ -606,7 +664,7 @@ export function Stage(props: StageProps): ReactElement {
       )}
       <div className={stageBody} data-testid="stage-body">
         {state.seeking === undefined ? undefined : (
-          <SeekProgress onStop={actions.stopSeek} seeking={state.seeking} />
+          <SeekProgress focusLost={focusLost} onStop={actions.stopSeek} seeking={state.seeking} />
         )}
         <div className={stageBodyLayout}>
           <div
@@ -663,7 +721,9 @@ export function Stage(props: StageProps): ReactElement {
               </CellPicker>
             ) : state.error === undefined ? (
               <div className={waitingWorld} role="status">
-                <LoadingLabel label={state.waiting} />
+                <LoadingLabel
+                  label={state.seeking === undefined ? state.waiting : "Running the model"}
+                />
                 <Skeleton h="min(60cqh, 60cqw)" w="min(60cqh, 60cqw)" />
               </div>
             ) : undefined}
@@ -699,7 +759,7 @@ export function Stage(props: StageProps): ReactElement {
               <Text component="p" data-testid="metrics" role="status" size="sm">
                 <span className={metricPill}>
                   <span className={metricKey}>Tick</span>{" "}
-                  <span className={metricVal}>{frame?.tick ?? 0}</span>
+                  <span className={metricVal}>{reached}</span>
                 </span>
                 {Object.entries(frame?.metrics ?? {}).map(([name, value]) => (
                   <span className={metricPill} key={name}>

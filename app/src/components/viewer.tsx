@@ -627,6 +627,7 @@ export function Viewer(props: ViewerProps): ReactElement {
           model={model}
           onClearReadout={clearReadout}
           onPickCell={pickCell}
+          reached={seeking?.tick}
           readout={readout}
           renderWork={world === undefined ? undefined : renderWork}
           seed={seed}

@@ -146,7 +146,6 @@ export function CodeModelSource(props: CodeModelSourceProps): ReactElement {
       data-source-ready={true}
       flex={1}
       gap="xs"
-      mih={0}
       p="xs"
     >
       {header}
