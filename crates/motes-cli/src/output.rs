@@ -230,7 +230,7 @@ impl Growing {
         self.file.write_all(text.as_bytes()).map_err(|error| naming(&self.at, &error))?;
         self.written = true;
         let Some(behind) = &mut self.behind else { return Ok(None) };
-        let rest = behind.held.get(behind.matched..).unwrap_or_default();
+        let Some(rest) = behind.held.get(behind.matched..) else { return Ok(None) };
         let shared = rest.len().min(text.len());
         if rest.get(..shared) != text.as_bytes().get(..shared) {
             self.behind = None;
