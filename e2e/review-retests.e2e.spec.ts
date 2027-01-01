@@ -72,7 +72,10 @@ test("the button on a routine's block gives it a parameter", async ({ page }) =>
   await expect(routine).toBeVisible({ timeout: OPEN_MS });
   // A parameter is drawn as the word "input" and its name, and the model's routine starts with none.
   await expect(routine).not.toContainText("input");
-  await routine.locator(":scope > .blocklyImageField, :scope > g > .blocklyImageField").first().click();
+  await routine
+    .locator(":scope > .blocklyImageField, :scope > g > .blocklyImageField")
+    .first()
+    .click();
   await expect(routine).toContainText("input");
 });
 
