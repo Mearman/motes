@@ -247,7 +247,6 @@ fn the_help_says_where_the_rows_of_a_stopped_search_are() -> TestResult {
 }
 
 /// A name this many bytes long is one every common file system takes, with no room for a suffix.
-#[cfg(unix)]
 const LONG_NAME: usize = 250;
 
 #[cfg(unix)]
@@ -393,31 +392,30 @@ fn a_count_of_runs_is_drawn_once_a_moment_and_wiped() -> TestResult {
     Ok(())
 }
 
+/// The names a longer target's file grows under, which a longer search would take over when another search finished its output there.
+fn grown_names(directory: &Path) -> TestResult<Vec<String>> {
+    let prefix = "n".repeat(LONG_NAME - ".partial".len());
+    let (first, second) =
+        (directory.join(format!("{prefix}aaaaaaaa")), directory.join(format!("{prefix}zzzzzzzz")));
+    let grown = |target: &Path, number| -> TestResult<String> {
+        let path = motes_cli::output::partial(target, number);
+        Ok(path.file_name().and_then(std::ffi::OsStr::to_str).ok_or("no name")?.to_owned())
+    };
+    // A shortened name carries a hash of the whole name, so two targets that share their start do not share a file.
+    assert_ne!(grown(&first, 1)?, grown(&second, 1)?);
+    Ok(vec![grown(&second, 1)?, grown(&second, 2)?])
+}
+
 #[test]
 fn an_output_cannot_be_named_as_a_file_a_search_grows_under() -> TestResult {
     let directory = scratch("reserved")?;
     // However the name is written: with other capitals, which a file system that ignores case reads as the same, and at any number.
-    let mut names =
-        vec!["log.jsonl.partial", "log.jsonl.partial-2", "log.PARTIAL", "log.jsonl.Partial-9"]
+    let names: Vec<String> =
+        ["log.jsonl.partial", "log.jsonl.partial-2", "log.PARTIAL", "log.jsonl.Partial-9"]
             .into_iter()
             .map(str::to_owned)
-            .collect::<Vec<_>>();
-    // The name a longer target's file grows under is a name the longer search would take over, when another search finished its output there.
-    #[cfg(unix)]
-    {
-        let prefix = "n".repeat(LONG_NAME - ".partial".len());
-        let (first, second) = (
-            directory.join(format!("{prefix}aaaaaaaa")),
-            directory.join(format!("{prefix}zzzzzzzz")),
-        );
-        let grown = |target: &Path, number| -> TestResult<String> {
-            let path = motes_cli::output::partial(target, number);
-            Ok(path.file_name().and_then(std::ffi::OsStr::to_str).ok_or("no name")?.to_owned())
-        };
-        // A shortened name carries a hash of the whole name, so two targets that share their start do not share a file.
-        assert_ne!(grown(&first, 1)?, grown(&second, 1)?);
-        names.extend([grown(&second, 1)?, grown(&second, 2)?]);
-    }
+            .chain(if cfg!(unix) { grown_names(&directory)? } else { Vec::new() })
+            .collect();
     for name in &names {
         for flag in ["--out", "--csv"] {
             let run = motes_in(&directory, &words(SEARCH, &["--budget", "2", flag, name]))?;
