@@ -83,15 +83,42 @@ describe("a value that is no number", () => {
     }
   });
 
-  test.each([
-    ["a parameter plus a number", (size: unknown): unknown => (size as number) + 2],
-    ["a number plus a parameter", (size: unknown): unknown => 2 + (size as number)],
-  ])("says what %s is without the words JavaScript gives an object", (_, sum) => {
-    const m = model("probe");
-    const size = m.integer("size", { initial: 10, max: 40, min: 4 });
-    const refused = (): unknown => Reflect.apply(m.constant, undefined, ["side", sum(size)]);
-    expect(refused).toThrow(/adding to a parameter or a constant itself.*size\.value$/u);
-    expect(refused).not.toThrow(/object Object/u);
+  /** The parameter's value in the world built from the advised form, which adds two to it. */
+  const SIZE = 10;
+
+  // Arithmetic on the parameter or the constant itself, which untyped code can write.
+  const slips: readonly (readonly [string, (named: unknown) => unknown, RegExp])[] = [
+    ["a number added to it", (named) => (named as number) + 2, /made by adding to a/u],
+    ["it added to a number", (named) => 2 + (named as number), /made by adding to a/u],
+    ["a number taken from it", (named) => (named as number) - 2, /arithmetic other than adding/u],
+    ["it multiplied", (named) => (named as number) * 2, /arithmetic other than adding/u],
+    ["it divided", (named) => (named as number) / 2, /arithmetic other than adding/u],
+    ["it raised to a power", (named) => (named as number) ** 2, /arithmetic other than adding/u],
+  ];
+
+  describe.each(["a parameter", "a constant"])("made from %s itself", (which) => {
+    test.each(slips)("with %s is refused with one way that works", (_, slip, made) => {
+      const m = model("probe");
+      const parameter = m.integer("size", { initial: SIZE, max: 40, min: 4 });
+      const size: Readonly<{ value: number }> =
+        which === "a parameter" ? parameter : m.constant("size2", () => parameter.value);
+      let refusal = "";
+      try {
+        Reflect.apply(m.constant, undefined, ["side", slip(size)]);
+      } catch (error) {
+        refusal = String(error);
+      }
+      expect(refusal).toMatch(made);
+      expect(refusal).not.toMatch(/object Object/u);
+      // Every form the message advises is this one, and it is accepted where the refused value was.
+      expect([...refusal.matchAll(/as in ([^,]+)/gu)].map(([, form]) => form)).toEqual([
+        "() => size.value + 2",
+      ]);
+      const side = m.constant("side", () => size.value + 2);
+      m.torus([side, side]);
+      m.patches("cell", {});
+      expect(m.build(1).space().axisSizes).toEqual([SIZE + 2, SIZE + 2]);
+    });
   });
 
   test("names the constant it was given to", () => {
