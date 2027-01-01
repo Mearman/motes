@@ -396,8 +396,12 @@ fn a_count_of_runs_is_drawn_once_a_moment_and_wiped() -> TestResult {
 #[test]
 fn an_output_cannot_be_named_as_a_file_a_search_grows_under() -> TestResult {
     let directory = scratch("reserved")?;
-    let mut names = vec!["log.jsonl.partial".to_owned(), "log.jsonl.partial-2".to_owned()];
-    names.push("log.jsonl.partial-publishing".to_owned());
+    // However the name is written: with other capitals, which a file system that ignores case reads as the same, and at any number.
+    let mut names =
+        vec!["log.jsonl.partial", "log.jsonl.partial-2", "log.PARTIAL", "log.jsonl.Partial-9"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
     // The name a longer target's file grows under is a name the longer search would take over, when another search finished its output there.
     #[cfg(unix)]
     {
@@ -425,8 +429,45 @@ fn an_output_cannot_be_named_as_a_file_a_search_grows_under() -> TestResult {
             );
             assert!(run.stderr.contains("grows"), "{flag} {name}: {}", run.stderr);
         }
+        // Every command that writes a file is held to it, a merge and a snapshot included.
+        let merge = in_directory(&directory, &format!("search merge nothing.jsonl --out {name}"))?;
+        assert_eq!(
+            (merge.status, merge.stdout.as_str()),
+            (Some(2), ""),
+            "merge {name}: {}",
+            merge.stderr
+        );
+        assert!(merge.stderr.contains("grows"), "merge {name}: {}", merge.stderr);
+        let run = in_directory(
+            &directory,
+            &format!("run life --param size=8 --ticks 2 --snapshot {name}"),
+        )?;
+        assert_eq!(run.status, Some(2), "--snapshot {name}: {}", run.stderr);
     }
+    // A second output that is refused leaves no file of the first.
+    let run = motes_in(
+        &directory,
+        &words(SEARCH, &["--budget", "2", "--out", "log.jsonl", "--csv", "log.csv.partial"]),
+    )?;
+    assert_eq!(run.status, Some(2), "{}", run.stderr);
     assert_eq!(listed(&directory)?, Vec::<String>::new());
+    Ok(())
+}
+
+/// A name that is no text cannot be taken for another, so it is the bytes of a name that are told.
+#[cfg(unix)]
+#[test]
+fn an_output_whose_name_is_no_text_cannot_be_named_as_a_file_a_search_grows_under() -> TestResult {
+    use std::os::unix::ffi::OsStrExt;
+    let directory = scratch("reserved-bytes")?;
+    let name = std::ffi::OsStr::from_bytes(b"log\xff.jsonl.partial");
+    let run = Command::new(env!("CARGO_BIN_EXE_motes"))
+        .args(words(SEARCH, &["--budget", "2", "--out"]))
+        .arg(name)
+        .current_dir(&directory)
+        .output()?;
+    assert_eq!(run.status.code(), Some(2), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(std::fs::read_dir(&directory)?.count(), 0);
     Ok(())
 }
 
@@ -549,6 +590,20 @@ impl Drop for Paused {
         drop(self.0.kill());
         drop(self.0.wait());
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_paused_search_is_killed_and_reaped_when_its_test_ends_early() -> TestResult {
+    let child = Command::new("sleep").arg("60").spawn()?;
+    let pid = child.id();
+    let paused = Paused(child);
+    signal(&paused.0, "-STOP")?;
+    // A test that fails here returns at once, and what it paused is gone with it.
+    drop(paused);
+    let alive = Command::new("kill").arg("-0").arg(pid.to_string()).output()?.status.success();
+    assert!(!alive, "the paused process outlived the test");
+    Ok(())
 }
 
 #[cfg(unix)]
