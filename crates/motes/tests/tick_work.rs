@@ -6,9 +6,6 @@ use motes::search::parameter::Values;
 
 /// The ticks of one window.
 const WINDOW: u64 = 40;
-/// The windows run between the two compared, so that work which grows with the ticks run shows as a later window well above the earlier one.
-const GAP: u64 = 2;
-
 fn visits(instance: &ModelInstance) -> Result<u64> {
     (0..instance.tier_count()).map(|tier| Ok(instance.tier(tier)?.visits())).sum()
 }
@@ -26,9 +23,11 @@ fn the_work_of_a_tick_does_not_grow_with_the_ticks_already_run() -> Result<()> {
     for model in &models()? {
         let mut instance = instantiate(model, &Values::new(), 1)?;
         // The earlier window starts at the horizon the model declares for its stored results, by which a population that fills its space has done most of its growing.
-        window(&mut instance, model.baseline_ticks.max(WINDOW))?;
+        let horizon = model.baseline_ticks.max(WINDOW);
+        window(&mut instance, horizon)?;
         let early = window(&mut instance, WINDOW)?;
-        window(&mut instance, WINDOW * GAP)?;
+        // The later window starts at three horizons, so work that grows in proportion to the ticks run is more than twice the earlier window's whatever the horizon.
+        window(&mut instance, horizon * 2 - WINDOW)?;
         let late = window(&mut instance, WINDOW)?;
         println!("{} early {early} late {late}", model.id);
         // A later window may visit half as many again as an earlier one: what a population still grows by after the model's horizon.
