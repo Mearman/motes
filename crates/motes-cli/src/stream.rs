@@ -2,7 +2,7 @@
 
 use crate::error::{CliError, Result};
 use crate::log::{Csv, Row};
-use crate::output::{self, Growing, Renamed};
+use crate::output::{self, Growing, Renamed, Rows};
 use crate::shard::{Shard, record_index};
 use motes::Error;
 use motes::model::link::RunLinks;
@@ -150,17 +150,11 @@ impl<'a, W: Write> LogWriter<'a, W> {
             output::create_both(out.map(PathBuf::as_path), csv.map(PathBuf::as_path), force)?;
         let csv = csv.map(|file| (file, Csv::default()));
         // A command that is stopped says nothing more, so where its rows go is said before it starts.
-        for (at, target) in [out.as_ref(), csv.as_ref().map(|(file, _)| file)]
-            .into_iter()
-            .flatten()
-            .filter_map(Growing::growing)
+        for (rows, file) in [(Rows::Log, out.as_ref()), (Rows::Csv, csv.as_ref().map(|(file, _)| file))]
         {
-            writeln!(
-                std::io::stderr().lock(),
-                "motes: rows go to {}, which becomes {} when the search is done",
-                at.display(),
-                target.display()
-            )?;
+            if let Some((at, target)) = file.and_then(Growing::growing) {
+                writeln!(std::io::stderr().lock(), "{}", output::rows_go_to(rows, at, target))?;
+            }
         }
         Ok(Self {
             links,

@@ -22,7 +22,7 @@ The ring's tier of `heavens-river` now steps only the chunks of segments that ho
 
 ### A stopped search leaves its rows in `FILE.partial` (8.0.1)
 
-`motes search --out FILE` used to write `FILE` as its runs finished, so a search that was stopped left its rows in `FILE`. It now writes them to `FILE.partial`, which becomes `FILE` when the search is done. Resume a stopped search with `--resume FILE.partial --out FILE` (`--resume FILE` names the file that got furthest when more than one was left), without `--force`: a script that ran `--resume FILE --out FILE --force` finds no `FILE` to read. A CSV written with `--csv` grows in `FILE.partial` in the same way, and is no log to resume from: a search that is stopped leaves the rows of its CSV there, and the next search writes them again.
+`motes search --out FILE` used to write `FILE` as its runs finished, so a search that was stopped left its rows in `FILE`. It now writes them to `FILE.partial`, which becomes `FILE` when the search is done. The search says so on standard error before it starts, with the `--resume` that carries on from the file it is writing, since a search a signal stops can say nothing afterwards. Resume a stopped search with `--resume FILE.partial --out FILE` (`--resume FILE` names the file that got furthest when more than one was left), without `--force`: a script that ran `--resume FILE --out FILE --force` finds no `FILE` to read. A CSV written with `--csv` grows in `FILE.partial` in the same way, and is no log to resume from: a search that is stopped leaves the rows of its CSV there, and the next search writes them again.
 
 ### An observation needs two samples (8.0.0)
 

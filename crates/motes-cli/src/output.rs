@@ -217,6 +217,28 @@ impl std::fmt::Display for Renamed {
     }
 }
 
+/// What a file that grows under another name holds, which decides what a search tells of a stop before it starts.
+#[derive(Clone, Copy)]
+pub enum Rows {
+    /// The log of a search, which `--resume` carries on from.
+    Log,
+    /// A CSV of a search, which holds no log to resume from.
+    Csv,
+}
+
+/// The line a search says on standard error before it starts, for each file that grows under another name: where the rows go and what to do if the search is stopped. It is said first because a command a signal stops can say nothing at its end.
+///
+/// A log is carried on from the file it grows in, which is not always the one that got furthest: another stopped search may have left a file of an earlier number with more rows, and `--resume` on the name the log is to take names that one.
+#[must_use]
+pub fn rows_go_to(rows: Rows, at: &Path, target: &Path) -> String {
+    let (at, target) = (at.display(), target.display());
+    let stopped = match rows {
+        Rows::Log => format!("add --resume {at} to carry on from its rows"),
+        Rows::Csv => "only a log written with --out can be resumed".to_owned(),
+    };
+    format!("motes: rows go to {at}, which becomes {target} when the search is done; if it is stopped, {stopped}")
+}
+
 /// A file written a piece at a time while a command works, so whatever stops the command leaves what was written.
 ///
 /// It grows beside the file it is to be, under that name and `.partial`, and takes the name only when it is finished, so a file of the name asked for is always whole and one it replaces stays until then. It is held for as long as it grows, so no other command removes or replaces it. A later number (`.partial-2`) is taken when the first is there already, and the file takes the first name once it holds all of what is under it, so the file of that name is the one that got furthest.
