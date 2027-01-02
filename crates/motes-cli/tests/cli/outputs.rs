@@ -410,12 +410,19 @@ fn grown_names(directory: &Path) -> TestResult<Vec<String>> {
 fn an_output_cannot_be_named_as_a_file_a_search_grows_under() -> TestResult {
     let directory = scratch("reserved")?;
     // However the name is written: with other capitals, which a file system that ignores case reads as the same, and at any number.
-    let names: Vec<String> =
-        ["log.jsonl.partial", "log.jsonl.partial-2", "log.PARTIAL", "log.jsonl.Partial-9"]
-            .into_iter()
-            .map(str::to_owned)
-            .chain(if cfg!(unix) { grown_names(&directory)? } else { Vec::new() })
-            .collect();
+    let names: Vec<String> = [
+        "log.jsonl.partial",
+        "log.jsonl.partial-2",
+        "log.PARTIAL",
+        "log.jsonl.Partial-9",
+        "log.jsonl.partial.",
+        "log.jsonl.partial ",
+        "log.jsonl.partial-2. .",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .chain(if cfg!(unix) { grown_names(&directory)? } else { Vec::new() })
+    .collect();
     for name in &names {
         for flag in ["--out", "--csv"] {
             let run = motes_in(&directory, &words(SEARCH, &["--budget", "2", flag, name]))?;
@@ -428,7 +435,7 @@ fn an_output_cannot_be_named_as_a_file_a_search_grows_under() -> TestResult {
             assert!(run.stderr.contains("grows"), "{flag} {name}: {}", run.stderr);
         }
         // Every command that writes a file is held to it, a merge and a snapshot included.
-        let merge = in_directory(&directory, &format!("search merge nothing.jsonl --out {name}"))?;
+        let merge = motes_in(&directory, &["search", "merge", "nothing.jsonl", "--out", name])?;
         assert_eq!(
             (merge.status, merge.stdout.as_str()),
             (Some(2), ""),
@@ -436,10 +443,8 @@ fn an_output_cannot_be_named_as_a_file_a_search_grows_under() -> TestResult {
             merge.stderr
         );
         assert!(merge.stderr.contains("grows"), "merge {name}: {}", merge.stderr);
-        let run = in_directory(
-            &directory,
-            &format!("run life --param size=8 --ticks 2 --snapshot {name}"),
-        )?;
+        let snapshot = ["run", "life", "--param", "size=8", "--ticks", "2", "--snapshot", name];
+        let run = motes_in(&directory, &snapshot)?;
         assert_eq!(run.status, Some(2), "--snapshot {name}: {}", run.stderr);
     }
     // A second output that is refused leaves no file of the first.
@@ -576,9 +581,9 @@ fn a_file_that_is_no_log_a_search_left_is_never_taken_replaced_or_removed() -> T
     let directory = scratch("not-a-log")?;
     let csv = "index,candidate\n0,0\n";
     std::fs::write(directory.join("log.jsonl.partial"), csv)?;
-    // The log of another search, finished, which a link leads to from a name a search grows under.
+    // A finished log that holds the first rows of the search below, which a link leads to from a name a search grows under.
     let other = directory.join("other.jsonl");
-    finished(&directory, &["--budget", "3", "--seed", "99", "--out", "other.jsonl"])?;
+    finished(&directory, &["--budget", "3", "--out", "other.jsonl"])?;
     let kept = std::fs::read_to_string(&other)?;
     #[cfg(unix)]
     std::os::unix::fs::symlink("other.jsonl", directory.join("log.jsonl.partial-2"))?;
@@ -586,7 +591,40 @@ fn a_file_that_is_no_log_a_search_left_is_never_taken_replaced_or_removed() -> T
     assert!(!said.contains("removed") && !said.contains("takes its name"), "{said}");
     assert_eq!(read(&directory, "log.jsonl.partial")?, csv);
     assert_eq!(std::fs::read_to_string(&other)?, kept);
+    // The link is left as it was, and not removed for a stopped search's file.
+    #[cfg(unix)]
+    assert_eq!(
+        std::fs::read_link(directory.join("log.jsonl.partial-2"))?,
+        Path::new("other.jsonl")
+    );
     assert_eq!(read(&directory, "log.jsonl")?.lines().count(), 5);
+    Ok(())
+}
+
+/// A file that is the start of a search's rows is a stopped search's, whatever wrote it: a row cut short at its first byte is the start of every row.
+#[test]
+fn a_file_that_holds_only_the_start_of_a_row_is_taken_for_a_stopped_search() -> TestResult {
+    let directory = scratch("torn-start")?;
+    std::fs::write(directory.join("log.jsonl.partial"), "{")?;
+    let said = finished(&directory, &["--budget", "3", "--out", "log.jsonl"])?;
+    assert!(said.contains("takes its name"), "{said}");
+    assert_eq!(listed(&directory)?, ["log.jsonl"]);
+    Ok(())
+}
+
+/// An output named through links that lead to a file not there yet goes to that file, and the links stay.
+#[cfg(unix)]
+#[test]
+fn a_search_writes_to_the_end_of_a_chain_of_links_that_leads_nowhere() -> TestResult {
+    use std::os::unix::fs::symlink;
+    let directory = scratch("chain")?;
+    symlink("hop", directory.join("alias"))?;
+    symlink("leaf.jsonl", directory.join("hop"))?;
+    finished(&directory, &["--budget", "3", "--out", "alias"])?;
+    assert_eq!(read(&directory, "leaf.jsonl")?.lines().count(), 3);
+    assert_eq!(std::fs::read_link(directory.join("alias"))?, Path::new("hop"));
+    assert_eq!(std::fs::read_link(directory.join("hop"))?, Path::new("leaf.jsonl"));
+    assert_eq!(listed(&directory)?, ["alias", "hop", "leaf.jsonl"]);
     Ok(())
 }
 
@@ -609,19 +647,28 @@ fn a_snapshot_goes_to_a_standard_output_that_is_a_pipe() -> TestResult {
 #[test]
 fn a_csv_that_cannot_take_its_name_does_not_keep_the_log_from_its_own() -> TestResult {
     let directory = scratch("two-outputs")?;
+    let said = directory.join("said");
     let mut running = Paused(
         Command::new(env!("CARGO_BIN_EXE_motes"))
             .args(words(
                 SEARCH,
-                &["--budget", "20000", "--jobs", "2", "--out", "log.jsonl", "--csv", "log.csv"],
+                &["--budget", "6000", "--jobs", "2", "--out", "log.jsonl", "--csv", "log.csv"],
             ))
             .current_dir(&directory)
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
+            .stderr(std::fs::File::create(&said)?)
             .spawn()?,
     );
     let partial = directory.join("log.jsonl.partial");
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
     while !std::fs::read_to_string(&partial).is_ok_and(|text| text.contains('\n')) {
+        let ended = running.0.try_wait()?;
+        let late = std::time::Instant::now() > deadline;
+        assert!(
+            ended.is_none() && !late,
+            "no row was written ({ended:?}): {}",
+            read(&directory, "said")?
+        );
         std::thread::sleep(LOOK_AGAIN);
     }
     signal(&running.0, "-STOP")?;

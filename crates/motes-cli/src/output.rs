@@ -252,14 +252,7 @@ impl Growing {
             });
         }
         // Renaming over a link would replace the link and not the file it leads to, one that is not there yet included.
-        let target = if !path.is_symlink() {
-            path.into()
-        } else if replaces {
-            path.canonicalize().map_err(failed)?
-        } else {
-            let led = std::fs::read_link(path).map_err(failed)?;
-            path.parent().map_or_else(|| led.clone(), |parent| parent.join(&led))
-        };
+        let target = destination(path).map_err(failed)?;
         let (file, at) = beside(&target).map_err(failed)?;
         let first = partial(&target, 1);
         let follow = if at == first {
@@ -351,6 +344,11 @@ impl Growing {
     ///
     /// [`CliError::Failure`] naming the file when it cannot take its place, when one was made there since the command began and it may not be replaced, or when standard error cannot be written. What cannot be cleared away beside a file that took its place is said on standard error and is no error.
     pub fn finish(self) -> Result<()> {
+        self.finish_with(|at, target| std::fs::hard_link(at, target))
+    }
+
+    /// As [`Self::finish`], with the way the name is taken given.
+    fn finish_with(self, link: impl FnOnce(&Path, &Path) -> std::io::Result<()>) -> Result<()> {
         // The file stays open, and so held, until it has its new name.
         let Self { file, at, place, .. } = self;
         let Place::Beside { target, replaces } = place else { return Ok(()) };
@@ -361,7 +359,7 @@ impl Growing {
                 .map_err(|error| naming(&at, &error))?;
         } else {
             // A hard link takes the name or fails in one step, where a rename would replace what another command put there between looking and renaming.
-            std::fs::hard_link(&at, &target).map_err(|error| cannot_take(&at, &target, &error))?;
+            link(&at, &target).map_err(|error| cannot_take(&at, &target, &error))?;
             // The name is taken and the file whole under it, so what stays is said and is no failure.
             if let Err(error) = std::fs::remove_file(&at) {
                 writeln!(
@@ -432,6 +430,23 @@ fn left_under(path: PathBuf) -> Option<Behind> {
     let _claimed = claim(&path).ok().flatten()?;
     let held = std::fs::read(&path).ok().filter(|held| !held.is_empty())?;
     Some(Behind { path, held, matched: 0 })
+}
+
+/// The most links followed to the file a name leads to.
+const MAX_LINKS: usize = 40;
+
+/// The file a name leads to through its links, which is the name itself when it is no link, and a file that is not there yet when the last link leads nowhere.
+fn destination(path: &Path) -> std::io::Result<PathBuf> {
+    let mut at = path.to_path_buf();
+    for _ in 0..MAX_LINKS {
+        if !at.is_symlink() {
+            return Ok(at);
+        }
+        let led = std::fs::read_link(&at)?;
+        // A bare file name has an empty parent, and a link to an absolute path replaces the parent.
+        at = at.parent().map_or_else(|| led.clone(), |parent| parent.join(&led));
+    }
+    Err(std::io::Error::other(format!("{} leads through too many links", path.display())))
 }
 
 /// The names a file grows under beside `target`: `log.jsonl.partial`, then `log.jsonl.partial-2` and so on. Where the file system takes no name that long, the end of the target's name makes way for a hash of it and the suffix.
@@ -578,7 +593,16 @@ fn cannot_take(at: &Path, target: &Path, error: &std::io::Error) -> CliError {
 ///
 /// As [`Growing::finish`], of each file that failed, in order.
 pub fn finish_all(files: impl IntoIterator<Item = Growing>) -> Result<()> {
-    let mut failures = files.into_iter().map(Growing::finish).filter_map(std::result::Result::err);
+    finish_all_with(files, |at, target| std::fs::hard_link(at, target))
+}
+
+/// As [`finish_all`], with the way each name is taken given.
+fn finish_all_with(
+    files: impl IntoIterator<Item = Growing>,
+    link: impl Fn(&Path, &Path) -> std::io::Result<()>,
+) -> Result<()> {
+    let mut failures =
+        files.into_iter().map(|file| file.finish_with(&link)).filter_map(std::result::Result::err);
     let Some(first) = failures.next() else { return Ok(()) };
     Err(failures.fold(first, |failed, next| failed.followed_by(&format!("; {next}"))))
 }
@@ -710,7 +734,7 @@ fn remove_if_held_by(path: &Path, whole: &[u8]) -> std::io::Result<bool> {
 mod tests {
     use super::{
         Behind, ErrorKind, Growing, Promotion, beside_holding, cannot_take, claim, create_both,
-        finish_all, furthest_left, partial_number, promote, reserved, shortened,
+        finish_all, finish_all_with, furthest_left, partial_number, promote, reserved, shortened,
     };
     use std::cell::Cell;
     use std::ffi::OsStr;
@@ -927,6 +951,47 @@ mod tests {
             (first, second),
             (directory.join("log.partial"), directory.join("log.partial-2"))
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_system_that_does_not_link_leaves_every_file_where_it_is_and_says_so_of_each()
+    -> TestResult {
+        let directory = scratch("unlinked")?;
+        let (log, csv) = (directory.join("log.jsonl"), directory.join("log.csv"));
+        let files = create_both(Some(&log), Some(&csv), false)?;
+        let said =
+            finish_all_with(files.into_iter().flatten(), |_, _| Err(ErrorKind::Unsupported.into()))
+                .err()
+                .ok_or("a name was taken without a link")?
+                .to_string();
+        for partial in ["log.jsonl.partial", "log.csv.partial"] {
+            assert!(said.contains(partial), "{partial}: {said}");
+            assert!(directory.join(partial).is_file(), "{partial}");
+        }
+        assert_eq!(said.matches("does not link files").count(), 2, "{said}");
+        assert!(!log.exists() && !csv.exists());
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_name_is_followed_through_its_links_to_where_the_file_goes() -> TestResult {
+        use super::destination;
+        use std::os::unix::fs::symlink;
+        let directory = scratch("destination")?;
+        let (alias, hop, leaf) =
+            (directory.join("alias"), directory.join("hop"), directory.join("leaf.jsonl"));
+        symlink("hop", &alias)?;
+        symlink("leaf.jsonl", &hop)?;
+        // The last link leads to a file that is not there yet.
+        assert_eq!(destination(&alias)?, leaf);
+        assert_eq!(destination(&directory.join("plain"))?, directory.join("plain"));
+        // Links that go round are refused, not followed for ever.
+        let (a, b) = (directory.join("a"), directory.join("b"));
+        symlink("b", &a)?;
+        symlink("a", &b)?;
+        assert!(destination(&a).is_err());
         Ok(())
     }
 }
