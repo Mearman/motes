@@ -13,13 +13,15 @@ const WINDOWS = [
   { height: 900, width: 1440 },
   { height: 1080, width: 1920 },
 ] as const;
+/** The smallest phone the interface is held to, the width of the narrowest viewport WCAG 2.2 SC 1.4.10 Reflow names; it is swept beside the windows above but is not one of them, since the checks that take the windows from the tablet up skip the phone. */
+const SMALLEST_PHONE = { height: 568, width: 320 } as const;
 const SCHEMES = ["light", "dark"] as const;
 /** The pages a visitor moves between, one or more of every kind of route the router reads, each with the heading that shows it has drawn. */
 const PAGES = Object.values(ROUTE_PAGES).flat();
 /** A lazily loaded page on a loaded machine is slow to show its heading; this only guards against a hang. */
 const PAGE_OPEN_MS = 60_000;
 
-for (const window of WINDOWS) {
+for (const window of [SMALLEST_PHONE, ...WINDOWS]) {
   for (const scheme of SCHEMES) {
     for (const route of PAGES) {
       test(`the ${route.name} page at ${String(window.width)} wide in the ${scheme} scheme passes axe and does not scroll sideways`, async ({
@@ -42,6 +44,46 @@ for (const window of WINDOWS) {
     }
   }
 }
+
+/** The pages that load their code apart from the viewer (`app/src/App.tsx`), each opened from the gallery as a visitor first opens it, with the heading of the open page. */
+const LAZY_PAGES = [
+  { hash: "#/experiments", heading: "Experiments", name: "experiments" },
+  { hash: "#/mine", heading: "My models", name: "my models" },
+  { hash: "#/experiments/model/life", heading: "Experiment: Game of Life", name: "new experiment" },
+] as const;
+
+// The service worker answers the page's requests out of the route's sight, so the page goes without one.
+test.describe("the skeletons of the pages that load their code", () => {
+  test.use({ serviceWorkers: "block" });
+
+  for (const scheme of SCHEMES) {
+    for (const lazy of LAZY_PAGES) {
+      test(`the ${lazy.name} skeleton passes axe at ${String(SMALLEST_PHONE.width)} wide in the ${scheme} scheme`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize(SMALLEST_PHONE);
+        await page.goto("/#/");
+        await pageReady(page, "Models", PAGE_OPEN_MS);
+        // The code of every page opened from here is held back until the check lets it through, so the skeleton stays for as long as the check reads it. The skeleton is the page's only content then, and nothing in it takes the focus.
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route("**/assets/*.js", async (route) => {
+          await held;
+          await route.continue();
+        });
+        await page.evaluate(`location.hash = ${JSON.stringify(lazy.hash)}`);
+        await expect(page.locator("[data-page-loading]")).toBeVisible({ timeout: PAGE_OPEN_MS });
+        await settleColours(page);
+        expect(await violations(page)).toEqual([]);
+        release();
+        await pageReady(page, lazy.heading, PAGE_OPEN_MS);
+      });
+    }
+  }
+});
 
 test("every activity's name is drawn whole inside its button", async ({ page }) => {
   await page.setViewportSize({ height: 900, width: 1440 });
