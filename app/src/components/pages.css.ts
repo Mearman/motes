@@ -234,8 +234,11 @@ export const failureText = style({ overflowWrap: "anywhere", whiteSpace: "pre-wr
 /** The least height of a skeleton's filling part, in pixels. */
 const SKELETON_FILL_MIN_PX = 120;
 
-/** A skeleton that fills its page, as the page it stands for will. */
-export const skeletonPage = style({ flex: 1, minHeight: 0 });
+/** A skeleton that fills its page, as the page it stands for will, and is clipped to it: a skeleton has nothing to take the focus, so the page's scroll area, which nothing in a skeleton can make scroll by the keyboard, must have nothing to scroll (WCAG 2.2 SC 2.1.1, axe's `scrollable-region-focusable`). */
+export const skeletonPage = style({ flex: 1, minHeight: 0, overflow: "hidden" });
+
+/** The skeleton of a document page: the page's own column, filling the height of the page and no more. */
+export const skeletonDocument = style([documentPage, skeletonPage]);
 
 /** The part of a skeleton that takes the space left, as the world or the workspace will. */
 export const skeletonFill = style({ flex: 1, minHeight: rem(SKELETON_FILL_MIN_PX) });

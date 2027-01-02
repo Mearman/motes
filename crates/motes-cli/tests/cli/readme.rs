@@ -1,6 +1,6 @@
 //! The examples in README.md run: every `$ motes ...` line of a `console` block is executed in a scratch directory (one per block, the lines of a block in order) and must succeed, and the lines printed below it, when there are any, must be exactly what it prints.
 
-use crate::common::{TestResult, motes_in, rows_go_to, scratch};
+use crate::common::{TestResult, csv_rows_go_to, motes_in, rows_go_to, scratch};
 use clap::{Command, CommandFactory};
 use motes_cli::args::{AnalyseMergeArgs, Cli, MergeArgs};
 
@@ -47,13 +47,19 @@ fn every_example_in_the_readme_runs_and_prints_what_it_shows() -> TestResult {
             // A search that writes a file says where its rows go until it is done, and nothing else writes to standard error.
             let searches =
                 arguments.first() == Some(&"search") && arguments.get(1) != Some(&"merge");
-            let said: String = ["--out", "--csv"]
-                .into_iter()
-                .filter(|_| searches)
-                .filter_map(|wanted| arguments.iter().position(|argument| *argument == wanted))
-                .filter_map(|flag| arguments.get(flag + 1))
-                .map(|file| rows_go_to(file))
-                .collect();
+            let named = |wanted: &str| {
+                let flag = arguments.iter().position(|argument| *argument == wanted)?;
+                arguments.get(flag + 1).copied()
+            };
+            let said: String = if searches {
+                named("--out")
+                    .map(rows_go_to)
+                    .into_iter()
+                    .chain(named("--csv").map(csv_rows_go_to))
+                    .collect()
+            } else {
+                String::new()
+            };
             assert_eq!(run.stderr, said, "{arguments:?}");
             if !step.expected.is_empty() {
                 assert_eq!(run.stdout, format!("{}\n", step.expected.join("\n")), "{arguments:?}");

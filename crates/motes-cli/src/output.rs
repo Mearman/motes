@@ -206,14 +206,50 @@ pub struct Renamed {
     to: PathBuf,
 }
 
-impl std::fmt::Display for Renamed {
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            out,
-            "motes: {} holds every row of {} and takes its name",
+impl Renamed {
+    /// The line a search says when its growing file takes another name. The start line named the file by the name it had then, so this line names it again, with what to do if the search is stopped.
+    #[must_use]
+    pub fn said(&self, rows: Rows) -> String {
+        format!(
+            "motes: {} holds every row of {} and takes its name; {}",
             self.from.display(),
-            self.to.display()
+            self.to.display(),
+            stopped(rows, &self.to)
         )
+    }
+}
+
+/// What a file that grows under another name holds, which decides what a search tells of a stop before it starts.
+#[derive(Clone, Copy)]
+pub enum Rows {
+    /// The log of a search, which `--resume` carries on from.
+    Log,
+    /// A CSV of a search, which holds no log to resume from.
+    Csv,
+}
+
+/// The line a search says on standard error before it starts about a file that grows under another name.
+///
+/// It says where the rows go and what to do if the search is stopped, and it is said first because a command a signal stops can say nothing at its end.
+///
+/// A log is carried on from the file it grows in, which is not always the one that got furthest: another stopped search may have left a file of an earlier number with more rows, and `--resume` on the name the log is to take names that one.
+#[must_use]
+pub fn rows_go_to(rows: Rows, at: &Path, target: &Path) -> String {
+    format!(
+        "motes: rows go to {}, which becomes {} when the search is done; {}",
+        at.display(),
+        target.display(),
+        stopped(rows, at)
+    )
+}
+
+/// What to do if a search is stopped, as every line that says so words it.
+///
+/// It says to carry on with `--resume` and not to add it, as the command may have the flag already and it cannot be given twice.
+fn stopped(rows: Rows, at: &Path) -> String {
+    match rows {
+        Rows::Log => format!("if it is stopped, carry on with --resume {}", at.display()),
+        Rows::Csv => "if it is stopped, only a log written with --out can be resumed".to_owned(),
     }
 }
 

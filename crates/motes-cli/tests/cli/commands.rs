@@ -1,7 +1,7 @@
 //! Every subcommand, determinism, resumption, sharding and the error cases.
 
 use crate::common::{
-    TestResult, at, motes, motes_fails, motes_in, motes_ok_in, rows_go_to, scratch,
+    TestResult, at, csv_rows_go_to, motes, motes_fails, motes_in, motes_ok_in, rows_go_to, scratch,
 };
 use motes_cli::run::fnv1a64;
 use serde_json::Value;
@@ -1094,7 +1094,7 @@ fn a_file_that_exists_is_replaced_only_with_force_which_says_so_on_standard_erro
     ] {
         // Only a search says anything before it runs.
         let starting = if arguments == log {
-            rows_go_to("log.jsonl") + &rows_go_to("log.csv")
+            rows_go_to("log.jsonl") + &csv_rows_go_to("log.csv")
         } else {
             String::new()
         };

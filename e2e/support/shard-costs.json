@@ -5754,6 +5754,16 @@
     "firefox": 5.5,
     "webkit": 4
   },
+  "ux-sweep.e2e.spec.ts › the Python code-only model page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 1.7,
+    "firefox": 4.3,
+    "webkit": 2.8
+  },
+  "ux-sweep.e2e.spec.ts › the Python code-only model page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 1.3,
+    "firefox": 4.7,
+    "webkit": 4.6
+  },
   "ux-sweep.e2e.spec.ts › the Python code-only model page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.6,
     "firefox": 6.1,
@@ -5803,6 +5813,16 @@
     "chromium": 2.3,
     "firefox": 4.6,
     "webkit": 4.9
+  },
+  "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 1.7,
+    "firefox": 4.4,
+    "webkit": 5.6
+  },
+  "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 1.5,
+    "firefox": 5.7,
+    "webkit": 3.8
   },
   "ux-sweep.e2e.spec.ts › the TypeScript code-only model page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.4,
@@ -5854,6 +5874,16 @@
     "firefox": 4.2,
     "webkit": 5.5
   },
+  "ux-sweep.e2e.spec.ts › the experiment link page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 1.7,
+    "firefox": 3.6,
+    "webkit": 3.8
+  },
+  "ux-sweep.e2e.spec.ts › the experiment link page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 2,
+    "firefox": 7,
+    "webkit": 3.2
+  },
   "ux-sweep.e2e.spec.ts › the experiment link page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.6,
     "firefox": 4.5,
@@ -5904,6 +5934,16 @@
     "firefox": 3.7,
     "webkit": 4.8
   },
+  "ux-sweep.e2e.spec.ts › the experiments page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 1.2,
+    "firefox": 4.1,
+    "webkit": 4.1
+  },
+  "ux-sweep.e2e.spec.ts › the experiments page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 1.4,
+    "firefox": 3.4,
+    "webkit": 3.8
+  },
   "ux-sweep.e2e.spec.ts › the experiments page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.3,
     "firefox": 2.6,
@@ -5953,6 +5993,16 @@
     "chromium": 3.5,
     "firefox": 6.7,
     "webkit": 6.3
+  },
+  "ux-sweep.e2e.spec.ts › the gallery page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 2.3,
+    "firefox": 5.3,
+    "webkit": 3.7
+  },
+  "ux-sweep.e2e.spec.ts › the gallery page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 2.2,
+    "firefox": 5.2,
+    "webkit": 4
   },
   "ux-sweep.e2e.spec.ts › the gallery page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.7,
@@ -6014,6 +6064,16 @@
     "firefox": 3.2,
     "webkit": 4.6
   },
+  "ux-sweep.e2e.spec.ts › the missing saved model page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 1.5,
+    "firefox": 3.7,
+    "webkit": 4.1
+  },
+  "ux-sweep.e2e.spec.ts › the missing saved model page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 1.1,
+    "firefox": 2.7,
+    "webkit": 4.8
+  },
   "ux-sweep.e2e.spec.ts › the missing saved model page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.1,
     "firefox": 3.8,
@@ -6063,6 +6123,16 @@
     "chromium": 4.6,
     "firefox": 7.3,
     "webkit": 8.9
+  },
+  "ux-sweep.e2e.spec.ts › the model page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 1.9,
+    "firefox": 6.3,
+    "webkit": 3.9
+  },
+  "ux-sweep.e2e.spec.ts › the model page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 1.6,
+    "firefox": 4.8,
+    "webkit": 3.3
   },
   "ux-sweep.e2e.spec.ts › the model page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.7,
@@ -6114,6 +6184,16 @@
     "firefox": 4.5,
     "webkit": 4.3
   },
+  "ux-sweep.e2e.spec.ts › the my models page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 1.6,
+    "firefox": 3.9,
+    "webkit": 2.9
+  },
+  "ux-sweep.e2e.spec.ts › the my models page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 1.8,
+    "firefox": 3.8,
+    "webkit": 5.2
+  },
   "ux-sweep.e2e.spec.ts › the my models page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.2,
     "firefox": 3.7,
@@ -6163,6 +6243,16 @@
     "chromium": 2.8,
     "firefox": 9.1,
     "webkit": 9.4
+  },
+  "ux-sweep.e2e.spec.ts › the new block model page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 2,
+    "firefox": 6.3,
+    "webkit": 7.9
+  },
+  "ux-sweep.e2e.spec.ts › the new block model page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 2.5,
+    "firefox": 5.9,
+    "webkit": 5.5
   },
   "ux-sweep.e2e.spec.ts › the new block model page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 2.6,
@@ -6214,6 +6304,16 @@
     "firefox": 4.8,
     "webkit": 4.4
   },
+  "ux-sweep.e2e.spec.ts › the new experiment on code page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 1.3,
+    "firefox": 2.7,
+    "webkit": 2.7
+  },
+  "ux-sweep.e2e.spec.ts › the new experiment on code page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 1.3,
+    "firefox": 5.3,
+    "webkit": 4.6
+  },
   "ux-sweep.e2e.spec.ts › the new experiment on code page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.3,
     "firefox": 4,
@@ -6263,6 +6363,16 @@
     "chromium": 2.1,
     "firefox": 4.6,
     "webkit": 3.7
+  },
+  "ux-sweep.e2e.spec.ts › the new experiment page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 1.7,
+    "firefox": 4.6,
+    "webkit": 4.1
+  },
+  "ux-sweep.e2e.spec.ts › the new experiment page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 1.4,
+    "firefox": 3.5,
+    "webkit": 3.4
   },
   "ux-sweep.e2e.spec.ts › the new experiment page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.5,
@@ -6314,6 +6424,16 @@
     "firefox": 2.8,
     "webkit": 3.1
   },
+  "ux-sweep.e2e.spec.ts › the not-found page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 1.4,
+    "firefox": 2.8,
+    "webkit": 3.3
+  },
+  "ux-sweep.e2e.spec.ts › the not-found page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 1.3,
+    "firefox": 3.5,
+    "webkit": 3
+  },
   "ux-sweep.e2e.spec.ts › the not-found page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.1,
     "firefox": 2.7,
@@ -6349,6 +6469,36 @@
     "firefox": 2.7,
     "webkit": 3
   },
+  "ux-sweep.e2e.spec.ts › the skeletons of the pages that load their code › the experiments skeleton passes axe at 320 wide in the dark scheme": {
+    "chromium": 1.9,
+    "firefox": 7.7,
+    "webkit": 6.8
+  },
+  "ux-sweep.e2e.spec.ts › the skeletons of the pages that load their code › the experiments skeleton passes axe at 320 wide in the light scheme": {
+    "chromium": 3.1,
+    "firefox": 4.7,
+    "webkit": 7.3
+  },
+  "ux-sweep.e2e.spec.ts › the skeletons of the pages that load their code › the my models skeleton passes axe at 320 wide in the dark scheme": {
+    "chromium": 2.2,
+    "firefox": 7.6,
+    "webkit": 4.5
+  },
+  "ux-sweep.e2e.spec.ts › the skeletons of the pages that load their code › the my models skeleton passes axe at 320 wide in the light scheme": {
+    "chromium": 2.2,
+    "firefox": 7.6,
+    "webkit": 4.9
+  },
+  "ux-sweep.e2e.spec.ts › the skeletons of the pages that load their code › the new experiment skeleton passes axe at 320 wide in the dark scheme": {
+    "chromium": 3,
+    "firefox": 4.7,
+    "webkit": 6.7
+  },
+  "ux-sweep.e2e.spec.ts › the skeletons of the pages that load their code › the new experiment skeleton passes axe at 320 wide in the light scheme": {
+    "chromium": 2,
+    "firefox": 4.5,
+    "webkit": 6.8
+  },
   "ux-sweep.e2e.spec.ts › the worked example page at 1024 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.8,
     "firefox": 5.5,
@@ -6378,6 +6528,16 @@
     "chromium": 2.7,
     "firefox": 4.4,
     "webkit": 3.7
+  },
+  "ux-sweep.e2e.spec.ts › the worked example page at 320 wide in the dark scheme passes axe and does not scroll sideways": {
+    "chromium": 2,
+    "firefox": 5.1,
+    "webkit": 3.6
+  },
+  "ux-sweep.e2e.spec.ts › the worked example page at 320 wide in the light scheme passes axe and does not scroll sideways": {
+    "chromium": 1.5,
+    "firefox": 4.5,
+    "webkit": 3.6
   },
   "ux-sweep.e2e.spec.ts › the worked example page at 375 wide in the dark scheme passes axe and does not scroll sideways": {
     "chromium": 1.7,
