@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "./support/stall-diagnostics.ts";
 import { violations } from "./support/axe.ts";
+import { unfocusableScrollers } from "./support/scroll-focus.ts";
 import { ROUTE_PAGES } from "./support/route-pages.ts";
 import { settleColours } from "./support/settle.ts";
 import { pageReady } from "./support/page-ready.ts";
@@ -33,6 +34,7 @@ for (const window of [SMALLEST_PHONE, ...WINDOWS]) {
         await pageReady(page, route.heading, PAGE_OPEN_MS);
         await settleColours(page);
         expect(await violations(page)).toEqual([]);
+        expect(await unfocusableScrollers(page)).toEqual([]);
         expect(
           Number(
             await page.evaluate(
@@ -78,6 +80,7 @@ test.describe("the skeletons of the pages that load their code", () => {
         await expect(page.locator("[data-page-loading]")).toBeVisible({ timeout: PAGE_OPEN_MS });
         await settleColours(page);
         expect(await violations(page)).toEqual([]);
+        expect(await unfocusableScrollers(page)).toEqual([]);
         release();
         await pageReady(page, lazy.heading, PAGE_OPEN_MS);
       });
