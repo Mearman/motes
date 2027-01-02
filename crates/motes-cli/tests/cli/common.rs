@@ -53,9 +53,18 @@ pub fn motes_ok_in(directory: &Path, arguments: &[&str]) -> TestResult<String> {
     Ok(run.stdout)
 }
 
-/// What a search says on standard error before it starts, of the file its `--out` names.
+/// What a search says on standard error before it starts, of the log its `--out` names: where the rows go, and how to carry on if the search is stopped.
 pub fn rows_go_to(out: &str) -> String {
-    format!("motes: rows go to {out}.partial, which becomes {out} when the search is done\n")
+    format!(
+        "motes: rows go to {out}.partial, which becomes {out} when the search is done; if it is stopped, add --resume {out}.partial to carry on from its rows\n"
+    )
+}
+
+/// What a search says on standard error before it starts, of the CSV its `--csv` names: where the rows go, and that a stopped search cannot be resumed from them.
+pub fn csv_rows_go_to(csv: &str) -> String {
+    format!(
+        "motes: rows go to {csv}.partial, which becomes {csv} when the search is done; if it is stopped, only a log written with --out can be resumed\n"
+    )
 }
 
 /// A fresh empty directory for one test.

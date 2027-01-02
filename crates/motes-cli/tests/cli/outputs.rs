@@ -1,6 +1,8 @@
 //! The files a command writes: one it could not write is refused before any work, and a search keeps every run as it finishes, so one that stops loses none of them and carries on from its log.
 
-use crate::common::{Failure, Run, TestResult, motes_in, motes_ok_in, rows_go_to, scratch};
+use crate::common::{
+    Failure, Run, TestResult, csv_rows_go_to, motes_in, motes_ok_in, rows_go_to, scratch,
+};
 use motes_cli::stream::Progress;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -181,7 +183,12 @@ fn a_finished_search_leaves_the_log_a_running_search_is_writing() -> TestResult 
     }
     // Its rows are the first of the running search's, which is when they were taken for a stopped one's.
     let said = finished(&directory, &["--budget", "2", "--out", "log.jsonl"])?;
-    assert!(said.contains("rows go to log.jsonl.partial-2, which becomes log.jsonl"), "{said}");
+    assert!(
+        said.contains(
+            "rows go to log.jsonl.partial-2, which becomes log.jsonl when the search is done; if it is stopped, add --resume log.jsonl.partial-2 to carry on from its rows"
+        ),
+        "{said}"
+    );
     assert!(!said.contains("removed"), "{said}");
     assert!(running.try_wait()?.is_none(), "the running search ended");
     assert_eq!(listed(&directory)?, ["log.jsonl", "log.jsonl.partial"]);
@@ -343,7 +350,7 @@ fn a_search_that_fails_says_where_its_finished_runs_are() -> TestResult {
         &format!("{SEARCH} --budget 6 --resume spoilt.jsonl --out none.jsonl --csv none.csv"),
     )?;
     assert_eq!(failed.status, Some(1), "{}", failed.stderr);
-    let starting = rows_go_to("none.jsonl") + &rows_go_to("none.csv");
+    let starting = rows_go_to("none.jsonl") + &csv_rows_go_to("none.csv");
     let error = failed.stderr.strip_prefix(&starting);
     assert!(error.is_some_and(|error| !error.contains("none.")), "{}", failed.stderr);
     assert_eq!(listed(&directory)?, before);
@@ -507,7 +514,7 @@ fn a_search_that_writes_only_a_csv_says_where_its_rows_go() -> TestResult {
     let directory = scratch("csv-only")?;
     let run = motes_in(&directory, &words(SEARCH, &["--budget", "2", "--csv", "log.csv"]))?;
     assert_eq!(run.status, Some(0), "{}", run.stderr);
-    assert!(run.stderr.starts_with(&rows_go_to("log.csv")), "{}", run.stderr);
+    assert!(run.stderr.starts_with(&csv_rows_go_to("log.csv")), "{}", run.stderr);
     Ok(())
 }
 
