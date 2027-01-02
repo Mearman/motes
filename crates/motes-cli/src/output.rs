@@ -226,7 +226,9 @@ pub enum Rows {
     Csv,
 }
 
-/// The line a search says on standard error before it starts, for each file that grows under another name: where the rows go and what to do if the search is stopped. It is said first because a command a signal stops can say nothing at its end.
+/// The line a search says on standard error before it starts about a file that grows under another name.
+///
+/// It says where the rows go and what to do if the search is stopped, and it is said first because a command a signal stops can say nothing at its end.
 ///
 /// A log is carried on from the file it grows in, which is not always the one that got furthest: another stopped search may have left a file of an earlier number with more rows, and `--resume` on the name the log is to take names that one.
 #[must_use]
