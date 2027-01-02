@@ -8,7 +8,7 @@ import type { WayBack } from "../open.ts";
 import { log } from "../workbench/output-log.ts";
 import {
   centred,
-  documentPage,
+  skeletonDocument,
   skeletonFill,
   skeletonPage,
   wrappingButton,
@@ -100,7 +100,7 @@ export function EditorSkeleton(): ReactElement {
  */
 export function DocumentSkeleton(props: LoadingPageProps): ReactElement {
   return (
-    <Stack className={documentPage} gap="sm" {...LOADING_PAGE}>
+    <Stack className={skeletonDocument} gap="sm" {...LOADING_PAGE}>
       <Title order={1}>{props.heading}</Title>
       <Stack gap="sm" role="status">
         <LoadingLabel label={props.label} />
