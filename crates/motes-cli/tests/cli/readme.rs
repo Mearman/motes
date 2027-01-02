@@ -47,14 +47,15 @@ fn every_example_in_the_readme_runs_and_prints_what_it_shows() -> TestResult {
             // A search that writes a file says where its rows go until it is done, and nothing else writes to standard error.
             let searches =
                 arguments.first() == Some(&"search") && arguments.get(1) != Some(&"merge");
-            let said: String = [("--out", rows_go_to as fn(&str) -> String), ("--csv", csv_rows_go_to)]
-                .into_iter()
-                .filter(|_| searches)
-                .filter_map(|(wanted, says)| {
-                    let flag = arguments.iter().position(|argument| *argument == wanted)?;
-                    arguments.get(flag + 1).map(|file| says(file))
-                })
-                .collect();
+            let said: String =
+                [("--out", rows_go_to as fn(&str) -> String), ("--csv", csv_rows_go_to)]
+                    .into_iter()
+                    .filter(|_| searches)
+                    .filter_map(|(wanted, says)| {
+                        let flag = arguments.iter().position(|argument| *argument == wanted)?;
+                        arguments.get(flag + 1).map(|file| says(file))
+                    })
+                    .collect();
             assert_eq!(run.stderr, said, "{arguments:?}");
             if !step.expected.is_empty() {
                 assert_eq!(run.stdout, format!("{}\n", step.expected.join("\n")), "{arguments:?}");

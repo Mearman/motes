@@ -150,7 +150,8 @@ impl<'a, W: Write> LogWriter<'a, W> {
             output::create_both(out.map(PathBuf::as_path), csv.map(PathBuf::as_path), force)?;
         let csv = csv.map(|file| (file, Csv::default()));
         // A command that is stopped says nothing more, so where its rows go is said before it starts.
-        for (rows, file) in [(Rows::Log, out.as_ref()), (Rows::Csv, csv.as_ref().map(|(file, _)| file))]
+        for (rows, file) in
+            [(Rows::Log, out.as_ref()), (Rows::Csv, csv.as_ref().map(|(file, _)| file))]
         {
             if let Some((at, target)) = file.and_then(Growing::growing) {
                 writeln!(std::io::stderr().lock(), "{}", output::rows_go_to(rows, at, target))?;

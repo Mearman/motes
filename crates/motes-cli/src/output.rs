@@ -236,7 +236,9 @@ pub fn rows_go_to(rows: Rows, at: &Path, target: &Path) -> String {
         Rows::Log => format!("add --resume {at} to carry on from its rows"),
         Rows::Csv => "only a log written with --out can be resumed".to_owned(),
     };
-    format!("motes: rows go to {at}, which becomes {target} when the search is done; if it is stopped, {stopped}")
+    format!(
+        "motes: rows go to {at}, which becomes {target} when the search is done; if it is stopped, {stopped}"
+    )
 }
 
 /// A file written a piece at a time while a command works, so whatever stops the command leaves what was written.
