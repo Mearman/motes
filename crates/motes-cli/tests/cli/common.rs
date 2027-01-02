@@ -56,7 +56,7 @@ pub fn motes_ok_in(directory: &Path, arguments: &[&str]) -> TestResult<String> {
 /// What a search says on standard error before it starts, of the log its `--out` names: where the rows go, and how to carry on if the search is stopped.
 pub fn rows_go_to(out: &str) -> String {
     format!(
-        "motes: rows go to {out}.partial, which becomes {out} when the search is done; if it is stopped, add --resume {out}.partial to carry on from its rows\n"
+        "motes: rows go to {out}.partial, which becomes {out} when the search is done; if it is stopped, carry on with --resume {out}.partial\n"
     )
 }
 

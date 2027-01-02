@@ -185,7 +185,7 @@ fn a_finished_search_leaves_the_log_a_running_search_is_writing() -> TestResult 
     let said = finished(&directory, &["--budget", "2", "--out", "log.jsonl"])?;
     assert!(
         said.contains(
-            "rows go to log.jsonl.partial-2, which becomes log.jsonl when the search is done; if it is stopped, add --resume log.jsonl.partial-2 to carry on from its rows"
+            "rows go to log.jsonl.partial-2, which becomes log.jsonl when the search is done; if it is stopped, carry on with --resume log.jsonl.partial-2"
         ),
         "{said}"
     );
@@ -614,7 +614,13 @@ fn a_file_that_holds_only_the_start_of_a_row_is_taken_for_a_stopped_search() -> 
     let directory = scratch("torn-start")?;
     std::fs::write(directory.join("log.jsonl.partial"), "{")?;
     let said = finished(&directory, &["--budget", "3", "--out", "log.jsonl"])?;
-    assert!(said.contains("takes its name"), "{said}");
+    // The start line named the file `log.jsonl.partial-2`, which is gone once it takes the name, so the line that says so names the file to carry on with.
+    assert!(
+        said.contains(
+            "log.jsonl.partial-2 holds every row of log.jsonl.partial and takes its name; if it is stopped, carry on with --resume log.jsonl.partial\n"
+        ),
+        "{said}"
+    );
     assert_eq!(listed(&directory)?, ["log.jsonl"]);
     Ok(())
 }

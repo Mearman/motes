@@ -110,10 +110,10 @@ impl<W: Write> Progress<W> {
 }
 
 /// Says on standard error that a growing file took another name, on a line clear of the count of runs.
-fn say<W: Write>(progress: &mut Progress<W>, renamed: Option<Renamed>) -> Result<()> {
+fn say<W: Write>(progress: &mut Progress<W>, renamed: Option<Renamed>, rows: Rows) -> Result<()> {
     let Some(renamed) = renamed else { return Ok(()) };
     progress.clear()?;
-    writeln!(std::io::stderr().lock(), "{renamed}")?;
+    writeln!(std::io::stderr().lock(), "{}", renamed.said(rows))?;
     Ok(())
 }
 
@@ -184,13 +184,13 @@ impl<'a, W: Write> LogWriter<'a, W> {
             let row = Row::of(record, self.replicates, &mut self.links)?;
             if let Some((file, csv)) = &mut self.csv {
                 let renamed = file.write(&csv.add(&row)?)?;
-                say(&mut self.progress, renamed)?;
+                say(&mut self.progress, renamed, Rows::Csv)?;
             }
             let line = format!("{}\n", serde_json::to_string(&row)?);
             match &mut self.out {
                 Some(file) => {
                     let renamed = file.write(&line)?;
-                    say(&mut self.progress, renamed)?;
+                    say(&mut self.progress, renamed, Rows::Log)?;
                 }
                 None => output::text(&line)?,
             }

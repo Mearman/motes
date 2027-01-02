@@ -206,13 +206,15 @@ pub struct Renamed {
     to: PathBuf,
 }
 
-impl std::fmt::Display for Renamed {
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            out,
-            "motes: {} holds every row of {} and takes its name",
+impl Renamed {
+    /// The line a search says when its growing file takes another name. The start line named the file by the name it had then, so this line names it again, with what to do if the search is stopped.
+    #[must_use]
+    pub fn said(&self, rows: Rows) -> String {
+        format!(
+            "motes: {} holds every row of {} and takes its name; {}",
             self.from.display(),
-            self.to.display()
+            self.to.display(),
+            stopped(rows, &self.to)
         )
     }
 }
@@ -233,14 +235,22 @@ pub enum Rows {
 /// A log is carried on from the file it grows in, which is not always the one that got furthest: another stopped search may have left a file of an earlier number with more rows, and `--resume` on the name the log is to take names that one.
 #[must_use]
 pub fn rows_go_to(rows: Rows, at: &Path, target: &Path) -> String {
-    let (at, target) = (at.display(), target.display());
-    let stopped = match rows {
-        Rows::Log => format!("add --resume {at} to carry on from its rows"),
-        Rows::Csv => "only a log written with --out can be resumed".to_owned(),
-    };
     format!(
-        "motes: rows go to {at}, which becomes {target} when the search is done; if it is stopped, {stopped}"
+        "motes: rows go to {}, which becomes {} when the search is done; {}",
+        at.display(),
+        target.display(),
+        stopped(rows, at)
     )
+}
+
+/// What to do if a search is stopped, as every line that says so words it.
+///
+/// It says to carry on with `--resume` and not to add it, as the command may have the flag already and it cannot be given twice.
+fn stopped(rows: Rows, at: &Path) -> String {
+    match rows {
+        Rows::Log => format!("if it is stopped, carry on with --resume {}", at.display()),
+        Rows::Csv => "if it is stopped, only a log written with --out can be resumed".to_owned(),
+    }
 }
 
 /// A file written a piece at a time while a command works, so whatever stops the command leaves what was written.
